@@ -3,7 +3,7 @@
    법령·지침이 바뀌면 이 블록(원내 배포판에서는 content.js)만 고치면 됩니다.
    ============================================================ */
 /* 내용 기준 정보 — 바꾼 날, 검수 상태, 다음 재검토일 */
-const CONTENT_META = {edition:"공개판", version:"2.2.0", modified:"2026-11-29", basis:"2026-11-28", review:"법령 조문 대조 2026-11-28 · 전문가 검수 전", nextReview:"2027-02-27"};
+const CONTENT_META = {edition:"공개판", version:"2.3.0", modified:"2026-11-29", basis:"2026-11-28", review:"법령 조문 대조 2026-11-28 · 전문가 검수 전", nextReview:"2027-02-27"};
 
 /* 연락처 — 번호가 바뀌면 여기만 고칩니다 */
 const CONTACTS = [];  /* 공개판: 병원 번호는 사용자가 앱에서 직접 저장 */
@@ -87,6 +87,7 @@ const LAWNEWS = [
 
 /* 변경 이력 */
 const CHANGELOG = [
+  {v:"2.3.0", d:"2026-11-29", items:["홈 화면 아이콘을 길게 눌러 결정 경로·새 케이스·급히 나빠질 때로 바로 이동","케이스 알림을 휴대폰 달력에 넣는 파일(.ics)","휴대폰에서 답 버튼을 엄지 닿는 아래쪽에 고정","DNR·보호자·Hopeless discharge 같은 현장 말 검색과 오타 제안","가족에게 보여 주는 큰 글씨 설명(한국어·영어·중국어·베트남어, 번역 검수 전)","계획서 작성 전 설명 의무 6가지 대본과 기록 문구","가상 사례 연습 8개","명함 크기 주머니 카드 인쇄·PDF","기관 설정 파일(병원 이름·연락처·원내 지침)","관리자용 내용 편집 화면, 자동 점검 시나리오, 법령 개정 감시"]},
   {v:"2.2.0", d:"2026-11-29", items:["결정 경로·케이스에서 경과기록에 붙일 '기록 문구 복사'","전원합의·가족 진술 대상자별 진행표(이름 없이 관계만), 미완료면 제11·12호 체크 막음","첫 화면에 진행 중인 케이스와 통보 권고 기한","'상태가 급히 나빠지고 있어요' 지금 할 일 화면","결정 경로 진행 표시, 답 칩을 눌러 그 질문부터 다시, '왜 이 결과인가요?'","서식 원본(국가법령정보센터) 바로 열기","퀴즈 틀린 문제만 다시 풀기·이수 표시","바뀐 내용 알림, 새 버전 알림","QR로 다른 기기에 케이스 옮기기(서버 없이)"]},
   {v:"2.1.2", d:"2026-11-29", items:["웹판은 사용자 등록·로그인 없이 바로 사용","케이스는 이 기기 브라우저에만 암호화해 저장"]},
   {v:"2.1.1", d:"2026-11-28", items:["2026.11.12 시행 법·시행령·시행규칙과 대조(결정 절차 변경 없음 확인)","이행 결과 통보: 법은 '지체 없이', 7일은 안내서 권고로 구분","허위 기록 벌칙·교육명령 과태료를 현행 조문대로 표기","계획서 경로에 현재 의사 확인, 의향서 변경·철회, 미성년 설명 대상 추가","안내서 해석에 '안내서' 근거 표시, 시행령 §10 제외 사유를 전원합의로 한정"]},
@@ -157,3 +158,75 @@ const TERMS = {
 
 /* 결과 화면 '새로 바뀜' 표시: 아래 날짜까지, 이 낱말이 들어간 문장에 붙음 */
 const NEW_MARKS = {until:"2027-02-28", words:["지체 없이","지금도 같은 뜻인지","변경·철회할 수 있습니다","법정대리인에게 설명"]};
+
+/* ── 현장에서 쓰는 말 → 법 개념 (통합 검색 맨 위에 나옴) ──
+   k: 찾을 말(대소문자·띄어쓰기 무시), go: route:키 | quick:id | tab:탭 | path */
+const SLANG = [
+  {k:["DNR","디엔알","No CPR","노씨피알","CPR 안함","CPR 금지","심폐소생술 금지","심폐소생술 안 함","DNAR"], t:"DNR · No CPR", a:"원내 'DNR 동의서'만으로는 연명의료결정법에 따른 유보·중단으로 인정되지 않습니다. 임종과정 판단 뒤 계획서·의향서·가족 진술·전원합의 중 하나로 환자 의사를 확인하고 법정 서식(제9호 → 확인서 → 제13호)을 남기세요.", go:"path"},
+  {k:["Hopeless discharge","호플리스","가망 없는 퇴원","임종 퇴원","집에서 임종","자택 임종 퇴원"], t:"Hopeless discharge (임종 목적 퇴원)", a:"퇴원하면서 인공호흡기 등 시행 중인 연명의료를 멈추면 연명의료 중단에 해당할 수 있습니다. 먼저 결정 경로와 서식을 갖추고, 판단이 어려우면 의료기관윤리위원회 상담을 요청하세요.", go:"path"},
+  {k:["산소만","O2 only","영양만","수액만","comfort care","컴포트 케어","편안한 돌봄"], t:"산소·영양·통증 조절은?", a:"연명의료를 유보·중단하더라도 통증 완화를 위한 의료행위와 영양분·물·산소의 단순 공급은 중단하면 안 됩니다(법 §19②).", go:"tab:guide"},
+  {k:["보호자 동의","보호자 사인","보호자 서명","보호자"], t:"'보호자'와 '환자가족'은 다릅니다", a:"법에는 '보호자'가 아니라 '환자가족'(19세 이상, 법정 순위)이 있습니다. 간병인·사실혼 배우자·지인은 진술이나 합의를 할 수 없습니다.", go:"tab:family"},
+  {k:["콜드","임종 임박","사망 임박","임종기","dying"], t:"'임종과정'은 법적 판단입니다", a:"임종과정에 있는지는 담당의사와 해당 분야 전문의 1명이 함께 판단하고 제9호에 기록합니다. 판단 전에는 이행할 수 없습니다.", go:"route:PRE"},
+  {k:["승압제","혈압약 중단","inotropics","inotrope","노르에피","norepinephrine","vasopressor"], t:"승압제(혈압상승제) 중단", a:"혈압상승제 투여는 시행령이 정한 연명의료입니다. 유보·중단하려면 결정 경로를 거쳐야 합니다.", go:"path"},
+  {k:["투석 중단","CRRT off","CRRT 중단","HD 중단","dialysis"], t:"혈액투석·CRRT 중단", a:"혈액투석은 법률이 정한 연명의료입니다. 유보·중단하려면 결정 경로를 거쳐야 합니다.", go:"path"},
+  {k:["extubation","익스튜베이션","발관","terminal weaning","벤트 제거","vent off","인공호흡기 제거"], t:"인공호흡기 제거", a:"인공호흡기 착용은 법률이 정한 연명의료입니다. 이미 시행 중인 것을 멈추는 것은 '중단'이며 결정 경로와 이행서가 필요합니다.", go:"path"},
+  {k:["AD","advance directive","사전의료지시서","리빙윌","living will"], t:"사전의료지시서(AD)와 의향서", a:"법 시행 전이나 민간에서 쓴 사전의료지시서는 사전연명의료의향서로 인정되지 않습니다. 다만 가족 진술의 증거자료로 쓸 수 있습니다.", go:"quick:ad"},
+  {k:["POLST","폴스트"], t:"POLST와 연명의료계획서", a:"환자가 담당의사와 함께 쓰는 연명의료계획서(별지 제1호)가 POLST에 가까운 서식입니다. 말기·임종과정 환자가 요청할 때 의료기관윤리위원회를 둔 기관에서 씁니다.", go:"route:A"},
+  {k:["무연고","가족 없음","독거","연고자 없음"], t:"가족이 없는 환자", a:"본인이 남긴 계획서·의향서가 없고 법정 가족도 없으면 현행법상 결정 경로가 없습니다. 의료기관윤리위원회 상담을 요청하세요.", go:"quick:nofam"},
+  {k:["연명 서류","LST 서류","연명의료 서류","서류 순서"], t:"연명의료 서류 순서", a:"제9호(판단서) → 환자 의사 확인(제1·10·11·12호) → 제13호(이행서) 순서로 씁니다.", go:"tab:forms"}
+];
+
+/* ── 사례 연습 (가상 사례. 정답 경로의 서식은 결과 화면의 '남길 서류'에서 자동으로 맞춤) ── */
+const SIMS = [
+  {id:"s1", t:"폐암 말기, 의향서가 있는 의식 저하 환자", story:"74세 남성. 폐암 말기로 입원 중 의식이 떨어졌습니다. 담당의사와 호흡기내과 전문의가 임종과정이라고 판단해 제9호를 썼습니다. 정보처리시스템을 보니 2년 전 등록한 사전연명의료의향서가 있습니다. 지금은 대화가 되지 않습니다.", a:"B", opts:["B1","B","C","D"], e:"의향서가 있지만 환자가 내용을 확인할 의사능력이 없으므로, 담당의사와 전문의 1명이 의향서가 적법하게 작성되었는지 확인합니다(법 §17①2 단서)."},
+  {id:"s2", t:"의향서가 있고 대화가 되는 환자", story:"81세 여성. 임종과정 판단(제9호)이 끝났습니다. 사전연명의료의향서가 등록되어 있고, 환자는 아직 또렷하게 대화할 수 있습니다.", a:"B1", opts:["A","B1","B","A2"], e:"의사능력이 있으면 담당의사가 환자에게 의향서 내용을 직접 확인합니다(법 §17①2). 뜻이 바뀌었다면 언제든 변경·철회할 수 있습니다."},
+  {id:"s3", t:"간경화 말기, 아직 임종과정은 아닌 환자", story:"63세 남성. 간경화 말기로 진단받았고 의식은 명료합니다. 임종과정 판단은 아직 하지 않았습니다. 환자가 '나중에 기계에 매달리고 싶지 않다'고 말합니다.", a:"NOTEOL", opts:["NOTEOL","A","PRE","B1"], e:"말기환자는 아직 이행할 수 없지만, 환자가 요청하면 연명의료계획서(제1호)를 쓸 수 있습니다(법 §10)."},
+  {id:"s4", t:"뇌출혈, 가족 두 명이 평소 뜻을 말함", story:"79세 여성. 뇌출혈 후 임종과정 판단(제9호)이 끝났습니다. 계획서·의향서는 없고 의사능력도 없습니다. 19세 이상 가족은 배우자와 자녀 2명입니다. 배우자와 큰딸이 '평소 연명치료는 싫다고 했다'고 같은 말을 했고, 다른 자녀도 반대하지 않습니다.", a:"C", opts:["C","D","B","NONE"], e:"19세 이상 가족 2명 이상의 일치하는 진술로 환자 의사를 추정할 수 있습니다(법 §17①3). 반대 진술이 있으면 이 경로는 쓸 수 없습니다."},
+  {id:"s5", t:"평소 뜻은 모르고, 자녀 한 명이 해외에", story:"85세 남성. 임종과정 판단이 끝났고 서식과 의사능력은 없습니다. 배우자는 사망했고 자녀 3명이 있는데 아무도 환자의 평소 뜻을 모릅니다. 한 명은 해외에 살아 올 수 없습니다.", a:"D", opts:["C","D","NONE","M"], e:"환자 의사를 추정할 수 없으면 법정 순위 가족 전원의 합의가 필요합니다(법 §18①2). 해외 자녀도 본인 확인이 되는 녹취·녹화로 참여할 수 있으므로 빼고 셀 수 없습니다."},
+  {id:"s6", t:"소아암 환자", story:"15세 환아. 소아암으로 임종과정 판단이 끝났고 의사능력이 없습니다. 부모가 친권자입니다.", a:"M", opts:["C","D","M","NONE"], e:"미성년자는 친권자인 법정대리인이 결정 의사를 표시하고 담당의사와 전문의 1명이 확인합니다(법 §18①1, 제12호)."},
+  {id:"s7", t:"계획서를 쓴 뒤 의식이 없어진 환자", story:"70세 남성. 3주 전 말기 진단 때 이 병원에서 연명의료계획서를 썼습니다. 오늘 임종과정 판단(제9호)이 끝났고 지금은 의식이 없습니다.", a:"A2", opts:["A","A2","B","C"], e:"등록된 연명의료계획서는 환자의 의사로 봅니다(법 §17①1). 이행 결과는 지체 없이 통보합니다."},
+  {id:"s8", t:"가족이 없는 독거 환자", story:"88세 여성. 임종과정 판단이 끝났고 의사능력이 없습니다. 계획서·의향서가 없고, 확인되는 가족도 없습니다.", a:"NONE", opts:["D","NONE","C","PRE"], e:"본인 서식도 법정 가족도 없으면 현행법상 결정 경로가 없습니다. 통증 완화와 기본 돌봄은 계속하고 의료기관윤리위원회 상담을 요청합니다."}
+];
+
+/* ── 계획서 작성 전 설명 의무 (법 §10③, 시행규칙 §3②) ── */
+const EXPLAIN6 = [
+  {t:"환자의 질병 상태와 치료방법", h:"지금 병이 어떤 상태인지, 할 수 있는 치료와 그 효과·부담을 쉬운 말로 설명합니다."},
+  {t:"연명의료의 시행방법과 연명의료중단등결정", h:"심폐소생술·인공호흡기·혈액투석·항암제 등이 무엇인지, 하지 않거나 멈추면 어떻게 되는지 설명합니다."},
+  {t:"호스피스의 선택과 이용", h:"호스피스·완화의료가 무엇이고 어떻게 이용하는지 알려 줍니다."},
+  {t:"계획서의 작성·등록·보관과 통보", h:"계획서는 이 병원이 등록·보관하고 국립연명의료관리기관에 통보되며, 다른 병원에서도 조회됩니다."},
+  {t:"계획서의 변경·철회와 그에 따른 조치", h:"언제든 바꾸거나 철회할 수 있고, 그러면 담당의사가 반영합니다."},
+  {t:"의료기관윤리위원회의 이용", h:"결정이 어렵거나 의견이 다를 때 의료기관윤리위원회에 상담을 요청할 수 있습니다."}
+];
+
+/* ── 가족에게 보여 주는 설명 (ko 원문, en·zh·vi는 번역 검수 전) ── */
+const FAMTALK = {
+  ko:{name:"한국어", slides:[
+    ["지금 무엇을 정하려고 하나요?","연명의료는 회복 가능성이 없고 사망이 임박한 상태에서 치료 효과 없이 임종 기간만 늘리는 의학적 시술입니다. 심폐소생술, 인공호흡기, 혈액투석, 항암제, 체외생명유지술, 수혈, 혈압상승제 같은 것들입니다."],
+    ["임종과정은 의사가 판단합니다","환자가 임종과정에 있는지는 담당의사와 해당 분야 전문의 1명이 함께 판단합니다. 가족이 판단해야 하는 일이 아닙니다."],
+    ["환자의 뜻이 가장 먼저입니다","환자가 미리 남긴 연명의료계획서나 사전연명의료의향서가 있으면 그 뜻을 따릅니다. 없다면 가족분들이 기억하는 환자의 평소 뜻을 말씀해 주세요. 19세 이상 가족 두 분 이상이 같은 내용을 말하면 환자의 뜻으로 봅니다."],
+    ["환자의 뜻을 알 수 없을 때","법이 정한 순서의 가족 모두가 합의하면 환자를 위한 결정을 할 수 있습니다. 한 분이라도 동의하지 않으면 할 수 없습니다. 멀리 계신 가족은 녹음·녹화로 참여할 수 있습니다."],
+    ["돌봄은 계속됩니다","연명의료를 하지 않거나 멈추더라도 통증 조절, 영양·물·산소 공급, 몸을 편안하게 하는 돌봄은 계속합니다. 환자를 포기하는 것이 아닙니다."],
+    ["언제든 물어보세요","궁금한 점이나 다른 의견이 있으면 의료진에게 말씀해 주세요. 결정이 어려우면 병원의 의료기관윤리위원회에 상담을 요청할 수 있습니다."]]},
+  en:{name:"English", slides:[
+    ["What are we deciding?","Life-sustaining treatment means medical procedures that only prolong the dying process when there is no chance of recovery and death is near — such as CPR, a ventilator, dialysis, chemotherapy, ECMO, blood transfusion, and blood-pressure-raising drugs."],
+    ["Doctors decide whether the patient is dying","Whether the patient is in the dying process is decided together by the attending physician and one specialist in the relevant field. This is not something the family has to decide."],
+    ["The patient's wishes come first","If the patient made a Life-Sustaining Treatment Plan or an Advance Statement on Life-Sustaining Treatment, we follow it. If not, please tell us what the patient usually wished. When two or more family members aged 19 or older say the same thing, it is taken as the patient's wish."],
+    ["When the patient's wishes are unknown","A decision for the patient can be made only if all family members in the order set by law agree. If even one does not agree, it cannot be made. Family members far away can take part by audio or video recording."],
+    ["Care continues","Even if life-sustaining treatment is withheld or stopped, pain relief, nutrition, water, oxygen, and comfort care continue. It does not mean giving up on the patient."],
+    ["Please ask at any time","If you have questions or a different opinion, please tell the medical team. If the decision is difficult, you can ask for a consultation with the hospital's ethics committee."]]},
+  zh:{name:"中文", slides:[
+    ["我们现在要决定什么？","维持生命治疗是指在没有康复可能、临近死亡的情况下，只是延长临终过程而没有治疗效果的医疗措施，例如心肺复苏、呼吸机、血液透析、抗癌药、体外生命支持（ECMO）、输血和升压药等。"],
+    ["是否处于临终过程由医生判断","患者是否处于临终过程，由主治医生和一名相关领域的专科医生共同判断。这不是需要家属来判断的事情。"],
+    ["首先尊重患者本人的意愿","如果患者事先签署过维持生命治疗计划书或事前维持生命治疗意向书，就按照其意愿执行。如果没有，请告诉我们患者平时的想法。两名以上年满19岁的家属说法一致时，即视为患者的意愿。"],
+    ["无法得知患者意愿时","只有法律规定顺序内的全体家属一致同意，才能为患者作出决定。只要有一人不同意，就不能作出决定。不在身边的家属可以通过录音或录像参与。"],
+    ["照护仍会继续","即使不进行或停止维持生命治疗，止痛、营养、水分、氧气供给和让身体舒适的照护仍会继续。这并不是放弃患者。"],
+    ["随时都可以询问","如有疑问或不同意见，请随时告诉医护人员。如果难以决定，可以申请医院医疗伦理委员会的咨询。"]]},
+  vi:{name:"Tiếng Việt", slides:[
+    ["Chúng ta đang quyết định điều gì?","Điều trị duy trì sự sống là các thủ thuật y tế chỉ kéo dài quá trình hấp hối khi không còn khả năng hồi phục và cái chết đã cận kề, ví dụ: hồi sức tim phổi (CPR), máy thở, lọc máu, thuốc điều trị ung thư, tuần hoàn ngoài cơ thể (ECMO), truyền máu và thuốc nâng huyết áp."],
+    ["Bác sĩ xác định bệnh nhân có đang hấp hối hay không","Việc bệnh nhân có đang trong quá trình hấp hối hay không do bác sĩ điều trị và một bác sĩ chuyên khoa liên quan cùng xác định. Gia đình không phải tự quyết định việc này."],
+    ["Ý muốn của bệnh nhân được ưu tiên trước hết","Nếu bệnh nhân đã lập Kế hoạch điều trị duy trì sự sống hoặc Bản ý nguyện trước về điều trị duy trì sự sống, chúng tôi sẽ làm theo. Nếu không có, xin gia đình cho biết mong muốn thường ngày của bệnh nhân. Khi từ hai người thân từ 19 tuổi trở lên nói giống nhau, điều đó được xem là ý muốn của bệnh nhân."],
+    ["Khi không biết ý muốn của bệnh nhân","Chỉ có thể quyết định thay cho bệnh nhân khi tất cả người thân theo thứ tự luật định đều đồng ý. Chỉ cần một người không đồng ý thì không thể quyết định. Người thân ở xa có thể tham gia bằng ghi âm hoặc ghi hình."],
+    ["Việc chăm sóc vẫn tiếp tục","Dù không thực hiện hoặc ngừng điều trị duy trì sự sống, việc giảm đau, cung cấp dinh dưỡng, nước, oxy và chăm sóc cho bệnh nhân dễ chịu vẫn được tiếp tục. Điều đó không có nghĩa là bỏ rơi bệnh nhân."],
+    ["Xin hỏi bất cứ lúc nào","Nếu có thắc mắc hoặc ý kiến khác, xin hãy nói với đội ngũ y tế. Nếu khó quyết định, gia đình có thể yêu cầu Ủy ban đạo đức y khoa của bệnh viện tư vấn."]]}
+};
+const FAMTALK_NOTE = {en:"Translation not yet reviewed by a professional translator.", zh:"本译文尚未经过专业审校。", vi:"Bản dịch chưa được kiểm duyệt chuyên môn."};
