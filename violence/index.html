@@ -1144,6 +1144,26 @@ input.linked,textarea.linked,select.linked{background:#eaf3ff!important;border-c
 .rscard .btn.red[disabled]{opacity:.45;cursor:not-allowed}
 #modebar .mbtools .mbclear{grid-column:1/-1;color:#b42318}
 body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{display:none!important}
+
+/* ===== 비밀번호·PIN ===== */
+.modal .box.xnarrow{max-width:620px}
+.lsstate{padding:10px 12px;border-radius:8px;background:#f2f4f7;color:#344054;margin-bottom:12px;font-size:14px}
+.lsstate.on{background:#ecfdf3;color:#027a48}
+.acts3.three{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.acts3.three .btn{width:100%}
+.btn.ghost.danger{color:#b42318;border-color:#fda29b}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lsnote{margin:14px 0 0;padding-left:1.1em;font-size:13px;line-height:1.6;color:#475467}
+.lockpw{display:flex;flex-direction:column;gap:10px;margin:6px 0 4px}
+.lockpwrow{display:flex;gap:8px}
+.lockpwrow input{flex:1;min-width:0;font-size:18px!important;padding:12px 14px;border-radius:10px;border:0}
+.lockpweye{flex:none;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:inherit}
+.lockpw .btn{background:#fff;color:#14284a;min-height:48px;font-weight:700}
+#u-lockset{margin-left:auto}
+@media (max-width:760px){.acts3.three{grid-template-columns:1fr}}
+#m-lockset input[type=password],#m-lockset input[type=text],#m-lockset select{width:100%;box-sizing:border-box}
+#m-lockset .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:760px){#m-lockset .row{grid-template-columns:1fr}}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -2182,7 +2202,7 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
   <div class="lockpad" id="lock-pad"></div>
   <p class="lockmsg" id="lock-msg"></p>
   <div class="locksos"><a class="sosb red" href="tel:112"><b>112</b></a><a class="sosb navy" href="tel:0323402345"><b>보안요원 2345</b></a></div>
-  <button type="button" class="linkbtn lockforget" id="lock-forget">PIN을 잊었어요</button>
+  <button type="button" class="linkbtn lockforget" id="lock-forget">비밀번호·PIN을 잊었어요</button>
 </div></div>
 
 <div id="printroot" class="doc"></div>
@@ -4260,7 +4280,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.29-2";
+var APPVER="2026.11.30-1";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6441,6 +6461,71 @@ var _lsSetW=ls.set; ls.set=function(k,v){ if(window.__lfvWiped) return; return _
   var cb=$("#m-cctv .xdocbar"); if(cb){ var d=document.createElement("button"); d.type="button"; d.className="linkbtn"; d.id="cc-reset"; d.textContent="사건 기록으로 다시 채우기"; cb.parentNode.insertBefore(d,cb); d.addEventListener("click",function(){ $("#cc-to").value=""; ccInit(); ccRender(); toast("다시 채웠습니다"); }); }
 })();
 /*RSTEND*/
+/*LOCKJS*//* ============================================================
+   앱 비밀번호·PIN — 기기 하나에 하나, 직원별 PIN과 함께 쓸 수 있음
+   ============================================================ */
+function appH(v){ return sha256("lfv:app:"+v); }
+function appSet(){ return !!(LOCK.app&&LOCK.app.h); }
+lockable=function(){ return LOCK.on&&(appSet()||USERS.some(function(u){return u.pin;})); };
+(function(){ var li=$("#lock .lockin"); if(!li) return; $("#lock-pad").insertAdjacentHTML("afterend",'<div class="lockpw hidden" id="lock-pwbox"><div class="lockpwrow"><input type="password" id="lock-pw" autocomplete="current-password" placeholder="비밀번호"><button type="button" id="lock-pwshow" class="lockpweye">보기</button></div><button type="button" class="btn" id="lock-pwgo">열기</button></div>'); })();
+function lockMode(){ return LK.u==="__app"&&LOCK.app&&LOCK.app.type==="pw"?"pw":"pin"; }
+var _lockNowA=lockNow; lockNow=function(){ if(!lockable()) return; if(appSet()){ LK.v=""; LK.u="__app"; lockPaint(); $("#lock").classList.remove("hidden"); document.body.classList.add("locked"); setTimeout(function(){ if(lockMode()==="pw"&&!isTouch()) $("#lock-pw").focus(); },80); } else _lockNowA(); };
+var _lockPaintA=lockPaint; lockPaint=function(){ _lockPaintA(); var pu=USERS.filter(function(u){return u.pin;});
+  if(appSet()){ var ab='<button type="button" class="'+(LK.u==="__app"?"on":"")+'" data-lu="__app"><b>'+(LOCK.app.type==="pw"?"앱 비밀번호":"앱 PIN")+'</b><span>이 기기 공통</span></button>';
+    $("#lock-users").innerHTML=pu.length?ab+$("#lock-users").innerHTML.replace(/ class="on"/g,LK.u==="__app"?' class=""':' class="on"'):""; }
+  var pw=lockMode()==="pw"; $("#lock-pwbox").classList.toggle("hidden",!pw); $("#lock-pad").classList.toggle("hidden",pw); $("#lock-dots").classList.toggle("hidden",pw);
+  var s=$("#lock .locksub"); if(s) s.textContent=pw?"잠겨 있습니다. 비밀번호를 넣으세요.":(appSet()&&!pu.length?"잠겨 있습니다. PIN을 넣으세요.":"잠겨 있습니다. 사용할 직원을 고르고 PIN을 넣으세요."); };
+function lockOpenOk(msg){ window.__lfvUnlocked=1; LK.fail=0; LK.v=""; $("#lock-pw").value=""; $("#lock-msg").textContent=""; $("#lock").classList.add("hidden"); document.body.classList.remove("locked"); LAST=Date.now(); try{ sitPaint&&sitPaint(); }catch(e){} toast(msg); }
+function lockFail(){ LK.fail++; LK.v=""; $("#lock-pw").value=""; if(LK.fail>=5){ LK.until=Date.now()+30000; LK.fail=0; $("#lock-msg").textContent="5번 틀려서 30초 동안 넣을 수 없습니다"; } else $("#lock-msg").textContent=(lockMode()==="pw"?"비밀번호가":"PIN이")+" 맞지 않습니다 ("+LK.fail+"/5)"; lockPaint(); }
+var _lockTryA=lockTry; lockTry=function(final){ if(LK.u!=="__app") return _lockTryA(final);
+  if(Date.now()<LK.until){ $("#lock-msg").textContent="잠시 뒤에 다시 넣으세요 ("+Math.ceil((LK.until-Date.now())/1000)+"초)"; return; }
+  var v=lockMode()==="pw"?$("#lock-pw").value:LK.v; if(v&&(lockMode()==="pw"||v.length>=4)&&appH(v)===LOCK.app.h){ lockOpenOk("열었습니다"); return; }
+  if(final||(lockMode()==="pin"&&LK.v.length>=6)) lockFail(); };
+$("#lock-pwgo").addEventListener("click",function(){ lockTry(true); });
+$("#lock-pwshow").addEventListener("click",function(){ var i=$("#lock-pw"); i.type=i.type==="password"?"text":"password"; this.textContent=i.type==="password"?"보기":"숨기기"; });
+window.addEventListener("keydown",function(e){ if($("#lock").classList.contains("hidden")||lockMode()!=="pw") return; e.stopImmediatePropagation(); if(e.key==="Enter"){ e.preventDefault(); lockTry(true); } },true);
+/* 설정 창 */
+mkModal("m-lockset","비밀번호·PIN 설정","이 기기에서 앱을 열 때 비밀번호나 PIN을 묻습니다. 잠금 화면에서도 <b>112·보안요원 전화</b>는 바로 걸 수 있습니다.",
+ '<div class="lsstate" id="ls-state"></div>'
+ +'<div class="f"><label class="l">잠금 방식</label><div class="opts"><label class="opt"><input type="radio" name="ls-type" value="pin" checked><span>PIN (숫자 4~6자리)</span></label><label class="opt"><input type="radio" name="ls-type" value="pw"><span>비밀번호 (영문·숫자 6자 이상)</span></label></div></div>'
+ +'<div class="f hidden" id="ls-curf"><label class="l">지금 비밀번호·PIN</label><input type="password" id="ls-cur" autocomplete="current-password"></div>'
+ +'<div class="row"><div class="f"><label class="l" id="ls-newl">새 PIN</label><input type="password" id="ls-new" autocomplete="new-password" inputmode="numeric" maxlength="6"></div><div class="f"><label class="l">한 번 더</label><input type="password" id="ls-new2" autocomplete="new-password" inputmode="numeric" maxlength="6"></div></div>'
+ +'<div class="f"><label class="l">자동 잠금</label><select id="ls-min"><option value="5">5분 동안 안 쓰면</option><option value="10">10분 동안 안 쓰면</option><option value="30">30분 동안 안 쓰면</option><option value="0">자동 잠금 안 함 (열 때만 잠금)</option></select></div>'
+ +'<div class="acts3 three"><button type="button" class="btn" id="ls-save">저장</button><button type="button" class="btn ghost" id="ls-now">지금 잠그기</button><button type="button" class="btn ghost danger" id="ls-off">잠금 해제</button></div>'
+ +'<ul class="lsnote"><li>비밀번호·PIN을 잊으면 앱을 열 수 없고, <b>앱 전체 초기화</b>로만 다시 쓸 수 있습니다. 미리 전체 백업을 받아 두세요.</li><li>잠금은 다른 사람이 앱을 여는 것을 막는 장치입니다. 기기에 저장된 자료 자체를 암호화하지는 않으니, 휴대폰 화면 잠금도 함께 쓰세요.</li><li>직원마다 PIN을 따로 두려면 사용자 설정에서 직원을 ‘고치기’로 열어 정할 수 있습니다.</li></ul>',"xnarrow");
+function lsType(){ return ($('input[name="ls-type"]:checked')||{}).value||"pin"; }
+function lsPaint(){ var st=appSet()?(LOCK.app.type==="pw"?"비밀번호가 설정되어 있습니다":"PIN이 설정되어 있습니다")+(LOCK.on?" · 잠금 켜짐":" · 잠금 꺼짐"):(USERS.some(function(u){return u.pin;})?"직원별 PIN만 설정되어 있습니다":"아직 설정하지 않았습니다");
+  $("#ls-state").innerHTML='<b>'+esc(st)+'</b>'; $("#ls-state").className="lsstate"+(appSet()&&LOCK.on?" on":"");
+  $("#ls-curf").classList.toggle("hidden",!appSet()); $("#ls-off").disabled=!appSet(); $("#ls-now").disabled=!lockable(); $("#ls-min").value=String(LOCK.min);
+  var pw=lsType()==="pw"; $("#ls-newl").textContent=pw?"새 비밀번호":"새 PIN"; ["ls-new","ls-new2"].forEach(function(i){ var e=$("#"+i); e.inputMode=pw?"text":"numeric"; e.maxLength=pw?64:6; }); $("#ls-cur").inputMode=appSet()&&LOCK.app.type==="pin"?"numeric":"text"; }
+function lsOpen(){ ["ls-cur","ls-new","ls-new2"].forEach(function(i){ $("#"+i).value=""; }); if(appSet()){ var r=$('input[name="ls-type"][value="'+LOCK.app.type+'"]'); if(r) r.checked=true; } lsPaint(); mOpen("m-lockset"); }
+$("#m-lockset").addEventListener("change",function(e){ if(e.target.name==="ls-type") lsPaint(); if(e.target.id==="ls-min"){ LOCK.min=+e.target.value; ls.set("lfv_lock",LOCK); try{ lockUI(); }catch(x){} } });
+function lsCurOk(){ if(!appSet()) return true; if(appH($("#ls-cur").value)===LOCK.app.h) return true; toast("지금 비밀번호·PIN이 맞지 않습니다"); $("#ls-cur").focus(); return false; }
+$("#ls-save").addEventListener("click",function(){ if(!lsCurOk()) return; var t=lsType(), a=$("#ls-new").value, b=$("#ls-new2").value;
+  if(t==="pin"&&!/^\d{4,6}$/.test(a)){ toast("PIN은 숫자 4~6자리로 넣어 주세요"); return; }
+  if(t==="pw"&&!(a.length>=6&&/[A-Za-z]/.test(a)&&/\d/.test(a))){ toast("비밀번호는 영문과 숫자를 섞어 6자 이상으로 넣어 주세요"); return; }
+  if(/^(\d)\1+$/.test(a)||a==="123456"||a==="1234"){ toast("너무 쉬운 번호입니다. 다른 번호를 쓰세요"); return; }
+  if(a!==b){ toast("두 번 넣은 값이 서로 다릅니다"); return; }
+  LOCK.app={type:t,h:appH(a)}; LOCK.on=true; LOCK.min=+$("#ls-min").value; ls.set("lfv_lock",LOCK); try{ lockUI(); }catch(e){} lsHdr(); lsOpen(); toast((t==="pw"?"비밀번호를":"PIN을")+" 저장했습니다 — 다음에 열 때부터 묻습니다"); });
+$("#ls-off").addEventListener("click",function(){ if(!appSet()||!lsCurOk()) return; if(!confirm("앱 비밀번호·PIN을 지우고 잠금을 끕니다. 계속할까요?")) return;
+  delete LOCK.app; if(!USERS.some(function(u){return u.pin;})) LOCK.on=false; ls.set("lfv_lock",LOCK); try{ lockUI(); }catch(e){} lsHdr(); lsOpen(); toast("잠금을 해제했습니다"); });
+$("#ls-now").addEventListener("click",function(){ if(!lockable()) return; $("#m-lockset").classList.add("hidden"); lockNow(); });
+/* 머리글 버튼: 설정 전에는 ‘잠금 설정’, 켜져 있으면 누르면 바로 잠금 */
+function lsHdr(){ var b=$("#lockbtn"); if(!b) return; b.classList.remove("hidden"); var on=lockable(); b.innerHTML="<i></i>"+(on?"잠금":"잠금 설정"); b.title=on?"지금 잠그기 (길게 누르면 설정)":"비밀번호·PIN 설정"; }
+(function(){ var b=$("#lockbtn"); if(!b) return; var nb=b.cloneNode(true); b.parentNode.replaceChild(nb,b); var t=null, long=false;
+  nb.addEventListener("click",function(){ if(long){ long=false; return; } if(lockable()) lockNow(); else lsOpen(); });
+  nb.addEventListener("contextmenu",function(e){ e.preventDefault(); lsOpen(); });
+  nb.addEventListener("pointerdown",function(){ long=false; t=setTimeout(function(){ long=true; lsOpen(); },650); }); ["pointerup","pointerleave","pointercancel"].forEach(function(ev){ nb.addEventListener(ev,function(){ clearTimeout(t); }); });
+  var _lockUI=lockUI; lockUI=function(){ _lockUI(); lsHdr(); }; lsHdr();
+  /* 사용자 설정 창에도 바로가기 */
+  var ul=$("#m-user .ulock"); if(ul){ var x=document.createElement("button"); x.type="button"; x.className="btn"; x.id="u-lockset"; x.textContent="비밀번호·PIN 설정"; ul.appendChild(x); x.addEventListener("click",function(){ $("#m-user").classList.add("hidden"); lsOpen(); }); }
+  var ft=$("#m-user .ulock + .foot"); if(ft) ft.textContent="‘비밀번호·PIN 설정’에서 이 기기 공통 비밀번호나 PIN을 정할 수 있고, 직원마다 PIN을 따로 두려면 ‘고치기’에서 정합니다. 잠금 화면에서도 112·보안요원 전화는 바로 걸 수 있습니다."; })();
+/* 앱 잠금 켜기 체크: 앱 비밀번호가 있어도 켤 수 있게 */
+(function(){ var c=$("#u-lockon"); if(!c) return; var nc=c.cloneNode(true); c.parentNode.replaceChild(nc,c);
+  nc.addEventListener("change",function(){ if(this.checked&&!appSet()&&!USERS.some(function(u){return u.pin;})){ this.checked=false; toast("먼저 비밀번호·PIN을 정하세요"); $("#m-user").classList.add("hidden"); lsOpen(); return; } LOCK.on=this.checked; ls.set("lfv_lock",LOCK); lockUI(); toast(LOCK.on?"앱 잠금을 켰습니다":"앱 잠금을 껐습니다"); }); })();
+if(lockable()&&appSet()&&$("#lock").classList.contains("hidden")) lockNow(); else if(lockable()&&appSet()){ LK.u="__app"; lockPaint(); }
+setTimeout(function(){ if(lockable()&&$("#lock").classList.contains("hidden")&&!window.__lfvUnlocked) lockNow(); },400);
+/*LOCKEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
