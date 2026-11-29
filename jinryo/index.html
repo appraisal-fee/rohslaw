@@ -2758,9 +2758,9 @@ $('#tdNow').onchange=renderToday;
 
 
 /* ===== 뒤로 두 번 눌러야 종료 ===== */
+/* 두 겹으로 막음: ① CloseWatcher(안드로이드 크롬 126 이상)가 뒤로 버튼을 먼저 받고,
+   ② 화면을 한 번이라도 누르면 뒤로가기 칸(history)을 하나 걸어 둠. 종료 안내 뒤 2.5초 안에 한 번 더 누르면 종료 */
 if(VIEW_ONLY && !SIGN){
-  /* 안드로이드 크롬(120 이상): CloseWatcher가 휴대폰 뒤로 버튼을 먼저 받아 주므로 앱을 열자마자 눌러도 바로 꺼지지 않음.
-     그 밖의 브라우저: 탭·클릭(사용자 활성화) 때 뒤로가기 칸을 하나 걸어 둠 */
   const inApp=()=>{
     const open=[...document.querySelectorAll('.modal.on')];
     if(open.length){ open.forEach(m=>m.classList.remove('on')); return true; }
@@ -2769,18 +2769,15 @@ if(VIEW_ONLY && !SIGN){
     return false;
   };
   const EXIT='뒤로 버튼을 한 번 더 누르면 종료됩니다.';
-  const touch=matchMedia('(pointer:coarse)').matches;
-  if(typeof CloseWatcher==='function' && touch){
-    let w=null;
-    const make=()=>{ if(w) return; try{ w=new CloseWatcher(); w.onclose=()=>{ w=null; if(inApp()) make(); else toast(EXIT); }; }catch(e){ w=null; } };
-    make();
-    ['click','touchend','pointerup','keydown'].forEach(ev=>window.addEventListener(ev,()=>{ if(!w) make(); },{capture:true,passive:true}));
-  } else {
-    const guarded=()=>!!(history.state&&history.state.jr);
-    const arm=()=>{ if(!guarded()){ try{ history.pushState({jr:1},'',location.href); }catch(e){} } };
-    ['click','touchend','pointerup','keydown'].forEach(ev=>window.addEventListener(ev,arm,{capture:true,passive:true}));
-    window.addEventListener('popstate',()=>{ if(guarded()) return; if(inApp()) arm(); else toast(EXIT); });
-  }
+  const G={w:null,cw:typeof CloseWatcher==='function',exitAt:0,skip:false};
+  const guarded=()=>!!(history.state&&history.state.jr);
+  const onBack=()=>{ if(inApp()){ G.exitAt=0; return false; } if(G.exitAt&&Date.now()-G.exitAt<2500) return true; G.exitAt=Date.now(); toast(EXIT); return false; };
+  const drop=()=>{ if(guarded()){ G.skip=true; history.back(); } };
+  const make=()=>{ if(!G.cw||G.w) return; try{ G.w=new CloseWatcher(); G.w.onclose=()=>{ G.w=null; if(onBack()){ drop(); return; } if(G.exitAt) drop(); else make(); }; }catch(e){ G.w=null; } };
+  const arm=()=>{ if(!guarded()){ try{ history.pushState({jr:1},'',location.href); }catch(e){} } if(G.cw&&!G.w) make(); };
+  make();
+  ['click','touchend','pointerup','keydown'].forEach(ev=>window.addEventListener(ev,e=>{ if(e.key==='Escape') return; arm(); },{capture:true,passive:true}));
+  window.addEventListener('popstate',()=>{ if(G.skip){ G.skip=false; return; } if(guarded()) return; if(onBack()){ history.back(); return; } if(!G.exitAt) arm(); });
 }
 
 /* 설정(검색 앱) */
