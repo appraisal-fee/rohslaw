@@ -441,7 +441,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
           <div class="pastezone" id="pasteZone" tabindex="0" role="button" aria-label="캡처 이미지 붙여넣기 칸">여기를 누른 뒤 <b>Ctrl+V</b> 로 붙여 넣으세요. <span>Win+Shift+S 로 화면 일부를 캡처하거나, NU 화면의 글자를 복사(Ctrl+C)해 와도 됩니다. 이미지 파일을 끌어다 놓아도 됩니다.</span></div>
           <div class="capprev" id="capPrev" hidden><img id="capImg" alt="불러온 화면"><div class="capside"><button class="btn" id="ocrBtn" type="button">글자 읽기</button><button class="btn" id="capClear" type="button">이미지 지우기</button><span class="mini" id="ocrStat" style="margin:0"></span></div></div>
           <label class="f" for="capText" style="margin-top:12px">읽은 글자 · 붙여 넣은 글자 (이름·등록번호·주민번호·전화번호는 자동으로 가립니다)</label>
-          <textarea id="capText" rows="5" placeholder="예: 성별 남 / 78세. 2026-08-03 뇌경색으로 입원, 항혈전제 투여. 8/4 화장실 낙상 후 뇌내출혈. 와상, 연하장애. 10/20 흡인성 폐렴. 사망일시 2026-10-31 15:40"></textarea>
+          <textarea id="capText" rows="5" placeholder="NU 화면에서 복사한 글자를 붙여 넣거나, 위에서 캡처·이미지를 고르면 읽은 글자가 여기에 나옵니다."></textarea>
           <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap">
             <span class="mini" style="margin:0">이미지와 글자는 이 기기 안에서만 처리합니다. 글자 읽기를 처음 쓸 때만 글자 인식 프로그램을 인터넷에서 내려받습니다.</span>
             <button class="btn primary" id="factBtn" type="button">사실관계 자동 입력</button>
@@ -471,7 +471,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
           <div class="sec-h"><h2>치료 경위로 사인 순서 제안</h2><small>입력한 경위는 이 기기 안에서만 처리됩니다</small></div>
           <label class="f" for="course">입원·치료 경위 (환자 이름·등록번호는 빼고 적습니다)</label>
           <div class="microw"><button class="btn sm" id="micCourse" type="button">🎤 말로 입력</button><span class="mini" id="micCourseStat" style="margin:0"></span></div>
-          <textarea id="course" rows="4" placeholder="예: 3년 전 뇌경색 후 연하장애로 콧줄 영양 중. 10/24 발열·기침으로 입원, 흡인성 폐렴 진단. 10/28 혈압 저하, 패혈증으로 진행. 10/30 심정지로 사망."></textarea>
+          <textarea id="course" rows="4" placeholder="발병부터 사망까지의 경과를 시간 순서대로 적으세요."></textarea>
           <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap">
             <span class="mini" style="margin:0">병명 사전과 인과 규칙으로 찾은 제안입니다. 최종 판단은 작성 의사가 합니다.</span>
             <button class="btn primary" id="btnSuggest" type="button">사인 순서 제안</button>
@@ -529,7 +529,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
               <div><label class="f" for="extPlace">사고 장소</label><input id="extPlace" type="text" placeholder="예: 자택 화장실"></div>
             </div>
           </div>
-          <div id="unkBox" hidden style="margin-top:12px"><label class="f" for="unkWhy">기타 및 불상으로 판단한 근거</label><input id="unkWhy" type="text" placeholder="예: 목격자 없음, 부검 미시행, 외상 여부 판단 불가"></div>
+          <div id="unkBox" hidden style="margin-top:12px"><label class="f" for="unkWhy">기타 및 불상으로 판단한 근거</label><input id="unkWhy" type="text" placeholder="판단이 어려운 이유를 적으세요."></div>
           <div class="msgs" id="mannerMsgs"></div>
           <div id="fallPanel" hidden style="margin-top:12px">
             <div class="sec-h" style="margin-bottom:8px"><h2 style="font-size:14.5px">낙상과 뇌출혈, 무엇이 먼저인가</h2></div>
@@ -570,7 +570,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
               <label class="radio"><input type="radio" name="recJ" value="외인사">손상·외인(외인사)</label>
               <label class="radio"><input type="radio" name="recJ" value="불상">판단할 수 없음</label>
             </div></div>
-          <div style="margin-top:10px"><label class="f" for="recWhy">판단 근거 (상반된 기록을 채택하지 않은 이유 포함)</label><textarea id="recWhy" rows="3" placeholder="예: 뇌 CT에서 두피 혈종·골절 등 외상 소견 없음, 출혈 위치가 기저핵으로 고혈압성·항혈전제 관련 출혈 양상. 신경외과 협진에서도 자발성 출혈로 판단. 간호기록의 '낙상 후 출혈' 기재는 시간 순서만 적은 것으로 인과 판단이 아님."></textarea></div>
+          <div style="margin-top:10px"><label class="f" for="recWhy">판단 근거 (상반된 기록을 채택하지 않은 이유 포함)</label><textarea id="recWhy" rows="3" placeholder="판단 근거(검사 소견, 협진 의견 등)를 적으세요."></textarea></div>
           <div class="msgs" id="recMsgs"></div>
           <div class="sugbox" id="recNoteBox" hidden><h3>진료기록용 검토 의견 초안</h3><pre class="corrpre" id="recNote"></pre>
             <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="btnRecCopy" type="button">검토 의견 복사</button></div></div>
@@ -596,7 +596,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
             <div><label class="f" for="corrDate">정정일</label><input id="corrDate" type="text" data-dt="d" inputmode="numeric" autocomplete="off" placeholder="숫자만: 20261105"></div>
             <div><label class="f" for="corrBy">정정 의사</label><input id="corrBy" type="text" placeholder="예: 응급의학과 홍길동"></div>
           </div>
-          <div style="margin-top:12px"><label class="f" for="corrReason">정정 근거</label><input id="corrReason" type="text" placeholder="예: 2026-11-05 부검 결과 급성 심근경색증 확인"></div>
+          <div style="margin-top:12px"><label class="f" for="corrReason">정정 근거</label><input id="corrReason" type="text" placeholder="추가로 확인된 내용을 적으세요."></div>
           <div class="corrgrid" style="margin-top:12px">
             <div><label class="f">정정 전</label><pre class="corrpre" id="corrOrig">아직 저장하지 않았습니다.</pre></div>
             <div><label class="f">정정 후(지금 기재)</label><pre class="corrpre" id="corrNow"></pre></div>
@@ -729,7 +729,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
         <div class="card">
           <div class="sec-h"><h2>③ 신고·처리 기록</h2><small>보고 문안에 그대로 들어갑니다</small></div>
           <div class="vs-form">
-            <div class="wide"><label class="f" for="vsMemo">사건 요약 (이름·등록번호 없이)</label><input id="vsMemo" type="text" placeholder="예: 70대 남성, 자택 욕실에서 쓰러진 채 발견되어 이송, 도착 시 심정지"></div>
+            <div class="wide"><label class="f" for="vsMemo">사건 요약 (이름·등록번호 없이)</label><input id="vsMemo" type="text" placeholder="발견·이송 경위를 적으세요."></div>
             <div><label class="f" for="vsDeath">사망(확인) 일시</label><div class="inl"><input id="vsDeath" type="text" data-dt="dt" inputmode="numeric" autocomplete="off" placeholder="숫자만: 202611141530"><button class="btn sm" type="button" data-now="vsDeath">지금</button></div></div>
             <div><label class="f" for="vsDoc">검안 의사</label><input id="vsDoc" type="text" placeholder="예: 응급의학과 ○○○"></div>
             <div><label class="f" for="vsRepAt">신고 일시</label><div class="inl"><input id="vsRepAt" type="text" data-dt="dt" inputmode="numeric" autocomplete="off" placeholder="숫자만: 202611141545"><button class="btn sm" type="button" data-now="vsRepAt">지금</button></div></div>
@@ -740,7 +740,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
             <div><label class="f" for="vsResult">검시 결과</label><select id="vsResult"><option value="">진행 중</option><option>사체 인도(장례 진행 가능)</option><option>부검 결정</option></select></div>
             <div><label class="f" for="vsStaff">응급원무 담당자</label><input id="vsStaff" type="text"></div>
             <div><label class="f" for="vsFamAt">유족 안내 일시</label><div class="inl"><input id="vsFamAt" type="text" data-dt="dt" inputmode="numeric" autocomplete="off" placeholder="숫자만: 202611141600"><button class="btn sm" type="button" data-now="vsFamAt">지금</button></div></div>
-            <div class="wide"><label class="f" for="vsEtc">특이사항</label><input id="vsEtc" type="text" placeholder="예: 보호자가 의료사고 주장, 의무기록 사본 요청(영장 확인 전)"></div>
+            <div class="wide"><label class="f" for="vsEtc">특이사항</label><input id="vsEtc" type="text" placeholder="특이사항을 적으세요."></div>
           </div>
           <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
             <button class="btn primary" id="vsCopyRep2" type="button">보고 문안 복사</button>
@@ -1857,7 +1857,7 @@ function doCopyAll(){ copy(nuLines().map(lineText).join("\n"),"전체 내용을 
 $("btnHistSave").addEventListener("click",()=>{ if(histAdd(true)) toast("저장했습니다. 직접 삭제할 때까지 작성 이력에 남습니다."); });
 $("cntX").addEventListener("click",()=>{const f=LAST.find(x=>x.lvl==="x"); if(f) goTo(f);});
 $("cntC").addEventListener("click",()=>{const f=LAST.find(x=>x.lvl==="c"); if(f) goTo(f);});
-function bindEx(){ $("exSel").addEventListener("change",e=>{ const v=e.target.value; if(!v) return; S=scenario(v); e.target.value=""; $("suggestOut").innerHTML=""; full(); toast("사례를 불러왔습니다."); window.scrollTo(0,0); }); }
+function bindEx(){ const sel=$("exSel"); let busy=false; const go=()=>{ const v=sel.value; if(!v||busy) return; busy=true; const nm=(sel.options[sel.selectedIndex]||{}).textContent||""; try{ S=scenario(v); $("suggestOut").innerHTML=""; showTab("w"); full(); toast("「"+nm+"」 사례를 불러왔습니다. 되돌리려면 ↶"); window.scrollTo(0,0); } finally { setTimeout(()=>{ sel.value=""; sel.blur(); busy=false; },150); } }; sel.addEventListener("change",go); sel.addEventListener("input",go); }
 bindEx();
 $("btnClearEx").addEventListener("click",()=>{S=blank();full();});
 function askReset(){
@@ -2847,8 +2847,9 @@ $("tabVs").addEventListener("click",()=>showTab("v"));
 $("dlgVs").addEventListener("click",()=>{ closeDlg(); showTab("v"); window.scrollTo(0,0); });
 
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !inFrame){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
-const APP_VERSION="v1.7 (2026-11-30)";
+const APP_VERSION="v1.7.1 (2026-11-30)";
 const CHANGES=[
+ ["v1.7.1 (2026-11-30)",["입력 칸의 회색 예시 글(환자 경과·보호자 이의 등)을 지우고 「무엇을 적는 칸인지」만 안내 — 보호자가 화면을 보아도 오해가 없도록","「사례 불러오기」: 휴대폰에서 고른 사례가 바로 보이도록 작성 탭으로 이동하고 사례 이름을 알림, 같은 사례를 다시 골라도 불러옴"]],
  ["v1.7 (2026-11-30)",["앱 잠금: 관리 탭에서 PIN(숫자 4~6자리) 또는 비밀번호로 잠금 설정 — 앱을 열 때, 자리 비움(1~30분), 다른 창으로 넘어갈 때 자동 잠금, 머리글 「🔒 잠그기」(Alt+L)","잠금 화면은 화면 숫자판으로 PIN을 눌러 풀어 휴대폰 키보드가 뜨지 않음. 5회 틀리면 30초, 10회 틀리면 5분 입력 제한, 잊으면 로그인 비밀번호로 풀기"]],
  ["v1.6.1 (2026-11-30)",["첫 화면 작성 예시를 목욕탕 온탕 익수 사례(오류 예시)로 바꿈 — 사망 현상·추정 표현·한 칸 두 사인·사망의 종류 오류와 변사 신고 안내를 보여 줌. 기존 뇌경색 예시는 「사례 불러오기」에 남김"]],
  ["v1.6 (2026-11-27)",["말로 검색: 사인 칸·Ⅱ부·KCD 검색 칸의 🎤 단추를 누르고 병명을 말하면 후보가 바로 뜸(키보드가 뜨지 않음)","웹앱으로 설치: 휴대폰·PC 브라우저에서 「홈 화면에 추가」·「앱 설치」로 앱처럼 쓰고, 한 번 연 뒤에는 인터넷이 끊겨도 열림"]],
