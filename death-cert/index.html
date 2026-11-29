@@ -374,12 +374,33 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
 @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(180,35,24,.45)}50%{box-shadow:0 0 0 6px rgba(180,35,24,0)}}
 @media (prefers-reduced-motion:reduce){.micbtn.on{animation:none}}
 .ac-h.live{color:var(--bad);font-weight:600}
+.lockscr{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.lockcard{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(10,18,26,.22);padding:22px 20px 18px;text-align:center}
+.lockcard .lk-ic{width:48px;height:48px;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);font-size:22px}
+.lockcard h2{font-size:17px;margin:0}
+.lockcard .lk-who{font-size:13px;color:var(--muted);margin:4px 0 14px}
+.lk-dots{display:flex;justify-content:center;gap:12px;height:18px;margin:4px 0 6px}
+.lk-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);display:block}
+.lk-dots i.on{background:var(--accent)}
+.lk-dots.shake{animation:lkshake .35s}
+@keyframes lkshake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){.lk-dots.shake{animation:none}}
+.lk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px auto 4px;max-width:264px}
+.lk-pad button{height:54px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font:inherit;font-size:21px;font-weight:600;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.lk-pad button:active{background:var(--accent-soft)}
+.lk-pad button.fn{font-size:13.5px;font-weight:600;color:var(--muted)}
+.lk-msg{min-height:20px;font-size:13px;color:var(--bad);margin:6px 0 0}
+.lk-links{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:12px}
+.lk-links .btn.link{font-size:12.5px}
+.lk-pw{display:flex;gap:6px;margin:4px 0 0}.lk-pw input{flex:1;min-width:0;text-align:center}
+.lockset .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+@media (max-width:640px){.lockset .row2{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 <header class="top">
   <div class="top-in">
     <div class="brand"><h1>사망진단서 작성 보조도구</h1><span>사망원인 기재 검토 · 개발자 노상엽</span></div>
-    <span class="who" id="whoBox" hidden><span id="whoName"></span><button class="btn link" id="btnLogout" type="button">나가기</button></span>
+    <span class="who" id="whoBox" hidden><span id="whoName"></span><button class="btn link" id="btnLock" type="button" hidden aria-label="앱 잠그기">🔒 잠그기</button><button class="btn link" id="btnLogout" type="button">나가기</button></span>
     <div class="counts" aria-label="판정 요약">
       <button class="cnt bad" id="cntX" type="button" title="재작성 필요 항목으로 이동">재작성 <span>0</span></button>
       <button class="cnt warn" id="cntC" type="button" title="확인 필요 항목으로 이동">확인 <span>0</span></button>
@@ -615,6 +636,26 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
   <!-- 관리 탭 -->
   <section id="viewAdmin" hidden>
     <div class="stack" style="margin-top:16px">
+      <div class="card lockset">
+        <div class="sec-h"><h2>앱 잠금</h2><small>내 이름(<span id="lsWho"></span>)에만 적용 · 이 기기에만 저장</small></div>
+        <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="lsOn"> 비밀번호나 PIN으로 앱을 잠급니다</label>
+        <div id="lsBody">
+          <div class="row2">
+            <div><label class="f" for="lsType">잠금 방식</label><select id="lsType"><option value="pin">PIN(숫자 4~6자리)</option><option value="pw">비밀번호(4자 이상)</option></select></div>
+            <div><label class="f" for="lsIdle">자리 비움 자동 잠금</label><select id="lsIdle"><option value="0">사용 안 함</option><option value="1">1분</option><option value="3">3분</option><option value="5" selected>5분</option><option value="10">10분</option><option value="30">30분</option></select></div>
+            <div><label class="f" for="lsNew">새 PIN · 비밀번호</label><input id="lsNew" type="password" autocomplete="new-password" inputmode="numeric"></div>
+            <div><label class="f" for="lsNew2">한 번 더</label><input id="lsNew2" type="password" autocomplete="new-password" inputmode="numeric"></div>
+          </div>
+          <label class="chk" style="margin:10px 0 0"><input type="checkbox" id="lsOpen" checked> 앱을 열 때마다 잠금(새로 고침·창을 다시 열 때)</label>
+          <label class="chk" style="margin:4px 0 0"><input type="checkbox" id="lsHide"> 다른 창·앱으로 넘어가면 바로 잠금(휴대폰 화면 끔 포함)</label>
+        </div>
+        <div id="lsCurBox" hidden style="margin-top:10px;max-width:320px"><label class="f" for="lsCur">지금 쓰는 PIN · 비밀번호 (바꾸거나 끌 때 필요)</label><input id="lsCur" type="password" autocomplete="current-password"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+          <button class="btn primary" id="lsSave" type="button">잠금 설정 저장</button>
+          <span class="mini" id="lsState"></span>
+        </div>
+        <p class="mini" style="margin-top:8px">PIN·비밀번호는 암호화(해시)해 이 기기의 브라우저에만 보관합니다. 다섯 번 틀리면 30초, 열 번 틀리면 5분 동안 입력을 막습니다. 잊었으면 잠금 화면에서 로그인 비밀번호로 풀고 새로 정하세요.</p>
+      </div>
       <div class="card">
         <div class="sec-h"><h2>원내 설정</h2><small>연락처·근무시간 · 설정 파일로 여러 PC를 한 번에 맞추기</small></div>
         <div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -820,6 +861,22 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
   </div>
 </div>
 
+<div class="lockscr" id="lockScr" hidden role="dialog" aria-modal="true" aria-labelledby="lkTitle">
+  <div class="lockcard">
+    <div class="lk-ic" aria-hidden="true">🔒</div>
+    <h2 id="lkTitle">앱이 잠겨 있습니다</h2>
+    <div class="lk-who" id="lkWho"></div>
+    <div id="lkPinBox">
+      <div class="lk-dots" id="lkDots" aria-live="polite"></div>
+      <div class="lk-pad" id="lkPad"></div>
+    </div>
+    <div id="lkPwBox" hidden>
+      <div class="lk-pw"><input id="lkPw" type="password" autocomplete="current-password" aria-label="잠금 비밀번호"><button class="btn primary" id="lkGo" type="button">풀기</button></div>
+    </div>
+    <p class="lk-msg" id="lkMsg" role="alert"></p>
+    <div class="lk-links"><button class="btn link" id="lkForgot" type="button">잊었어요(로그인 비밀번호로 풀기)</button><button class="btn link" id="lkOut" type="button">다른 사람으로 사용</button></div>
+  </div>
+</div>
 <div class="scrim" id="reportDlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <h2 id="dlgTitle">변사 의심 시 신고 · 원무팀 연락 안내</h2>
@@ -1633,6 +1690,8 @@ function goTo(f){
 function full(){ renderRows(); syncForm(); update(); drawRec(); applyTips(); }
 /* ---------- 마우스 설명 ---------- */
 const TIPS=[
+ ["#btnLock","지금 바로 앱을 잠급니다(Alt+L). 관리 탭에서 잠금을 설정해야 보입니다."],
+ ["#lsOn","내 이름으로 쓸 때 PIN이나 비밀번호로 앱을 잠급니다. 같은 기기를 다른 사람과 함께 쓸 때 유용합니다."],
  ["#kq","병명이나 코드를 입력하거나 🎤를 눌러 말로 찾습니다."],
  ["#tabVs","응급원무Unit이 현장에서 변사 의심 사망을 처리할 때 확인할 것과 순서를 안내합니다."],
  ["#vsCopyRep","③ 기록과 단계별 완료 시각을 법무Unit 보고용 문안으로 복사합니다."],
@@ -2270,7 +2329,7 @@ function gPrefill(){
   try{ agreed=localStorage.getItem(AGKEY)==="1"; rm=JSON.parse(localStorage.getItem(RMKEY)||"null"); }catch(e){}
   $("gAgree").checked=agreed;
   if(rm&&rm.name&&uLoad().some(u=>u.name===rm.name)){
-    gSet("login"); $("gName").value=rm.name; try{ $("gPw").value=decodeURIComponent(escape(atob(rm.p||""))); }catch(e){ $("gPw").value=""; }
+    gSet("login"); $("gName").value=rm.name; try{ $("gPw").value=decodeURIComponent(escape(atob(rm.p||""))); window.__gPref=!!$("gPw").value; }catch(e){ $("gPw").value=""; }
     $("gRemember").checked=true; setTimeout(()=>$("gGo").focus(),60); return;
   }
   if(rm===null&&agreed) $("gRemember").checked=false;
@@ -2308,9 +2367,10 @@ async function gSubmit(){
   }catch(err){ msg.textContent="등록 중 문제가 생겼습니다("+(err&&err.message||err)+"). 이번에는 등록 없이 사용합니다."; const nm=$("gName").value.trim()||"사용자"; setTimeout(()=>gEnter(nm),1200); }
 }
 $("gGo").addEventListener("click",gSubmit);
+$("gPw").addEventListener("input",()=>{ window.__gPref=false; });
 ["gName","gPw","gPw2"].forEach(id=>$(id).addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); gSubmit(); } }));
 $("gForgot").addEventListener("click",()=>{ const m=$("gMsg"); m.className="gmsg"; m.textContent="이 PC에서 같은 이름으로 다시 등록하려면, 「사용자 등록」 탭에서 새 이름으로 등록하거나 원무팀에 등록 정보 초기화를 요청하세요."; });
-$("btnLogout").addEventListener("click",()=>{ CURUSER=""; $("gHoli").checked=false; document.body.style.zoom=""; try{ sessionStorage.removeItem(SKEY); }catch(e){} $("whoBox").hidden=true; gSet("login"); $("gate").hidden=false; gPrefill(); });
+$("btnLogout").addEventListener("click",()=>{ clearInterval(_lkIdleT); $("btnLock").hidden=true; CURUSER=""; $("gHoli").checked=false; document.body.style.zoom=""; try{ sessionStorage.removeItem(SKEY); }catch(e){} $("whoBox").hidden=true; gSet("login"); $("gate").hidden=false; gPrefill(); });
 
 /* ---------- 공용: 파일 저장 · 안내 창 ---------- */
 function downloadText(name,text,mime){
@@ -2787,8 +2847,9 @@ $("tabVs").addEventListener("click",()=>showTab("v"));
 $("dlgVs").addEventListener("click",()=>{ closeDlg(); showTab("v"); window.scrollTo(0,0); });
 
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !inFrame){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
-const APP_VERSION="v1.6.1 (2026-11-30)";
+const APP_VERSION="v1.7 (2026-11-30)";
 const CHANGES=[
+ ["v1.7 (2026-11-30)",["앱 잠금: 관리 탭에서 PIN(숫자 4~6자리) 또는 비밀번호로 잠금 설정 — 앱을 열 때, 자리 비움(1~30분), 다른 창으로 넘어갈 때 자동 잠금, 머리글 「🔒 잠그기」(Alt+L)","잠금 화면은 화면 숫자판으로 PIN을 눌러 풀어 휴대폰 키보드가 뜨지 않음. 5회 틀리면 30초, 10회 틀리면 5분 입력 제한, 잊으면 로그인 비밀번호로 풀기"]],
  ["v1.6.1 (2026-11-30)",["첫 화면 작성 예시를 목욕탕 온탕 익수 사례(오류 예시)로 바꿈 — 사망 현상·추정 표현·한 칸 두 사인·사망의 종류 오류와 변사 신고 안내를 보여 줌. 기존 뇌경색 예시는 「사례 불러오기」에 남김"]],
  ["v1.6 (2026-11-27)",["말로 검색: 사인 칸·Ⅱ부·KCD 검색 칸의 🎤 단추를 누르고 병명을 말하면 후보가 바로 뜸(키보드가 뜨지 않음)","웹앱으로 설치: 휴대폰·PC 브라우저에서 「홈 화면에 추가」·「앱 설치」로 앱처럼 쓰고, 한 번 연 뒤에는 인터넷이 끊겨도 열림"]],
  ["v1.5.1 (2026-11-26)",["날짜·연결 정밀 점검 반영: 새벽 0~9시에 하루 전 날짜로 적히던 문제(검토 의견 작성일, 설정·이력 파일 이름, 사용자 등록일, 통계 시작일, 목록·달력 내려받은 날) 수정","붙여 넣은 경위에서 「오후 3시 40분」 같은 오전·오후 시각, 「사망 확인 시각」, 「2026. 10. 28.」 표기를 읽도록 하고, 시각이 없거나 없는 날짜이면 00:00으로 넣지 않고 확인하도록 안내","2027년 공휴일 이름을 연락 안내 창에 표시"]],
@@ -2807,8 +2868,138 @@ $("histExport").addEventListener("click",()=>{ const kept=histPurge().filter(h=>
 $("histImportFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; readJsonFile(f,o=>{ if(!o||o.type!=="history"||!Array.isArray(o.items)){ toast("이 앱의 이력 파일이 아닙니다."); return; } const a=histPurge(); let n=0; o.items.forEach(h=>{ if(h&&h.s&&!a.some(x=>x.t===h.t&&x.title===h.title)){ a.push(Object.assign({},h,{keep:true})); n++; } }); a.sort((x,y)=>y.t-x.t); histStore(a); drawHist(); toast("이력 "+n+"건을 불러왔습니다."); }); });
 
 /* ---------- 로그인 뒤 ---------- */
+
+/* ---------- 앱 잠금(비밀번호·PIN) ---------- */
+var LOCKED=false, _lkBuf="", _lkIdleT=0, _lkLast=Date.now();
+function lkKey(n){ return "dc-lock-v1:"+(n||CURUSER||"_"); }
+function lkLoad(n){ try{ const o=JSON.parse(localStorage.getItem(lkKey(n))||"null"); return o&&o.hash?o:null; }catch(e){ return null; } }
+function lkStore(o){ try{ if(o) localStorage.setItem(lkKey(),JSON.stringify(o)); else localStorage.removeItem(lkKey()); return true; }catch(e){ return false; } }
+function lkFailKey(){ return "dc-lockfail-v1:"+(CURUSER||"_"); }
+function lkFails(){ try{ return JSON.parse(localStorage.getItem(lkFailKey())||'{"n":0,"until":0}'); }catch(e){ return {n:0,until:0}; } }
+function lkSetFails(o){ try{ localStorage.setItem(lkFailKey(),JSON.stringify(o)); }catch(e){} }
+function lkSalt(){ return Array.from(crypto.getRandomValues?crypto.getRandomValues(new Uint8Array(12)):[Date.now()%255]).map(b=>b.toString(16).padStart(2,"0")).join(""); }
+function lkDots(){ const L=lkLoad(); const n=L&&L.len||4; $("lkDots").innerHTML=Array.from({length:Math.max(n,_lkBuf.length)},(_,i)=>'<i class="'+(i<_lkBuf.length?"on":"")+'"></i>').join(""); }
+function lockNow(why){
+  const L=lkLoad(); if(!L||!CURUSER||LOCKED) return;
+  LOCKED=true; _lkBuf=""; hideKeyboard&&hideKeyboard();
+  if(VOICE_ON){ try{ VOICE_ON.rec.stop(); }catch(e){} }
+  $("lkWho").textContent=CURUSER+" 님"+(why?" · "+why:"");
+  const pin=L.type==="pin"; $("lkPinBox").hidden=!pin; $("lkPwBox").hidden=pin; $("lkPw").value=""; $("lkMsg").textContent="";
+  $("lkTitle").textContent=pin?"PIN을 누르면 풀립니다":"비밀번호를 넣으면 풀립니다";
+  lkDots(); $("lockScr").hidden=false; document.body.style.overflow="hidden";
+  document.querySelectorAll("body > :not(#lockScr)").forEach(e=>{ if(e.tagName!=="SCRIPT"&&e.id!=="toast") e.setAttribute("inert",""); });
+  lkWait();
+  if(!pin) setTimeout(()=>$("lkPw").focus(),60);
+}
+function lkUnlock(){
+  LOCKED=false; _lkBuf=""; $("lockScr").hidden=true; document.body.style.overflow="";
+  document.querySelectorAll("[inert]").forEach(e=>e.removeAttribute("inert"));
+  lkSetFails({n:0,until:0}); _lkLast=Date.now(); lkArm();
+}
+function lkWait(){
+  const f=lkFails(), left=Math.ceil((f.until-Date.now())/1000);
+  const busy=left>0; $("lkPad").querySelectorAll("button").forEach(b=>b.disabled=busy); $("lkGo").disabled=busy; $("lkPw").disabled=busy;
+  if(busy){ $("lkMsg").textContent=left+"초 뒤에 다시 입력할 수 있습니다."; clearTimeout(lkWait._t); lkWait._t=setTimeout(lkWait,1000); }
+  else if(/초 뒤에/.test($("lkMsg").textContent)) $("lkMsg").textContent="";
+}
+async function lkTry(code){
+  const L=lkLoad(); if(!L) return lkUnlock();
+  if(lkFails().until>Date.now()) return lkWait();
+  if(await hashPw(L.salt,code)===L.hash){ lkUnlock(); return; }
+  const f=lkFails(); f.n=(f.n||0)+1; if(f.n>=10) f.until=Date.now()+5*60*1000; else if(f.n>=5&&f.n%5===0) f.until=Date.now()+30*1000; lkSetFails(f);
+  _lkBuf=""; lkDots(); const d=$("lkDots"); d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake");
+  $("lkMsg").textContent=(L.type==="pin"?"PIN":"비밀번호")+"이 맞지 않습니다. ("+f.n+"회)"; $("lkPw").value="";
+  lkWait();
+}
+function lkPadDraw(){
+  const keys=["1","2","3","4","5","6","7","8","9","del","0","ok"];
+  $("lkPad").innerHTML=keys.map(k=>k==="del"?'<button type="button" class="fn" data-k="del" aria-label="지우기">지우기</button>':k==="ok"?'<button type="button" class="fn" data-k="ok" aria-label="확인">확인</button>':'<button type="button" data-k="'+k+'">'+k+'</button>').join("");
+}
+function lkKey_(k){
+  if(!LOCKED) return; const L=lkLoad(); if(!L||L.type!=="pin") return;
+  if(k==="del"){ _lkBuf=_lkBuf.slice(0,-1); lkDots(); return; }
+  if(k==="ok"){ if(_lkBuf.length>=4) lkTry(_lkBuf); return; }
+  if(_lkBuf.length>=6) return;
+  _lkBuf+=k; lkDots(); $("lkMsg").textContent=$("lkMsg").textContent.indexOf("초 뒤에")>=0?$("lkMsg").textContent:"";
+  if(_lkBuf.length===(L.len||4)) setTimeout(()=>lkTry(_lkBuf),120);
+}
+lkPadDraw();
+$("lkPad").addEventListener("pointerdown",e=>{ const b=e.target.closest("button[data-k]"); if(!b||b.disabled) return; e.preventDefault(); lkKey_(b.dataset.k); });
+$("lkPad").addEventListener("click",e=>{ if(e.detail===0){ const b=e.target.closest("button[data-k]"); if(b&&!b.disabled) lkKey_(b.dataset.k); } });
+document.addEventListener("keydown",e=>{
+  if(!LOCKED) return;
+  if(!$("lockScr").contains(e.target)) e.stopPropagation();
+  const L=lkLoad(); if(!L||L.type!=="pin"||(e.target&&e.target.id==="lkLoginPw")) return;
+  if(/^[0-9]$/.test(e.key)){ e.preventDefault(); lkKey_(e.key); }
+  else if(e.key==="Backspace"){ e.preventDefault(); lkKey_("del"); }
+  else if(e.key==="Enter"){ e.preventDefault(); lkKey_("ok"); }
+},true);
+$("lkGo").addEventListener("click",()=>{ const v=$("lkPw").value; if(v) lkTry(v); });
+$("lkPw").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); $("lkGo").click(); } });
+$("lkForgot").addEventListener("click",async()=>{
+  const box=$("lkMsg");
+  if(!$("lkForgotBox")){
+    box.insertAdjacentHTML("afterend",'<div id="lkForgotBox" class="lk-pw" style="margin-top:6px"><input id="lkLoginPw" type="password" autocomplete="current-password" aria-label="로그인 비밀번호" placeholder="로그인 비밀번호"><button class="btn" id="lkLoginGo" type="button">풀기</button></div>');
+    const go=async()=>{
+      if(lkFails().until>Date.now()) return lkWait();
+      const u=uLoad().find(x=>x.name===CURUSER);
+      if(u&&await hashPw(u.salt,$("lkLoginPw").value)===u.hash){ $("lkForgotBox").remove(); lkUnlock(); toast("로그인 비밀번호로 풀었습니다. 관리 탭에서 잠금 PIN·비밀번호를 새로 정하세요."); showTab("a"); }
+      else { const f=lkFails(); f.n=(f.n||0)+1; if(f.n>=10) f.until=Date.now()+5*60*1000; else if(f.n>=5&&f.n%5===0) f.until=Date.now()+30*1000; lkSetFails(f); box.textContent="로그인 비밀번호가 맞지 않습니다. ("+f.n+"회)"; lkWait(); }
+    };
+    $("lkLoginGo").addEventListener("click",go);
+    $("lkLoginPw").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); go(); } });
+  }
+  setTimeout(()=>$("lkLoginPw").focus(),30);
+});
+$("lkOut").addEventListener("click",()=>{ LOCKED=false; $("lockScr").hidden=true; document.body.style.overflow=""; document.querySelectorAll("[inert]").forEach(e=>e.removeAttribute("inert")); const fb=$("lkForgotBox"); if(fb) fb.remove(); $("btnLogout").click(); });
+$("btnLock").addEventListener("click",()=>lockNow("직접 잠금"));
+// 자리 비움·화면 벗어남
+function lkArm(){
+  clearInterval(_lkIdleT); const L=lkLoad(); $("btnLock").hidden=!L||!CURUSER;
+  if(!L||!CURUSER||!(+L.idle)) return;
+  _lkIdleT=setInterval(()=>{ if(!LOCKED&&Date.now()-_lkLast>=(+L.idle)*60000) lockNow((+L.idle)+"분 동안 쓰지 않아 잠금"); },5000);
+}
+["pointerdown","keydown","wheel","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{ if(!LOCKED) _lkLast=Date.now(); },{passive:true,capture:true}));
+document.addEventListener("visibilitychange",()=>{
+  const L=lkLoad(); if(!L||!CURUSER||LOCKED) return;
+  if(document.hidden&&L.hide) lockNow("화면을 벗어나 잠금");
+  else if(!document.hidden&&+L.idle&&Date.now()-_lkLast>=(+L.idle)*60000) lockNow((+L.idle)+"분 동안 쓰지 않아 잠금");
+});
+// 관리 탭 설정
+function lsDraw(){
+  const L=lkLoad(); $("lsWho").textContent=CURUSER||"-";
+  $("lsOn").checked=!!L; $("lsBody").hidden=!$("lsOn").checked;
+  if(L){ $("lsType").value=L.type; $("lsIdle").value=String(L.idle||0); $("lsOpen").checked=L.open!==false; $("lsHide").checked=!!L.hide; }
+  $("lsCurBox").hidden=!L; $("lsNew").value=$("lsNew2").value=$("lsCur").value="";
+  const t=$("lsType").value; $("lsNew").inputMode=$("lsNew2").inputMode=t==="pin"?"numeric":"text"; $("lsNew").placeholder=t==="pin"?(L?"바꿀 때만 입력":"숫자 4~6자리"):(L?"바꿀 때만 입력":"4자 이상");
+  $("lsState").textContent=L?"지금: "+(L.type==="pin"?"PIN "+(L.len||4)+"자리":"비밀번호")+" 잠금"+(+L.idle?" · "+L.idle+"분 자동 잠금":"")+(L.hide?" · 화면 벗어나면 잠금":""):"지금: 잠금 안 함";
+}
+$("lsOn").addEventListener("change",()=>{ $("lsBody").hidden=!$("lsOn").checked; });
+$("lsType").addEventListener("change",()=>{ const t=$("lsType").value, L=lkLoad(); $("lsNew").inputMode=$("lsNew2").inputMode=t==="pin"?"numeric":"text"; $("lsNew").placeholder=t==="pin"?"숫자 4~6자리":"4자 이상"; if(L&&L.type!==t) toast("방식을 바꾸면 새 "+(t==="pin"?"PIN":"비밀번호")+"을 정해야 합니다."); });
+$("lsSave").addEventListener("click",async()=>{
+  if(!CURUSER){ toast("먼저 로그인하세요."); return; }
+  const L=lkLoad(), on=$("lsOn").checked, type=$("lsType").value, nw=$("lsNew").value, nw2=$("lsNew2").value;
+  if(L){ const cur=$("lsCur").value; if(!cur){ toast("지금 쓰는 PIN·비밀번호를 넣어야 바꿀 수 있습니다."); $("lsCur").focus(); return; } if(await hashPw(L.salt,cur)!==L.hash){ toast("지금 쓰는 PIN·비밀번호가 맞지 않습니다."); return; } }
+  if(!on){ lkStore(null); lkArm(); lsDraw(); toast("앱 잠금을 껐습니다."); return; }
+  let o=L?Object.assign({},L):{};
+  const typeChanged=!L||L.type!==type;
+  if(nw||typeChanged){
+    if(type==="pin"&&!/^\d{4,6}$/.test(nw)){ toast("PIN은 숫자 4~6자리로 정하세요."); $("lsNew").focus(); return; }
+    if(type==="pw"&&nw.length<4){ toast("비밀번호는 4자 이상으로 정하세요."); $("lsNew").focus(); return; }
+    if(type==="pin"&&/^(\d)\1+$/.test(nw)){ toast("같은 숫자만 반복한 PIN은 쓸 수 없습니다."); return; }
+    if(nw!==nw2){ toast("두 번 넣은 값이 같지 않습니다."); $("lsNew2").focus(); return; }
+    o.salt=lkSalt(); o.hash=await hashPw(o.salt,nw); o.type=type; o.len=type==="pin"?nw.length:0;
+  }
+  o.idle=+$("lsIdle").value; o.open=$("lsOpen").checked; o.hide=$("lsHide").checked;
+  if(!lkStore(o)){ toast("이 브라우저에서는 잠금 설정을 저장할 수 없습니다."); return; }
+  lkSetFails({n:0,until:0}); lkArm(); lsDraw(); toast("앱 잠금을 저장했습니다. 머리글의 「🔒 잠그기」로 바로 잠글 수도 있습니다.");
+});
+// 단축키 Alt+L
+document.addEventListener("keydown",e=>{ if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="l"||e.key==="L"||e.code==="KeyL")&&!LOCKED&&lkLoad()){ e.preventDefault(); lockNow("직접 잠금"); } });
+
 function afterLogin(silent){
-  drawFav();
+  drawFav(); lkArm(); lsDraw();
+  { const L=lkLoad(); if(L&&L.open!==false&&(silent||window.__gPref)) setTimeout(()=>lockNow(silent?"다시 열어 잠금":"저장된 로그인으로 열어 잠금"),0); window.__gPref=false; }
   let z=""; try{ z=localStorage.getItem(zoomKey())||""; }catch(e){} applyZoom(!!z);
   let seenVer="", tourDone=""; try{ seenVer=localStorage.getItem("dc-ver")||""; tourDone=localStorage.getItem("dc-tour-"+(CURUSER||"_"))||""; localStorage.setItem("dc-ver",APP_VERSION); }catch(e){}
   if(silent) return;
