@@ -333,6 +333,7 @@ html.al-on body{overflow:hidden}
 html.dark .xsw{background:#3a4554}html.dark .xsw.on{background:#0f8a83}
 .xa .xsw{flex:0 0 42px}
 .xa .xico{font-style:normal;font-weight:800;width:24px;text-align:center;flex:0 0 24px;color:var(--navy)}
+.albio{margin-top:12px;width:100%;height:50px;border:2px solid #0f8a83;border-radius:12px;background:#e9f6f4;color:#0b5f5a;font-size:16px;font-weight:700;cursor:pointer}
 /* ===== 편의 기능 끝 ===== */
 .lock{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#1f3a5f,#2b4f7e);display:none;align-items:center;justify-content:center;padding:20px}
 .lock.show{display:flex}
@@ -1420,10 +1421,35 @@ async function alHash(secret,salt){
 }
 function alGet(){ return LS.get('applock',null); }
 async function alSave(type,secret){
-  const salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
-  LS.set('applock',{type,len:secret.length,salt,hash:await alHash(secret,salt)});
+  const salt=b64e(crypto.getRandomValues(new Uint8Array(16))), old=alGet();
+  LS.set('applock',Object.assign({type,len:secret.length,salt,hash:await alHash(secret,salt)},old&&old.bio?{bio:old.bio}:{}));
 }
 let alFails=0, alUntil=0, alBuf='', alHiddenAt=0;
+// --- 지문·얼굴 인식(기기 생체 인증, WebAuthn) ---
+async function bioAvail(){
+  // https 주소(웹판)에서만: PC용 파일(file://)은 브라우저가 지문 인증을 막음
+  if(!window.PublicKeyCredential||!window.isSecureContext||(location.protocol!=='https:'&&location.hostname!=='localhost')) return false;
+  try{ return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); }catch(e){ return false; }
+}
+async function bioRegister(){
+  const cred=await navigator.credentials.create({publicKey:{
+    challenge:crypto.getRandomValues(new Uint8Array(32)), rp:{name:'원내 전화번호 검색'},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'원내 전화번호 검색',displayName:'원내 전화번호 검색 잠금'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},
+    timeout:60000, attestation:'none'}});
+  const L=alGet(); L.bio=b64e(cred.rawId); LS.set('applock',L);
+}
+let bioBusy=false;
+async function bioUnlock(auto){
+  const L=alGet(); if(!L||!L.bio||bioBusy) return; bioBusy=true;
+  try{
+    await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{type:'public-key',id:b64d(L.bio),transports:['internal']}], userVerification:'required', timeout:60000}});
+    alFails=0; alHide();
+  }catch(e){ if(!auto){ const m=$('alMsg'); if(m) m.textContent='지문으로 열지 못했습니다. PIN·비밀번호로 열어 주세요.'; } }
+  bioBusy=false;
+}
 function alShow(){
   const L=alGet(); if(!L) return;
   let ov=$('appLock');
@@ -1433,10 +1459,13 @@ function alShow(){
   ov.innerHTML=`<div class="albox"><div class="alic">🔒</div><div class="alh">원내 전화번호 검색</div>
     <div class="alp">${L.type==='pin'?'PIN을 눌러 주세요':'비밀번호를 넣어 주세요'}</div>
     ${L.type==='pin'?`<div class="aldots" id="alDots"></div><div class="alpad">${pad}</div>`:`<input id="alPw" class="alin" type="password" autocomplete="current-password" placeholder="비밀번호"><button class="algo" data-alk="ok">열기</button>`}
+    ${L.bio?'<button class="albio" data-alk="bio">👆 지문·얼굴로 열기</button>':''}
     <div class="almsg" id="alMsg"></div><button class="alforget" data-alk="forget">잊어버렸어요</button></div>`;
   ov.classList.add('show'); document.documentElement.classList.add('al-on');
   alDots();
-  const pw=$('alPw'); if(pw){ setTimeout(()=>pw.focus(),60); pw.onkeydown=ev=>{ if(ev.key==='Enter') alTry(pw.value); }; }
+  if(L.bio) setTimeout(()=>bioUnlock(true),250);
+  const pw=$('alPw'); if(pw&&!L.bio){ setTimeout(()=>pw.focus(),60); }
+  if(pw){ pw.onkeydown=ev=>{ if(ev.key==='Enter') alTry(pw.value); }; }
 }
 function alDots(){ const d=$('alDots'), L=alGet(); if(!d||!L) return; d.innerHTML=Array.from({length:L.len},(_,i)=>`<i class="${i<alBuf.length?'on':''}"></i>`).join(''); }
 function alHide(){ const ov=$('appLock'); if(ov) ov.classList.remove('show'); document.documentElement.classList.remove('al-on'); }
@@ -1459,6 +1488,7 @@ document.addEventListener('click',ev=>{
     return;
   }
   if(!L) return;
+  if(v==='bio'){ bioUnlock(false); return; }
   if(L.type==='pw'){ if(v==='ok') alTry(($('alPw')||{}).value||''); return; }
   if(v==='del') alBuf=alBuf.slice(0,-1);
   else if(v==='ok') { alTry(alBuf); return; }
@@ -1483,9 +1513,11 @@ function alSetup(step,extra){
   const L=alGet();
   if(step==='menu'){
     xSheet(`<div class="xt">🔒 앱 잠금</div><div class="xg">${L?`지금 <b>${L.type==='pin'?'PIN('+L.len+'자리)':'비밀번호'}</b>로 잠겨 있습니다. 앱을 열 때와 1분 넘게 다른 화면에 있다 돌아올 때 물어봅니다.`:'지금은 잠금이 없습니다. 이 기기에서만 쓰는 잠금을 직접 정할 수 있습니다.'}</div>
-      <div class="xl">${L?`<button class="xa" data-als="pin">🔢 <span>PIN으로 바꾸기</span></button><button class="xa" data-als="pw">🔤 <span>비밀번호로 바꾸기</span></button><button class="xa" data-als="locknow">🔒 <span>지금 잠그기</span></button><button class="xa warnx" data-als="off">🔓 <span>잠금 끄기</span></button>`
+      <div class="xl">${L?`<button class="xa" data-als="pin">🔢 <span>PIN으로 바꾸기</span></button><button class="xa" data-als="pw">🔤 <span>비밀번호로 바꾸기</span></button>${L.bio?'<button class="xa" data-als="biooff">👆 <span>지문·얼굴로 열기 끄기</span></button>':'<button class="xa call" data-als="bioon" id="bioOn" style="display:none">👆 <span>지문·얼굴로 열기 켜기</span></button>'}<button class="xa" data-als="locknow">🔒 <span>지금 잠그기</span></button><button class="xa warnx" data-als="off">🔓 <span>잠금 끄기</span></button>`
         :`<button class="xa call" data-als="pin">🔢 <span>PIN(숫자 4~6자리)으로 잠그기</span></button><button class="xa" data-als="pw">🔤 <span>비밀번호(글자·숫자 4자 이상)로 잠그기</span></button>`}</div>
       <button class="xclose" data-xdo="close">닫기</button>`);
+    if(L&&!L.bio) bioAvail().then(ok=>{ const bb=$('bioOn'); if(bb&&ok) bb.style.display=''; });
+    if(!L) bioAvail().then(ok=>{ if(ok){ const g=document.querySelector('#xSheet .xg'); if(g) g.insertAdjacentHTML('beforeend','<br>PIN이나 비밀번호를 정한 뒤에는 <b>지문·얼굴로 열기</b>도 켤 수 있습니다.'); } });
     return;
   }
   if(step==='new'||step==='again'){
@@ -1505,6 +1537,8 @@ document.addEventListener('click',async ev=>{
   if(v==='menu') return alSetup('menu');
   if(v==='pin'||v==='pw') return alSetup('new',{type:v});
   if(v==='locknow'){ xClose(); alShow(); return; }
+  if(v==='bioon'){ try{ await bioRegister(); toast('지문·얼굴로 열기를 켰습니다'); alSetup('menu'); }catch(e){ toast('지문 등록을 하지 못했습니다. 휴대폰에 지문이나 화면 잠금이 설정돼 있는지 확인해 주세요.'); } return; }
+  if(v==='biooff'){ const L=alGet(); if(L){ delete L.bio; LS.set('applock',L); } toast('지문·얼굴로 열기를 껐습니다'); alSetup('menu'); return; }
   if(v==='off'){ if(confirm('이 기기의 앱 잠금을 끌까요?')){ LS.set('applock',null); xClose(); toast('잠금을 껐습니다'); } return; }
   const val=($('alNew')||{}).value||'', m=$('alNewMsg');
   if(v==='next'){
