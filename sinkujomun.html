@@ -344,6 +344,10 @@ body:has(#gate) .modal{z-index:450}body:has(#gate) .toast{z-index:470}body:has(#
 .gr{display:inline-block;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;color:#fff;background:#5b6b85}.gr.g-필수{background:#c0392b}.gr.g-정규{background:#2f6db5}.gr.g-시범{background:#7a5bb5}
 .scs{border-bottom:1px solid var(--line)}.sch{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f7f9fc;position:sticky;top:0;font-size:13px}
 /* v3.5 */
+.stg{display:inline-block;color:#fff;border-radius:10px;font-size:11px;padding:1px 8px;white-space:nowrap}
+#bShare .bdg{background:#c0392b}
+.lintlist mark,.rvo mark{background:#ffe27a;color:inherit;padding:0 1px;border-radius:2px}
+.rvh.nohover{cursor:default}.rvh.nohover:hover{background:#f7f9fc}
 .bkf{display:grid;gap:6px;margin-top:8px}.bkf label{display:grid;grid-template-columns:20px 1fr;column-gap:6px;align-items:start;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}.bkf label:has(input:checked){border-color:var(--pri);background:#eef4fc}.bkf input{margin-top:3px}.bkf b{font-size:13.5px}.bkf span{grid-column:2;font-size:12px;color:var(--sub);line-height:1.5}
 .zseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.zseg button{border:0;border-left:1px solid var(--line);background:#fff;padding:6px 12px;min-width:58px}.zseg button:first-child{border-left:0}.zseg button.on{background:var(--pri);color:#fff;font-weight:700}
 .mbox .sev{display:inline-block;color:#fff;border-radius:5px;font-size:11px;line-height:1.5;padding:1px 6px;white-space:nowrap;text-align:center;min-width:34px;flex:0 0 auto}
@@ -513,7 +517,7 @@ body.hc{--sub:#2b3442;--line:#8a94a6;--ink:#0b0f17}body.hc .muted{color:#2b3442!
     <button class="btn" id="bAddAnnex">+ 별첨 대조표 추가</button>
   </div>
 </section>
-<div class="foot-info">신·구조문 대조표 작성 도구 <b id="appVer"></b> · 개발자 노상엽 · 개발일자 2026.11.26. · <span id="privNote">문서는 인터넷으로 보내지 않고 이 PC 안에서만 처리됩니다</span> · <a href="#" id="updCheck">새 버전 확인</a></div>
+<div class="foot-info">신·구조문 대조표 작성 도구 <b id="appVer"></b> · 개발자 노상엽 · 개발일자 2026.11.29. · <span id="privNote">문서는 인터넷으로 보내지 않고 이 PC 안에서만 처리됩니다</span> · <a href="#" id="updCheck">새 버전 확인</a></div>
 </main>
 
 <!-- 설정 서랍 -->
@@ -4924,6 +4928,7 @@ window.__authGate=true;
   }
 
   async function loadFile(key, file, host, lo) {
+    if ((key === 'old' || key === 'new') && /\.docx$/i.test(file.name) && !(lo && lo.noTrack)) { try { const tb = await readBuf(file); if (await docxHasTrack(tb)) { const a = await trackAsk(key, file, tb, host); if (a === 'cancel') return; if (a === 'split') { await trackSplitInto(file, tb); return; } const sp = await docxSplitTrack(tb); file = new File([key === 'old' ? sp.old : sp.new], file.name.replace(/\.docx$/i, '') + (key === 'old' ? ' 변경 전' : ' 변경 반영') + '.docx'); } } catch (e) { console.warn('변경 추적 확인 실패', e); } }
     busy(true, '파일을 읽는 중… (' + file.name + ')');
     try {
       const pf = host ? (+$('.pf', host).value || 0) : 0, pt = host ? (+$('.pt', host).value || 0) : 0;
@@ -6140,6 +6145,7 @@ window.__authGate=true;
       <label class="f" style="margin-top:6px">주요 개정 내용 <span class="muted">(비고에서 모음 — 줄마다 한 항목)</span><textarea id="sbM" style="height:140px">${esc(main)}</textarea></label>
       <label class="f" style="margin-top:6px">관련 근거<input type="text" id="sbB" value="${esc(meta.basis || '')}" placeholder="예) 의료법 시행규칙 제00조, 인증기준 9.1"></label>
       <div class="row" style="margin-top:10px"><b>받을 자료</b><label><input type="checkbox" id="oR" checked> 개정 사유서</label><label><input type="checkbox" id="oT" checked> 신·구조문 대조표</label><label><input type="checkbox" id="oF" ${B ? 'checked' : 'disabled'}> 개정 전문${B ? '' : '(비교 직후에만)'}</label><select id="oFc" ${B ? '' : 'disabled'}><option value="clean">깨끗한 본</option><option value="color">바뀐 곳 빨간색 표시본</option><option value="both">둘 다</option></select></div>
+      <div class="row" style="margin-top:4px"><label class="chk"><input type="checkbox" id="oAg" ${minor ? '' : 'checked'}> 위원회 안건 후보에 올리기 <span class="muted">(「도구 → 위원회 상정 안건」에서 회의별로 묶음)</span></label></div>
       <div class="row" style="margin-top:4px"><b>형식</b><label><input type="radio" name="sbf" value="hwpx" checked> 한글(.hwpx)</label><label><input type="radio" name="sbf" value="docx"> 워드(.docx)</label><span class="muted">여러 개면 압축 파일(.zip) 하나로 받습니다.</span></div>
       <div class="foot"><button class="btn" id="x">취소</button><button class="btn pri" id="ok">만들기</button></div>`, m => {
       $('#x', m).onclick = closeModal;
@@ -6148,6 +6154,7 @@ window.__authGate=true;
         for (const [id, lab] of [['#sbE', '시행(예정)일'], ['#sbW', '작성일']]) if (v(id) && !validISO(v(id))) { toast(lab + '이 없는 날짜입니다. 다시 적어 주세요. 예) 20261201', 4000); $(id, m).focus(); return; }
         const info = { name: v('#sbN'), no: v('#sbNo'), dept: v('#sbD'), eff: v('#sbE'), kind: v('#sbK'), gubun: $('#sbG', m).value, wrote: v('#sbW'), reasons: v('#sbR').split('\n').map(s => s.trim()).filter(Boolean), mains: v('#sbM').split('\n').map(s => s.replace(/^[-·•\s]+/, '').trim()).filter(Boolean), basis: v('#sbB') };
         const want = { r: $('#oR', m).checked, t: $('#oT', m).checked, f: $('#oF', m).checked && !!B, fc: $('#oFc', m).value };
+        state.meta.lastSubmit = info; autosave(); if ($('#oAg', m) && $('#oAg', m).checked) { try { await agendaAddCurrent(info, true); } catch (e) { console.warn(e); } }
         if (!want.r && !want.t && !want.f) { toast('받을 자료를 하나 이상 고르세요.'); return; }
         closeModal(); busy(true, '상정 자료 만드는 중…');
         try {
@@ -6314,12 +6321,12 @@ window.__authGate=true;
      ========================================================= */
   const REG_KEY = 'sinkujomun_registry';
   const regAll = () => { try { return JSON.parse(localStorage.getItem(REG_KEY) || '[]'); } catch (e) { return []; } };
-  const regSave = (L) => { try { localStorage.setItem(REG_KEY, JSON.stringify(L)); } catch (e) { } updRegBadge(); };
+  const regSave = (L) => { try { localStorage.setItem(REG_KEY, JSON.stringify(L)); } catch (e) { } updRegBadge(); try { shKick('registry'); } catch (e) { } };
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const addMonths = (iso, n) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return ''; const t = +m[1] * 12 + (+m[2] - 1) + n; const y = Math.floor(t / 12), mo = t % 12; const last = new Date(y, mo + 1, 0).getDate(); return ymd(new Date(y, mo, Math.min(+m[3], last))); };
   const daysTo = (iso) => iso ? Math.round((new Date(iso + 'T00:00:00') - new Date(ymd(new Date()) + 'T00:00:00')) / 86400000) : null;
   function regCalc(x) {
-    if (x.planned && validISO(x.planned) && x.planned <= localToday() && x.planned > (x.revised || '')) { x.revised = x.planned; x.reviewed = ''; delete x.planned; }
+    if (x.planned && validISO(x.planned) && x.planned <= localToday() && x.planned > (x.revised || '')) { x.revised = x.planned; x.reviewed = ''; if (x.stage && x.stage !== '시행') { x.stage = '시행'; x.stageLog = (x.stageLog || []).concat({ s: '시행', d: x.planned }).slice(-30); } delete x.planned; }
     const base = [x.reviewed, x.revised].filter(Boolean).sort().pop() || x.enacted || '';
     x.nextReview = x.nextReviewManual || (base ? addMonths(base, x.cycleMonths || 24) : '');
     x.keepUntil = x.revised ? addMonths(x.revised, 60) : (x.keepUntil || '');
@@ -6333,6 +6340,7 @@ window.__authGate=true;
     x.name = name; x.no = mb.no || x.no || ''; x.dept = mb.dept || x.dept || ''; x.enacted = mb.enactedISO || x.enacted || '';
     x.revised = mb.revisedISO || x.revised || ''; x.reviewed = mb.reviewedISO || x.reviewed || ''; if (mb.cycleMonths) x.cycleMonths = mb.cycleMonths;
     const pd = state.meta.revDate; if (pd && validISO(pd) && pd > (x.revised || '')) x.planned = pd;
+    if (!x.stage || x.stage === '시행') { x.stage = '기안'; x.stageLog = (x.stageLog || []).concat({ s: '기안', d: today }).slice(-30); }
     x.lastTable = today; x.updatedAt = new Date().toISOString(); regCalc(x); regSave(L);
   }
   function updRegBadge() {
@@ -6342,22 +6350,23 @@ window.__authGate=true;
   function registryDialog() {
     const st = { q: '', f: 'all' };
     modal(`<h3>내규 대장</h3><div class="muted">대조표를 만들 때 내규의 머리 정보표(내규번호·개정일자·검토일자·검토주기·담당부서)를 읽어 자동으로 올립니다. 다음 검토일은 검토(개정)일 + 검토 주기, 보존 기한은 개정일 + 5년(내규관리내규: 대조표·개정 전 내규 5년 보존)입니다.</div>
-      <div class="row" style="margin:8px 0"><input type="text" id="rgQ" placeholder="내규명·번호·부서 찾기" style="flex:1"><select id="rgF"><option value="all">모두</option><option value="due">검토 60일 안·지남</option><option value="keep">보존 기한 지남</option></select><button class="btn sm" id="rgAdd">+ 직접 추가</button><button class="btn sm" id="rgCsv">엑셀(CSV)로 받기</button><button class="btn sm" id="rgImp">CSV 가져오기</button></div>
-      <div style="max-height:52vh;overflow:auto"><table class="regt"><thead><tr><th>내규명</th><th>번호</th><th>담당부서</th><th>개정일</th><th>검토일</th><th>주기</th><th>다음 검토</th><th>보존 기한</th><th></th></tr></thead><tbody id="rgB"></tbody></table></div>
+      <div class="row" style="margin:8px 0"><input type="text" id="rgQ" placeholder="내규명·번호·부서 찾기" style="flex:1"><select id="rgF"><option value="all">모두</option><option value="due">검토 60일 안·지남</option><option value="keep">보존 기한 지남</option></select><button class="btn sm" id="rgAdd">+ 직접 추가</button><button class="btn sm" id="rgCsv">엑셀(CSV)로 받기</button><button class="btn sm" id="rgImp">CSV 가져오기</button><button class="btn sm" id="rgIcs" title="다음 검토일·시행 예정일을 아웃룩·휴대폰 달력에">검토 일정(.ics)</button></div>
+      <div style="max-height:52vh;overflow:auto"><table class="regt"><thead><tr><th>내규명</th><th>번호</th><th>담당부서</th><th>진행</th><th>개정일</th><th>검토일</th><th>주기</th><th>다음 검토</th><th>보존 기한</th><th></th></tr></thead><tbody id="rgB"></tbody></table></div>
       <div class="foot"><button class="btn pri" id="x">닫기</button></div>`, m => {
       const draw = () => {
         const q = st.q.toLowerCase(); const L = regAll().map(regCalc).filter(x => (!q || [x.name, x.no, x.dept].join(' ').toLowerCase().indexOf(q) >= 0))
           .filter(x => st.f === 'all' || (st.f === 'due' ? (daysTo(x.nextReview) != null && daysTo(x.nextReview) <= 60) : (daysTo(x.keepUntil) != null && daysTo(x.keepUntil) < 0)))
           .sort((a, b) => (a.nextReview || '9999').localeCompare(b.nextReview || '9999'));
         const dd = (iso) => { const d = daysTo(iso); if (d == null) return '<span class="muted">-</span>'; const c = d < 0 ? 'bad' : d <= 60 ? 'warn' : ''; return '<span class="' + c + '">' + iso.replace(/-/g, '.') + (d < 0 ? ' (' + (-d) + '일 지남)' : d <= 60 ? ' (' + d + '일 남음)' : '') + '</span>'; };
-        $('#rgB', m).innerHTML = L.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.no || '')}</td><td>${esc(x.dept || '')}</td><td>${(x.revised || '').replace(/-/g, '.')}${x.planned ? '<div class="muted" style="font-size:11px" title="대조표를 만든 개정(시행) 예정일 — 그날이 지나면 최종 개정일로 바뀝니다">예정 ' + x.planned.replace(/-/g, '.') + '</div>' : ''}</td><td>${(x.reviewed || '').replace(/-/g, '.')}</td><td>${x.cycleMonths ? (x.cycleMonths % 12 ? x.cycleMonths + '개월' : x.cycleMonths / 12 + '년') : '2년'}</td><td>${dd(x.nextReview)}</td><td>${dd(x.keepUntil)}</td><td style="white-space:nowrap"><button class="btn sm" data-e="${x.id}">고치기</button><button class="btn sm red" data-d="${x.id}">✕</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted" style="padding:14px;text-align:center">올린 내규가 없습니다. 대조표를 만들면 자동으로 올라옵니다.</td></tr>';
+        $('#rgB', m).innerHTML = L.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.no || '')}</td><td>${esc(x.dept || '')}</td><td>${stageChip(x)}</td><td>${(x.revised || '').replace(/-/g, '.')}${x.planned ? '<div class="muted" style="font-size:11px" title="대조표를 만든 개정(시행) 예정일 — 그날이 지나면 최종 개정일로 바뀝니다">예정 ' + x.planned.replace(/-/g, '.') + '</div>' : ''}</td><td>${(x.reviewed || '').replace(/-/g, '.')}</td><td>${x.cycleMonths ? (x.cycleMonths % 12 ? x.cycleMonths + '개월' : x.cycleMonths / 12 + '년') : '2년'}</td><td>${dd(x.nextReview)}</td><td>${dd(x.keepUntil)}</td><td style="white-space:nowrap"><button class="btn sm" data-e="${x.id}">고치기</button><button class="btn sm red" data-d="${x.id}">✕</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted" style="padding:14px;text-align:center">올린 내규가 없습니다. 대조표를 만들면 자동으로 올라옵니다.</td></tr>';
         $$('[data-e]', m).forEach(b => b.onclick = () => regEdit(regAll().find(x => x.id === b.dataset.e), registryDialog));
-        $$('[data-d]', m).forEach(b => b.onclick = () => { if (!confirm('대장에서 지울까요?')) return; regSave(regAll().filter(x => x.id !== b.dataset.d)); draw(); });
+        $$('[data-d]', m).forEach(b => b.onclick = () => { if (!confirm('대장에서 지울까요?')) return; tombAdd('registry', b.dataset.d); regSave(regAll().filter(x => x.id !== b.dataset.d)); draw(); });
       };
       $('#rgQ', m).oninput = (e) => { st.q = e.target.value; draw(); }; $('#rgF', m).onchange = (e) => { st.f = e.target.value; draw(); };
       $('#rgAdd', m).onclick = () => regEdit(null, registryDialog);
+      $('#rgIcs', m).onclick = icsDialog;
       $('#rgCsv', m).onclick = () => {
-        const L = regAll().map(regCalc); const cols = [['name', '내규명'], ['no', '내규번호'], ['dept', '담당부서'], ['enacted', '제정일'], ['revised', '개정일'], ['planned', '개정 예정일'], ['reviewed', '검토일'], ['cycleMonths', '검토주기(개월)'], ['nextReview', '다음 검토일'], ['keepUntil', '보존 기한'], ['memo', '메모']];
+        const L = regAll().map(regCalc); const cols = [['name', '내규명'], ['no', '내규번호'], ['dept', '담당부서'], ['enacted', '제정일'], ['revised', '개정일'], ['planned', '개정 예정일'], ['stage', '진행 단계'], ['reviewed', '검토일'], ['cycleMonths', '검토주기(개월)'], ['nextReview', '다음 검토일'], ['keepUntil', '보존 기한'], ['memo', '메모']];
         const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
         const csv = '﻿' + cols.map(c => q(c[1])).join(',') + '\n' + L.map(x => cols.map(c => q(x[c[0]])).join(',')).join('\n');
         download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), '내규 대장 ' + localToday() + '.csv');
@@ -6381,12 +6390,14 @@ window.__authGate=true;
       <label class="f">담당부서<input type="text" id="eD" value="${esc(x.dept || '')}"></label><label class="f">검토 주기(개월)<input type="number" id="eC" value="${x.cycleMonths || 24}"></label>
       <label class="f">제정일<input type="date" id="eE" value="${x.enacted || ''}"></label><label class="f">개정일<input type="date" id="eR" value="${x.revised || ''}"></label>
       <label class="f">검토일<input type="date" id="eV" value="${x.reviewed || ''}"></label><label class="f">다음 검토일(직접 정할 때)<input type="date" id="eX" value="${x.nextReviewManual || ''}"></label></div>
+      <div class="grid2" style="margin-top:6px"><label class="f">진행 단계<select id="eS"><option value="">-</option>${STAGES.map(s2 => `<option ${x.stage === s2 ? 'selected' : ''}>${s2}</option>`).join('')}</select></label><label class="f">단계 날짜<input type="date" id="eSd" value="${esc(((x.stageLog || []).slice(-1)[0] || {}).d || '')}"></label></div>
       <label class="f" style="margin-top:6px">메모<input type="text" id="eM" value="${esc(x.memo || '')}"></label>
       <div class="foot"><button class="btn" id="x">취소</button><button class="btn pri" id="ok">저장</button></div>`, m => {
       $('#x', m).onclick = back;
       $('#ok', m).onclick = () => {
         const v = (id) => $(id, m).value.trim(); if (!v('#eN')) { toast('내규명을 적어 주세요.'); return; }
         { const bad = [['#eE', '제정일'], ['#eR', '최종 개정일'], ['#eV', '최종 검토일'], ['#eX', '다음 검토일']].find(([id]) => v(id) && !validISO(v(id))); if (bad) { toast(bad[1] + '이 없는 날짜입니다. 다시 적어 주세요.', 4000); return; } } Object.assign(x, { name: v('#eN'), no: v('#eNo'), dept: v('#eD'), cycleMonths: +v('#eC') || 24, enacted: v('#eE'), revised: v('#eR'), reviewed: v('#eV'), nextReviewManual: v('#eX'), memo: v('#eM'), updatedAt: new Date().toISOString() });
+        { const sg = v('#eS'), sd = v('#eSd'); if (sd && !validISO(sd)) { toast('단계 날짜가 없는 날짜입니다.'); return; } const lastL = (x.stageLog || []).slice(-1)[0]; if (sg && (sg !== x.stage || !lastL)) { x.stageLog = (x.stageLog || []).concat({ s: sg, d: sd || localToday() }).slice(-30); } else if (sg && lastL && sd) lastL.d = sd; x.stage = sg || ''; }
         const L = regAll().filter(r => r.id !== x.id); L.push(regCalc(x)); regSave(L); back();
       };
     });
@@ -6459,6 +6470,11 @@ window.__authGate=true;
       ['stdmx', '📊 인증 준비 현황표', '내규 여러 개를 한꺼번에 인증 기준과 맞대어 기준별 반영·빠짐과 관련 내규 없는 기준을 한 장으로'],
       ['stdb', '📖 인증 기준 찾아보기·불러오기', '표준지침서 PDF를 이 PC에서 읽어 기준·조사항목 찾아보기'],
       ['law', '⚖️ 관련 법령', '내규에 적힌 법령과 주제별 확인할 법령의 현행 원문(국가법령정보센터) 바로 열기'],
+      ['share', '📁 공유 폴더 함께 쓰기', '부서 공유 폴더로 내규 대장·서고·변천사·상정 안건을 여러 PC가 함께'],
+      ['agenda', '📋 위원회 상정 안건', '안건 후보를 모아 회의별 안건 목록·사유서·대조표·개정 전문을 한 번에, 진행 단계 관리'],
+      ['search', '🔎 내규 통합 검색 · 바뀐 이름 영향 분석', '서고 전체에서 낱말 찾기, 부서명이 바뀌면 남은 곳을 찾아 일괄 개정 대조표'],
+      ['track', '✏ 변경 추적 문서로 대조표', '워드의 변경 내용 추적 파일 하나로 현행·개정안을 나눠 바로 비교'],
+      ['ics', '📅 검토 일정 내보내기(.ics)', '내규 대장의 다음 검토일·시행 예정일을 아웃룩·휴대폰 달력에'],
       ['hist', '🕰 조문 변천사', '같은 내규의 여러 판을 이어 비교해 조문별 개정 이력·연혁 (예전 판 파일 올리기)'],
       ['rv', '📨 검토 의견 주고받기', '검토용 파일(.html)을 보내 조문별 의견을 받고, 돌아온 의견을 합쳐 메모로'],
       ['lib', '📚 내규 서고', '연계 검사·인용 검사에 쓸 다른 내규 올리기'],
@@ -6467,7 +6483,7 @@ window.__authGate=true;
     ];
     modal(`<h3>도구</h3><div class="toolgrid">${T.map(([k, t, d]) => `<button class="tool" data-t="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div><div class="foot"><button class="btn" id="x">닫기</button></div>`, m => {
       $('#x', m).onclick = closeModal;
-      $$('.tool', m).forEach(b => b.onclick = () => { const k = b.dataset.t; closeModal(); ({ lint: lintDialog, list: changeListDialog, submit: submitDialog, full: fullTextDialog, batch: batchDialog, rename: renameBatchDialog, reg: registryDialog, ren: () => renamesDialog(), sug: () => suggestDialog(), plain: plainDialog, ai: aiSettingsDialog, newreg: () => newRegDialog(), link: () => linkCheckDialog(), review: () => reviewDialog(), lib: () => libraryDialog(), law: () => lawDialog(), std: () => stdCheckDialog(), stdb: () => stdBrowse(), stdmx: () => stdMatrixDialog(), hist: () => histDialog(), rv: () => reviewMenu(), help: () => helpDialog() })[k](); });
+      $$('.tool', m).forEach(b => b.onclick = () => { const k = b.dataset.t; closeModal(); ({ lint: lintDialog, list: changeListDialog, submit: submitDialog, full: fullTextDialog, batch: batchDialog, rename: renameBatchDialog, reg: registryDialog, ren: () => renamesDialog(), sug: () => suggestDialog(), plain: plainDialog, ai: aiSettingsDialog, newreg: () => newRegDialog(), link: () => linkCheckDialog(), review: () => reviewDialog(), lib: () => libraryDialog(), law: () => lawDialog(), std: () => stdCheckDialog(), stdb: () => stdBrowse(), stdmx: () => stdMatrixDialog(), hist: () => histDialog(), rv: () => reviewMenu(), help: () => helpDialog(), share: () => shareDialog(), agenda: () => agendaDialog(), search: () => searchDialog(), track: () => trackDialogPick(), ics: () => icsDialog() })[k](); });
     });
   }
   (function mountTools() {
@@ -6764,12 +6780,12 @@ ${ins || '알맞은 내규 문구로 다듬어 주세요.'}
   let cdb = null;
   function cOpen() {
     if (cdb) return Promise.resolve(cdb);
-    return new Promise(res => { try { const rq = indexedDB.open(CDB_NAME, 3); rq.onupgradeneeded = () => { const d = rq.result; ['docs', 'files', 'library', 'std', 'hist'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'k' }); }); }; rq.onsuccess = () => { cdb = rq.result; res(cdb); }; rq.onerror = () => res(null); } catch (e) { res(null); } });
+    return new Promise(res => { try { const rq = indexedDB.open(CDB_NAME, 4); rq.onupgradeneeded = () => { const d = rq.result; ['docs', 'files', 'library', 'std', 'hist', 'meta', 'agenda'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'k' }); }); }; rq.onsuccess = () => { cdb = rq.result; res(cdb); }; rq.onerror = () => res(null); } catch (e) { res(null); } });
   }
   const cTx = async (store, mode, fn) => { const d = await cOpen(); if (!d) return null; return new Promise((res) => { try { const t = d.transaction(store, mode); const st = t.objectStore(store); const r = fn(st); t.oncomplete = () => res(r && 'result' in r ? r.result : r); t.onerror = () => res(null); t.onabort = () => res(null); } catch (e) { res(null); } }); };
   const cGet = (s, k) => cTx(s, 'readonly', st => st.get(k));
-  const cPut = (s, v) => cTx(s, 'readwrite', st => st.put(v));
-  const cDel = (s, k) => cTx(s, 'readwrite', st => st.delete(k));
+  const cPut = (s, v) => cTx(s, 'readwrite', st => st.put(v)).then(r => { try { shKick(s); } catch (e) { } return r; });
+  const cDel = (s, k) => { try { tombAdd(s, k); } catch (e) { } return cTx(s, 'readwrite', st => st.delete(k)).then(r => { try { shKick(s); } catch (e) { } return r; }); };
   const cAll = (s) => cTx(s, 'readonly', st => st.getAll()).then(x => x || []);
   async function sha256(buf) { try { const h = await crypto.subtle.digest('SHA-256', buf); return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return 'h' + RG.util.hashBytes(buf instanceof Uint8Array ? buf : new Uint8Array(buf)); } }
   const READER_VER = () => (window.APP_VERSION || '0') + '/r3';
@@ -6877,6 +6893,12 @@ ${ins || '알맞은 내규 문구로 다듬어 주세요.'}
     add('인증 기준 찾아보기', () => stdBrowse(), '기준·조사항목·기준의 이해', '인증 평가 지침서 조사항목');
     add('인증 기준 불러오기(표준지침서 PDF)', () => stdLoadDialog(), '이 PC에서 읽어 색인', '인증 지침서');
     add('인증 준비 현황표', () => stdMatrixDialog(), '여러 내규 × 인증 기준 · 빠진 기준', '인증 현황 매트릭스 준비');
+    add('공유 폴더 함께 쓰기', () => shareDialog(), '여러 PC가 대장·서고 함께', '공유 네트워크 폴더 동기화');
+    add('위원회 상정 안건', () => agendaDialog(), '회의별 안건 자료 묶기 · 의결 처리', '안건 위원회 상정 회의 의결');
+    add('내규 통합 검색', () => searchDialog('q'), '서고 전체에서 낱말 찾기', '검색 찾기 통합');
+    add('바뀐 이름 영향 분석', () => searchDialog('r'), '부서명 변경 → 남은 곳·일괄 개정', '부서명 직제 개편 영향');
+    add('변경 추적 문서로 대조표', () => trackDialogPick(), '워드 변경 내용 추적 파일 하나로', '변경 추적 트랙');
+    add('검토 일정 내보내기', () => icsDialog(), '아웃룩·휴대폰 달력(.ics)', '일정 달력 ics 아웃룩');
     add('조문 변천사', () => histDialog(), '조문별 개정 이력 · 연혁', '연혁 이력 변천 예전');
     add('검토용 파일 보내기', () => reviewOutDialog(), '부서장·위원에게 조문별 의견 받기', '검토 의견 요청 회람');
     add('검토 의견 합치기', () => reviewInDialog(), '돌아온 의견 파일 모으기 → 메모', '검토 의견 회신');
@@ -7102,7 +7124,9 @@ ${ins || '알맞은 내규 문구로 다듬어 주세요.'}
   async function libraryAdd(doc, name) {
     const meta = RG.docMeta(doc); const nm = (name || meta.name || doc.name || '').replace(/\.[^.]+$/, '').trim(); if (!nm) return;
     const paras = doc.blocks.filter(b => b.type === 'p').map(b => ((b.num ? b.num + ' ' : '') + b.text).slice(0, 600));
-    await cPut('library', { k: (meta.no || nm).replace(/\s+/g, ''), name: nm, no: meta.no || '', paras, at: Date.now() });
+    const tparas = doc.blocks.filter(b => b.type === 'table').flatMap(b => b.rows.map(r => r.map(c => c.text).join(' | ').slice(0, 600)));
+    let blocks = null; try { blocks = slimBlocks(doc.blocks); } catch (e) { }
+    await cPut('library', { k: (meta.no || nm).replace(/\s+/g, ''), name: nm, no: meta.no || '', paras, tparas, blocks, at: Date.now() });
   }
   async function citeOuter() {
     const R = state.lastResult; if (!R || !R.res) return [];
@@ -8301,7 +8325,7 @@ ${body}
     if (!doc || !doc.blocks || doc.blocks.length < 3) return null; const K = histKeyOf(doc, o.name); if (!K.key) return null;
     { const allv = await histAll(); if (!allv.some(v => v.key === K.key)) { const byName = allv.find(v => normKey(v.name) === normKey(K.name) || (K.no && normKey(v.no) === normKey(K.no))); if (byName) K.key = byName.key; } }
     const h = hstr(docText(doc)); const same = (await histAll(K.key)).find(v => v.h === h);
-    if (same) { let ch = false; if (o.date && !same.date) { same.date = o.date; ch = true; } if (o.kind && !same.kind) { same.kind = o.kind; ch = true; } if (o.reasons) { same.reasons = o.reasons; ch = true; } if (ch) await cPut('hist', same); return same; }
+    if (same) { let ch = false; if (o.date && !same.date) { same.date = o.date; ch = true; } if (o.kind && !same.kind) { same.kind = o.kind; ch = true; } if (o.reasons && JSON.stringify(o.reasons) !== JSON.stringify(same.reasons || null)) { same.reasons = o.reasons; ch = true; } if (ch) { same.at = Date.now(); await cPut('hist', same); } return same; }
     const v = { k: K.key + '|' + h, key: K.key, name: K.name, no: K.no, h, date: o.date || '', kind: o.kind || '', src: o.src || 'app', file: doc.name || '', blocks: slimBlocks(doc.blocks), kindDoc: doc.kind || '', reasons: o.reasons || null, at: Date.now() };
     await cPut('hist', v); return v;
   }
@@ -8436,7 +8460,7 @@ ${body}
         const R = reviewRows($('#roI', m).checked); const title = nameOf();
         const reqId = 'rq' + Date.now().toString(36) + uid(); state.meta.reviewReqs = (state.meta.reviewReqs || []).concat(reqId).slice(-20); autosave(); const data = { app: 'sinkujomun-review', v: 1, reqId, title, from: $('#roW', m).value.trim(), due: $('#roD', m).value, memo: $('#roM', m).value.trim(), made: ymdToday(), heads: [state.settings.headOld || '현 행', state.settings.headNew || '개 정 안'], rows: R.rows };
         const html = reviewPageHTML(data); download(new Blob([html], { type: 'text/html;charset=utf-8' }), safe(title) + ' 검토 요청 (' + ymdToday() + ').html');
-        closeModal(); toast('검토용 파일을 만들었습니다. 메일·메신저로 보내고, 돌아온 「검토의견」 파일은 「검토 의견 합치기」로 모으세요.', 7000); LOG('검토 요청 파일 만들기', R.rows.length + '행');
+        try { regStage(title, '', '부서 검토', localToday()); } catch (e) { } closeModal(); toast('검토용 파일을 만들었습니다. 메일·메신저로 보내고, 돌아온 「검토의견」 파일은 「검토 의견 합치기」로 모으세요.', 7000); LOG('검토 요청 파일 만들기', R.rows.length + '행');
       };
     });
   }
@@ -8555,7 +8579,352 @@ details summary{cursor:pointer;color:#2f6bbd;font-size:13px}.bar{position:fixed;
     let tries = 0; const ti = setInterval(() => { tries++; if (tries > 40) { clearInterval(ti); return; } if ($('#gate') || ($('#modal') && $('#modal').classList.contains('on')) || $('#busy.on')) return; clearInterval(ti); setTimeout(tourOffer, 600); }, 1500);
   })();
 
-  window.__app = { cPut, stdMatrixDialog, stdMatrix, helpDialog, tour, tourHere, uiSet, uiGet, histDialog, histSave, histAll, histBuild, reviewOutDialog, reviewInDialog, reviewPageHTML, reviewMenu, stdLoadDialog, stdBrowse, stdCheckDialog, stdCheck, stdData, parseStdLines, pdfLines, stdMatch, busy, lawDialog, lawRefs, lawURL, newRegDialog, linkCheckDialog, reviewDialog, linkData, skeletonCheck, conflictCheck, chooseTarget, palette, quickFinish, roundsDialog, citeDialog, citeCheck, libraryDialog, libraryAdd, srcPanel, saveMyDefaults, applyMyDefaults, recentDialog, clearReadCache, cAll, numberMaps, suggestDialog, plainDialog, aiSettingsDialog, parseFile, buildSections, lintDialog, submitDialog, batchDialog, renameBatchDialog, registryDialog, changeListDialog, fullTextDialog, runCompare, loadProject, openPreview, setDoc, state, renderSections, autosave, toast, modal, closeModal, insertImage, pickImage, flushCells, getLastCell: () => lastCell, saveWork: () => $('#bSave').click(), hfDialog, compareFromFiles, projectData, loadProject, offerRestore, fileBase, download, goStep };
+  /* =========================================================
+     v3.6: 공유 폴더 함께 쓰기 · 변경 추적 문서 · 검토 일정(.ics) · 위원회 상정 안건 · 통합 검색 · 이름 영향 분석
+     ========================================================= */
+  const dotISO = (iso) => iso ? (RG.dotDate ? RG.dotDate(iso) : iso) : '';
+  const nowISO = () => new Date().toISOString();
+
+  /* ---------- 진행 단계 (내규 대장) ---------- */
+  const STAGES = ['기안', '부서 검토', '위원회 상정', '의결', '시행'];
+  const STC2 = { '기안': '#6b7587', '부서 검토': '#b7791f', '위원회 상정': '#1f4e8c', '의결': '#6a3fb5', '시행': '#2e7d32' };
+  const stageChip = (x) => x && x.stage ? `<span class="stg" style="background:${STC2[x.stage] || '#6b7587'}" title="${esc((x.stageLog || []).map(l => l.s + ' ' + dotISO(l.d)).join(' → '))}">${esc(x.stage)}</span>${(x.stageLog || []).length ? '<div class="muted" style="font-size:11px">' + esc(dotISO(x.stageLog[x.stageLog.length - 1].d)) + '</div>' : ''}` : '<span class="muted">-</span>';
+  const regNk = (t) => String(t || '').replace(/^(가톨릭대학교\s*)?부천성모병원\s*/, '').replace(/[\s「」『』()\[\]·・]/g, '');
+  function regFind(L, name, no) { return L.find(r => no && regNk(r.no) === regNk(no)) || L.find(r => regNk(r.name) === regNk(name)); }
+  function regStage(name, no, stage, date, extra) {
+    const L = regAll(); const x = regFind(L, name, no); if (!x) return false;
+    if (x.stage !== stage || !(x.stageLog || []).length) x.stageLog = (x.stageLog || []).concat({ s: stage, d: date || localToday() }).slice(-30);
+    else x.stageLog[x.stageLog.length - 1].d = date || x.stageLog[x.stageLog.length - 1].d;
+    x.stage = stage; if (extra) Object.assign(x, extra); x.updatedAt = nowISO(); regSave(L); return true;
+  }
+
+  /* ---------- 1. 공유 폴더 함께 쓰기 ---------- */
+  const SHK = 'sinkujomun_share', TOMBK = 'sinkujomun_tomb';
+  const SH_FILES = { registry: '내규 대장.json', library: '내규 서고.json', hist: '조문 변천사.json', agenda: '상정 안건.json' };
+  const SH_LAB = { registry: '내규 대장', library: '내규 서고', hist: '조문 변천사', agenda: '위원회 상정 안건' };
+  const SH = { h: null, ok: false, busy: false, applying: 0, t: null, poll: null, err: '', mod: {} };
+  const shCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(SHK) || '{}'); } catch (e) { } c.stores = Object.assign({ registry: true, library: true, hist: true, agenda: true }, c.stores || {}); return c; };
+  const shSetCfg = (o) => { const c = Object.assign(shCfg(), o); try { localStorage.setItem(SHK, JSON.stringify(c)); } catch (e) { } return c; };
+  const tombAll = () => { try { return JSON.parse(localStorage.getItem(TOMBK) || '{}'); } catch (e) { return {}; } };
+  const tombGet = (st) => tombAll()[st] || {};
+  const tombSet = (st, t) => { const a = tombAll(); const cut = Date.now() - 200 * 86400000; Object.keys(t).forEach(k => { if (t[k] < cut) delete t[k]; }); a[st] = t; try { localStorage.setItem(TOMBK, JSON.stringify(a)); } catch (e) { } };
+  const tombAdd = (st, k) => { if (!SH_FILES[st] || SH.applying) return; const t = tombGet(st); t[k] = Date.now(); tombSet(st, t); };
+  const shKey = (st, x) => st === 'registry' ? x.id : x.k;
+  const shTime = (x) => { const t = x && (x.updatedAt || x.at) || 0; return typeof t === 'number' ? t : (Date.parse(t) || 0); };
+  function shKick(st) { if (!SH_FILES[st] || SH.applying || !SH.ok || !shCfg().stores[st]) return; clearTimeout(SH.t); SH.t = setTimeout(() => shSync(null, true), 2500); }
+  const who = () => { const u = window.__auth && window.__auth.user; return u ? (u.name || '') + (u.dept ? ' (' + u.dept + ')' : '') : ''; };
+  async function shDir() { return SH.h.getDirectoryHandle('신구조문 대조표 공유', { create: true }); }
+  async function shSync(only, quiet) {
+    if (!SH.h || !SH.ok || SH.busy) return 0; SH.busy = true; let got = 0; shChip('맞추는 중…');
+    try {
+      const cfg = shCfg(); const dir = await shDir();
+      for (const st of (only || Object.keys(SH_FILES))) {
+        if (!cfg.stores[st]) continue;
+        const fh = await dir.getFileHandle(SH_FILES[st], { create: true }); const f = await fh.getFile();
+        let remote = { items: [], tomb: {} };
+        if (f.size) { try { const d = JSON.parse(await f.text()); if (d && Array.isArray(d.items)) remote = d; } catch (e) { console.warn('공유 파일을 읽지 못해 건너뜀', st, e); continue; } }
+        const local = st === 'registry' ? regAll() : await cAll(st);
+        const tomb = Object.assign({}, remote.tomb || {}); Object.entries(tombGet(st)).forEach(([k, t]) => { if (!(tomb[k] >= t)) tomb[k] = t; });
+        const map = new Map(); const put = (x) => { const k = shKey(st, x); if (k == null) return; const c = map.get(k); if (!c || shTime(x) > shTime(c)) map.set(k, x); };
+        (remote.items || []).forEach(put); local.forEach(put);
+        Object.entries(tomb).forEach(([k, t]) => { const x = map.get(k); if (x && shTime(x) <= t) map.delete(k); });
+        const merged = Array.from(map.values()); const lmap = new Map(local.map(x => [shKey(st, x), x]));
+        const toPut = merged.filter(x => { const l = lmap.get(shKey(st, x)); return !l || shTime(l) < shTime(x); });
+        const toDel = local.map(x => shKey(st, x)).filter(k => !map.has(k));
+        if (toPut.length || toDel.length) {
+          SH.applying++;
+          try { if (st === 'registry') regSave(merged); else { for (const x of toPut) await cPut(st, x); for (const k of toDel) await cDel(st, k); } } finally { SH.applying--; }
+          got += toPut.length + toDel.length;
+        }
+        tombSet(st, tomb);
+        const rmap = new Map((remote.items || []).map(x => [shKey(st, x), x]));
+        const dirty = merged.length !== (remote.items || []).length || merged.some(x => { const r = rmap.get(shKey(st, x)); return !r || shTime(r) < shTime(x); }) || Object.keys(tomb).length !== Object.keys(remote.tomb || {}).length;
+        if (dirty) { const w = await fh.createWritable(); await w.write(JSON.stringify({ app: 'sinkujomun-share', store: st, ver: 1, savedAt: nowISO(), by: who(), items: merged, tomb })); await w.close(); }
+      }
+      SH.err = ''; shSetCfg({ last: Date.now() });
+      if (got) { updRegBadge(); if (!quiet) toast('공유 폴더에서 ' + got + '건을 받아 맞췄습니다.'); else toast('다른 PC에서 고친 내용 ' + got + '건을 받았습니다 (공유 폴더).', 3500); }
+    } catch (e) { console.warn('공유 폴더 맞추기 실패', e); SH.err = e.message || String(e); if (e.name === 'NotAllowedError' || e.name === 'SecurityError') SH.ok = false; }
+    finally { SH.busy = false; shChip(); }
+    return got;
+  }
+  function shStartPoll() { clearInterval(SH.poll); SH.poll = setInterval(() => { if (document.visibilityState === 'visible') shSync(null, true); }, 45000); }
+  async function shConnect() {
+    if (!window.showDirectoryPicker) { toast('이 창에서는 폴더 연결을 쓸 수 없습니다. 파일을 내려받아 크롬이나 엣지로 열어 주세요.', 6000); return false; }
+    try {
+      const h = await window.showDirectoryPicker({ id: 'sinkujomun-share', mode: 'readwrite' });
+      const p = await h.requestPermission({ mode: 'readwrite' }); if (p !== 'granted') { toast('폴더에 쓸 수 있도록 허용해 주세요.'); return false; }
+      SH.h = h; SH.ok = true; await cPut('meta', { k: 'shareDir', h }); shSetCfg({ on: true, name: h.name });
+      const n = await shSync(null, false); shStartPoll(); LOG('공유 폴더 연결', h.name); if (!n) toast('공유 폴더 「' + h.name + '」에 연결했습니다.'); return true;
+    } catch (e) { if (e.name !== 'AbortError') toast('폴더 연결 실패: ' + e.message, 6000); return false; }
+  }
+  async function shReconnect() {
+    if (!SH.h) return shConnect();
+    try { const p = await SH.h.requestPermission({ mode: 'readwrite' }); if (p === 'granted') { SH.ok = true; await shSync(null, false); shStartPoll(); return true; } } catch (e) { }
+    toast('공유 폴더에 다시 연결하지 못했습니다. 「공유 폴더 함께 쓰기」에서 폴더를 다시 골라 주세요.', 6000); return false;
+  }
+  async function shInit() {
+    const c = shCfg(); if (!c.on || !window.showDirectoryPicker) { shChip(); return; }
+    try { const r = await cGet('meta', 'shareDir'); if (r && r.h) { SH.h = r.h; const p = await SH.h.queryPermission({ mode: 'readwrite' }); if (p === 'granted') { SH.ok = true; shSync(null, true); shStartPoll(); } } } catch (e) { console.warn(e); }
+    shChip();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SH.ok) shSync(null, true); });
+  }
+  function shChip(txt) {
+    const c = shCfg(); let b = $('#bShare');
+    if (!c.on) { if (b) b.remove(); return; }
+    if (!b) { const hp = $('#bHelp'); if (!hp) return; hp.insertAdjacentHTML('beforebegin', '<button id="bShare"></button>'); b = $('#bShare'); b.onclick = () => (SH.ok ? shareDialog() : shReconnect()); }
+    const last = c.last ? new Date(c.last).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (txt) { b.innerHTML = '📁 ' + esc(txt); return; }
+    if (!SH.ok) { b.innerHTML = '📁 공유 폴더 <span class="bdg">다시 연결</span>'; b.title = '눌러서 「' + (c.name || '') + '」 폴더 사용을 다시 허용합니다'; }
+    else if (SH.err) { b.innerHTML = '📁 공유 <span class="bdg">!</span>'; b.title = '맞추기 실패: ' + SH.err; }
+    else { b.innerHTML = '📁 공유'; b.title = '공유 폴더 「' + (c.name || '') + '」 · 마지막 맞춤 ' + last; }
+  }
+  function shareDialog() {
+    const c = shCfg(); const can = !!window.showDirectoryPicker;
+    modal(`<h3>공유 폴더 함께 쓰기</h3><div class="muted">부서 공유 폴더(예: 네트워크 드라이브의 원무팀 폴더)를 하나 정하면, 여러 PC가 <b>내규 대장 · 내규 서고 · 조문 변천사 · 위원회 상정 안건</b>을 함께 보고 고칩니다. 고친 내용은 몇 초 뒤 공유 폴더에 저장되고, 다른 PC에는 45초마다 또는 창을 다시 볼 때 들어옵니다. 같은 항목을 두 PC가 고치면 <b>나중에 고친 쪽</b>이 남습니다.</div>
+      <div class="okbox" style="margin-top:10px">${!can ? '⚠ 이 창에서는 폴더 연결을 쓸 수 없습니다. 파일을 내려받아 <b>크롬이나 엣지</b>로 열어 주세요.' : c.on && SH.h ? `연결된 폴더: <b>${esc(c.name || SH.h.name)}</b> › 신구조문 대조표 공유 · ${SH.ok ? '사용 중' + (c.last ? ' · 마지막 맞춤 ' + esc(new Date(c.last).toLocaleString('ko-KR')) : '') : '<b style="color:#c0392b">허용 필요</b> — 「다시 연결」을 눌러 주세요'}${SH.err ? '<div style="color:#c0392b">맞추기 실패: ' + esc(SH.err) + '</div>' : ''}` : '아직 연결된 폴더가 없습니다.'}</div>
+      <div class="lkh" style="margin-top:10px">함께 쓸 것</div>
+      <div class="row" style="gap:14px;padding:6px 0;flex-wrap:wrap">${Object.keys(SH_FILES).map(k => `<label class="chk"><input type="checkbox" class="shS" data-k="${k}" ${c.stores[k] ? 'checked' : ''}> ${SH_LAB[k]}</label>`).join('')}</div>
+      <div class="muted">사용자·비밀번호, 작업 기록, 지금 다듬는 대조표는 PC마다 따로입니다. 다듬는 대조표는 「작업 저장」 파일로 옮기세요.</div>
+      <div class="foot">${c.on ? '<button class="btn" id="shOff">연결 끊기</button>' : ''}${c.on && SH.h && !SH.ok ? '<button class="btn" id="shRe">다시 연결</button>' : ''}${c.on && SH.ok ? '<button class="btn" id="shNow">지금 맞추기</button>' : ''}<button class="btn ${c.on ? '' : 'pri'}" id="shPick" ${can ? '' : 'disabled'}>${c.on ? '다른 폴더 고르기' : '공유 폴더 고르기'}</button><button class="btn pri" id="x">닫기</button></div>`, m => {
+      $('#x', m).onclick = closeModal;
+      $$('.shS', m).forEach(i => i.onchange = () => { const s = shCfg().stores; s[i.dataset.k] = i.checked; shSetCfg({ stores: s }); });
+      $('#shPick', m).onclick = async () => { if (await shConnect()) shareDialog(); };
+      const re = $('#shRe', m); if (re) re.onclick = async () => { if (await shReconnect()) shareDialog(); };
+      const nw = $('#shNow', m); if (nw) nw.onclick = async () => { const n = await shSync(null, true); toast(n ? n + '건을 받아 맞췄습니다.' : '맞췄습니다. 새로 받은 내용은 없습니다.'); shareDialog(); };
+      const off = $('#shOff', m); if (off) off.onclick = async () => { if (!confirm('공유 폴더 연결을 끊을까요? 이 PC에 있는 자료는 그대로 남습니다.')) return; clearInterval(SH.poll); SH.h = null; SH.ok = false; await cDel('meta', 'shareDir'); shSetCfg({ on: false }); shChip(); LOG('공유 폴더 연결 끊기', ''); shareDialog(); };
+    });
+  }
+
+  /* ---------- 2. 변경 추적 문서(워드)로 바로 ---------- */
+  const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  async function docxHasTrack(buf) { try { const z = await JSZip.loadAsync(buf); const f = z.file('word/document.xml'); if (!f) return false; const x = await f.async('string'); return /<w:(ins|del|moveTo|moveFrom)\b/.test(x); } catch (e) { return false; } }
+  function trackXml(xml, mode) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml'); if (doc.getElementsByTagName('parsererror').length) throw new Error('문서 구조를 읽지 못했습니다');
+    const all = (ln) => Array.from(doc.getElementsByTagNameNS(W_NS, ln));
+    const unwrap = (el) => { const p = el.parentNode; if (!p) return; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); };
+    const drop = (el) => { if (el.parentNode) el.parentNode.removeChild(el); };
+    const keepIns = mode === 'new';
+    // 표 행 단위 삽입·삭제
+    all('trPr').forEach(tp => { const ins = Array.from(tp.childNodes).find(n => n.localName === 'ins'), del = Array.from(tp.childNodes).find(n => n.localName === 'del'); const tr = tp.parentNode;
+      if ((ins && !keepIns) || (del && keepIns)) { if (tr && tr.parentNode) drop(tr); } else { if (ins) drop(ins); if (del) drop(del); } });
+    // 문단 표시·글자 속성 안의 표시, 서식 변경 기록
+    all('rPr').forEach(rp => Array.from(rp.childNodes).forEach(n => { if (n.localName === 'ins' || n.localName === 'del' || n.localName === 'moveTo' || n.localName === 'moveFrom') drop(n); }));
+    Array.from(doc.getElementsByTagName('*')).filter(e => e.namespaceURI === W_NS && /Change$/.test(e.localName)).forEach(drop);
+    // 내용 삽입·삭제
+    ['ins', 'moveTo'].forEach(ln => all(ln).forEach(el => keepIns ? unwrap(el) : drop(el)));
+    ['del', 'moveFrom'].forEach(ln => all(ln).forEach(el => keepIns ? drop(el) : unwrap(el)));
+    ['moveFromRangeStart', 'moveFromRangeEnd', 'moveToRangeStart', 'moveToRangeEnd'].forEach(ln => all(ln).forEach(drop));
+    if (!keepIns) { [['delText', 't'], ['delInstrText', 'instrText']].forEach(([a, b]) => all(a).forEach(el => { const n = doc.createElementNS(W_NS, 'w:' + b); Array.from(el.attributes).forEach(at => n.setAttribute(at.name, at.value)); while (el.firstChild) n.appendChild(el.firstChild); el.parentNode.replaceChild(n, el); })); }
+    else { all('delText').forEach(drop); }
+    return new XMLSerializer().serializeToString(doc);
+  }
+  async function docxSplitTrack(buf) {
+    const out = {};
+    for (const mode of ['old', 'new']) {
+      const z = await JSZip.loadAsync(buf);
+      for (const p of Object.keys(z.files).filter(p => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(p))) z.file(p, trackXml(await z.file(p).async('string'), mode));
+      out[mode] = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    }
+    return out;
+  }
+  async function trackSplitInto(file, buf) {
+    busy(true, '변경 추적을 현행·개정안으로 나누는 중…');
+    try {
+      const sp = await docxSplitTrack(buf); const base = file.name.replace(/\.docx$/i, '');
+      busy(false);
+      const T = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      await loadFile('old', new File([sp.old], base + ' 변경 전.docx', { type: T }), $('#slot-old'), { noTrack: true });
+      await loadFile('new', new File([sp.new], base + ' 변경 반영.docx', { type: T }), $('#slot-new'), { noTrack: true });
+      LOG('변경 추적 문서 나누기', file.name); toast('변경 추적을 나눠 현행·개정안 칸에 넣었습니다. 「비교해서 대조표 만들기」를 누르세요.', 6000);
+    } catch (e) { busy(false); toast('변경 추적 나누기 실패: ' + e.message, 6000); }
+  }
+  function trackAsk(key, file, buf, host) {
+    return new Promise(res => {
+      modal(`<h3>변경 내용 추적이 있는 문서입니다</h3><div class="muted">「${esc(file.name)}」에 워드의 <b>변경 내용 추적</b>(삽입·삭제 표시)이 들어 있습니다. 이 파일 하나로 현행과 개정안을 나눠 대조표를 바로 만들 수 있습니다.</div>
+        <div class="hpg" style="margin-top:10px"><button class="hpb pri" id="t1"><b>현행·개정안으로 나누기 (추천)</b><span>변경 전 내용은 현행 칸, 변경을 모두 받아들인 내용은 개정안 칸에 넣습니다.</span></button>
+        <button class="hpb" id="t2"><b>그대로 ${key === 'old' ? '현행' : '개정안'}으로 읽기</b><span>${key === 'new' ? '변경을 모두 받아들인 개정안으로' : '변경 전 내용으로'} 이 칸에만 넣습니다.</span></button></div>
+        <div class="foot"><button class="btn" id="x">취소</button></div>`, m => {
+        $('#x', m).onclick = () => { closeModal(); res('cancel'); };
+        $('#t1', m).onclick = () => { closeModal(); res('split'); };
+        $('#t2', m).onclick = () => { closeModal(); res('one'); };
+      });
+    });
+  }
+  async function trackDialogPick() {
+    const [f] = await pickFiles(false, '.docx'); if (!f) return; const buf = await readBuf(f);
+    if (!(await docxHasTrack(buf))) { toast('이 파일에는 변경 내용 추적(삽입·삭제 표시)이 없습니다.', 5000); return; }
+    goStep(1); trackSplitInto(f, buf);
+  }
+
+  /* ---------- 2-1. 검토 일정 내보내기 (.ics) ---------- */
+  function icsText(L) {
+    const esc2 = (t) => String(t || '').replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+    const fold = (l) => { const out = []; let s = l; while (s.length > 70) { out.push(s.slice(0, 70)); s = ' ' + s.slice(70); } out.push(s); return out.join('\r\n'); };
+    const d8 = (iso) => iso.replace(/-/g, ''); const next = (iso) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d + 1); return t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0'); };
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const ev = [];
+    L.forEach(x => {
+      if (x.nextReview && validISO(x.nextReview)) ev.push(['rv', x, x.nextReview, '「' + x.name + '」 내규 검토 기한', '내규번호 ' + (x.no || '-') + ' · 담당부서 ' + (x.dept || '-') + ' · 검토 주기 ' + (x.cycleMonths || 24) + '개월 · 신·구조문 대조표 작성 도구 내규 대장', 14]);
+      if (x.planned && validISO(x.planned)) ev.push(['pl', x, x.planned, '「' + x.name + '」 개정 시행 예정', '개정(시행) 예정일 · 담당부서 ' + (x.dept || '-'), 3]);
+    });
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//sinkujomun//ko', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:내규 검토 일정'];
+    ev.forEach(([t, x, d, sum, desc, pre]) => lines.push('BEGIN:VEVENT', 'UID:' + t + '-' + x.id + '-' + d8(d) + '@sinkujomun', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d8(d), 'DTEND;VALUE=DATE:' + next(d), 'SUMMARY:' + esc2(sum), 'DESCRIPTION:' + esc2(desc), 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc2(sum), 'TRIGGER:-P' + pre + 'D', 'END:VALARM', 'END:VEVENT'));
+    lines.push('END:VCALENDAR');
+    return { text: lines.map(fold).join('\r\n') + '\r\n', n: ev.length };
+  }
+  function icsDialog() {
+    const L = regAll().map(regCalc); const fut = L.filter(x => x.nextReview || x.planned);
+    modal(`<h3>검토 일정 내보내기 (.ics)</h3><div class="muted">내규 대장의 <b>다음 검토일</b>(14일 전 알림)과 <b>개정 시행 예정일</b>(3일 전 알림)을 일정 파일로 만듭니다. 받은 파일을 아웃룩에서 열거나(파일 → 열기 및 내보내기 → 가져오기), 휴대폰 달력에 넣으면 됩니다.</div>
+      <div class="row" style="gap:10px;margin:10px 0"><label class="chk"><input type="radio" name="icR" value="all" checked> 전체 (${fut.length}건)</label><label class="chk"><input type="radio" name="icR" value="y1"> 앞으로 1년 안</label><label class="chk"><input type="radio" name="icR" value="due"> 60일 안·지난 것만</label></div>
+      <div class="foot"><button class="btn" id="x">닫기</button><button class="btn pri" id="ok">일정 파일 받기</button></div>`, m => {
+      $('#x', m).onclick = closeModal;
+      $('#ok', m).onclick = () => { const r = $('input[name=icR]:checked', m).value; const pick = fut.filter(x => { const d = daysTo(x.nextReview); return r === 'all' || (r === 'y1' ? d != null && d >= 0 && d <= 366 : d != null && d <= 60); });
+        if (!pick.length) { toast('넣을 일정이 없습니다.'); return; } const I = icsText(pick);
+        download(new Blob([I.text], { type: 'text/calendar;charset=utf-8' }), '내규 검토 일정 ' + localToday() + '.ics'); closeModal(); toast('일정 ' + I.n + '건을 담았습니다.'); LOG('검토 일정 내보내기', I.n + '건'); };
+    });
+  }
+
+  /* ---------- 3. 위원회 상정 안건 ---------- */
+  const AGK = 'sinkujomun_agenda_last';
+  const AGS = { '후보': '#6b7587', '상정': '#1f4e8c', '의결': '#2e7d32', '보류': '#b7791f' };
+  const plainDoc = (d) => d ? JSON.parse(JSON.stringify({ name: d.name, kind: d.kind, blocks: d.blocks, pages: d.pages })) : null;
+  function submitDefaults() {
+    const B = state.lastResult && state.lastResult.B; const meta = B ? RG.docMeta(B) : {}; const reasons = usedReasons(); const nl = noteLines();
+    return { name: nameOf(), no: meta.no || '', dept: meta.dept || '', eff: state.meta.revDate || effDate(), kind: reasons.some(r => /경미/.test(r)) ? '서면 의결(경미·긴급 사안)' : '내규검토위원회 심의', gubun: state.meta.revKind || '일부개정', wrote: localToday(), reasons: reasons.length ? reasons : ['업무 절차 현행화'], mains: nl.map(x => (x.head ? x.head.replace(/\s+/g, ' ').slice(0, 40) + (x.notes.length ? ': ' : '') : '') + x.notes.join(', ')).filter(Boolean), basis: meta.basis || '' };
+  }
+  async function agendaAddCurrent(info, quiet) {
+    flushCells(); if (!state.sections.length) { toast('먼저 대조표를 만들어 주세요.'); return null; }
+    const B = state.lastResult && state.lastResult.B, A = state.lastResult && state.lastResult.A; const meta = B ? RG.docMeta(B) : {};
+    const I = info || state.meta.lastSubmit || null; const name = (I && I.name) || nameOf(); const no = (I && I.no) || meta.no || '';
+    const k = 'ag:' + (regNk(no) || regNk(name)); const cur = await cGet('agenda', k);
+    const pk = { k, name, no, dept: (I && I.dept) || meta.dept || '', eff: (I && I.eff) || state.meta.revDate || '', gubun: (I && I.gubun) || state.meta.revKind || '일부개정', info: I, project: JSON.parse(JSON.stringify(projectData())), A: plainDoc(A), B: plainDoc(B), status: cur && cur.status !== '의결' ? cur.status : '후보', meeting: cur && cur.status !== '의결' ? cur.meeting : null, by: who(), at: Date.now() };
+    await cPut('agenda', pk); if (!quiet) toast('「' + name + '」을 위원회 안건 후보에 올렸습니다.' + (B ? '' : ' (개정 전문은 대조표를 만든 직후에 올려야 들어갑니다)'), 5000); LOG('안건 후보 올리기', name);
+    return pk;
+  }
+  function agendaListItems(mt, rows) {
+    const Ln = (t, o) => Object.assign({ k: 'line', runs: [{ t }] }, o || {}); const cell = (t, bg, al) => ({ runs: [{ t: String(t || ''), b: !!bg }], cs: 1, rs: 1, bg: bg || undefined, al: al || (bg ? 'center' : 'left') }); const hd = '#e8ecf3';
+    const it = [Ln('회의: ' + (mt.name || '내규검토위원회') + (mt.round ? ' ' + mt.round : '') + ' · 일시: ' + (dotISO(mt.date) || '(미정)') + ' · 안건 ' + rows.length + '건'), Ln('')];
+    it.push({ k: 'table', rows: [[cell('번호', hd), cell('안건 (내규명)', hd), cell('개정 구분', hd), cell('주관부서', hd), cell('주요 개정 내용', hd), cell('시행 예정일', hd)]].concat(rows.map(r => [cell(r.no, null, 'center'), cell(r.name), cell(r.gubun, null, 'center'), cell(r.dept, null, 'center'), cell((r.mains.slice(0, 4).map(x => '- ' + x).join('\n') + (r.mains.length > 4 ? '\n외 ' + (r.mains.length - 4) + '건' : '')) || (r.reasons || []).join(', ')), cell(dotISO(r.eff), null, 'center')])) });
+    it.push(Ln('')); it.push(Ln('※ 안건별 개정 사유서 · 신·구조문 대조표 · 개정 전문은 같은 묶음의 번호 폴더에 있습니다.'));
+    return it;
+  }
+  async function agendaBuild(packets, mt, fmt) {
+    const save = { meta: state.meta, settings: state.settings, sections: state.sections, lastResult: state.lastResult };
+    const z = new JSZip(); const rows = []; const miss = [];
+    try {
+      for (let i = 0; i < packets.length; i++) {
+        const p = packets[i]; busy(true, (i + 1) + '/' + packets.length + ' ' + p.name + ' 자료 만드는 중…');
+        state.meta = p.project.meta || {}; state.settings = Object.assign(defaultSettings(), p.project.settings || {}); state.sections = p.project.sections || []; state.lastResult = p.B ? { A: p.A, B: p.B } : null;
+        const info = Object.assign(submitDefaults(), p.info || {}, { name: p.name }); const dir = String(i + 1).padStart(2, '0') + ' ' + safe(p.name) + '/'; const base = safe(p.name);
+        z.file(dir + base + ' 개정 사유서.' + fmt, await exportPlain('「' + info.name + '」 개정 사유서', reasonItems(info), fmt));
+        z.file(dir + base + ' 신구조문 대조표.' + fmt, fmt === 'docx' ? await RG.exportDOCX(state) : await RG.exportHWPX(state));
+        if (p.B) { const it = fullTextItems(false, { marks: true }); if (it) z.file(dir + base + ' 개정 전문.' + fmt, await exportPlain('', it, fmt)); } else miss.push(p.name);
+        rows.push({ no: i + 1, name: p.name, gubun: info.gubun, dept: info.dept, eff: info.eff, mains: info.mains || [], reasons: info.reasons || [] });
+      }
+    } finally { state.meta = save.meta; state.settings = save.settings; state.sections = save.sections; state.lastResult = save.lastResult; }
+    const title = (mt.name || '내규검토위원회') + (mt.round ? ' ' + mt.round : '') + ' 상정 안건';
+    z.file('00 상정 안건 목록.' + fmt, await exportPlain(title, agendaListItems(mt, rows), fmt));
+    return { z, miss, title };
+  }
+  async function agendaDialog() {
+    let showDone = false; let mt = {}; try { mt = JSON.parse(localStorage.getItem(AGK) || '{}'); } catch (e) { }
+    const draw = async (m) => {
+      const L = (await cAll('agenda')).filter(p => showDone || p.status !== '의결').sort((a, b) => (a.status === '후보' ? 0 : 1) - (b.status === '후보' ? 0 : 1) || b.at - a.at);
+      $('#agL', m).innerHTML = L.map(p => `<div class="li nohover"><input type="checkbox" class="agC" data-k="${esc(p.k)}" ${p.status === '후보' || p.status === '상정' ? 'checked' : ''}><span class="sev" style="background:${AGS[p.status] || '#6b7587'}">${esc(p.status)}</span><div style="flex:1"><div class="t">${esc(p.name)}${p.no ? ' <span class="muted">' + esc(p.no) + '</span>' : ''}</div><div class="d">${esc(p.gubun || '')} · ${esc(p.dept || '주관부서 미정')} · 시행 예정 ${esc(dotISO(p.eff) || '미정')}${p.meeting ? ' · ' + esc((p.meeting.name || '') + ' ' + (p.meeting.round || '') + ' ' + dotISO(p.meeting.date)) : ''} · 올린 날 ${esc(new Date(p.at).toLocaleDateString('ko-KR'))}${p.by ? ' · ' + esc(p.by) : ''}${p.B ? '' : ' · <span style="color:#b7791f">개정 전문 없음</span>'}</div></div><button class="btn sm red" data-x="${esc(p.k)}" title="목록에서 빼기">✕</button></div>`).join('') || '<div class="muted" style="padding:12px">안건 후보가 없습니다. 대조표를 다듬은 뒤 「지금 대조표를 후보에 올리기」나 사유서 화면의 「위원회 안건 후보에 올리기」로 올리세요.</div>';
+      $$('[data-x]', m).forEach(b => b.onclick = async () => { if (!confirm('안건 목록에서 뺄까요?')) return; await cDel('agenda', b.dataset.x); draw(m); });
+    };
+    modal(`<h3>위원회 상정 안건</h3><div class="muted">개정할 내규를 안건 후보로 모아 두었다가, 회의에 올릴 안건을 골라 <b>안건 목록 · 개정 사유서 · 신·구조문 대조표 · 개정 전문</b>을 한 번에 묶습니다. 묶으면 내규 대장의 진행 단계가 「위원회 상정」으로, 「의결 처리」하면 「의결」로 바뀝니다.</div>
+      <div class="row" style="gap:8px;margin:8px 0"><button class="btn" id="agAdd" ${state.sections.length ? '' : 'disabled'}>지금 대조표를 후보에 올리기</button><span style="flex:1"></span><label class="chk"><input type="checkbox" id="agD"> 의결된 안건도 보기</label></div>
+      <div class="lintlist" id="agL" style="max-height:34vh"></div>
+      <div class="grid2" style="margin-top:10px"><label class="f">회의 이름<input type="text" id="agN" value="${esc(mt.name || '내규검토위원회')}"></label><label class="f">회차 (선택)<input type="text" id="agR" value="${esc(mt.round || '')}" placeholder="예) 2026년 제4차"></label>
+      <label class="f">회의일<input type="date" id="agT" value="${esc(mt.date || '')}"></label><label class="f">형식<select id="agF"><option value="hwpx">한글(.hwpx)</option><option value="docx">워드(.docx)</option></select></label></div>
+      <div class="foot"><button class="btn" id="agV">고른 안건 의결 처리</button><button class="btn" id="x">닫기</button><button class="btn pri" id="agB">고른 안건 자료 묶기</button></div>`, async m => {
+      wideModal(m); $('#x', m).onclick = closeModal; await draw(m);
+      $('#agD', m).onchange = (e) => { showDone = e.target.checked; draw(m); };
+      $('#agAdd', m).onclick = async () => { await agendaAddCurrent(null); draw(m); };
+      const meet = () => { const o = { name: $('#agN', m).value.trim() || '내규검토위원회', round: $('#agR', m).value.trim(), date: $('#agT', m).value }; try { localStorage.setItem(AGK, JSON.stringify(o)); } catch (e) { } return o; };
+      const picked = async () => { const ks = $$('.agC', m).filter(c => c.checked).map(c => c.dataset.k); const all = await cAll('agenda'); return ks.map(k => all.find(p => p.k === k)).filter(Boolean); };
+      $('#agB', m).onclick = async () => {
+        const P = await picked(); if (!P.length) { toast('묶을 안건을 고르세요.'); return; } const o = meet(); if (o.date && !validISO(o.date)) { toast('회의일이 없는 날짜입니다.'); return; } const fmt = $('#agF', m).value;
+        let R; try { R = await agendaBuild(P, o, fmt); busy(true, '압축 파일 만드는 중…'); download(await R.z.generateAsync({ type: 'blob' }), safe(R.title) + (o.date ? ' ' + o.date : '') + '.zip'); } catch (e) { console.error(e); toast('묶기 실패: ' + e.message, 6000); return; } finally { busy(false); }
+        for (const p of P) { p.status = '상정'; p.meeting = o; p.at = Date.now(); await cPut('agenda', p); regStage(p.name, p.no, '위원회 상정', o.date || localToday()); }
+        LOG('위원회 상정 안건 묶기', o.name + ' ' + (o.round || '') + ' · ' + P.map(p => p.name).join(', '));
+        toast('안건 ' + P.length + '건을 묶었습니다.' + (R.miss.length ? ' 개정 전문이 없는 안건: ' + R.miss.join(', ') : ''), 7000); draw(m);
+      };
+      $('#agV', m).onclick = async () => {
+        const P = await picked(); if (!P.length) { toast('의결 처리할 안건을 고르세요.'); return; } const o = meet(); const d = o.date && validISO(o.date) ? o.date : localToday();
+        if (!confirm(P.map(p => '· ' + p.name).join('\n') + '\n\n위 안건을 ' + dotISO(d) + ' 의결로 처리할까요?')) return;
+        for (const p of P) { p.status = '의결'; p.decided = d; p.meeting = p.meeting || o; p.at = Date.now(); await cPut('agenda', p); regStage(p.name, p.no, '의결', d); }
+        LOG('안건 의결 처리', P.map(p => p.name).join(', ')); toast(P.length + '건을 의결 처리했습니다. 시행일이 지나면 내규 대장에서 「시행」으로 바뀝니다.', 6000); draw(m);
+      };
+    });
+  }
+
+  /* ---------- 4. 통합 검색 · 바뀐 이름 영향 분석 ---------- */
+  const spRe = (q) => new RegExp(Array.from(q.replace(/\s+/g, '')).map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g');
+  async function searchSources() {
+    const lib = await libraryAll(); const out = lib.map(d => ({ name: d.name, no: d.no || '', k: d.k, paras: (d.paras || []).concat(d.tparas || []), blocks: d.blocks || null }));
+    const B = state.lastResult && state.lastResult.B; if (B && !out.some(d => regNk(d.name) === regNk(nameOf()))) out.push({ name: nameOf() + ' (지금 개정안)', no: '', k: '_cur', paras: B.blocks.flatMap(b => b.type === 'p' ? [((b.num ? b.num + ' ' : '') + b.text)] : b.type === 'table' ? b.rows.map(r => r.map(c => c.text).join(' | ')) : []), blocks: B.blocks, cur: true });
+    return out;
+  }
+  function docOf(src) { return { name: src.name, kind: 'hwpx', blocks: src.blocks ? JSON.parse(JSON.stringify(src.blocks)) : src.paras.map(t => { const m = t.match(/^(\d+\.|[가-힣]\.|\(\d+\)|\d+\)|제\s*\d+\s*조(?:의\s*\d+)?)\s+(.*)$/); return { type: 'p', num: m ? m[1] : '', text: m ? m[2] : t }; }) }; }
+  async function searchDialog(tab) {
+    const S = await searchSources(); let cur = tab || 'q';
+    modal(`<h3>내규 통합 검색 · 바뀐 이름 영향 분석</h3><div class="muted">내규 서고 <b>${S.filter(s => !s.cur).length}</b>건${S.some(s => s.cur) ? ' + 지금 개정안' : ''}에서 찾습니다. 띄어쓰기가 달라도 찾습니다. 서고에 내규가 적으면 「도구 → 내규 서고」에서 여러 개를 한 번에 올려 두세요.</div>
+      <div class="tabs2" style="margin-top:8px"><button class="seg ${cur === 'q' ? 'on' : ''}" data-tab="q">🔎 낱말 찾기</button><button class="seg ${cur === 'r' ? 'on' : ''}" data-tab="r">🏷 바뀐 이름 영향 분석</button></div>
+      <div id="sqBody"></div>
+      <div class="foot"><button class="btn" id="lb">내규 서고</button><button class="btn pri" id="x">닫기</button></div>`, m => {
+      wideModal(m); $('#x', m).onclick = closeModal; $('#lb', m).onclick = () => { closeModal(); libraryDialog(() => searchDialog(cur)); };
+      const tabQ = () => {
+        $('#sqBody', m).innerHTML = `<div class="row" style="gap:8px;margin:10px 0"><input type="text" id="sqQ" placeholder="예) 보존 기간, 원무팀, 개인정보" style="flex:1"><button class="btn pri" id="sqGo">찾기</button><button class="btn" id="sqCsv" disabled>결과 저장(CSV)</button></div><div id="sqSum" class="muted"></div><div class="lintlist" id="sqR" style="max-height:48vh"></div>`;
+        let last = [];
+        const go = () => { const q = $('#sqQ', m).value.trim(); if (q.replace(/\s/g, '').length < 2) { toast('두 글자 이상 적어 주세요.'); return; } const re = spRe(q); const hits = [];
+          S.forEach(s => { const L = []; s.paras.forEach((p, i) => { re.lastIndex = 0; if (re.test(p)) L.push(p); }); if (L.length) hits.push({ s, L }); });
+          last = hits.map(h => ({ name: h.s.name, L: h.L })); const n = hits.reduce((a, h) => a + h.L.length, 0);
+          $('#sqSum', m).innerHTML = hits.length ? `<b>${hits.length}</b>개 내규에서 <b>${n}</b>곳을 찾았습니다.` : '찾은 곳이 없습니다.'; $('#sqCsv', m).disabled = !hits.length;
+          const hl = (t) => { re.lastIndex = 0; let out = '', p = 0, mm; while ((mm = re.exec(t))) { out += esc(t.slice(p, mm.index)) + '<mark>' + esc(mm[0]) + '</mark>'; p = mm.index + mm[0].length; if (!mm[0].length) re.lastIndex++; } return out + esc(t.slice(p)); };
+          $('#sqR', m).innerHTML = hits.sort((a, b) => b.L.length - a.L.length).map(h => `<div class="rvg"><div class="rvh nohover"><b>${esc(h.s.name)}</b>${h.s.no ? ' <span class="muted">' + esc(h.s.no) + '</span>' : ''} <span class="sev" style="background:#1f3a68">${h.L.length}곳</span></div>${h.L.slice(0, 30).map(t => `<div class="rvo" style="padding-left:18px">${hl(clip(t, 260))}</div>`).join('')}${h.L.length > 30 ? '<div class="muted" style="padding:4px 18px">외 ' + (h.L.length - 30) + '곳</div>' : ''}</div>`).join('');
+          LOG('내규 통합 검색', q + ' · ' + hits.length + '건'); };
+        $('#sqGo', m).onclick = go; $('#sqQ', m).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('#sqQ', m).focus();
+        $('#sqCsv', m).onclick = () => { const rows = [['내규', '찾은 문장']]; last.forEach(h => h.L.forEach(t => rows.push([h.name, t]))); download(new Blob(['﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), '내규 통합 검색 ' + localToday() + '.csv'); };
+      };
+      const tabR = () => {
+        $('#sqBody', m).innerHTML = `<label class="f" style="margin-top:10px">바뀐 이름 (한 줄에 하나: 옛 이름 → 새 이름)<textarea id="srT" style="height:84px" placeholder="원무행정Unit → 입원원무Unit">${esc(state.settings.renames || '')}</textarea></label>
+          <div class="row" style="gap:8px;margin:6px 0"><button class="btn pri" id="srGo">영향 받는 내규 찾기</button><span id="srSum" class="muted"></span></div>
+          <div class="lintlist" id="srR" style="max-height:36vh"></div>
+          <div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap"><label class="chk"><input type="checkbox" id="srReg" checked> 내규 대장의 담당부서도 새 이름으로</label><span style="flex:1"></span><select id="srF"><option value="hwpx">한글</option><option value="docx">워드</option></select><button class="btn" id="srOrig" disabled>원본 파일로 바꾸기…</button><button class="btn pri" id="srMk" disabled>일괄 개정 대조표 만들기</button></div>`;
+        let res = [], pairs = [];
+        const go = () => { pairs = RG.parseRenames($('#srT', m).value); if (!pairs.length) { toast('바뀐 이름을 적어 주세요. 예) 원무행정Unit → 입원원무Unit'); return; } state.settings.renames = $('#srT', m).value; autosave();
+          res = S.map(s => { const A = docOf(s); const R = RG.applyRenames(A, pairs); return { s, A, R }; }).filter(x => x.R.count);
+          const regHits = regAll().filter(x => pairs.some(([o]) => spRe(o).test(x.dept || '')));
+          $('#srSum', m).innerHTML = res.length ? `<b>${res.length}</b>개 내규 · <b>${res.reduce((a, x) => a + x.R.count, 0)}</b>곳${regHits.length ? ' · 내규 대장 담당부서 ' + regHits.length + '건' : ''}` : '옛 이름이 남은 내규가 없습니다.';
+          $('#srR', m).innerHTML = res.map((x, i) => `<div class="li nohover"><input type="checkbox" class="srC" data-i="${i}" checked><span class="sev" style="background:#c0392b">${x.R.count}곳</span><div style="flex:1"><div class="t">${esc(x.s.name)}</div><div class="d">${esc(Object.entries(x.R.by).map(([o, n]) => o + ' ' + n + '곳').join(' · '))}${x.s.blocks ? '' : ' · <span style="color:#b7791f">문단만 기록된 내규(서고에 다시 올리면 표·서식까지 반영)</span>'}</div></div></div>`).join('');
+          $('#srMk', m).disabled = $('#srOrig', m).disabled = !res.length; LOG('바뀐 이름 영향 분석', pairs.map(p => p[0] + '→' + p[1]).join(', ') + ' · ' + res.length + '건'); };
+        $('#srGo', m).onclick = go;
+        $('#srOrig', m).onclick = () => { state.settings.renames = $('#srT', m).value; autosave(); closeModal(); renameBatchDialog(); toast('위 내규들의 원본 파일을 고르면 서식을 살린 채 이름을 바꾸고 대조표를 만듭니다.', 6000); };
+        $('#srMk', m).onclick = async () => {
+          const pick = $$('.srC', m).filter(c => c.checked).map(c => res[+c.dataset.i]); if (!pick.length) { toast('내규를 고르세요.'); return; } const fmt = $('#srF', m).value; const z = new JSZip(); const rep = [];
+          try {
+            for (let i = 0; i < pick.length; i++) { const x = pick[i]; busy(true, (i + 1) + '/' + pick.length + ' ' + x.s.name);
+              try { const r = await buildSections(x.A, x.R.doc, { addNote: '부서명·직위 변경 반영', noAddenda: true }, { old: null, new: null }); const base = safe(x.s.name.replace(/\s*\(지금 개정안\)$/, ''));
+                for (const [ext, blob] of await exportSet(r.sections, base, fmt)) z.file(base + ' 신구조문 대조표.' + ext, blob); rep.push('○ ' + x.s.name + ': ' + x.R.count + '곳 (' + Object.entries(x.R.by).map(([o, n]) => o + ' ' + n).join(', ') + ')'); }
+              catch (e) { console.error(e); rep.push('✕ ' + x.s.name + ': 실패 — ' + (e.message || e)); } }
+            let nreg = 0; if ($('#srReg', m).checked) { const L = regAll(); L.forEach(r => { let d = r.dept || ''; pairs.forEach(([o, n]) => { d = d.replace(spRe(o), n); }); if (d !== (r.dept || '')) { r.dept = d; r.updatedAt = nowISO(); nreg++; } }); if (nreg) regSave(L); }
+            z.file('00 결과 요약.txt', '바뀐 이름에 따른 일괄 개정 대조표\r\n바꾼 이름: ' + pairs.map(p => p[0] + ' → ' + p[1]).join(', ') + '\r\n\r\n' + rep.join('\r\n') + (nreg ? '\r\n\r\n내규 대장 담당부서 ' + nreg + '건을 새 이름으로 바꿨습니다.' : '') + '\r\n\r\n※ 내규 서고에 기록된 내용으로 만든 대조표입니다. 바뀐 내규 파일(원본 서식)은 「원본 파일로 바꾸기」(이름 일괄 변경)로 만드세요.');
+            busy(true, '압축 파일 만드는 중…'); download(await z.generateAsync({ type: 'blob' }), '바뀐 이름 일괄 개정 대조표 ' + localToday() + '.zip');
+            LOG('바뀐 이름 일괄 개정 대조표', pick.length + '건'); toast('대조표 ' + pick.length + '건을 묶었습니다.' + (nreg ? ' 내규 대장 담당부서 ' + nreg + '건도 바꿨습니다.' : ''), 6000);
+          } finally { busy(false); }
+        };
+      };
+      const show = () => { $$('.tabs2 .seg', m).forEach(b => b.classList.toggle('on', b.dataset.tab === cur)); (cur === 'q' ? tabQ : tabR)(); };
+      $$('.tabs2 .seg', m).forEach(b => b.onclick = () => { cur = b.dataset.tab; show(); }); show();
+    });
+  }
+
+  /* ---------- 마운트 ---------- */
+  (function mountV36() { setTimeout(shInit, 1200); })();
+
+  window.__app = { shareDialog, shSync, shConnect, trackXml, docxSplitTrack, docxHasTrack, icsText, icsDialog, agendaDialog, agendaAddCurrent, agendaBuild, searchDialog, regStage, submitDefaults, cPut, stdMatrixDialog, stdMatrix, helpDialog, tour, tourHere, uiSet, uiGet, histDialog, histSave, histAll, histBuild, reviewOutDialog, reviewInDialog, reviewPageHTML, reviewMenu, stdLoadDialog, stdBrowse, stdCheckDialog, stdCheck, stdData, parseStdLines, pdfLines, stdMatch, busy, lawDialog, lawRefs, lawURL, newRegDialog, linkCheckDialog, reviewDialog, linkData, skeletonCheck, conflictCheck, chooseTarget, palette, quickFinish, roundsDialog, citeDialog, citeCheck, libraryDialog, libraryAdd, srcPanel, saveMyDefaults, applyMyDefaults, recentDialog, clearReadCache, cAll, numberMaps, suggestDialog, plainDialog, aiSettingsDialog, parseFile, buildSections, lintDialog, submitDialog, batchDialog, renameBatchDialog, registryDialog, changeListDialog, fullTextDialog, runCompare, loadProject, openPreview, setDoc, state, renderSections, autosave, toast, modal, closeModal, insertImage, pickImage, flushCells, getLastCell: () => lastCell, saveWork: () => $('#bSave').click(), hfDialog, compareFromFiles, projectData, loadProject, offerRestore, fileBase, download, goStep };
   Object.defineProperty(window.__app, 'state', { get: () => state });
 })();
 
@@ -9573,11 +9942,11 @@ details summary{cursor:pointer;color:#2f6bbd;font-size:13px}.bar{position:fixed;
       try {
         if (fmtSel === 'json') { app.download(new Blob([JSON.stringify(data)], { type: 'application/json' }), base + '.json'); }
         else {
-          const extra = {}; for (const st of ['library', 'hist', 'std']) { try { extra[st] = await app.cAll(st); } catch (e) { extra[st] = []; } }
+          const extra = {}; for (const st of ['library', 'hist', 'std', 'agenda']) { try { extra[st] = await app.cAll(st); } catch (e) { extra[st] = []; } }
           if (fmtSel === 'xlsx') app.download(await backupXlsx(data, extra), base + '.xlsx');
           else {
             const z = new JSZip(); z.file('사용자·이력.json', JSON.stringify(data));
-            if (extra.library.length) z.file('내규 서고.json', JSON.stringify(extra.library)); if (extra.hist.length) z.file('조문 변천사.json', JSON.stringify(extra.hist)); if (extra.std.length) z.file('인증 기준 색인.json', JSON.stringify(extra.std));
+            if (extra.library.length) z.file('내규 서고.json', JSON.stringify(extra.library)); if (extra.hist.length) z.file('조문 변천사.json', JSON.stringify(extra.hist)); if (extra.std.length) z.file('인증 기준 색인.json', JSON.stringify(extra.std)); if (extra.agenda.length) z.file('위원회 상정 안건.json', JSON.stringify(extra.agenda));
             let pj = null; try { pj = app.projectData(); } catch (e) { } if (pj && pj.sections && pj.sections.length) z.file('지금 작업.json', JSON.stringify(pj));
             z.file('목록 보기.xlsx', await backupXlsx(data, extra));
             z.file('읽어 주세요.txt', ['신·구조문 대조표 작성 도구 백업 (' + ymd + ', ' + AU.user.name + ')', '', '· 가져오기: 사용자·이력 → 파일 가져오기에서 이 압축 파일(.zip)을 그대로 고르세요. 풀지 않아도 됩니다.', '· 목록 보기.xlsx: 사용자·작업 기록·버전·내규 대장·변천사를 엑셀로 볼 수 있습니다.', '· 지금 작업.json: 「작업 불러오기」로 열면 백업할 때 다듬던 대조표가 열립니다.', '· 인증 기준 색인은 의료기관평가인증원 지침서를 이 PC에서 읽은 것이니 병원 밖으로 내보내지 마세요.'].join('\r\n'));
@@ -9625,7 +9994,7 @@ details summary{cursor:pointer;color:#2f6bbd;font-size:13px}.bar{position:fixed;
         let d, extra = null;
         if (/\.zip$/i.test(file.name)) {
           const z = await JSZip.loadAsync(await file.arrayBuffer()); const rd = async (n) => { const e = z.file(n); return e ? JSON.parse(await e.async('string')) : null; };
-          d = await rd('사용자·이력.json'); extra = { library: await rd('내규 서고.json'), hist: await rd('조문 변천사.json'), std: await rd('인증 기준 색인.json') };
+          d = await rd('사용자·이력.json'); extra = { library: await rd('내규 서고.json'), hist: await rd('조문 변천사.json'), std: await rd('인증 기준 색인.json'), agenda: await rd('위원회 상정 안건.json') };
           if (!d) throw new Error('이 도구의 백업 압축 파일이 아닙니다.');
         } else d = JSON.parse(await file.text());
         if (!d || d.app !== 'sinkujomun-users') throw new Error('이 도구의 사용자·이력 파일이 아닙니다.');
@@ -9637,7 +10006,7 @@ details summary{cursor:pointer;color:#2f6bbd;font-size:13px}.bar{position:fixed;
         }
         const nr = d.registry && window.__registry ? window.__registry.merge(d.registry) : 0;
         const ne = { library: 0, hist: 0, std: 0 };
-        if (extra) for (const st of ['library', 'hist', 'std']) { const arr = extra[st]; if (!Array.isArray(arr) || !arr.length) continue; let mine = []; try { mine = await A().cAll(st); } catch (e) { } const keyOf = (x) => x.k || x.key || x.id || x.name; const map = {}; mine.forEach(x => map[keyOf(x)] = x);
+        if (extra) for (const st of ['library', 'hist', 'std', 'agenda']) { const arr = extra[st]; if (!Array.isArray(arr) || !arr.length) continue; let mine = []; try { mine = await A().cAll(st); } catch (e) { } const keyOf = (x) => x.k || x.key || x.id || x.name; const map = {}; mine.forEach(x => map[keyOf(x)] = x);
           for (const x of arr) { const cur = map[keyOf(x)]; if (!cur || (x.at || 0) > (cur.at || 0)) { try { await A().cPut(st, x); ne[st]++; } catch (e) { } } } }
         const msg = `가져왔습니다: 사용자 ${n.users} · 기록 ${n.logs} · 버전 ${n.versions}` + (nr ? ` · 내규 대장 ${nr}` : '') + (ne.library ? ` · 내규 서고 ${ne.library}` : '') + (ne.hist ? ` · 변천사 ${ne.hist}판` : '') + (ne.std ? ' · 인증 기준 색인' : '');
         if (AU.user) { await log('사용자·이력 가져오기', '', file.name + ' — ' + msg); A().toast(msg, 5000); }
@@ -9678,7 +10047,7 @@ details summary{cursor:pointer;color:#2f6bbd;font-size:13px}.bar{position:fixed;
    예: {"version":"2.1","date":"2026-11-02","notes":["…"],"download":"https://…/sinkujomun.html"} */
 (function () {
   'use strict';
-  const APP_VERSION = '3.5.3';
+  const APP_VERSION = '3.6';
   const APP_FILE = '신구조문 대조표 작성 도구.html';
   const UPDATE_URL = 'https://appraisal-fee.github.io/rohslaw/sinkujomun-version.json';
   const $ = (s) => document.querySelector(s);
