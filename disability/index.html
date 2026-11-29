@@ -243,6 +243,27 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .mbt tr.mbSel td{background:#ffe48a!important}
 .mbTot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;font-size:16px}.mbTot b{font-size:22px;color:var(--red)}.mbTot span{color:var(--mute);font-size:13px}
 .mbList td:nth-child(2),.mbList td:nth-child(3),.mbList td:nth-child(4){width:6em}
+.homeSearch{max-width:1240px;margin:0 auto 16px}.homeSearch .search{display:flex;gap:8px}.homeSearch .search input{flex:1;min-height:48px;border:2px solid var(--blue);border-radius:10px;padding:0 14px;font-size:17px;background:var(--bg)}.homeSearch .search .btn{min-height:48px;padding:0 22px}
+.homeTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.homeTools .btn{min-height:44px}
+.homeQuick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.qlab{font-size:13px;color:var(--mute);margin:0 2px 0 6px}
+.qchip{min-height:36px;border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:0 14px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}.qchip[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.gres{margin-top:12px;display:grid;gap:10px}.gGrp{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);display:grid;gap:6px}
+.gHd{display:flex;justify-content:space-between;align-items:center;padding:0 2px 4px;border-bottom:1px solid var(--line)}.gHd b{color:var(--blue)}.gHd span{font-size:13px;color:var(--mute)}
+.gh b{flex:0 0 13em!important;white-space:normal!important;font-size:13px}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap}.phead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ddate{font-size:13px;color:var(--mute);margin:4px 0 10px}.ddate.old{color:var(--red);font-weight:600}
+.flash{animation:fl 2.4s}@keyframes fl{0%,60%{background:#ffe48a}100%{background:transparent}}
+.muT td:nth-child(1){width:16%}.muT td:nth-child(3){width:32%}@media(max-width:720px){.muT td{width:auto!important}}.muAct{display:flex;flex-wrap:wrap;gap:4px}.muAct .btn{min-height:34px;padding:0 10px;font-size:13px}
+.icsb{min-height:32px;padding:0 10px;font-size:13px;margin-top:6px}
+.cpParts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.cpGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}.cpCol{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);display:grid;gap:6px;align-content:start}
+.drOut{white-space:pre-wrap;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;font-size:14px;margin-top:10px}
+.req{color:var(--red)}.basis .muted{color:var(--mute)}
+.infoTx{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg)}
+.row textarea{width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
+#printArea{display:none}
+@media print{body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block}#printArea pre{white-space:pre-wrap;font:inherit;font-size:12pt;line-height:1.6}#printArea h1{font-size:16pt}}
+@media(max-width:600px){.homeTools{grid-template-columns:1fr}.homeSearch .search .btn{padding:0 14px}.gh b{flex:none!important}.cpGrid{grid-template-columns:1fr}}
 .pickWide{grid-column:1/-1;min-height:0}
 .pickWide ul{columns:2;column-gap:28px}
 @media(max-width:720px){.pickWide ul{columns:1}}
@@ -278,8 +299,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <button type="button" class="sysCard" data-go="dis"><b>장애정도 판정기준</b><span>장애인복지법 장애인 등록 · 16개 장애유형 판정, 진단서 점검, 민원 상담</span><i class="sysGo">열기 →</i></button>
   </div>
 </section>
+<section class="band hidden" id="tool"><div class="wrap" style="display:block" id="toolBody"></div></section>
 <section class="band hidden" id="disPick">
-  <p class="intro">장애정도 판정기준 — 누가 사용하시나요? 위쪽 단추로 언제든 바꿀 수 있습니다.</p>
+  <p class="intro">장애정도 판정기준 — 누가 사용하시나요? 위쪽 단추로 언제든 바꿀 수 있습니다. <button type="button" class="btn ghost" data-info="dis" style="margin-left:6px">민원인 안내문</button></p>
   <div class="pick">
     <button class="pickCard" type="button" data-mode="doctor"><b>의사용</b>
       <span>장애정도심사용 진단서를 쓰는 전문의를 위한 화면</span>
@@ -634,7 +656,7 @@ const $=s=>document.querySelector(s);
 const TABS={doctor:[['calc','판정 계산'],['crit','판정기준·중복'],['cert','진단서·보완 점검'],['time','진단 시기 계산'],['docs','준비 서류·QR'],['hist','판정 이력']],
  family:[['find','유형 찾기'],['easy','쉬운 설명'],['calc','예상 정도'],['time','언제 진단?'],['sym','증상 정리'],['card','상담 안내문'],['docs','준비물 안내'],['appeal','판정 절차'],['log','상담 기록']]};
 
-function setMode(m){mode=m;sessMode=m;store.set('mode',m);store.set('lastMode',m);store.set('sys','dis');$('#sch').classList.add('hidden');$('#disPick').classList.add('hidden');sysBar('dis');$('#start').classList.add('hidden');$('#app').classList.remove('hidden');$('#modeSw').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');
+function setMode(m){mode=m;sessMode=m;$('#tool').classList.add('hidden');store.set('mode',m);store.set('lastMode',m);store.set('sys','dis');$('#sch').classList.add('hidden');$('#disPick').classList.add('hidden');sysBar('dis');$('#start').classList.add('hidden');$('#app').classList.remove('hidden');$('#modeSw').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');
  document.querySelectorAll('#modeSw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));tab=TABS[m][0][0];$('#procBtn').classList.toggle('hidden',m!=='doctor');$('#showBtn').classList.toggle('hidden',m==='doctor');sessLabel();if(m!=='doctor'&&!$('#procSec').classList.contains('hidden'))toggleProc();if(!$('#rec').classList.contains('hidden')){const tx=$('#recTxt').value;$('#rec').innerHTML=recHTML();bindRec();$('#recTxt').value=tx}render()}
 function ty(){return T.find(t=>t.id===cur)||T[0]}
 
@@ -1099,7 +1121,7 @@ function bindViewer(){const v=$('#viewer');v.querySelectorAll('[data-vl]').forEa
   try{const r=await SAMPLE('Translate each line of this Korean list of hospital documents for disability registration into '+{en:'English',zh:'Simplified Chinese',vi:'Vietnamese'}[l]+'. Keep medical test names accurate. Return only the translated lines, one per line, same order, no numbering.\n\n'+src.join('\n'),{modelTier:'quick'});
    const lines=String(r.text).split('\n').map(x=>x.replace(/^[-•\d.\s]+/,'').trim()).filter(Boolean);if(lines.length)vTr[t.id+l]=lines.slice(0,src.length);openViewer()}
   catch(e){tr.disabled=false;tr.textContent='이 목록 번역(Claude)';toast(e&&e.code==='rate_limited'?'잠시 후 다시 시도하세요.':'번역하지 못했습니다.')}}}
-function goHome(){if($('.modal'))$('.modal').remove();closeViewer();stopTTS();$('#sch').classList.add('hidden');$('#disPick').classList.add('hidden');sessMode='';sysBar('');store.set('sys','');
+function goHome(){if($('.modal'))$('.modal').remove();closeViewer();stopTTS();$('#sch').classList.add('hidden');$('#disPick').classList.add('hidden');$('#tool').classList.add('hidden');sessMode='';sysBar('');homeQuick();store.set('sys','');
  if(!$('#rec').classList.contains('hidden'))toggleRec();if(!$('#procSec').classList.contains('hidden'))toggleProc();
  $('#qRes').classList.add('hidden');$('#app').classList.add('hidden');$('#start').classList.remove('hidden');$('#modeSw').classList.add('hidden');$('#homeBtn').classList.add('hidden');
  mode='';store.set('mode','');try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}scrollTo(0,0)}
@@ -1206,7 +1228,12 @@ function handleVoice(text){const t=String(text||'').trim();if(!t)return;vHeard(t
  if(has('도움말','명령어','뭐라고말해','사용법'))return ok(showVoiceHelp()||'도움말을 열었습니다');
  if(has('듣기중지','듣기끝','마이크꺼','음성끝','그만들어'))return voiceStop(),ok('말로 조작을 껐습니다');
  if(has('처음으로','첫화면','처음화면')||s==='홈')return goHome(),ok('첫 화면으로 갔습니다');
- {const r=schVoice(n);if(r)return ok(r)}
+ {const r=schFill(n,t);if(r)return ok(r+' 입력했습니다')}
+ if(has('여러제도','한환자'))return openTool('multi'),ok('한 환자, 여러 제도를 열었습니다');
+ if(has('부위별비교','제도비교','부위비교'))return openTool('cmp'),ok('부위별 제도 비교를 열었습니다');
+ if(has('진단서초안'))return openTool('draft'),ok('제도별 진단서 초안을 열었습니다');
+ if(!$('#start').classList.contains('hidden')){const m=t.match(/^(?:통합\s*)?검색\s*(.+)$|^(.+?)\s*(?:찾아|검색해)/);if(m){$('#gq').value=(m[1]||m[2]).trim();gsRun();return ok('「'+$('#gq').value+'」을 찾았습니다')}}
+{const r=schVoice(n);if(r)return ok(r)}
  if(/^(닫기|닫아|닫아줘|창닫기)/.test(s)||s==='닫'){if($('.modal')){$('.modal').remove();return ok('창을 닫았습니다')}if($('#viewer')){closeViewer();return ok('민원인 화면을 닫았습니다')}if(!$('#procSec').classList.contains('hidden')){toggleProc();return ok('판정 절차를 닫았습니다')}if(!$('#rec').classList.contains('hidden')){toggleRec();return ok('기록으로 찾기를 닫았습니다')}}
  if($('.modal')){const b=[...document.querySelectorAll('.modal [data-mb]')].find(x=>n.includes(nz(x.textContent))||(has('확인','예','네','지워')&&x.classList.contains('btn')&&!x.classList.contains('ghost')));if(b){b.click();return ok(b.textContent.trim())}if(has('취소','아니'))return $('.modal').remove(),ok('취소했습니다')}
  const fe=document.activeElement,txt=fe&&fe.id!=='q'&&(fe.tagName==='TEXTAREA'||(fe.tagName==='INPUT'&&fe.type==='text'&&!fe.dataset.date&&!/^20\d{6}$/.test(fe.placeholder||'')));
@@ -1306,7 +1333,7 @@ const SCH=[
    if(b&&b<a)return '<div class="stamp S">확인 필요<span>완치일이 초진일보다 빠름</span></div>';
    if(b&&b<=lim){d=b;why='1년 6개월 안에 완치(증상 고정) → 완치일 기준'}else{d=lim;why=b?'완치일이 1년 6개월 뒤 → 1년 6개월 지난 날 기준':'완치되지 않음 → 초진일부터 1년 6개월 지난 날 기준'}
    const left=Math.round((d-today())/864e5);
-   return '<div class="stamp '+(left>0?'S':'M')+'">'+(left>0?left+'일 남음':'심사 가능')+'<span>기준일 '+fd(d)+'</span></div><ul class="basis"><li>'+why+'</li><li>초진일 + 1년 6개월 → '+fd(lim)+'</li><li>청구권 시효(5년) 참고 → '+fd(addMonths(d,60))+'</li></ul><p class="note">공단 실무의 「경과일」 산정과 하루 차이가 날 수 있으니 접수 전 확인하세요.</p>'}}},
+   return '<div class="stamp '+(left>0?'S':'M')+'">'+(left>0?left+'일 남음':'심사 가능')+'<span>기준일 '+fd(d)+'</span></div><ul class="basis"><li>'+why+'</li><li>초진일 + 1년 6개월 → '+fd(lim)+'</li><li>청구권 시효(5년) 참고 → '+fd(addMonths(d,60))+'</li></ul>'+icsBtn('국민연금 장애 결정 기준일',d)+'<p class="note">공단 실무의 「경과일」 산정과 하루 차이가 날 수 있으니 접수 전 확인하세요.</p>'}}},
 
 {id:'iaci',name:'산재 장해급여',kw:/산재|근로복지공단|장해보상/,
  law:[['산업재해보상보험법 별표 2','장해급여표',LG('산업재해보상보험법')],['같은 법 시행령 별표 6','장해등급의 기준',LG('산업재해보상보험법 시행령')],['같은 법 시행규칙','신체부위별 장해등급 판정 세부기준',LG('산업재해보상보험법 시행규칙')]],
@@ -1369,7 +1396,7 @@ const SCH=[
   ev(v){const s=+(v.s||0),p=numv(v.p),d=pd(v.d);let r,c;
    if(s===0){r='있음';c='P'}else if(s>=3){r='없음';c='S'}else if(!v.p){return wait('활동능력 점수')}else{r=p<=(s===1?55:63)?'없음':'있음';c=r==='없음'?'S':'P'}
    const val=s===0?'':(v.f?(s===1?'2년':'3년'):(s===1?'1년':'2년'));
-   let ex='';if(d){const e=addDays(addMonths(d,2),-1),left=Math.round((e-today())/864e5);ex='<li>진단서 제출 기한(발급 후 2개월) → '+fd(e)+(left<0?' <b class="S">지남</b>':' ('+left+'일 남음)')+'</li>'}
+   let ex='';if(d){const e=addDays(addMonths(d,2),-1),left=Math.round((e-today())/864e5);ex='<li>진단서 제출 기한(발급 후 2개월) → '+fd(e)+(left<0?' <b class="S">지남</b>':' ('+left+'일 남음)')+'</li>'+(left>=0?'<li>'+icsBtn('근로능력평가 진단서 제출 기한',e)+'</li>':'')}
    return '<div class="stamp '+c+'">근로능력 '+r+'<span>'+(s?s+'단계':'단계 외')+'</span></div><ul class="basis">'+(val?'<li>판정 유효기간(기본) → '+val+'</li>':'')+ex+'</ul><p class="note">최종 판정은 시·군·구가 합니다.</p>'}}},
 
 {id:'ltc',name:'장기요양 의사소견서',kw:/장기요양|의사소견서|요양등급/,
@@ -1381,10 +1408,10 @@ const SCH=[
  '<h3>소견서에 꼭 담을 내용</h3>'+ul(['주 상병·부 상병(KCD 코드) — 65세 미만은 <b>노인성 질병</b>(치매·뇌혈관질환·파킨슨병 등) 진단 근거 필수','치매가 있으면 진단명과 근거(인지검사 등)를 명확히 — 5등급·인지지원등급은 치매 확인이 요건','신체기능: 마비·관절 구축 부위, 보행·이동 상태','특별 의료처치: 흡인, 산소요법, 욕창 간호, 경관영양, 도뇨관, 투석, 장루 간호 등','행동변화(망상·배회·공격성 등)와 향후 의료 필요성 의견'])+
  '<h3>등급 판정 점수(장기요양인정점수)</h3>'+tbl(['등급','점수'],[['1등급','95점 이상'],['2등급','75점 이상 95점 미만'],['3등급','60점 이상 75점 미만'],['4등급','51점 이상 60점 미만'],['5등급','45점 이상 51점 미만(치매)'],['인지지원등급','45점 미만(치매)']])+
  '<h3>기한·유효기간</h3>'+ul(['신청부터 판정까지 원칙 30일 — 의사소견서는 공단이 등급판정위원회에 자료를 내기 전까지 제출','최초 인정 유효기간 2년, 갱신 시 1등급 5년·2~4등급 4년·5등급·인지지원등급 2년','갱신 신청: 유효기간 끝나기 90일 전부터 30일 전까지(의사소견서 첨부)','결정에 이의: 처분을 안 날부터 90일 이내 공단에 심사청구']),
- calc:{f:[{k:'p',lab:'장기요양인정점수',type:'num',ph:'예) 68.5'},{k:'d',lab:'치매 확인됨',type:'chk'},{k:'b',lab:'소견서 발급처',type:'sel',opts:[['0','의료기관'],['1','보건소·보건지소']]},{k:'r',lab:'본인 부담 구분',type:'sel',opts:[['20','일반(20%)'],['10','감경·의료급여(10%)'],['0','의료급여 1종(0%)']]}],
+ calc:{f:[{k:'p',lab:'장기요양인정점수',type:'num',ph:'예) 68.5'},{k:'d',lab:'치매 확인됨',type:'chk'},{k:'b',lab:'소견서 발급처',type:'sel',opts:[['0','의료기관'],['1','보건소·보건지소']]},{k:'r',lab:'본인 부담 구분',type:'sel',opts:[['20','일반(20%)'],['10','감경·의료급여(10%)'],['0','의료급여 1종(0%)']]},{k:'e',lab:'현재 인정 유효기간 끝나는 날',type:'date'}],
   ev(v){const p=+String(v.p||'').replace(/[^\d.]/g,'');const fee=v.b==='1'?60570:62020,r=+(v.r||20);
    let g='—';if(v.p!==''&&isFinite(p)){g=p>=95?'1등급':p>=75?'2등급':p>=60?'3등급':p>=51?'4등급':p>=45?(v.d?'5등급':'등급 외(치매 확인 필요)'):(v.d?'인지지원등급':'등급 외')}
-   return '<div class="stamp '+(g.startsWith('등급 외')||g==='—'?'P':'M')+'">'+g+'<span>'+(v.p!==''?p+'점':'점수 입력 시 표시')+'</span></div><ul class="basis"><li>의사소견서 '+won(fee)+' 중 본인 부담('+r+'%) → '+won(Math.floor(fee*r/100/10)*10)+'</li>'+(v.d?'<li>치매 보완서류 별도('+(v.b==='1'?'27,230원':'29,690원')+')</li>':'')+'</ul><p class="note">등급은 등급판정위원회가 최종 결정합니다. 10원 미만은 버렸습니다.</p>'}}}
+   return '<div class="stamp '+(g.startsWith('등급 외')||g==='—'?'P':'M')+'">'+g+'<span>'+(v.p!==''?p+'점':'점수 입력 시 표시')+'</span></div><ul class="basis"><li>의사소견서 '+won(fee)+' 중 본인 부담('+r+'%) → '+won(Math.floor(fee*r/100/10)*10)+'</li>'+(v.d?'<li>치매 보완서류 별도('+(v.b==='1'?'27,230원':'29,690원')+')</li>':'')+(pd(v.e)?'<li>갱신 신청 기간 → '+fd(addDays(pd(v.e),-90))+' ~ '+fd(addDays(pd(v.e),-30))+' '+icsBtn('장기요양 갱신 신청 시작',addDays(pd(v.e),-90))+'</li>':'')+'</ul><p class="note">등급은 등급판정위원회가 최종 결정합니다. 10원 미만은 버렸습니다.</p>'}}}
 ,
 {id:'kma',name:'진단서 작성지침(의협)',kw:/의협|의사협회|진단서작성|작성지침|상해진단서/,
  law:[['의료법','제17조 진단서 등·제22조',LG('의료법')],['의료법 시행규칙','제9조 진단서 기재사항·제15조 보존',LG('의료법 시행규칙')],['형법','제233조 허위진단서 작성',LG('형법')]],
@@ -1397,7 +1424,7 @@ const SCH=[
  '<h3>허위 작성의 책임</h3>'+ul(['형법 제233조: 3년 이하 징역·금고, 7년 이하 자격정지 또는 3천만원 이하 벌금','의료법 제66조: 거짓 진단서 작성 시 자격정지 처분','보험사기방지 특별법: 보험금 편취에 가담하면 10년 이하 징역 또는 5천만원 이하 벌금']),
  calc:{f:[{k:'a',lab:'수상일',type:'date'},{k:'w',lab:'치료기간(주)',type:'num',ph:'예) 3'}],
   ev(v){const a=pd(v.a),w=numv(v.w);if(!w)return wait('치료기간');if(w>520)return '<div class="stamp S">확인 필요<span>치료기간(주)이 너무 큼</span></div>';const fee=w<3?100000:150000;
-   return '<div class="stamp M">'+w+'주<span>'+(w<3?'3주 미만':'3주 이상')+' 상해진단서</span></div><ul class="basis"><li>수수료 상한 → '+won(fee)+'</li>'+(a?'<li>예상 치료 종료일 → '+fd(addDays(a,w*7-1))+'</li>':'')+'</ul>'}}},
+   return '<div class="stamp M">'+w+'주<span>'+(w<3?'3주 미만':'3주 이상')+' 상해진단서</span></div><ul class="basis"><li>수수료 상한 → '+won(fee)+'</li>'+(a?'<li>예상 치료 종료일 → '+fd(addDays(a,w*7-1))+' '+icsBtn('상해 치료 종료 예정',addDays(a,w*7-1))+'</li>':'')+'</ul>'}}},
 
 {id:'car',name:'자동차보험 상해·후유장애',kw:/자동차|교통사고|상해급|후유장애/,
  law:[['자동차손해배상 보장법','제5조 책임보험',LG('자동차손해배상 보장법')],['같은 법 시행령 별표 1·2','상해 구분·후유장애 구분과 한도',LG('자동차손해배상 보장법 시행령')]],
@@ -1417,7 +1444,7 @@ const SCH=[
  '<h3>손해배상 소송의 노동능력상실률</h3>'+ul(['맥브라이드 평가표: 직업별 노동능력상실률을 정하는 오래된 표(1963년 판). 법원 신체감정에서 가장 많이 쓰였으나 현대 의학과 맞지 않는 항목이 있다는 비판','AMA 장해평가지침: 신체 부위·장기의 기능 손실을 백분율로 직접 산정(전신장애율)','대한의학회(KAMS) 장애평가기준: AMA를 바탕으로 우리 직업 분포를 반영 — 대법원 2023. 11. 16. 선고 2020다292671 판결은 사안에 따라 KAMS 기준을 적용한 원심을 확정','최종 노동능력상실률은 의학적 장애율에 연령·직업·경력 등을 참작해 법원이 규범적으로 결정'])+mbHTML(),
  calc:{f:[{k:'a',lab:'상해 발생일(진단확정일)',type:'date'},{k:'m',lab:'보험가입금액(원)',type:'num',ph:'예) 100000000'},{k:'r',lab:'장해지급률(%)',type:'num',ph:'예) 15'},{k:'t',lab:'한시장해(5년 이상)',type:'chk'}],
   ev(v){const a=pd(v.a),m=numv(v.m),r=numv(v.r);if(r>100)return '<div class="stamp S">확인 필요<span>지급률은 100% 이하</span></div>';if(!a&&!(m&&r))return wait('상해 발생일 또는 금액');const rr=v.t?r*0.2:r;
-   return '<div class="stamp M">'+(m&&r?won(m*rr/100):'180일')+'<span>'+(m&&r?'예상 장해보험금':'장해 판정 기준일')+'</span></div><ul class="basis">'+(a?'<li>180일이 되는 날 → '+fd(addDays(a,179))+'</li>':'')+(m&&r?'<li>적용 지급률 → '+(+rr.toFixed(2))+'%'+(v.t?' (한시장해 20%)':'')+'</li>':'')+'</ul><p class="note">180일은 상해 발생일을 1일로 센 날입니다. 약관 문구를 확인하세요.</p>'}}},
+   return '<div class="stamp M">'+(m&&r?won(m*rr/100):'180일')+'<span>'+(m&&r?'예상 장해보험금':'장해 판정 기준일')+'</span></div><ul class="basis">'+(a?'<li>180일이 되는 날 → '+fd(addDays(a,179))+' '+icsBtn('보험 장해 판정 180일',addDays(a,179))+'</li>':'')+(m&&r?'<li>적용 지급률 → '+(+rr.toFixed(2))+'%'+(v.t?' (한시장해 20%)':'')+'</li>':'')+'</ul><p class="note">180일은 상해 발생일을 1일로 센 날입니다. 약관 문구를 확인하세요.</p>'}}},
 
 {id:'mma',name:'병역·병무용 진단서',kw:/병역|병무|병사용|군대|신체검사|신검/,
  law:[['병역판정 신체검사 등 검사규칙','질병·심신장애 정도와 평가기준',LG('병역판정 신체검사 등 검사규칙')],['병역법 시행규칙','별지 제106호 병무용진단서',LG('병역법 시행규칙')],['병무청 과목·질환별 구비서류','진단서 요건 안내','https://www.mma.go.kr/minwon/contents.do?mc=mma0000976']],
@@ -1428,7 +1455,7 @@ const SCH=[
  '<h3>주의</h3>'+ul(['병무용 진단서는 의료법상 의무 교부 대상이 아니어서 발급을 거부할 수 있음(법제처 2024. 2. 14. 회신)','허위 병무용진단서를 발급하면 병역법 제91조로 1년 이상 10년 이하의 징역(서식 유의사항) — 일반 허위진단서(형법 제233조)보다 무거움','병역을 피하거나 감면받으려고 신체를 손상하거나 속임수를 쓴 사람은 병역법 제86조로 1년 이상 5년 이하의 징역','병역처분에 불복하면 결과서를 받은 날부터 90일 이내 행정심판·행정소송']),
  calc:{f:[{k:'d',lab:'진단서 발행일',type:'date'},{k:'f',lab:'선천성·상태 불변 질환',type:'chk'}],
   ev(v){const d=pd(v.d);if(!d)return wait('발행일');const e=addDays(addMonths(d,v.f?12:3),-1),left=Math.round((e-today())/864e5);
-   return '<div class="stamp '+(left<0?'S':'M')+'">'+(left<0?'기한 지남':left+'일 남음')+'<span>'+fd(e)+'까지</span></div><ul class="basis"><li>유효기간 '+(v.f?'1년':'3개월')+' 기준</li></ul>'}}}
+   return '<div class="stamp '+(left<0?'S':'M')+'">'+(left<0?'기한 지남':left+'일 남음')+'<span>'+fd(e)+'까지</span></div><ul class="basis"><li>유효기간 '+(v.f?'1년':'3개월')+' 기준</li></ul>'+(left>=0?icsBtn('병무용진단서 유효기간 만료',e):'')}}}
 ];
 function wait(x){return '<div class="stamp P">입력 대기<span>'+x+'</span></div>'}
 
@@ -1546,9 +1573,9 @@ function bindMB(){if(!$('#mbQ'))return;mbJobs();
 
 let schCur=store.get('sch','nps'),schPrev='start',schV=store.get('schv',{});
 function schOpen(){return !$('#sch').classList.contains('hidden')}
-function openSch(id){$('#start').classList.add('hidden');$('#disPick').classList.add('hidden');$('#app').classList.add('hidden');$('#sch').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');$('#modeSw').classList.add('hidden');
+function openSch(id){$('#start').classList.add('hidden');$('#disPick').classList.add('hidden');$('#tool').classList.add('hidden');$('#app').classList.add('hidden');$('#sch').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');$('#modeSw').classList.add('hidden');
  if(!$('#rec').classList.contains('hidden'))toggleRec();if(!$('#procSec').classList.contains('hidden'))toggleProc();
- if(id&&SCH.some(s=>s.id===id))schCur=id;store.set('sch',schCur);mode='';store.set('mode','');store.set('sys',schCur);sysBar(schCur);renderSch();scrollTo(0,0)}
+ if(id&&SCH.some(s=>s.id===id))schCur=id;store.set('sch',schCur);sNote(schCur);mode='';store.set('mode','');store.set('sys',schCur);sysBar(schCur);renderSch();scrollTo(0,0)}
 function closeSch(){goHome()}
 function renderSch(){const s=SCH.find(x=>x.id===schCur)||SCH[0];
  $('#schTabs').innerHTML=SCH.map(x=>'<button class="tab" role="tab" type="button" data-sc="'+x.id+'" aria-selected="'+(x.id===s.id)+'">'+x.name+'</button>').join('');
@@ -1557,11 +1584,23 @@ function renderSch(){const s=SCH.find(x=>x.id===schCur)||SCH[0];
    if(f.type==='chk')return '<label class="chk"><input type="checkbox" id="'+id+'" data-sk="'+f.k+'"'+(val?' checked':'')+'><span>'+f.lab+'</span></label>';
    if(f.type==='sel')return '<div class="row"><label for="'+id+'">'+f.lab+'</label><select id="'+id+'" data-sk="'+f.k+'">'+f.opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
    return '<div class="row"><label for="'+id+'">'+f.lab+'</label><input id="'+id+'" data-sk="'+f.k+'" type="text" inputmode="numeric" placeholder="'+(f.type==='date'?'20240814':esc(f.ph||''))+'" value="'+esc(val)+'"'+(f.type==='date'?' data-date="1"':'')+'></div>'}).join('')+'</div><div class="stampBox" id="scOut" aria-live="polite"></div></div>':'';
- $('#schPanel').innerHTML='<div class="phead"><h2>'+s.name+'</h2></div><div class="srcs">'+s.law.map(l=>'<a class="src" href="'+encodeURI(l[2])+'" target="_blank" rel="noopener noreferrer"><b>'+l[0]+'</b><small>'+l[1]+'</small></a>').join('')+'</div>'+calc+s.body()+guideHTML(s.id)+origHTML(s.id)+metaHTML(s.id)+'<p class="note" style="margin-top:18px">요약 안내입니다. 금액·기한은 개정될 수 있으니 결정 전에 원문과 담당 기관에 확인하세요.</p>';
- bindOrig();bindMB();if(s.calc){document.querySelectorAll('#schPanel [data-sk]').forEach(el=>el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',e=>{if(el.dataset.date)dateFmt(el);else if(el.inputMode==='numeric'&&el.type==='text'&&!el.dataset.date){el.value=el.value.replace(/[^\d.]/g,'')}schEval(true)}));schEval(false)}}
+ const fv=sFav().includes(s.id),age=months(pd(DATA_DATE),today());$('#schPanel').innerHTML='<div class="phead"><h2>'+s.name+'</h2><div class="pbtns"><button type="button" class="btn ghost" id="schFav" aria-pressed="'+fv+'">'+(fv?'★ 즐겨찾기됨':'☆ 즐겨찾기')+'</button><button type="button" class="btn ghost" data-info="'+s.id+'">민원인 안내문</button></div></div><p class="ddate'+(age>=6?' old':'')+'">자료 기준일 '+fd(pd(DATA_DATE))+(age>=6?' — '+age+'개월이 지났습니다. 금액·기한·별표가 개정됐는지 원문에서 확인하세요.':'')+'</p><div class="srcs">'+s.law.map(l=>'<a class="src" href="'+encodeURI(l[2])+'" target="_blank" rel="noopener noreferrer"><b>'+l[0]+'</b><small>'+l[1]+'</small></a>').join('')+'</div>'+calc+s.body()+guideHTML(s.id)+origHTML(s.id)+metaHTML(s.id)+'<p class="note" style="margin-top:18px">요약 안내입니다. 금액·기한은 개정될 수 있으니 결정 전에 원문과 담당 기관에 확인하세요.</p>';
+ bindOrig();bindMB();const sf=$('#schFav');if(sf)sf.onclick=()=>{sToggleFav(s.id);renderSch()};if(s.calc){document.querySelectorAll('#schPanel [data-sk]').forEach(el=>el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',e=>{if(el.dataset.date)dateFmt(el);else if(el.inputMode==='numeric'&&el.type==='text'&&!el.dataset.date){el.value=el.value.replace(/[^\d.]/g,'')}schEval(true)}));schEval(false)}}
 function schEval(user){const s=SCH.find(x=>x.id===schCur);const v={};document.querySelectorAll('#schPanel [data-sk]').forEach(el=>v[el.dataset.sk]=el.type==='checkbox'?el.checked:el.value);if(user){schV[s.id]=v;store.set('schv',schV)}$('#scOut').innerHTML=s.calc.ev(v)}
 $('#schTabs').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b){schCur=b.dataset.sc;store.set('sch',schCur);renderSch()}});
 
+
+function vRoot(){return schOpen()?$('#schPanel'):toolOpen()?$('#toolBody'):null}
+function schFill(n,raw){const R=vRoot();if(!R)return null;
+ if(/민원인안내|안내문열/.test(n)&&schOpen()){openInfo(schCur);return '민원인 안내문을 열었습니다'}
+ for(const c of R.querySelectorAll('label.chk')){const key=nz(c.textContent.split('(')[0]);if(key.length>=2&&n.includes(key)){const i=c.querySelector('input');const on=!/해제|아니|빼|끄/.test(n.replace(key,''));if(i.checked!==on){i.checked=on;i.dispatchEvent(new Event('change',{bubbles:true}))}return c.textContent.trim()+(on?' 선택':' 해제')}}
+ for(const r of R.querySelectorAll('.row')){const lab=r.querySelector('label'),el=r.querySelector('input,select,textarea');if(!lab||!el)continue;const lt=lab.textContent.replace(/\*/g,'').split('(')[0].trim();const parts=lt.split(/[·\/]/).map(x=>x.trim()).filter(x=>nz(x).length>=2);const hit=parts.find(p=>n.includes(nz(p)));if(!hit)continue;
+  const rest=afterLabel(raw,hit).replace(/^\s*(은|는|이|가|을|를|에|:)?\s*/,'').replace(/\s*(입력|넣어|으로|로)\s*(해|줘|주세요)?\s*$/,'').trim();
+  if(el.tagName==='SELECT'){const nr=nz(rest);let o=[...el.options].find(o=>nz(o.textContent)===nr);if(!o){const c=[...el.options].filter(o=>nz(o.textContent)&&nr.includes(nz(o.textContent))).sort((a,b)=>nz(b.textContent).length-nz(a.textContent).length);o=c[0]||[...el.options].find(o=>nr&&nz(o.textContent).includes(nr))}if(o){el.value=o.value;el.dispatchEvent(new Event('change',{bubbles:true}));return lt+' '+o.textContent.trim()}return null}
+  if(el.dataset.date){const d=parseSpokenDate(rest)||parseSpokenDate(raw);if(d){setVal(el,d.replace(/-/g,''));return lt+' '+fd(pd(d))}return null}
+  if(el.tagName==='TEXTAREA'||el.type==='search'||(el.type==='text'&&el.inputMode!=='numeric')){if(!rest)return null;setVal(el,rest);return lt+' 「'+rest+'」'}
+  const m=rest.match(/(\d+(?:\.\d+)?)\s*만\s*(\d+)?/);let v=m?String(Math.round(parseFloat(m[1])*10000+(m[2]?+m[2]:0))):firstNum(rest);if(v!=null){setVal(el,v);return lt+' '+v}}
+ return null}
 function schVoice(s){if(/장애정도판정|장애정도기준|장애인등록/.test(s)&&(schOpen()||!$('#start').classList.contains('hidden'))){openDis();return '장애정도 판정기준을 열었습니다'}
  if(!$('#start').classList.contains('hidden')||schOpen()||!$('#app').classList.contains('hidden')){const hit=SCH.find(x=>x.kw.test(s));if(hit&&!/판정계산|진단서보완/.test(s)&&(schOpen()||/제도|탭|열어|보기|으로$|로$/.test(s)||!$('#start').classList.contains('hidden'))){openSch(hit.id);return hit.name+'을 열었습니다'}}
  if(/제도별/.test(s)){const hit=SCH.find(x=>x.kw.test(s));openSch(hit&&hit.id);return '제도별 기준'+(hit?' · '+hit.name:'')+'을 열었습니다'}
@@ -1576,8 +1615,144 @@ $('#sysBar').addEventListener('click',e=>{const b=e.target.closest('[data-sys]')
 $('#sysPick').insertAdjacentHTML('beforeend',SCH.map(s=>'<button type="button" class="sysCard" data-go="'+s.id+'"><b>'+s.name+'</b><span>'+(SYSD[s.id]||'')+'</span><i class="sysGo">열기 →</i></button>').join(''));
 $('#sysPick').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='dis')openDis();else openSch(b.dataset.go)});
 let sessMode='';
-function openDis(){if(sessMode){setMode(sessMode);return}if($('.modal'))$('.modal').remove();$('#start').classList.add('hidden');$('#app').classList.add('hidden');$('#sch').classList.add('hidden');$('#disPick').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');$('#modeSw').classList.add('hidden');sysBar('dis');scrollTo(0,0)}
+function openDis(){sNote('dis');$('#tool').classList.add('hidden');if(sessMode){setMode(sessMode);return}if($('.modal'))$('.modal').remove();$('#start').classList.add('hidden');$('#app').classList.add('hidden');$('#sch').classList.add('hidden');$('#disPick').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');$('#modeSw').classList.add('hidden');sysBar('dis');scrollTo(0,0)}
+
+/* ───────── 고도화: 통합 검색·여러 제도·부위 비교·진단서 초안·달력·즐겨찾기·기준일·민원인 요약 ───────── */
+const DATA_DATE='2026-11-27';
+const SYSN=id=>id==='dis'?'장애정도 판정기준':(SCH.find(s=>s.id===id)||{}).name||id;
+const ORIG_SYS={nps:'nps',work:'work',kma15:'kma',kma23:'kma'};
+/* 달력(.ics) */
+function icsBtn(title,d){if(!d)return '';const iso=typeof d==='string'?d:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return '<button type="button" class="btn ghost icsb" data-ics="'+esc(title)+'|'+iso+'">달력에 넣기</button>'}
+function icsDL(title,iso){const d=iso.replace(/-/g,''),n=new Date(pd(iso).getTime()+864e5),e=n.getFullYear()+String(n.getMonth()+1).padStart(2,'0')+String(n.getDate()).padStart(2,'0');
+ const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//rohslaw//disability//KO','BEGIN:VEVENT','UID:'+Date.now()+'@rohslaw','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+e,'SUMMARY:'+title.replace(/[,;]/g,' '),'DESCRIPTION:장애(장해)제도 길잡이에서 계산한 날짜입니다. 실제 기한은 담당 기관에 확인하세요.','BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:'+title.replace(/[,;]/g,' '),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download=title.replace(/[\\/:*?"<>|()]/g,'').slice(0,40)+'.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('달력 파일을 내려받았습니다. 열면 휴대폰·PC 달력에 들어갑니다(7일 전 알림).')}catch(err){toast('이 화면에서는 내려받기가 막혀 있습니다.')}}
+document.addEventListener('click',e=>{const b=e.target.closest('.icsb');if(!b)return;const i=b.dataset.ics.lastIndexOf('|');icsDL(b.dataset.ics.slice(0,i),b.dataset.ics.slice(i+1))});
+
+/* 즐겨찾기·최근 */
+const sFav=()=>store.get('sfav',[]),sRec=()=>store.get('srec',[]);
+function sNote(id){store.set('srec',[id,...sRec().filter(x=>x!==id)].slice(0,6))}
+function sToggleFav(id){const f=sFav();store.set('sfav',f.includes(id)?f.filter(x=>x!==id):[...f,id])}
+function homeQuick(){const f=sFav(),r=sRec().filter(x=>!f.includes(x)).slice(0,4);const B=$('#homeQuick');if(!B)return;if(!f.length&&!r.length){B.innerHTML='';B.classList.add('hidden');return}B.classList.remove('hidden');
+ const chip=(id,st)=>'<button type="button" class="qchip" data-qgo="'+id+'">'+(st?'★ ':'')+SYSN(id)+'</button>';
+ B.innerHTML=(f.length?'<span class="qlab">즐겨찾기</span>'+f.map(x=>chip(x,1)).join(''):'')+(r.length?'<span class="qlab">최근</span>'+r.map(x=>chip(x)).join(''):'')}
+function goSys(id){if(id==='dis')openDis();else openSch(id)}
+
+/* 민원인 안내 */
+const INFO={
+dis:{w:'주민등록 주소지 읍·면·동 행정복지센터(장애정도 심사는 국민연금공단)',t:'국민연금공단 1355 · 보건복지상담센터 129',d:['장애정도심사용 진단서(전문의, 유형별 서식)','진료기록지·검사결과지 등 장애유형별 구비서류','신분증, 사진(최근 6개월 이내) 1매'],k:'원인 질환 진단·치료 후 일정 기간(대개 6개월 이상) 지나 장애가 고정된 뒤 진단(유형별로 다름)',x:'결과에 이의가 있으면 통지받은 날부터 90일 이내 이의신청'},
+nps:{w:'국민연금공단 지사(전국 어디서나)',t:'국민연금공단 1355',d:['국민연금 장애심사용 진단서','장애분류별 소견서','초진일·장애결정기준일의 진료기록지·검사자료','신분증, 통장 사본'],k:'완치일 또는 초진일부터 1년 6개월이 지난 날 기준으로 진단 · 급여를 받을 권리는 5년이 지나면 소멸',x:'처분을 안 날부터 90일 이내 심사청구'},
+iaci:{w:'근로복지공단 관할 지사',t:'근로복지공단 1588-0075',d:['장해급여 청구서','장해진단서(요양 종결 당시 산재보험 의료기관)','영상자료(X-ray·MRI 등) 및 판독지'],k:'치유(증상 고정) 뒤 청구 · 장해급여 청구권은 5년',x:'결정을 안 날부터 90일 이내 심사청구'},
+gov:{w:'소속 기관을 거쳐 공무원연금공단(재해보상)',t:'공무원연금공단 1588-4321',d:['장해급여 청구서','공무원재해보상 장해진단서','장해경위 조사서(소속 기관)'],k:'요양 종료(증상 고정) 뒤 청구',x:'결정이 있었던 날부터 180일, 안 날부터 90일 이내 심사청구'},
+mil:{w:'소속 부대를 거쳐 국군재정관리단',t:'국군재정관리단 군인연금 상담',d:['상이연금·장애보상금 청구서','장애진단서·심신장애 판정 자료','전공사상심사 결과'],k:'급여를 받을 권리는 5년(요양급여 등은 3년)',x:'군인재해보상연금재심위원회 심사청구'},
+school:{w:'학교를 통해 시·도 학교안전공제회',t:'시·도 학교안전공제회',d:['공제급여 청구서(학교안전사고보상지원시스템)','장해진단서(장해 부위·등급 근거 측정치)','진료비 영수증·진료기록'],k:'치료 종결 후 장해 확정 시 청구',x:'공제회 재심사 청구'},
+work:{w:'주민등록 주소지 읍·면·동 행정복지센터',t:'보건복지상담센터 129 · 국민연금공단 1355',d:['근로능력평가용 진단서(진단일부터 2개월 이내)','최근 2개월 진료기록지 사본','투약기록지, 수술·입원 기록(해당 시)'],k:'진단서는 발급 후 2개월 안에 제출',x:'판정 통지를 받은 날부터 60일 이내 재판정 신청'},
+ltc:{w:'국민건강보험공단 지사(노인장기요양보험 운영센터)',t:'국민건강보험공단 1577-1000',d:['장기요양인정 신청서','의사소견서(공단 발급의뢰서 지참 시 비용 일부 공단 부담)','65세 미만은 노인성 질병 진단 자료'],k:'신청 후 공단 방문조사, 판정 전까지 의사소견서 제출 · 갱신은 유효기간 끝나기 90일~30일 전',x:'처분을 안 날부터 90일 이내 심사청구'},
+kma:{w:'진료받은 의료기관 원무과',t:'해당 의료기관',d:['신분증(본인), 대리인은 위임장·관계 서류','용도(경찰서·보험사·회사 제출 등)를 알려 주기'],k:'직접 진찰한 의사가 작성 · 치료기간은 상해일부터',x:'내용 정정이 필요하면 담당 의사와 상담'},
+car:{w:'가해 차량 보험사(대인배상) 또는 본인 보험사',t:'가입 보험사 · 정부보장사업(무보험·뺑소니)',d:['진단서·후유장애진단서','진료비 영수증·교통사고사실확인원','소득 증빙(휴업손해 청구 시)'],k:'보험금 청구권 3년',x:'자동차보험진료수가분쟁심의회·금융감독원 분쟁조정'},
+priv:{w:'가입한 보험사',t:'가입 보험사 · 금융감독원 1332',d:['보험금 청구서','후유장해진단서(약관 장해분류표 기준·측정치)','영상·검사 결과지'],k:'사고일부터 180일 안에 장해가 확정되지 않으면 180일 되는 날 기준으로 판정 · 청구권 3년',x:'금융감독원 분쟁조정 신청'},
+mma:{w:'지방병무청(병역판정검사·재검사)',t:'병무청 1588-9090',d:['병무용진단서(발행일부터 3개월, 불변 질환 1년)','같은 원판 사진 2매','과목·질환별 구비서류(병무청 안내)'],k:'병역판정검사 일자 전에 준비',x:'결과서를 받은 날부터 90일 이내 행정심판'}};
+function infoText(id){const I=INFO[id];if(!I)return '';return '['+SYSN(id)+' 안내]\n· 신청하는 곳: '+I.w+'\n· 문의: '+I.t+'\n· 준비 서류:\n'+I.d.map(x=>'  - '+x).join('\n')+'\n· 기한: '+I.k+'\n· 결과에 이의가 있으면: '+I.x+'\n\n※ 일반 안내입니다. 자세한 기준은 신청 기관에 꼭 확인하세요.\n(안내일 '+fd(today())+')'}
+function openInfo(id){let s=infoText(id);modal('<h2 style="margin:0 0 8px">민원인 안내문 · '+esc(SYSN(id))+'</h2><textarea id="infoTx" class="infoTx" rows="14">'+esc(s)+'</textarea><p class="note">문구를 고친 뒤 「복사」나 「인쇄」를 누르세요.</p>',[['복사',()=>copyText(s,null),1],['인쇄',()=>printText('민원인 안내문 · '+SYSN(id),s)],['닫기',null]]);const tx=$('#infoTx');if(tx)tx.addEventListener('input',()=>{s=tx.value})}
+function printText(title,txt){let P=$('#printArea');if(!P){P=document.createElement('div');P.id='printArea';document.body.appendChild(P)}P.innerHTML='<h1>'+esc(title)+'</h1><pre>'+esc(txt)+'</pre>';document.body.classList.add('printing');setTimeout(()=>{try{window.print()}catch(e){}setTimeout(()=>document.body.classList.remove('printing'),500)},50)}
+
+/* 통합 색인 */
+let IDX=null;
+function txtOf(html){const d=document.createElement('div');d.innerHTML=html;return [...d.querySelectorAll('li,p,tr,h3')].filter(e=>!e.querySelector('li,p,tr')).map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(x=>x.length>3)}
+function buildIdx(){if(IDX)return IDX;IDX=[];
+ T.forEach(t=>{(t.sec||[]).forEach(sc=>{(sc.s||[]).forEach(x=>IDX.push({y:'dis',w:t.name+' · '+sc.t+' · 심한 장애',x,g:['dis',t.id]}));(sc.m||[]).forEach(x=>IDX.push({y:'dis',w:t.name+' · '+sc.t+' · 심하지 않은 장애',x,g:['dis',t.id]}));if(sc.n)IDX.push({y:'dis',w:t.name+' · '+sc.t+' · 참고',x:sc.n,g:['dis',t.id]})});if(t.easy)IDX.push({y:'dis',w:t.name+' · 쉬운 설명',x:t.easy,g:['dis',t.id]})});
+ SCH.forEach(s=>{txtOf(s.body()).forEach(x=>IDX.push({y:s.id,w:s.name,x,g:['sch',s.id,x]}));(GUIDE[s.id]||[]).forEach(gg=>IDX.push({y:s.id,w:s.name+' · 관련 지침',x:gg[0]+' — '+gg[1],g:['sch',s.id,gg[0]]}))});
+ Object.keys(ORIG).forEach(k=>ORIG[k].pages.forEach(p=>p[2].forEach(l=>IDX.push({y:ORIG_SYS[k]||k,w:ORIG[k].title.split(' · ')[0].slice(0,40)+' · 원문 '+(p[0]!==''?p[0]+'쪽':'앞부분'),x:l,g:['orig',k,p[1]]}))));
+ MB.tables.forEach((t,ti)=>t.r.forEach((r,ri)=>{if(r.slice(3).some(v=>v!==''))IDX.push({y:'priv',w:'맥브라이드 · '+t.s,x:mbFull(ti,ri),g:['mb',ti,ri]})}));
+ return IDX}
+function idxFind(q,lim){const ws=q.split(/\s+/).filter(Boolean);if(!ws.length)return [];return buildIdx().filter(e=>{const s=e.w+' '+e.x;return ws.every(w=>s.includes(w))}).slice(0,lim||2000)}
+function hiM(s,q){let e=esc(s);q.split(/\s+/).filter(Boolean).forEach(w=>{const ew=esc(w);e=e.split(ew).join('<mark>'+ew+'</mark>')});return e}
+function goHit(g,q){if(g[0]==='dis'){const m=sessMode||store.get('lastMode','doctor')||'doctor';setMode(m);cur=g[1];store.set('type',cur);vals={};calcIdx=0;tab=m==='doctor'?'crit':'easy';render();scrollTo(0,0);return}
+ if(g[0]==='sch'){openSch(g[1]);setTimeout(()=>{const el=[...document.querySelectorAll('#schPanel li,#schPanel p,#schPanel tr,#schPanel h3,#schPanel .gi')].find(e=>e.textContent.replace(/\s+/g,' ').includes(String(g[2]).slice(0,30)));if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}},60);return}
+ if(g[0]==='orig'){const k=g[1];openSch(ORIG_SYS[k]||k);setTimeout(()=>{const box=document.querySelector('#schPanel .orig[data-o="'+k+'"]');if(!box)return;box.querySelector('.oq').value=q;box.querySelector('.oqb').click();const b=box.querySelector('.hit[data-pg="'+g[2]+'"]');if(b)b.click();else box.scrollIntoView()},60);return}
+ if(g[0]==='mb'){MBS.sh=g[1];MBS.it=g[2];const p=MB_PART[MB.tables[g[1]].s];if(p>=0)MBS.part=p;mbSave();openSch('priv');setTimeout(()=>{const o=$('#mbOut');if(o)o.scrollIntoView({block:'center'})},80)}}
+function gsRun(){const q=$('#gq').value.trim(),R=$('#gres');if(!q){R.innerHTML='';return}const hs=idxFind(q);if(!hs.length){R.innerHTML='<p class="note">「'+esc(q)+'」을(를) 12개 제도에서 찾지 못했습니다. 낱말을 줄이거나 바꿔 보세요.</p>';return}
+ const grp={};hs.forEach(h=>(grp[h.y]=grp[h.y]||[]).push(h));const order=['dis',...SCH.map(s=>s.id)].filter(k=>grp[k]);
+ R.innerHTML='<p class="note">「'+esc(q)+'」 '+hs.length+'건 · '+order.length+'개 제도</p>'+order.map(k=>'<div class="gGrp"><div class="gHd"><b>'+esc(SYSN(k))+'</b><span>'+grp[k].length+'건</span></div>'+grp[k].slice(0,5).map((h,i)=>'<button type="button" class="hit gh" data-k="'+k+'" data-i="'+i+'"><b>'+esc(h.w)+'</b><span>'+hiM(h.x.length>160?h.x.slice(0,160)+'…':h.x,q)+'</span></button>').join('')+(grp[k].length>5?'<button type="button" class="btn ghost gmore" data-k="'+k+'">'+(grp[k].length-5)+'건 더 보기</button>':'')+'</div>').join('');
+ R.querySelectorAll('.gh').forEach(b=>b.onclick=()=>goHit(grp[b.dataset.k][+b.dataset.i].g,q));
+ R.querySelectorAll('.gmore').forEach(b=>b.onclick=()=>{const k=b.dataset.k,box=b.parentNode;box.querySelectorAll('.gh').forEach(x=>x.remove());b.remove();box.insertAdjacentHTML('beforeend',grp[k].slice(0,200).map((h,i)=>'<button type="button" class="hit gh" data-k="'+k+'" data-i="'+i+'"><b>'+esc(h.w)+'</b><span>'+hiM(h.x.length>160?h.x.slice(0,160)+'…':h.x,q)+'</span></button>').join(''));box.querySelectorAll('.gh').forEach(x=>x.onclick=()=>goHit(grp[k][+x.dataset.i].g,q))})}
+
+/* 도구 화면(여러 제도·부위 비교·진단서 초안) */
+function openTool(kind){$('#start').classList.add('hidden');$('#app').classList.add('hidden');$('#sch').classList.add('hidden');$('#disPick').classList.add('hidden');$('#tool').classList.remove('hidden');$('#tools').classList.remove('hidden');$('#homeBtn').classList.remove('hidden');$('#modeSw').classList.add('hidden');sysBar('');
+ const W=$('#toolBody');W.innerHTML=kind==='multi'?multiHTML():kind==='cmp'?cmpHTML():draftHTML();if(kind==='multi')bindMulti();else if(kind==='cmp')bindCmp();else bindDraft();scrollTo(0,0)}
+function toolOpen(){return !$('#tool').classList.contains('hidden')}
+
+/* 한 환자, 여러 제도 */
+let MU=store.get('mu',{c:'',np:false,ins:false,bs:false,old:false,mil:false,a:'',b:''});
+const CAUSE=[['','질병(업무와 무관)'],['work','업무상 재해(산재)'],['gov','공무상 재해(공무원)'],['milc','군 복무 중 재해'],['school','학교 교육활동 중 사고'],['car','교통사고'],['acc','그 밖의 사고(상해)']];
+function multiHTML(){return '<h2 style="margin:0 0 4px">한 환자, 여러 제도</h2><p class="sub">환자 상황을 고르면 해당될 수 있는 제도와 제도별 진단 시기·기한을 한 표로 보여 줍니다.</p><div class="calc"><div class="form">'+
+ '<div class="row"><label for="muC">원인</label><select id="muC">'+CAUSE.map(c=>'<option value="'+c[0]+'"'+(MU.c===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div>'+
+ '<div class="row"><label for="muA">초진일·사고일</label><input id="muA" type="text" inputmode="numeric" data-date="1" placeholder="20240814" value="'+esc(MU.a)+'"></div>'+
+ '<div class="row"><label for="muB">치유·증상 고정일</label><input id="muB" type="text" inputmode="numeric" data-date="1" placeholder="없으면 비움" value="'+esc(MU.b)+'"></div>'+
+ [['np','국민연금 가입 중 발생'],['ins','민간 상해·질병보험 가입'],['bs','기초생활 수급(신청)자'],['old','65세 이상 또는 노인성 질병'],['mil','병역판정 대상(병역 미필)']].map(([k,l])=>'<label class="chk"><input type="checkbox" data-mu="'+k+'"'+(MU[k]?' checked':'')+'><span>'+l+'</span></label>').join('')+
+ '</div><div class="stampBox" id="muSum"></div></div><div id="muOut"></div>'}
+function multiCalc(){const a=pd(MU.a),b=pd(MU.b),R=[];const add=(id,why,when,dd,ddLab)=>R.push({id,why,when,dd,ddLab});
+ add('dis','원인과 관계없이 장애가 남으면 장애인 등록 가능',a?'원인 질환 치료 후 대개 6개월 이상 지난 뒤(유형별 시기 확인) → '+fd(addMonths(a,6))+' 무렵부터':'유형별 진단 시기 확인',a?addMonths(a,6):null,'장애정도 진단 가능 무렵');
+ if(MU.np){const lim=a?addMonths(a,18):null,d=b&&lim&&b<=lim?b:lim;add('nps','국민연금 가입 중 생긴 질병·부상',d?'장애 결정 기준일 '+fd(d)+(b&&lim&&b<=lim?' (완치일)':' (초진일 + 1년 6개월)'):'초진일을 넣으면 기준일 계산',d,'국민연금 장애 결정 기준일')}
+ if(MU.c==='work')add('iaci','업무상 재해',b?'치유일 '+fd(b)+' 뒤 장해급여 청구 · 청구권 5년 → '+fd(addDays(addMonths(b,60),-1)):'치유(증상 고정) 뒤 장해진단',b?addDays(addMonths(b,60),-1):null,'산재 장해급여 청구권 만료');
+ if(MU.c==='gov')add('gov','공무상 재해',b?'요양 종료 '+fd(b)+' 뒤 장해급여 청구':'요양 종료(증상 고정) 뒤 청구',null,'');
+ if(MU.c==='milc')add('mil','군 복무 중 재해',b?'전역·판정 뒤 청구 · 시효 5년 → '+fd(addDays(addMonths(b,60),-1)):'심신장애 판정 뒤 청구',b?addDays(addMonths(b,60),-1):null,'군인 재해보상 청구 시효');
+ if(MU.c==='school')add('school','학교 교육활동 중 사고',b?'치료 종결 '+fd(b)+' 뒤 장해급여 청구':'치료 종결 뒤 청구',null,'');
+ if(MU.c==='car')add('car','교통사고',a?'사고일 '+fd(a)+' · 보험금 청구권 3년 → '+fd(addDays(addMonths(a,36),-1)):'후유장애는 증상 고정 뒤 진단',a?addDays(addMonths(a,36),-1):null,'자동차보험 청구권 만료');
+ if(MU.ins){const d=a?addDays(a,179):null;add('priv','민간보험 가입',d?'180일 되는 날 '+fd(d)+' 기준 장해 판정 가능 · 청구권 3년':'상해일 기준 180일',d,'보험 장해 판정 180일')}
+ if(MU.bs)add('work','기초생활 수급(신청)',  '근로능력평가용 진단서 — 진단일부터 2개월 안에 제출',null,'');
+ if(MU.old)add('ltc','65세 이상·노인성 질병','장기요양 인정 신청 → 의사소견서(발급의뢰서 지참)',null,'');
+ if(MU.mil)add('mma','병역판정 대상','병무용진단서 — 발행일부터 3개월(불변 질환 1년) 안에 사용',null,'');
+ if(MU.c&&MU.c!=='')add('kma','사고·재해 관련 진단서','상해진단서 치료기간은 상해일부터 기재',null,'');
+ return R}
+function multiRender(){const R=multiCalc();$('#muSum').innerHTML='<div class="stamp M">'+R.length+'개 제도<span>해당 가능</span></div>';
+ $('#muOut').innerHTML='<table class="stack muT"><thead><tr><th>제도</th><th>해당 이유</th><th>진단 시기·기한</th><th></th></tr></thead><tbody>'+R.map(r=>'<tr><td><b>'+esc(SYSN(r.id))+'</b></td><td>'+esc(r.why)+'</td><td>'+esc(r.when)+'</td><td class="muAct"><button type="button" class="btn ghost" data-qgo="'+r.id+'">열기</button>'+(r.dd?icsBtn(r.ddLab,r.dd):'')+'<button type="button" class="btn ghost" data-info="'+r.id+'">안내문</button></td></tr>').join('')+'</tbody></table><div class="btns" style="margin-top:10px"><button type="button" class="btn" id="muCopy">민원인 안내문 한꺼번에 복사</button></div><p class="note">해당 여부는 일반 기준에 따른 안내입니다. 가입·자격 요건은 각 기관에서 확인하세요.</p>';
+ $('#muCopy').onclick=()=>copyText(R.map(r=>infoText(r.id)).join('\n\n'),null)}
+function bindMulti(){const sv=()=>{store.set('mu',MU);multiRender()};
+ $('#muC').onchange=e=>{MU.c=e.target.value;sv()};['muA','muB'].forEach(id=>$('#'+id).addEventListener('input',e=>{dateFmt(e.target);MU[id==='muA'?'a':'b']=e.target.value;sv()}));
+ document.querySelectorAll('[data-mu]').forEach(c=>c.onchange=()=>{MU[c.dataset.mu]=c.checked;sv()});multiRender()}
+
+/* 부위별 비교 */
+const CPARTS=[['어깨',['어깨','견관절']],['팔꿈치',['팔꿈치','주관절']],['손목',['손목','수관절']],['손가락',['손가락','엄지','무지']],['엉덩이·고관절',['고관절','엉덩']],['무릎',['무릎','슬관절']],['발목',['발목','족관절']],['발가락',['발가락']],['척추',['척추','요추','경추','흉추']],['눈',['시력','실명','시야']],['귀',['청력','난청','고막']],['얼굴 흉터',['안면','흉터','추상']],['뇌·마비',['편마비','사지마비','뇌병변','마비']],['심장',['심장','심부전']],['신장',['신장','투석']],['간',['간경변','간이식','간장']],['호흡기',['호흡','폐기능']]];
+let CP=store.get('cp',0);
+function cmpHTML(){return '<h2 style="margin:0 0 4px">부위별 제도 비교</h2><p class="sub">부위를 고르면 각 제도의 기준 문구(앱에 담긴 원문·기준표)를 나란히 보여 줍니다. 제가 해석해 만든 급수가 아니라 각 기준의 원래 문구입니다.</p><div class="cpParts">'+CPARTS.map((p,i)=>'<button type="button" class="qchip" data-cp="'+i+'" aria-pressed="'+(i===CP)+'">'+p[0]+'</button>').join('')+'</div><div id="cpOut"></div>'}
+function cmpRender(){const [nm,kw]=CPARTS[CP];const all=buildIdx().filter(e=>kw.some(k=>e.x.includes(k)||e.w.includes(k)));const grp={};all.forEach(h=>(grp[h.y]=grp[h.y]||[]).push(h));
+ const order=['dis',...SCH.map(s=>s.id)];
+ $('#cpOut').innerHTML='<div class="cpGrid">'+order.map(k=>{const g=grp[k]||[];return '<div class="cpCol"><div class="gHd"><b>'+esc(SYSN(k))+'</b><span>'+(g.length?g.length+'건':'해당 문구 없음')+'</span></div>'+(g.length?g.slice(0,6).map((h,i)=>'<button type="button" class="hit gh" data-k="'+k+'" data-i="'+i+'"><b>'+esc(h.w)+'</b><span>'+hiM(h.x.length>140?h.x.slice(0,140)+'…':h.x,kw.join(' '))+'</span></button>').join('')+(g.length>6?'<button type="button" class="btn ghost cpMore" data-k="'+k+'">'+(g.length-6)+'건 더 보기</button>':''):'<p class="note">'+(['iaci','gov','car','school','mma'].includes(k)?'이 제도의 부위별 별표 원문은 아직 앱에 없습니다(PDF를 주시면 추가).':'—')+'</p>')+'</div>'}).join('')+'</div>';
+ $('#cpOut').querySelectorAll('.gh').forEach(b=>b.onclick=()=>goHit(grp[b.dataset.k][+b.dataset.i].g,kw[0]));
+ $('#cpOut').querySelectorAll('.cpMore').forEach(b=>b.onclick=()=>{const k=b.dataset.k,col=b.parentNode;col.querySelectorAll('.gh').forEach(x=>x.remove());b.remove();col.insertAdjacentHTML('beforeend',grp[k].slice(0,120).map((h,i)=>'<button type="button" class="hit gh" data-k="'+k+'" data-i="'+i+'"><b>'+esc(h.w)+'</b><span>'+hiM(h.x.length>140?h.x.slice(0,140)+'…':h.x,kw.join(' '))+'</span></button>').join(''));col.querySelectorAll('.gh').forEach(x=>x.onclick=()=>goHit(grp[k][+x.dataset.i].g,kw[0]))})}
+function bindCmp(){$('#toolBody .cpParts').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(!b)return;CP=+b.dataset.cp;store.set('cp',CP);document.querySelectorAll('[data-cp]').forEach(x=>x.setAttribute('aria-pressed',x===b));cmpRender()});cmpRender()}
+
+/* 진단서 초안 */
+const DR={
+nps:{n:'국민연금 장애심사용 진단서(별지 제1호서식)',f:[['장애분류·장애부위','t',1],['장애의 원인 상병명(KCD)','t',1],['부상일 또는 발병일','d',1],['초진일(초진기관 아니면 “미상”)','t',1],['완치일(증상 고정일)','d',0],['치료내용 및 장애상태(검사소견·치료기간·경과·수술명·수술일·최초 투석일 등)','a',1],['기존 장애(동일 부위) 유무·발생시기·상태','t',0],['일상생활 활동 능력 또는 노동능력에 관한 의견','a',1],['예후 — 변동 가능성 유무와 사유','t',1]],c:['장애분류별 소견서(별지 제2~16호)를 함께 작성','진단서·소견서 내용이 진료기록·검사결과로 확인될 것','최초 진료기관이 다르면 그 기관의 일반진단서 또는 소견서 첨부','본인 확인(신분증 대조) 후 날인']},
+iaci:{n:'산재 장해진단서(근로복지공단)',f:[['상병명(KCD)','t',1],['요양 기간','t',1],['치유일(증상 고정일)','d',1],['장해 부위','t',1],['장해 상태 — 측정치(관절 운동범위는 건측과 비교, 능동/수동 구분)','a',1],['근거 검사(X-ray·MRI·근전도 등)와 결과','a',1],['기존 장해 유무','t',0],['의사 소견','a',0]],c:['치유 판정 뒤 작성','두 가지 이상 장해는 부위별로 나눠 기재','영상자료·판독지 첨부']},
+gov:{n:'공무원재해보상 장해진단서',f:[['공무상 승인 상병명','t',1],['요양 종료일','d',1],['장해 부위','t',1],['장해 상태 — 측정치','a',1],['근거 검사와 결과','a',1],['기존 장해 유무','t',0],['의사 소견','a',0]],c:['공무원연금공단 서식 사용(국가보훈 장해진단서 활용 가능)','장해경위 조사서는 소속 기관이 작성']},
+mil:{n:'군인 재해보상 장애진단서',f:[['상병명','t',1],['발병·부상일','d',1],['치료 종결일','d',0],['장애 부위·상태(측정치)','a',1],['근거 검사와 결과','a',1],['의사 소견','a',0]],c:['전공사상심사 결과·공무상 요양 자료 확인']},
+school:{n:'학교안전공제 장해진단서',f:[['상병명','t',1],['사고일','d',1],['치료 종결일','d',1],['장해 부위·상태(등급 기준 문구에 맞춘 측정치)','a',1],['흉터: 위치·크기(cm)·사진','t',0],['기왕증과 사고 전후 상태 구분','a',0],['성장에 따른 변화 가능성(학생)','t',0]],c:['시행령 별표 2 등급 문구와 측정치를 대응']},
+work:{n:'근로능력평가용 진단서',f:[['질환명(KCD)','t',1],['질환 유형(11개 중)','t',1],['발병일','d',1],['진단일','d',1],['치료 경과·현재 상태','a',1],['투약(약물명·용량·투여일수)','a',0],['의학적 평가 단계의 근거(검사 수치 등)','a',1],['호전 가능성(고착/비고착)','t',1]],c:['진단일부터 2개월 안에 제출','최근 2개월 진료기록 사본 첨부(정신신경계는 누적 치료 3개월 이상 확인)','발급 주체(정신신경계 전문의 등) 확인']},
+ltc:{n:'장기요양 의사소견서',f:[['주 상병·부 상병(KCD)','t',1],['노인성 질병 해당 여부(65세 미만 필수)','t',1],['치매 진단명과 근거(인지검사 등)','a',0],['신체기능: 마비·관절 구축 부위, 보행·이동','a',1],['특별 의료처치(흡인·산소·욕창·경관영양·도뇨·투석·장루 등)','a',0],['행동 변화(망상·배회·공격성 등)','a',0],['향후 의료 필요성 의견','a',0]],c:['발급의뢰서 지참 여부 확인(공단 부담 적용)','등급판정위원회 자료 제출 전까지 제출']},
+kma:{n:'상해진단서(의료법 시행규칙 별지 제5호의3)',f:[['병명과 KCD 코드','t',1],['상해일','d',1],['진단일','d',1],['상해 원인(환자 진술이면 “환자 진술에 의함”)','t',1],['치료기간(상해일부터 몇 주)','t',1],['입원 필요 여부','t',0],['일상생활 가능 여부','t',0],['합병증 가능성·향후 치료 소견','a',0]],c:['직접 진찰한 의사가 작성','치료기간 기산점(상해일·진단일)을 밝힘','부본 3년 보존']},
+car:{n:'자동차보험 후유장애진단서',f:[['상병명','t',1],['사고일','d',1],['치료 기간','t',1],['증상 고정일','d',1],['후유장애 부위·상태(측정치)','a',1],['영구/한시(기간)','t',1],['노동능력상실률 — 적용 기준(맥브라이드·AMA 등)과 %','t',0]],c:['상해급별(별표 1)과 후유장애급(별표 2)은 별개','측정 근거 검사 첨부']},
+priv:{n:'보험 후유장해진단서',f:[['상해일 또는 진단확정일','d',1],['장해 판정일','d',1],['장해 부위(13개 부위 중)','t',1],['해당 장해분류표 항목','t',1],['장해지급률(%)','t',1],['영구/한시(5년 이상)','t',1],['측정치와 근거 검사','a',1],['기왕 장해 유무','t',0]],c:['약관 장해분류표 문구와 측정치를 대응','180일 기준 판정 여부 확인']},
+mma:{n:'병무용진단서(병역법 시행규칙 별지 제106호)',f:[['병명','t',1],['발병일','d',1],['진단일','d',1],['치료 경과(수술·입원·통원 기간)','a',1],['현재 상태와 검사 결과','a',1],['향후 치료 소견','a',0]],c:['발행일부터 3개월(불변 질환 1년) 유효','같은 원판 사진 2매','지정병원 여부·예외 요건 확인','허위 발급은 병역법 제91조로 처벌']}};
+let DRS=store.get('dr',{k:'nps',v:{}});
+function draftHTML(){return '<h2 style="margin:0 0 4px">제도별 진단서 초안</h2><p class="sub">기재 항목 순서대로 채우면 초안과 빠진 항목 점검표를 만듭니다. 실제 발급은 각 기관 서식과 병원 시스템(NU)에서 하세요.</p><div class="calc"><div class="form"><div class="row"><label for="drK">진단서</label><select id="drK">'+Object.keys(DR).map(k=>'<option value="'+k+'"'+(DRS.k===k?' selected':'')+'>'+esc(DR[k].n)+'</option>').join('')+'</select></div><div id="drF"></div></div><div class="stampBox" id="drChk"></div></div><div class="btns" style="margin-top:10px"><button type="button" class="btn" id="drCopy">초안 복사</button><button type="button" class="btn ghost" id="drPrint">인쇄</button><button type="button" class="btn ghost" id="drClr">이 진단서 비우기</button></div><pre class="drOut" id="drOut"></pre>'}
+function drText(){const D=DR[DRS.k],v=DRS.v[DRS.k]||{};return '【'+D.n+' 초안】\n'+D.f.map((f,i)=>'■ '+f[0]+'\n  '+((v[i]||'').trim()||'(미기재)')).join('\n')+'\n\n작성 확인: '+D.c.map(x=>'□ '+x).join('\n           ')}
+function drRender(){const D=DR[DRS.k],v=DRS.v[DRS.k]||{};$('#drF').innerHTML=D.f.map((f,i)=>'<div class="row"><label for="dr'+i+'">'+esc(f[0])+(f[2]?' <b class="req">*</b>':'')+'</label>'+(f[1]==='a'?'<textarea id="dr'+i+'" data-dr="'+i+'" rows="3">'+esc(v[i]||'')+'</textarea>':'<input id="dr'+i+'" data-dr="'+i+'" type="text"'+(f[1]==='d'?' inputmode="numeric" data-date="1" placeholder="20240814"':'')+' value="'+esc(v[i]||'')+'">')+'</div>').join('');
+ document.querySelectorAll('[data-dr]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.date)dateFmt(el);(DRS.v[DRS.k]=DRS.v[DRS.k]||{})[el.dataset.dr]=el.value;store.set('dr',DRS);drUpd()}));drUpd()}
+function drUpd(){const D=DR[DRS.k],v=DRS.v[DRS.k]||{},miss=D.f.filter((f,i)=>f[2]&&!(v[i]||'').trim()).map(f=>f[0]);$('#drChk').innerHTML='<div class="stamp '+(miss.length?'S':'P')+'">'+(miss.length?'필수 '+miss.length+'개 빠짐':'필수 항목 완료')+'<span>'+D.f.length+'개 항목</span></div><ul class="basis">'+(miss.length?miss.map(m=>'<li>'+esc(m)+'</li>').join(''):'')+D.c.map(c=>'<li class="muted">□ '+esc(c)+'</li>').join('')+'</ul>';$('#drOut').textContent=drText()}
+function bindDraft(){$('#drK').onchange=e=>{DRS.k=e.target.value;store.set('dr',DRS);drRender()};$('#drCopy').onclick=()=>copyText(drText(),null);$('#drPrint').onclick=()=>printText(DR[DRS.k].n+' 초안',drText());$('#drClr').onclick=()=>{DRS.v[DRS.k]={};store.set('dr',DRS);drRender()};drRender()}
+
+/* 첫 화면 도구 묶음 */
+function homeToolsInit(){const S=$('#start');if(!S||$('#homeSearch'))return;
+ S.querySelector('.intro').insertAdjacentHTML('afterend','<div id="homeSearch" class="homeSearch"><div class="search"><input id="gq" type="search" placeholder="12개 제도 통합 검색: 예) 무릎, 초진일, 투석, 치료기간" aria-label="12개 제도 통합 검색"><button type="button" class="btn" id="gqb">검색</button></div><div class="homeTools"><button type="button" class="btn ghost" data-tool="multi">한 환자, 여러 제도</button><button type="button" class="btn ghost" data-tool="cmp">부위별 제도 비교</button><button type="button" class="btn ghost" data-tool="draft">제도별 진단서 초안</button></div><div id="homeQuick" class="homeQuick hidden"></div><div id="gres" class="gres"></div></div>');
+ $('#gqb').onclick=gsRun;$('#gq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();gsRun()}});
+ S.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if(t){openTool(t.dataset.tool);return}});homeQuick()}
+document.addEventListener('click',e=>{const q=e.target.closest('[data-qgo]');if(q){if($('.modal'))$('.modal').remove();goSys(q.dataset.qgo);return}const inf=e.target.closest('[data-info]');if(inf){openInfo(inf.dataset.info)}});
+
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+homeToolsInit();
 $('#types').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;cur=b.dataset.t;store.set('type',cur);vals={};calcIdx=0;render()});
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;stopTTS();tab=b.dataset.tab;render()});
 $('#qBtn').onclick=search;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
