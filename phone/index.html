@@ -1604,23 +1604,43 @@ buildAliases();
 unlockStart();
 
 // ===== 뒤로가기 두 번 눌러야 종료 =====
-// 안드로이드 크롬(120 이상): CloseWatcher가 휴대폰 뒤로 버튼을 먼저 받아 주므로 앱을 열자마자 눌러도 바로 꺼지지 않음.
-// 그 밖의 브라우저: 탭·클릭(사용자 활성화) 때 뒤로가기 칸을 하나 걸어 둠.
+// 두 겹으로 막음: ① CloseWatcher(안드로이드 크롬 126 이상)가 뒤로 버튼을 먼저 받고,
+// ② 화면을 한 번이라도 누르면 뒤로가기 칸(history)을 하나 걸어 둠. 둘 중 하나만 살아 있어도 바로 꺼지지 않음.
+// 종료 안내를 띄운 뒤 2.5초 안에 한 번 더 누르면 그때 종료.
+const BG={w:null, cw:typeof CloseWatcher==='function', exitAt:0, skipPop:false};
 (function(){
-  const inApp=()=>{ if(typeof alLocked==='function'&&alLocked()) return '잠겨 있습니다'; if(typeof xIsOpen==='function'&&xIsOpen()){ xClose(); return '창을 닫았습니다'; } const ds=document.getElementById('dialSheet'); if(ds&&ds.classList.contains('show')){ ds.classList.remove('show'); return '번호 고르기를 닫았습니다'; } const q=document.getElementById('q'); if(q&&q.value){ q.value=''; render(); window.scrollTo(0,0); return '검색어를 지웠습니다'; } return ''; };
+  const inApp=()=>{ if(typeof alLocked==='function'&&alLocked()) return '잠겨 있습니다'; if(typeof xIsOpen==='function'&&xIsOpen()){ xClose(); return '창을 닫았습니다'; } const ds=document.getElementById('dialSheet'); if(ds&&ds.classList.contains('show')){ ds.classList.remove('show'); return '번호 고르기를 닫았습니다'; } const q=document.getElementById('q'); if(q&&q.value){ q.value=''; render(); window.scrollTo(0,0); return '검색어를 지웠습니다'; } if(window.scrollY>300){ window.scrollTo({top:0,behavior:'smooth'}); return '맨 위로 올라왔습니다'; } return ''; };
   const EXIT='뒤로 버튼을 한 번 더 누르면 종료됩니다';
-  const touch=matchMedia('(pointer:coarse)').matches;
-  if(typeof CloseWatcher==='function' && touch){
-    let w=null;
-    const make=()=>{ if(w) return; try{ w=new CloseWatcher(); w.onclose=()=>{ w=null; const m=inApp(); if(m){ toast(m); make(); } else toast(EXIT); }; }catch(e){ w=null; } };
-    make();
-    ['click','touchend','pointerup','keydown'].forEach(t=>addEventListener(t,()=>{ if(!w) make(); },{capture:true,passive:true}));
-    return;
-  }
   const guarded=()=>!!(history.state&&history.state.telguard);
-  const arm=()=>{ if(!guarded()){ try{ history.pushState({telguard:1},''); }catch(e){} } };
-  ['click','touchend','pointerup','keydown'].forEach(t=>addEventListener(t,arm,{capture:true,passive:true}));
-  addEventListener('popstate',()=>{ if(guarded()) return; const m=inApp(); toast(m?m+' · 한 번 더 누르면 종료됩니다':EXIT); });
+  const arm=()=>{ if(!guarded()){ try{ history.pushState({telguard:1},''); }catch(e){} } if(BG.cw&&!BG.w) make(); };
+  // 뒤로 한 번 눌림을 처리. 반환값 true = 이번에는 종료를 허락
+  const onBack=()=>{
+    const m=inApp(); if(m){ toast(m); BG.exitAt=0; return false; }
+    if(BG.exitAt&&Date.now()-BG.exitAt<2500) return true;
+    BG.exitAt=Date.now(); toast(EXIT); return false;
+  };
+  function make(){
+    if(!BG.cw||BG.w) return;
+    try{
+      BG.w=new CloseWatcher();
+      BG.w.onclose=()=>{
+        BG.w=null;
+        if(onBack()){ if(guarded()){ BG.skipPop=true; history.back(); } return; }   // 종료 허락: 다시 만들지 않고 걸어 둔 칸도 걷어 냄
+        if(BG.exitAt){
+          // 종료 안내 상태: 다음 뒤로에서 바로 나갈 수 있게 걸어 둔 뒤로가기 칸을 조용히 걷어 냄
+          if(guarded()){ BG.skipPop=true; history.back(); }
+        } else make();
+      };
+    }catch(e){ BG.w=null; }
+  }
+  make();
+  ['click','touchend','pointerup','keydown'].forEach(t=>addEventListener(t,ev=>{ if(ev.key==='Escape') return; arm(); },{capture:true,passive:true}));   // Esc는 사용자 활성화가 아님
+  addEventListener('popstate',()=>{
+    if(BG.skipPop){ BG.skipPop=false; return; }
+    if(guarded()) return;
+    if(onBack()){ history.back(); return; }       // 종료 허락: 한 칸 더 뒤로(앱 밖으로)
+    if(!BG.exitAt) arm();                           // 화면 안에서 처리했으면 다시 걸어 둠
+  });
 })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
