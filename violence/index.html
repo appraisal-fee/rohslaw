@@ -1298,7 +1298,7 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
     <h2>증거 자료</h2>
     <p style="font-size:14px;color:var(--ink2);margin:-8px 0 12px">사진·녹음·영상·문서를 사건에 붙여 둡니다. 화면 캡처는 Win+Shift+S로 찍은 뒤 이 화면에서 Ctrl+V로 붙여 넣으세요.</p>
     <div class="evtools"><button type="button" class="btn ghost" id="ev-rec"><i class="rdot"></i>녹음 시작</button><label class="btn ghost" for="ev-cam">사진 찍기 · 날짜 각인</label><input type="file" id="ev-cam" accept="image/*" capture="environment" hidden></div>
-    <p class="foot evlaw">녹음은 내가 참여한 대화만 하세요. 다른 사람끼리 나누는 대화를 몰래 녹음하면 통신비밀보호법 위반입니다. 사진에는 촬영 날짜·시각·장소가 새겨지고, 원본 사진도 함께 저장됩니다.</p>
+    <p class="foot evlaw">녹음은 내가 참여한 대화만 하세요. 다른 사람끼리 나누는 대화를 몰래 녹음하면 통신비밀보호법 위반입니다. 사진에는 촬영 일시와 병원명이 새겨지고, 원본 사진도 함께 저장됩니다.</p>
     <label class="drop evdrop" id="ev-drop" for="ev-file"><b>파일 선택</b>또는 여기에 끌어다 놓기 · 캡처는 Ctrl+V</label>
     <input type="file" id="ev-file" multiple hidden>
     <div class="evlist" id="ev-list"></div>
@@ -2181,7 +2181,7 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
     <a class="sosb navy" href="tel:0323402345" data-sos="보안요원 호출"><b>보안요원 호출</b><span>안내실 032-340-2345</span></a>
     <a class="sosb" id="sos-wonmu" href="tel:0323402349" data-sos="원무 보고 전화"><b>원무 보고</b><span id="sos-wonmu-t"></span></a>
     <button type="button" class="sosb" id="sos-rec"><b>녹음 시작</b><span>내가 참여한 대화만</span></button>
-    <label class="sosb" for="ev-cam" id="sos-cam"><b>사진 찍기</b><span>날짜·시각·장소 각인</span></label>
+    <label class="sosb" for="ev-cam" id="sos-cam"><b>사진 찍기</b><span>일시·병원명 각인</span></label>
     <button type="button" class="sosb" id="sos-sms"><b>보고 문자</b><span>상급자·법무 Unit에 보내기</span></button>
   </div>
   <div class="sostl" id="sos-tl"></div>
@@ -4289,7 +4289,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.30-2";
+var APPVER="2026.11.30-3";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6538,7 +6538,8 @@ setTimeout(function(){ if(lockable()&&$("#lock").classList.contains("hidden")&&!
 /*STPJS*//* ============================================================
    사진 각인 — 사용자가 미리 정한 값으로 새기기
    ============================================================ */
-var STAMPDEF={place:true,defPlace:"",hosp:true,who:true,note:"",case:false};
+var STAMPDEF={place:false,defPlace:"",hosp:true,who:false,note:"",case:false};
+if(!ls.get("lfv_stamp_v2",false)){ try{ localStorage.removeItem("lfv_stamp"); }catch(e){} ls.set("lfv_stamp_v2",true); }
 var STAMP=Object.assign({},STAMPDEF,ls.get("lfv_stamp",{}));
 function stampLines(d){ var me=uMe(), f=cur.f||{};
   var t1=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+". "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
@@ -6558,7 +6559,7 @@ stampPhoto=function(file){ return new Promise(function(res){ var u=URL.createObj
     var d=new Date(file.lastModified||Date.now()); stampDraw(g,W,H,stampLines(d)); URL.revokeObjectURL(u);
     cv.toBlob(function(b){ var nm=ymd()+"_"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds()); res([new File([b],"사진_각인_"+nm+".jpg",{type:"image/jpeg"}),new File([file],"사진_원본_"+nm+"."+((file.name||"").split(".").pop()||"jpg"),{type:file.type||"image/jpeg"})]); },"image/jpeg",.92); };
   im.onerror=function(){ URL.revokeObjectURL(u); res([file]); }; im.src=u; }); };
-mkModal("m-stamp","사진 각인 설정","사진을 찍으면 아래 설정대로 날짜·시각과 함께 새겨집니다. 원본 사진도 그대로 함께 저장됩니다.",
+mkModal("m-stamp","사진 각인 설정","기본은 촬영 일시와 병원명만 새깁니다. 필요하면 장소·촬영자 등을 더할 수 있습니다. 원본 사진도 그대로 함께 저장됩니다.",
  '<div class="stgrid2"><div>'
  +'<div class="f"><label class="l">항상 새김</label><div class="stfix">촬영 날짜·시각 (초 단위)</div></div>'
  +'<div class="f"><label class="opt"><input type="checkbox" id="sp-place"><span>장소</span></label><small class="sphint">사건 기록의 장소 → 없으면 아래 기본 장소 → 없으면 내 부서</small><input type="text" id="sp-def" placeholder="기본 장소 — 예: 응급실, 7층 병동" style="margin-top:6px"></div>'
@@ -6582,7 +6583,7 @@ function spOpen(){ spForm(); mOpen("m-stamp"); setTimeout(spPreview,30); }
 (function(){ /* 여는 곳: 증거 자료, 사용자 설정, 비상 화면 사진 버튼 아래 */
   var ev=$(".evtools"); if(ev){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost"; b.id="ev-stampset"; b.textContent="각인 설정"; ev.appendChild(b); b.addEventListener("click",spOpen); }
   var ul=$("#m-user .ulock"); if(ul){ var h=document.createElement("button"); h.type="button"; h.className="btn ghost"; h.id="u-stampset"; h.textContent="사진 각인 설정"; ul.appendChild(h); h.addEventListener("click",function(){ $("#m-user").classList.add("hidden"); spOpen(); }); }
-  var sc=$("#sos-cam span"); if(sc) sc.textContent="날짜·장소·촬영자 각인";
+  var sc=$("#sos-cam span"); if(sc) sc.textContent="일시·병원명 각인";
 })();
 /*STPEND*/
 /* 시작 */
