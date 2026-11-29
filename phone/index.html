@@ -1100,7 +1100,10 @@ document.addEventListener('click',ev=>{
   const sk=ev.target.closest('[data-staffkey]'); if(sk){ const k=sk.dataset.staffkey; openStaff.has(k)?openStaff.delete(k):openStaff.add(k); render(); return; }
   const sr0=ev.target.closest('[data-showrel]'); if(sr0){ showRel=!showRel; render(); return; }
   const rr=ev.target.closest('[data-rmrecent]'); if(rr){ ev.stopPropagation(); recent=recent.filter(r=>r!==rr.dataset.rmrecent); LS.set('recent',recent); render(); return; }
-  const qb=ev.target.closest('[data-q]'); if(qb){ $('q').value=qb.dataset.q; render(); $('q').focus(); return; }
+  const qb=ev.target.closest('[data-q]'); if(qb){ $('q').value=qb.dataset.q; render();
+    // 휴대폰에서는 버튼으로 고를 때 키보드를 올리지 않음(맨 위로만 올려 결과를 보여 줌)
+    if(matchMedia('(pointer:coarse)').matches){ $('q').blur(); window.scrollTo({top:0,behavior:'smooth'}); } else $('q').focus();
+    return; }
   const vw=ev.target.closest('[data-view]'); if(vw){ view=vw.dataset.view; LS.set('view',view); render(); return; }
   const c=ev.target.closest('[data-copy]'); if(c){ const row=c.closest('.row'); if(c.classList.contains('num')) pressNumber(c.dataset.copy,row&&row.dataset.key,row&&row.querySelector('.n')&&row.querySelector('.n').innerText); else if(c.dataset.tel&&CAN_DIAL) dial(c.dataset.tel); else copy(c.dataset.copy,row&&row.dataset.key); return; }
   const s=ev.target.closest('[data-star]'); if(s){const k=s.dataset.star;favs.has(k)?favs.delete(k):favs.add(k);LS.set('favs',[...favs]);renderChips();render();return;}
