@@ -1069,6 +1069,67 @@ input.linked,textarea.linked,select.linked{background:#eaf3ff!important;border-c
 .addrembed .msg{padding:24px;text-align:center;color:#475467;font-size:14px;line-height:1.6}
 .addrfoot{margin:10px 0 0;font-size:12.5px;color:#667085}
 @media (max-width:760px){ #m-addr .box{padding:16px 14px} .addrembed{height:calc(100vh - 260px);min-height:380px} .addrbtn{padding:8px 12px!important} }
+
+/* ===== 고도화 묶음 ===== */
+.rgrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rgrid>.btn{width:100%;min-height:46px;white-space:normal;word-break:keep-all;line-height:1.3}
+@media (max-width:760px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.btn.amber{background:#b54708;border-color:#b54708;color:#fff}
+.btn.red{background:#d92d20;border-color:#d92d20;color:#fff}
+.sosb.amber{background:#b54708!important;color:#fff!important;border-color:#b54708!important}
+.acts3.two{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+.acts3.two>.btn{width:100%;text-align:center;justify-content:center}
+.fieldquick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.fieldquick .btn{min-height:46px;word-break:keep-all}
+@media (max-width:760px){.fieldquick{grid-template-columns:1fr 1fr}.fieldquick #fq-warn{grid-column:1/-1}}
+.histbox{margin:8px 0;padding:12px;border:1px solid #e4e7ec;border-radius:10px;background:#f9fafb}
+.histq{display:flex;gap:8px}.histq input{flex:1;min-width:0}
+.histwarn{margin:10px 0 6px;color:#b42318}.histwarn small{color:#667085;font-weight:400;margin-left:6px}
+.histnone{margin-top:8px;color:#475467;font-size:14px}
+.histt{width:100%;font-size:13px;table-layout:fixed}.histt td,.histt th{overflow-wrap:anywhere}
+.histauto{margin:-4px 0 12px;padding:10px 12px;border:1.5px solid #fda29b;background:#fef3f2;border-radius:8px}
+.warnscr{position:fixed;inset:0;z-index:3000;background:#7a0b0b;color:#fff;display:flex;flex-direction:column;overflow:auto}
+.warnscr .wtop{display:flex;justify-content:space-between;gap:8px;padding:12px;flex-wrap:wrap}
+.wlang{display:flex;gap:6px;flex-wrap:wrap}
+.wlang button,.wclose{font:inherit;font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;min-height:42px}
+.wlang button.on{background:#fff;color:#7a0b0b;font-weight:700}
+.wbody{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4vh 7vw 8vh;max-width:1100px;margin:0 auto}
+.wbody .wh{font-size:clamp(56px,13vw,140px);font-weight:900;line-height:1;letter-spacing:.04em}
+.wbody .ws{font-size:clamp(22px,4.4vw,44px);font-weight:800;margin:3vh 0 2.5vh;line-height:1.3;word-break:keep-all}
+.wbody ul{margin:0;padding-left:1.1em;font-size:clamp(17px,2.9vw,28px);line-height:1.5;word-break:keep-all}
+.wbody li{margin:.4em 0}
+.wbody .wr{margin-top:3vh;font-size:clamp(18px,3vw,30px);font-weight:700;color:#ffd6d6}
+.modal .box.xwide{max-width:1180px}.modal .box.xmid{max-width:900px}
+.xgrid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:18px}
+@media (max-width:1000px){.xgrid{grid-template-columns:minmax(0,1fr)}}
+.xdocbar{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.xdocbar .btn{white-space:nowrap;padding-left:6px;padding-right:6px}
+@media (max-width:760px){.xdocbar{grid-template-columns:1fr 1fr}}
+.xpv{border:1px solid #e4e7ec;border-radius:8px;background:#f2f4f7;padding:8px;overflow:hidden}
+.xpv .doc .page{margin:0 auto;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.dritem{border:1px solid #e4e7ec;border-radius:10px;padding:12px;margin:10px 0;background:#fff}
+.drq{display:flex;gap:8px;align-items:baseline;font-size:15.5px}.drq .linkbtn{margin-left:auto;flex:none}
+.drtip{font-size:13px;color:#475467;margin:4px 0 8px;line-height:1.5}
+.dritem textarea{min-height:70px}
+.drst{margin:10px 0;padding:12px;border:1px solid #d0d5dd;border-radius:8px;background:#f9fafb;white-space:pre-wrap;font-size:14px;line-height:1.6;max-height:260px;overflow:auto}
+.caregrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.caregrid{grid-template-columns:1fr}}
+.carecard{border:1px solid #e4e7ec;border-radius:10px;padding:14px;display:flex;flex-direction:column}
+.carecard h3{margin:0 0 6px;font-size:16px}.carecard p{margin:0 0 6px;font-size:14px;color:#344054;line-height:1.55}
+.carecard ul{margin:0 0 10px;padding-left:1.1em;font-size:13.5px;line-height:1.6;color:#475467}
+.carecall{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}.carecall .btn{min-height:42px;text-align:center;justify-content:center}
+.xfergrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.xfergrid{grid-template-columns:1fr}}
+.xfercard{border:1px solid #e4e7ec;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.xfercard h3{margin:0 0 4px;font-size:16px}.xfercard .btn{width:100%}
+.rgrid.stgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.rgrid.stgrid #st-save{grid-column:1/-1}
+.xfercard input[type=password]{min-height:44px}
+@media (max-width:760px){
+ .flowbar .done.fl-in{grid-template-columns:minmax(0,1fr)}
+ .flowbar .done .fl-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .flowbar .done .fl-acts .btn{min-height:40px;font-size:12.5px;padding:4px 6px;word-break:keep-all;white-space:normal;line-height:1.25}
+}
+@media (pointer:coarse){#sb-optpl{min-height:36px}}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -4185,7 +4246,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.27-13";
+var APPVER="2026.11.29-1";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6077,6 +6138,236 @@ function addrBtn(el,addr2,zip){ if(!el||el.dataset.addrb) return; el.dataset.add
   var ao=$("#addr-open"); if(ao){ var nb=ao.cloneNode(true); ao.parentNode.replaceChild(nb,ao); nb.classList.add("addrbtn"); nb.addEventListener("click",function(){ addrOpenFor({addr:$("#v_addr"),addr2:$("#v_addr2"),zip:$("#v_zip")}); }); $("#v_addr").dataset.addrb="1"; $("#v_addr").placeholder="주소 검색을 누르거나 직접 적으세요"; }
   addrBtn($('#v-stmt [data-s="addr"]')); addrBtn($('#v-stmt [data-s="origin"]')); addrBtn($('#v-stmt [data-s="waddr"]')); })();
 /*ADDREND*/
+/*MOREJS*//* ============================================================
+   고도화 묶음: 경고 화면 · 112 문자신고 · 재방문 가해자 경고 · CCTV 보존 요청서
+   · 경찰 조사 대비 연습 · 피해 직원 지원 안내 · 증거 목록 · 사건 넘기기 · 법무 Unit 보고서
+   ============================================================ */
+var HOSPADDR="경기도 부천시 원미구 소사로 327 가톨릭대학교 부천성모병원";
+function mkModal(id,title,note,body,cls){ document.body.insertAdjacentHTML("beforeend",'<div class="modal hidden" id="'+id+'"><div class="box '+(cls||"")+'"><button class="btn ghost x" type="button" data-close>닫기</button><h2>'+title+'</h2>'+(note?'<p class="mnote">'+note+'</p>':'')+body+'</div></div>');
+  var m=$("#"+id); m.addEventListener("click",function(e){ if(e.target===m||e.target.hasAttribute("data-close")) m.classList.add("hidden"); }); return m; }
+function mOpen(id){ $("#"+id).classList.remove("hidden"); }
+function sitHas(id){ return (cur.sits||[]).indexOf(id)>=0; }
+function sitTitles(){ return (cur.sits||[]).map(function(id){ var s=SIT.filter(function(x){return x.id===id;})[0]; return s?s.t:""; }).filter(Boolean); }
+/* 문서 보기 + 받기 공통 */
+function docPane(id){ return '<div class="xdocbar acts3"><button type="button" class="btn" data-x="print">인쇄 / PDF 저장</button><button type="button" class="btn ghost" data-x="pdf">PDF 받기</button><button type="button" class="btn ghost" data-x="hwpx">한글 파일 받기</button><button type="button" class="btn ghost" data-x="xlsx">엑셀 파일 받기</button></div><div class="xpv"><div class="doc" id="'+id+'"></div></div>'; }
+function docWire(m,getHtml,getName){ m.addEventListener("click",function(e){ var b=e.target.closest("[data-x]"); if(!b) return; var h=getHtml(), n=getName();
+    if(b.dataset.x==="print") printDoc(h); else if(b.dataset.x==="pdf") savePdf(h,n); else if(b.dataset.x==="hwpx") saveHwpx(h,n); else if(b.dataset.x==="xlsx") saveXlsx(h,n,n.split("_")[0]); }); }
+function fitPv(el){ if(!el) return; var w=el.parentNode.clientWidth||794; el.style.zoom=Math.min(1,(w-4)/794); }
+function T(x){ return '<span class="val">'+esc(x||"")+'</span>'; }
+function TP(x){ return '<span class="val pre">'+esc(x||"")+'</span>'; }
+
+/* ---------- 1. 가해자에게 보여줄 경고 화면 ---------- */
+var WARN={ko:{h:"멈추세요",s:"의료인 폭행·협박은 중대한 범죄입니다",l:["의료기관에서 의료인·환자를 폭행·협박하면 5년 이하 징역 또는 5천만원 이하 벌금 (의료법 제87조의2)","다치게 하면 7년 이하 징역 — 응급실에서는 10년 이하 징역 (응급의료법 제60조)","계속하면 경찰(112)에 신고합니다"],r:"지금 이 대화는 녹음되고 있습니다"},
+ en:{h:"STOP",s:"Assaulting or threatening medical staff is a serious crime",l:["Under the Korean Medical Service Act (Art. 87-2), assaulting or threatening medical staff or patients in a medical facility is punishable by up to 5 years in prison or a fine of up to 50 million won.","Causing injury: up to 7 years in prison — up to 10 years in an emergency room (Emergency Medical Service Act, Art. 60).","If this continues, we will call the police (112)."],r:"This conversation is being recorded."},
+ zh:{h:"请停止",s:"殴打、威胁医务人员是严重的犯罪行为",l:["根据韩国《医疗法》第87条之2，在医疗机构内殴打、威胁医务人员或患者，可处5年以下有期徒刑或5000万韩元以下罚金。","造成伤害的，可处7年以下有期徒刑；在急诊室内可处10年以下有期徒刑（《急救医疗法》第60条）。","如继续此行为，我们将报警（112）。"],r:"此对话正在录音。"},
+ vi:{h:"DỪNG LẠI",s:"Hành hung hoặc đe dọa nhân viên y tế là tội phạm nghiêm trọng",l:["Theo Điều 87-2 Luật Y tế Hàn Quốc, hành hung hoặc đe dọa nhân viên y tế hay bệnh nhân tại cơ sở y tế có thể bị phạt tù đến 5 năm hoặc phạt tiền đến 50 triệu won.","Gây thương tích: phạt tù đến 7 năm — tại phòng cấp cứu: đến 10 năm (Điều 60 Luật Cấp cứu y tế).","Nếu tiếp tục, chúng tôi sẽ báo cảnh sát (112)."],r:"Cuộc trò chuyện này đang được ghi âm."}};
+document.body.insertAdjacentHTML("beforeend",'<div class="warnscr hidden" id="warnscr"><div class="wtop"><div class="wlang"><button type="button" data-wl="ko" class="on">한국어</button><button type="button" data-wl="en">English</button><button type="button" data-wl="zh">中文</button><button type="button" data-wl="vi">Tiếng Việt</button></div><button type="button" class="wclose" id="warn-close">닫기</button></div><div class="wbody" id="warn-body"></div></div>');
+var WLOCK=null;
+function warnRender(lang){ var w=WARN[lang]||WARN.ko, rec=!!REC; $$("#warnscr [data-wl]").forEach(function(b){ b.classList.toggle("on",b.dataset.wl===lang); });
+  $("#warn-body").innerHTML='<div class="wh">'+esc(w.h)+'</div><div class="ws">'+esc(w.s)+'</div><ul>'+w.l.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>'+(rec?'<div class="wr">● '+esc(w.r)+'</div>':''); }
+function warnOpen(){ warnRender("ko"); $("#warnscr").classList.remove("hidden"); quick("가해자에게 경고 화면 제시",[]); saveCur();
+  try{ if(navigator.wakeLock) navigator.wakeLock.request("screen").then(function(l){ WLOCK=l; }).catch(function(){}); }catch(e){}
+  try{ var d=document.documentElement; if(d.requestFullscreen&&isTouch()) d.requestFullscreen().catch(function(){}); }catch(e){} }
+function warnClose(){ $("#warnscr").classList.add("hidden"); try{ if(WLOCK) WLOCK.release(); }catch(e){} WLOCK=null; try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} }
+$("#warnscr").addEventListener("click",function(e){ var b=e.target.closest("[data-wl]"); if(b) warnRender(b.dataset.wl); if(e.target.id==="warn-close") warnClose(); });
+
+/* ---------- 2. 112 문자신고 ---------- */
+mkModal("m-112","112 문자신고","말하기 어려운 상황일 때 씁니다. 말할 수 있으면 <b>전화(112)</b>가 더 빠릅니다. 내용을 확인하고 [문자 보내기]를 누르세요.",'<textarea id="t112" style="min-height:200px"></textarea><div class="acts3 two"><a class="btn red" id="s112" href="#">문자 보내기</a><a class="btn ghost" href="tel:112" id="c112">112 전화</a></div>');
+var ACT112={verbal:"욕설·협박",assault:"폭행",property:"기물 파손",sexual:"성추행",confine:"나가지 않고 버티기",stalking:"따라다니며 위협",extort:"금품 요구",intrude:"출입금지 무시",infect:"격리 거부",ems:"구급대원·경찰관 폭행"};
+function txt112(){ var f=cur.f, me=uMe(), v=victims()[0];
+  var acts=(cur.sits||[]).map(function(id){return ACT112[id];}).filter(Boolean);
+  var who=(f.drunk==="주취 상태"||sitHas("drunk")?"술 취한 ":"")+(f.aRel||"사람")+(sitHas("group")?" 2명 이상":"");
+  var ga=function(w){ var c=w.charCodeAt(w.length-1); return w+(c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?"이":"가"); };
+  var t="[112 문자신고] "+HOSPADDR+" "+(f.place||"원내")+"입니다. "+ga(who)+" "+(sitHas("weapon")?"흉기를 들고 ":"")+"직원에게 "+eul(acts.length?acts.join("·"):"위협")+" 하고 있습니다. "+(sitHas("injury")?"다친 사람이 있습니다. ":"")+"출동 바랍니다. 신고자: 병원 직원"+(me?" "+me.name+(me.tel?" "+me.tel:""):(v&&v.name?" "+v.name:""));
+  return t.replace(/\s+/g," ").trim(); }
+function sync112(){ var t=$("#t112").value, ios=/iPhone|iPad|iPod/.test(navigator.userAgent); $("#s112").href="sms:112"+(ios?"&":"?")+"body="+encodeURIComponent(t); }
+function open112(){ $("#t112").value=txt112(); sync112(); mOpen("m-112"); }
+$("#t112").addEventListener("input",sync112);
+$("#s112").addEventListener("click",function(){ quick("112 문자신고",["r1"]); saveCur(); });
+$("#c112").addEventListener("click",function(){ quick("112 신고 전화",["r1"]); saveCur(); });
+
+/* SOS·현장 대응에 버튼 */
+(function(){ var g=$("#sos .sosgrid"); if(g){ g.insertAdjacentHTML("beforeend",'<button type="button" class="sosb amber" id="sos-warn"><b>경고 화면</b><span>가해자에게 보여 주기 (4개 언어)</span></button><button type="button" class="sosb" id="sos-112t"><b>112 문자신고</b><span>말하기 어려울 때</span></button>');
+    $("#sos-warn").addEventListener("click",warnOpen); $("#sos-112t").addEventListener("click",open112); }
+  var sv=$("#sit-voice"); if(sv) sv.insertAdjacentHTML("afterend",'<div class="fieldquick"><button type="button" class="btn amber" id="fq-warn">가해자에게 경고 화면 보여 주기</button><button type="button" class="btn ghost" id="fq-112">112 문자신고</button><button type="button" class="btn ghost" id="fq-hist">가해자 이력 조회</button></div><div id="hist-box" class="histbox hidden"><div class="histq"><input type="text" id="hist-q" placeholder="가해자 이름 또는 등록번호"><button type="button" class="btn" id="hist-go">조회</button></div><div id="hist-res"></div></div>');
+  $("#fq-warn").addEventListener("click",warnOpen); $("#fq-112").addEventListener("click",open112); $("#fq-hist").addEventListener("click",function(){ $("#hist-box").classList.toggle("hidden"); if(!$("#hist-box").classList.contains("hidden")) $("#hist-q").focus(); }); })();
+
+/* ---------- 3. 재방문 가해자 경고 ---------- */
+function histFind(name,no){ var n=(name||"").replace(/\s/g,""), d=(no||"").replace(/\D/g,""); if(!n&&!d) return [];
+  return LED.filter(function(c){ if(c.id===cur.id) return false; var f=c.f||{}; var cn=(f.aName||"").replace(/\s/g,""), cd=(f.aNo||"").replace(/\D/g,"");
+    return (d&&cd&&d===cd)||(n&&cn&&(cn===n||cn.split(/[,·\/]/).indexOf(n)>=0)); }).map(function(c){ var f=c.f||{}, byNo=d&&(f.aNo||"").replace(/\D/g,"")===d; return {c:c,byNo:byNo}; }); }
+function histHTML(list,q){ if(!list.length) return '<div class="histnone">'+(q?'사건 대장에 “'+esc(q)+'” 이력이 없습니다.':'')+'</div>';
+  return '<div class="histwarn"><b>⚠ 이전 사건 '+list.length+'건</b>'+(list.some(function(x){return !x.byNo;})?' <small>이름만 같은 다른 사람일 수 있으니 등록번호로 확인하세요</small>':'')+'</div><table class="tbl histt"><tr><th>발생일</th><th>장소</th><th>상황</th><th>피해 직원</th><th>경찰</th></tr>'
+   +list.map(function(x){ var c=x.c,f=c.f||{}; return '<tr><td>'+esc(validISO(f.date)?kd(f.date):"")+'</td><td>'+esc(f.place||"")+'</td><td>'+esc(sitNames(c))+'</td><td>'+esc((f.victims||"").split("\n")[0])+'</td><td>'+esc(f.pol||"")+'</td></tr>'; }).join("")+'</table>'; }
+$("#hist-go").addEventListener("click",function(){ var q=$("#hist-q").value.trim(); if(!q){ toast("이름이나 등록번호를 적으세요"); return; } var d=/\d{4,}/.test(q)?q:"", n=d?"":q; $("#hist-res").innerHTML=histHTML(histFind(n,d),q); });
+$("#hist-q").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("#hist-go").click(); } });
+(function(){ var an=$('#v-record [data-r="aName"]'), ano=$('#v-record [data-r="aNo"]'); if(!an) return; var box=document.createElement("div"); box.id="hist-auto"; box.className="histauto hidden"; var f=(ano||an).closest(".f"); (f.parentNode.classList.contains("row")?f.parentNode:f).insertAdjacentElement("afterend",box);
+  var t=null, chk=function(){ clearTimeout(t); t=setTimeout(function(){ var L=histFind(an.value,ano?ano.value:""); box.classList.toggle("hidden",!L.length); box.innerHTML=L.length?histHTML(L,""):""; },400); };
+  an.addEventListener("input",chk); if(ano) ano.addEventListener("input",chk); document.addEventListener("click",function(e){ if(e.target.closest('[data-tab="record"]')) setTimeout(chk,300); }); chk(); })();
+
+/* ---------- 4. CCTV 보존 요청서 ---------- */
+mkModal("m-cctv","CCTV 열람·보존 요청서","사건 기록으로 채웠습니다. 고칠 곳만 고치고 받으세요. 영상은 보존 기간이 지나면 지워지므로 <b>가능한 한 빨리</b> 보존을 요청하세요.",
+ '<div class="xgrid"><div class="xform">'
+ +'<div class="f"><label class="l">수신</label><input type="text" id="cc-to"></div>'
+ +'<div class="row"><div class="f"><label class="l">사건 날짜<small>8자리</small></label><input type="text" class="date8" inputmode="numeric" id="cc-date"></div><div class="f"><label class="l">사건 시각</label><input type="text" id="cc-time" placeholder="예: 14:30"></div></div>'
+ +'<div class="row"><div class="f"><label class="l">보존 시작</label><input type="text" id="cc-from" placeholder="예: 14:00"></div><div class="f"><label class="l">보존 끝</label><input type="text" id="cc-to2" placeholder="예: 15:30"></div></div>'
+ +'<div class="f"><label class="l">장소·카메라 위치</label><textarea id="cc-place" style="min-height:70px"></textarea></div>'
+ +'<div class="f"><label class="l">요청 사유</label><textarea id="cc-why" style="min-height:70px"></textarea></div>'
+ +'<div class="f"><label class="l">요청 내용</label><div class="opts"><label class="opt"><input type="checkbox" id="cc-keep" checked><span>영상 보존</span></label><label class="opt"><input type="checkbox" id="cc-view"><span>영상 열람</span></label><label class="opt"><input type="checkbox" id="cc-copy"><span>사본 제공(수사기관 제출용)</span></label></div></div>'
+ +'<div class="f"><label class="l">보존 기간</label><input type="text" id="cc-until"></div>'
+ +'<div class="row"><div class="f"><label class="l">요청 부서</label><input type="text" id="cc-dept"></div><div class="f"><label class="l">요청자</label><input type="text" id="cc-who"></div></div>'
+ +'</div><div>'+docPane("cc-pv")+'</div></div>',"xwide");
+function hmAdd(hm,min){ var m=/^(\d{1,2}):(\d{2})$/.exec(hm||""); if(!m) return ""; var t=(+m[1])*60+(+m[2])+min; t=Math.max(0,Math.min(24*60-1,t)); return ("0"+Math.floor(t/60)).slice(-2)+":"+("0"+t%60).slice(-2); }
+function ccInit(){ var f=cur.f, me=uMe(), v=victims()[0]||{};
+  $("#cc-to").value=$("#cc-to").value||"보안·시설 담당 부서장"; $("#cc-date").value=f.date||""; $("#cc-time").value=f.time||"";
+  $("#cc-from").value=hmAdd(f.time,-30); $("#cc-to2").value=hmAdd(f.time,60);
+  $("#cc-place").value=(f.place||"")+(f.place?" 및 주변 출입구·복도(가해자 이동 동선 포함)":"");
+  $("#cc-why").value="원내 폭력 사건("+(sitTitles().join(", ")||"폭력·진료방해")+") 증거 보존 및 수사기관 제출";
+  $("#cc-until").value="사건 종결(수사·재판 완료) 시까지"; $("#cc-dept").value=(me&&me.dept)||v.dept||""; $("#cc-who").value=(me&&me.name)||f.writer||""; }
+function ccDoc(){ var g=function(id){return ($("#"+id).value||"").trim();}, wh=[ $("#cc-keep").checked?"보존":"", $("#cc-view").checked?"열람":"", $("#cc-copy").checked?"사본 제공":""].filter(Boolean).join("·");
+  var h='<div class="page"><table class="fm" style="width:62mm;margin-left:auto;margin-bottom:4mm"><tr><td class="h" rowspan="2" style="width:9mm">결<br>재</td><td class="h">담당</td><td class="h">부서장</td><td class="h">협조</td></tr><tr><td style="height:14mm"></td><td></td><td></td></tr></table>';
+  h+='<div class="dt">CCTV 영상 '+esc(wh||"보존")+' 요청서</div><div style="height:4mm"></div><table class="fm"><colgroup><col style="width:20%"><col style="width:30%"><col style="width:20%"><col style="width:30%"></colgroup>';
+  h+='<tr><td class="h">수 신</td><td colspan="3">'+T(g("cc-to"))+'</td></tr>';
+  h+='<tr><td class="h">사건 일시</td><td>'+T((validISO(g("cc-date"))?kd(g("cc-date")):g("cc-date"))+" "+g("cc-time"))+'</td><td class="h">요청 시간대</td><td>'+T(g("cc-from")+" ~ "+g("cc-to2"))+'</td></tr>';
+  h+='<tr><td class="h">장소·카메라</td><td colspan="3" style="height:20mm;vertical-align:top">'+TP(g("cc-place"))+'</td></tr>';
+  h+='<tr><td class="h">요청 내용</td><td>'+T(wh)+'</td><td class="h">보존 기간</td><td>'+T(g("cc-until"))+'</td></tr>';
+  h+='<tr><td class="h">요청 사유</td><td colspan="3" style="height:24mm;vertical-align:top">'+TP(g("cc-why"))+'</td></tr>';
+  h+='<tr><td class="h">유의 사항</td><td colspan="3" class="small">영상은 개인정보 보호법에 따라 처리하며, 요청 목적(사건 증거 보존·수사기관 제출) 외로 쓰지 않습니다. 열람·사본 제공 시 다른 사람이 식별되지 않도록 필요한 조치(모자이크 등)를 합니다.</td></tr></table>';
+  h+='<div style="margin:12mm 0 0;text-align:center">위와 같이 요청합니다.</div><div style="margin:8mm 0 0;text-align:center">'+esc(kd(todayISO()))+'</div>';
+  h+='<div style="margin:10mm 0 0;text-align:right">요청 부서 : '+T(g("cc-dept"))+'&nbsp;&nbsp;&nbsp;&nbsp;요청자 : '+T(g("cc-who"))+' (서명)</div></div>'; return h; }
+function ccRender(){ $("#cc-pv").innerHTML=ccDoc(); fitPv($("#cc-pv")); }
+$("#m-cctv").addEventListener("input",function(e){ if(e.target.closest(".xform")) ccRender(); }); $("#m-cctv").addEventListener("change",function(e){ if(e.target.closest(".xform")) ccRender(); });
+docWire($("#m-cctv"),ccDoc,function(){ return "CCTV보존요청서_"+ymd(); });
+$("#m-cctv").addEventListener("click",function(e){ if(e.target.closest("[data-x]")){ cur.cctvReq=nowStamp(); if(!(cur.f.cctv||"").trim()){ cur.f.cctv="보존 요청함 ("+kd(todayISO())+")"; var c=$('#v-record [data-r="cctv"]'); if(c) c.value=cur.f.cctv; } quick("CCTV 보존 요청서 작성",[]); saveCur(); } });
+function ccOpen(){ ccInit(); mOpen("m-cctv"); setTimeout(ccRender,30); }
+
+/* ---------- 5. 경찰 조사 대비 연습 ---------- */
+var DRILL=[["직업과 소속, 맡은 일은 무엇인가요?","소속 부서와 직종을 짧게. 그날 근무 형태(주간·야간)도 기억해 두세요."],
+ ["사건이 일어난 날짜와 시각, 정확한 장소는 어디인가요?","‘○○병동 간호사실 앞’처럼 구체적으로. 시각은 ‘오후 2시 30분경’처럼 ‘경’을 붙여도 됩니다."],
+ ["가해자는 누구이며, 전에 알던 사람인가요?","환자·보호자 여부, 이름을 안다면 이름. 모르면 모른다고 말하세요."],
+ ["그때 어떤 업무를 하고 있었나요?","진료·처치·투약·안내 중 무엇을 하던 중이었는지 — 진료방해 판단에 중요합니다."],
+ ["사건이 일어나기 전에 무슨 일이 있었나요?","다툼이 시작된 계기. 내가 한 말도 있는 그대로 말하세요."],
+ ["가해자가 구체적으로 어떤 말과 행동을 했나요?","욕설은 들은 그대로, 행동은 ‘오른손으로 왼쪽 뺨을 2회’처럼 손·부위·횟수까지."],
+ ["그 일로 진료나 다른 환자에게 어떤 지장이 있었나요?","중단된 처치, 대기한 환자, 다른 직원이 와야 했던 일 등."],
+ ["다친 곳이 있나요? 치료와 진단서는요?","다친 부위, 치료받은 곳, 진단서 발급 여부와 전치 기간."],
+ ["현장에 누가 있었고, 본 사람은 누구인가요?","목격한 직원·환자. 이름을 알면 이름, 모르면 ‘보호자로 보이는 남성 1명’처럼."],
+ ["CCTV, 녹음, 사진 같은 증거가 있나요?","있는 증거와 보관 위치. CCTV 보존 요청을 했는지도 말하세요."],
+ ["가해자가 술에 취했거나 흉기·위험한 물건을 가졌나요?","냄새·말투 등 본 그대로. 물건은 종류와 어떻게 썼는지."],
+ ["사건 뒤 가해자는 어떻게 했나요?","사과, 계속 위협, 자리를 떠남, 경찰 도착 후 태도 등."],
+ ["가해자의 처벌을 원하나요? 합의할 생각이 있나요?","반의사불벌죄인 경우 처벌 의사가 매우 중요합니다. 아직 정하지 못했다면 ‘생각해 보겠다’고 말해도 됩니다."],
+ ["더 하고 싶은 말이 있나요?","빠뜨린 내용, 두려운 점, 재발 방지 요청 등을 말하세요."]];
+mkModal("m-drill","경찰 조사 대비 연습","경찰이 자주 묻는 질문을 읽어 주고, 말로 답해 보는 연습입니다. <b>답한 내용은 저장하지 않으며</b> 창을 닫으면 지워집니다. 조사에서는 기억나는 사실만, 진술서와 같은 내용으로 말하면 됩니다.",
+ '<div class="acts3 two"><button type="button" class="btn sitvoice" id="dr-voice"><i></i>말로 연습 시작</button><button type="button" class="btn ghost" id="dr-st">내 진술서 보기</button></div><div class="drst hidden" id="dr-stbox"></div><div id="dr-list"></div>',"xmid");
+function drillRender(){ $("#dr-list").innerHTML=DRILL.map(function(q,i){ return '<div class="dritem"><div class="drq"><b>'+(i+1)+'.</b> '+esc(q[0])+'<button type="button" class="linkbtn" data-say="'+i+'">읽어 주기</button></div><div class="drtip">'+esc(q[1])+'</div><textarea data-dr="'+i+'" placeholder="여기에 답해 보세요 (저장되지 않음)"></textarea></div>'; }).join(""); }
+$("#m-drill").addEventListener("click",function(e){ var s=e.target.closest("[data-say]"); if(s) vSay(DRILL[+s.dataset.say][0],null,true);
+  if(e.target.id==="dr-st"){ var st=stFor(firstVictim().name,false); var box=$("#dr-stbox"); box.innerHTML=st?'<b>'+esc((st.name||(st.info&&st.info.name)||"")+" 진술서")+'</b><div>'+esc(stPlain(st.body))+'</div>':'저장한 진술서가 없습니다.'; box.classList.toggle("hidden"); }
+  if(e.target.closest("#dr-voice")){ var list=$$("#dr-list textarea").map(function(el,i){ return {el:el,qlab:DRILL[i][0],qsub:DRILL[i][1]}; }); vfStartList(list,function(){ vSay("연습을 마쳤습니다. 수고하셨습니다.",null,true); toast("연습을 마쳤습니다"); }); }
+  if(e.target.hasAttribute("data-close")||e.target.id==="m-drill"){ if(VF.on) vfStop(); $$("#dr-list textarea").forEach(function(t){ t.value=""; }); } });
+function drillOpen(){ drillRender(); $("#dr-stbox").classList.add("hidden"); mOpen("m-drill"); }
+
+/* ---------- 6. 피해 직원 지원 안내 ---------- */
+var CARE=[["치료와 공상","업무 중 폭행으로 다쳤다면 사학연금 직무상 재해(공상)로 치료비 등을 보상받을 수 있습니다.",["진료를 받고 진단서를 발급받으세요.","이 앱의 ‘상병경위보고서’를 작성해 부서장 결재 후 인사 담당에게 내세요.","사학연금공단 고객센터 1588-4110"],[["1588-4110","사학연금"]]],
+ ["법률 지원","고소·합의·민사 청구는 병원의 교직원 법률지원 제도를 이용할 수 있습니다.",["‘법률지원 서식’ 탭에서 법률 지원 요청서를 작성하세요.","평일 08:00~17:00 법무 Unit 032-340-2349","야간·휴일 응급원무 Unit 032-340-2333"],[["0323402349","법무 Unit"],["0323402333","응급원무 Unit"]]],
+ ["마음 돌봄","사건 뒤 잠을 못 자거나 그 장면이 계속 떠오르는 것은 흔한 반응입니다. 혼자 견디지 말고 상담을 받으세요.",["정신건강 위기상담 1577-0199 (24시간)","부서장에게 근무 조정이나 가해자와의 분리를 요청할 수 있습니다."],[["15770199","위기상담"]]],
+ ["범죄피해자 지원","경제·법률·심리 지원을 한곳에서 안내받을 수 있습니다.",["범죄피해자 원스톱 솔루션 센터 1577-1701 (평일 09:00~18:00)","범죄피해 구조금 문의: 검찰청 피해자지원실 1577-2584","사건을 맡은 경찰서의 피해자 전담경찰관에게도 도움을 요청할 수 있습니다."],[["15771701","원스톱 센터"],["15772584","피해자지원실"]]]];
+mkModal("m-care","피해 직원 지원 안내","다친 직원과 동료를 위한 안내입니다. 번호를 누르면 바로 전화가 걸립니다.",'<div class="caregrid">'+CARE.map(function(c){ return '<div class="carecard"><h3>'+esc(c[0])+'</h3><p>'+esc(c[1])+'</p><ul>'+c[2].map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul><div class="carecall">'+c[3].map(function(t){return '<a class="btn ghost" href="tel:'+t[0]+'">'+esc(t[1])+' 전화</a>';}).join("")+'</div></div>'; }).join("")+'</div>',"xmid");
+
+/* ---------- 7. 증거 목록 ---------- */
+function evRows(){ var R=[], f=cur.f;
+  (cur.att||[]).forEach(function(a){ R.push([evKind(a.type),a.name,a.at||"",a.sh?"공유 폴더 + 이 기기":"이 기기(앱)",""]); });
+  (cur.stmts||[]).forEach(function(s){ R.push(["진술서",(s.info&&s.info.name||s.name||"")+" ("+(s.role||"")+")",validISO(s.at)?kd(s.at):(s.at||""),"이 기기(앱)","경찰 제출용"]); });
+  if((f.cctv||"").trim()||cur.cctvReq) R.push(["CCTV",(f.cctv||"").trim()||"보존 요청",cur.cctvReq||"","병원 CCTV 서버","보존 요청서 "+(cur.cctvReq?"작성":"미작성")]);
+  if(cur.sb&&cur.sb.dx) R.push(["진단서",cur.sb.dx+(cur.sb.clinic?" — "+cur.sb.clinic:""),cur.sb.cdate?kd(cur.sb.cdate):"","원무 발급","발급 확인"]);
+  else if(sitHas("injury")) R.push(["진단서","다친 직원 진단서","","원무 발급","발급 필요"]);
+  if((f.wit||"").trim()) R.push(["목격자",(f.wit||"").replace(/\n/g,", "),"","","진술 가능 여부 확인"]);
+  if((f.pol||"").trim()||(f.polNo||"").trim()) R.push(["경찰 신고",[f.pol,f.polNo?"접수번호 "+f.polNo:"",f.polOff].filter(Boolean).join(" · "),"","",""]);
+  if((cur.tl||[]).length) R.push(["시간대별 경위","현장 기록 "+cur.tl.length+"건","","이 기기(앱)","사건 보고서에 포함"]);
+  return R; }
+function evDoc(){ var R=evRows(), f=cur.f; var h='<div class="page"><div class="dt">증 거 목 록</div><div class="small" style="text-align:center;margin:2mm 0 5mm">'+esc([validISO(f.date)?kd(f.date):"",f.time,f.place].filter(Boolean).join(" · "))+'</div>';
+  h+='<table class="fm"><colgroup><col style="width:7%"><col style="width:14%"><col style="width:35%"><col style="width:16%"><col style="width:14%"><col style="width:14%"></colgroup><tr><td class="h c">번호</td><td class="h c">구분</td><td class="h c">내용</td><td class="h c">확보 일시</td><td class="h c">보관 위치</td><td class="h c">비고</td></tr>';
+  if(!R.length) h+='<tr><td colspan="6" class="c" style="height:20mm">아직 확보한 증거가 없습니다.</td></tr>';
+  R.forEach(function(r,i){ h+='<tr><td class="c">'+(i+1)+'</td><td class="c">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="c">'+esc(r[2])+'</td><td class="c">'+esc(r[3])+'</td><td class="c">'+esc(r[4])+'</td></tr>'; });
+  h+='</table><div class="small" style="margin-top:4mm">※ 원본 파일은 고치지 말고 그대로 보관하세요. 사진·녹음은 촬영 일시와 장소가 함께 남아 있어야 증거로 쓰기 좋습니다.</div></div>'; return h; }
+mkModal("m-ev","증거 목록","붙인 사진·녹음, 진술서, CCTV, 진단서, 목격자, 경찰 신고 내용을 모아 목록표로 만들었습니다.",docPane("ev-pv"),"xmid");
+docWire($("#m-ev"),evDoc,function(){ return "증거목록_"+ymd(); });
+function evOpen(){ $("#ev-pv").innerHTML=evDoc(); mOpen("m-ev"); setTimeout(function(){ fitPv($("#ev-pv")); },30); }
+
+/* ---------- 8. 법무 Unit 보고서 ---------- */
+function lrepDoc(){ var f=cur.f, me=uMe(), vic=victims().map(function(v){return [v.name,v.job,v.dept].filter(Boolean).join(" / ");}).join("\n");
+  var act=[]; if(cur.checks.r1||cur.checks.r1b) act.push("112 신고 ("+(cur.checks.r1||cur.checks.r1b)+")"); (cur.tl||[]).forEach(function(x){ act.push(x.t+" "+x.x); });
+  var law=""; try{ sitRes(); var tb=$("#sitres .sitrt"); if(tb) law=Array.prototype.slice.call(tb.rows,1).map(function(r){ return "· "+r.cells[1].innerText+" — "+r.cells[2].innerText; }).join("\n"); }catch(e){}
+  var ev=evRows(), evs=ev.length?ev.map(function(r){return r[0];}).reduce(function(a,k){ a[k]=(a[k]||0)+1; return a; },{}):{};
+  var lfm=LF&&LF.S&&LF.S.mode?({A:"법률 지원 요청서 작성 중",B:"확인서 작성 중",C:"법률지원 포기서 작성 중"}[LF.S.mode]||""):"";
+  var h='<div class="page"><table class="fm" style="width:62mm;margin-left:auto;margin-bottom:4mm"><tr><td class="h" rowspan="2" style="width:9mm">결<br>재</td><td class="h">담당</td><td class="h">법무</td><td class="h">원무팀장</td></tr><tr><td style="height:14mm"></td><td></td><td></td></tr></table>';
+  h+='<div class="dt">원내 폭력 사건 보고</div><div class="small" style="text-align:right;margin:2mm 0 4mm">보고일 '+esc(kd(todayISO()))+' · 보고자 '+esc(me?me.name+" ("+me.dept+")":(f.writer||""))+'</div>';
+  h+='<table class="fm"><colgroup><col style="width:18%"><col style="width:32%"><col style="width:18%"><col style="width:32%"></colgroup>';
+  h+='<tr><td class="h">발생 일시</td><td>'+T((validISO(f.date)?kd(f.date):"")+" "+(f.time||""))+'</td><td class="h">장소</td><td>'+T(f.place)+'</td></tr>';
+  h+='<tr><td class="h">가해자</td><td>'+T([f.aRel,f.aName,f.drunk==="주취 상태"?"주취":""].filter(Boolean).join(" · "))+'</td><td class="h">피해 직원</td><td>'+TP(vic)+'</td></tr>';
+  h+='<tr><td class="h">상황 유형</td><td colspan="3">'+T(sitNames(cur))+'</td></tr>';
+  h+='<tr><td class="h">경위</td><td colspan="3" style="height:34mm;vertical-align:top">'+TP((f.story||"").trim())+'</td></tr>';
+  h+='<tr><td class="h">피해 내용</td><td colspan="3">'+TP(f.dmg)+'</td></tr>';
+  h+='<tr><td class="h">현장 조치</td><td colspan="3" style="vertical-align:top">'+TP(act.join("\n"))+'</td></tr>';
+  h+='<tr><td class="h">경찰 신고</td><td colspan="3">'+T([f.pol,f.polNo?"접수번호 "+f.polNo:"",f.polOff].filter(Boolean).join(" · "))+'</td></tr>';
+  h+='<tr><td class="h">관련 법조</td><td colspan="3" style="vertical-align:top">'+TP(law||"상황 유형에 따라 검토 필요")+'</td></tr>';
+  h+='<tr><td class="h">증거 확보</td><td colspan="3">'+T(Object.keys(evs).map(function(k){return k+" "+evs[k]+"건";}).join(", ")||"없음")+'</td></tr>';
+  h+='<tr><td class="h">피해 직원 의사</td><td colspan="3">□ 처벌 원함 &nbsp; □ 합의 의사 있음 &nbsp; □ 아직 정하지 않음</td></tr>';
+  h+='<tr><td class="h">법률 지원</td><td colspan="3">'+T(lfm||"미신청")+'</td></tr>';
+  h+='<tr><td class="h">향후 계획</td><td colspan="3" style="height:22mm"></td></tr></table></div>'; return h; }
+function lrepText(){ var box=document.createElement("div"); box.innerHTML=lrepDoc(); var out=[]; $$("tr",box).forEach(function(tr){ var c=Array.prototype.map.call(tr.cells,function(td){return td.innerText.trim();}); if(c.length>=2&&c[0]&&!/^결/.test(c[0])){ for(var i=0;i+1<c.length;i+=2) if(c[i+1]) out.push("■ "+c[i]+": "+c[i+1]); } }); return "[원내 폭력 사건 보고]\n"+out.join("\n"); }
+mkModal("m-lrep","법무 Unit 보고서","사건 기록·진술서·증거 목록으로 한 장짜리 보고서를 만들었습니다. ‘향후 계획’과 ‘피해 직원 의사’는 직접 적으세요.",'<div class="acts3 two" style="margin-bottom:8px"><button type="button" class="btn ghost" id="lr-copy">메신저용 글로 복사</button></div>'+docPane("lr-pv"),"xmid");
+docWire($("#m-lrep"),lrepDoc,function(){ return "법무보고_"+ymd(); });
+$("#lr-copy").addEventListener("click",function(){ var t=lrepText(); try{ navigator.clipboard.writeText(t).then(function(){toast("보고 글을 복사했습니다");},function(){toast("복사하지 못했습니다");}); }catch(e){ toast("복사하지 못했습니다"); } });
+function lrepOpen(){ $("#lr-pv").innerHTML=lrepDoc(); mOpen("m-lrep"); setTimeout(function(){ fitPv($("#lr-pv")); },30); quick("법무 Unit 보고서 작성",[]); saveCur(); }
+
+/* ---------- 9. 사건 넘기기 (휴대폰 ↔ PC) ---------- */
+mkModal("m-xfer","사건 넘기기","휴대폰에서 쓴 사건을 PC로(또는 그 반대로) 옮깁니다. 파일에는 <b>개인정보가 들어 있으니</b> 암호를 걸어 보내는 것을 권합니다.",
+ '<div class="xfergrid"><div class="xfercard"><h3>보내기</h3><div class="f"><label class="l">암호<small>받는 쪽에서 같은 암호를 넣어야 열림 · 비우면 암호 없음</small></label><input type="password" id="xf-pw" autocomplete="new-password"></div><label class="opt" style="margin:4px 0 10px"><input type="checkbox" id="xf-att" checked><span>붙인 사진·녹음도 함께</span></label><button type="button" class="btn" id="xf-send">사건 파일 만들기</button><p class="small">휴대폰에서는 카카오톡·메일 등으로 바로 보낼 수 있습니다.</p></div>'
+ +'<div class="xfercard"><h3>받기</h3><label class="drop" for="xf-file"><b>사건 파일 고르기</b>.lfvcase 파일</label><input type="file" id="xf-file" accept=".lfvcase,application/json" hidden><div class="f"><label class="l">암호</label><input type="password" id="xf-pw2" autocomplete="off"></div><div id="xf-info" class="small"></div><button type="button" class="btn hidden" id="xf-open">이 사건으로 열기</button></div></div>',"xmid");
+var b64e=function(u){ var s="", C=0x8000; for(var i=0;i<u.length;i+=C) s+=String.fromCharCode.apply(null,u.subarray(i,i+C)); return btoa(s); };
+function xfKey(pw,salt){ var enc=new TextEncoder(); return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]).then(function(k){ return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:150000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }); }
+function blobB64(b){ return new Promise(function(r){ var fr=new FileReader(); fr.onload=function(){ r(String(fr.result).split(",")[1]||""); }; fr.onerror=function(){ r(""); }; fr.readAsDataURL(b); }); }
+$("#xf-send").addEventListener("click",function(){ if(!(cur.f.date||cur.f.story||cur.sits.length)){ toast("넘길 사건 내용이 없습니다"); return; }
+  var pw=$("#xf-pw").value, withAtt=$("#xf-att").checked, c=JSON.parse(JSON.stringify(cur));
+  (withAtt?Promise.all((cur.att||[]).map(function(a){ return getBlob(a).then(function(b){ return b?blobB64(b).then(function(d){ return {id:a.id,d:d}; }):null; }).catch(function(){return null;}); })):Promise.resolve([])).then(function(files){
+    var payload=JSON.stringify({v:1,app:"lfv",at:new Date().toISOString(),cur:c,files:files.filter(Boolean)});
+    if(!pw) return {plain:payload};
+    if(!(window.crypto&&crypto.subtle)){ toast("이 브라우저는 암호를 지원하지 않아 암호 없이 만듭니다"); return {plain:payload}; }
+    var salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    return xfKey(pw,salt).then(function(k){ return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(payload)); }).then(function(ct){ return {enc:1,salt:b64e(salt),iv:b64e(iv),d:b64e(new Uint8Array(ct))}; });
+  }).then(function(obj){ var name="사건_"+(cur.f.date||todayISO()).replace(/-/g,"")+"_"+((victims()[0]||{}).name||"")+".lfvcase", blob=new Blob([obj.plain?obj.plain:JSON.stringify(obj)],{type:"application/json"});
+    var file=null; try{ file=new File([blob],name,{type:"application/json"}); }catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&isTouch()){ navigator.share({files:[file],title:"사건 넘기기"}).then(function(){ toast("사건 파일을 보냈습니다"); }).catch(function(){ download(name,blob); }); }
+    else { download(name,blob); toast("사건 파일을 만들었습니다"+(obj.plain?" — 암호 없음":"")); }
+    quick("사건 파일 넘기기",[]); saveCur(); }).catch(function(e){ console.error(e); toast("사건 파일을 만들지 못했습니다"); }); });
+var XIN=null;
+function xfRead(){ var f=$("#xf-file").files[0]; if(!f) return; f.text().then(function(t){ var o=JSON.parse(t);
+    if(o.enc){ var pw=$("#xf-pw2").value; if(!pw){ $("#xf-info").textContent="암호가 걸린 파일입니다. 암호를 넣고 다시 고르세요."; return null; }
+      var u=function(s){ return b64u(s); }; return xfKey(pw,u(o.salt)).then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM",iv:u(o.iv)},k,u(o.d)); }).then(function(p){ return JSON.parse(new TextDecoder().decode(p)); },function(){ throw new Error("pw"); }); }
+    return o; }).then(function(o){ if(!o) return; if(o.app!=="lfv"||!o.cur) throw new Error("fmt"); XIN=o; var f2=o.cur.f||{};
+    $("#xf-info").innerHTML='<b>'+esc((validISO(f2.date)?kd(f2.date):"")+" "+(f2.place||""))+'</b><br>'+esc(sitNames(o.cur))+'<br>피해 직원 '+esc((f2.victims||"").split("\n")[0])+' · 진술서 '+((o.cur.stmts||[]).length)+'건 · 파일 '+(o.files||[]).length+'개'; $("#xf-open").classList.remove("hidden"); })
+  .catch(function(e){ XIN=null; $("#xf-open").classList.add("hidden"); $("#xf-info").textContent=e.message==="pw"?"암호가 맞지 않습니다.":"사건 파일을 읽지 못했습니다."; }); }
+$("#xf-file").addEventListener("change",xfRead); $("#xf-pw2").addEventListener("change",function(){ if($("#xf-file").files[0]) xfRead(); });
+$("#xf-open").addEventListener("click",function(){ if(!XIN) return; var o=XIN;
+  if((cur.f.date||cur.f.story)&&cur.id!==o.cur.id&&!confirm("지금 쓰던 사건은 사건 대장에 저장된 내용만 남습니다. 넘겨받은 사건을 열까요?")) return;
+  Promise.all((o.files||[]).map(function(x){ return idbPut("files",x.id,new Blob([b64u(x.d)])).catch(function(){}); })).then(function(){
+    var c=o.cur; (c.att||[]).forEach(function(a){ a.sh=false; }); var i=-1; LED.forEach(function(x,j){ if(x.id===c.id) i=j; }); if(i>=0) LED[i]=JSON.parse(JSON.stringify(c)); else LED.unshift(JSON.parse(JSON.stringify(c))); saveLed();
+    cur=BLANK2(c); ls.set("lfv_cur",cur); fillRec(); renderField(); try{ renderEv(); }catch(e){} $("#m-xfer").classList.add("hidden"); tab("record"); toast("넘겨받은 사건을 열었습니다"); XIN=null; }); });
+
+/* ---------- 버튼 배치 ---------- */
+(function(){ var nw=$("#r-new"); if(!nw) return; var add=function(id,t){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost"; b.id=id; b.textContent=t; nw.parentNode.insertBefore(b,nw); return b; };
+  add("r-cctv","CCTV 보존 요청서").addEventListener("click",ccOpen); add("r-ev","증거 목록").addEventListener("click",evOpen); add("r-lrep","법무 Unit 보고서").addEventListener("click",lrepOpen);
+  add("r-care","피해 직원 지원 안내").addEventListener("click",function(){ mOpen("m-care"); }); add("r-xfer","사건 넘기기 (휴대폰↔PC)").addEventListener("click",function(){ mOpen("m-xfer"); });
+  nw.parentNode.classList.add("rgrid");
+  var sp=$("#st-preview"); if(sp){ var d=document.createElement("button"); d.type="button"; d.className="btn ghost"; d.id="st-drill"; d.textContent="경찰 조사 대비 연습"; sp.parentNode.insertBefore(d,$("#st-new")); d.addEventListener("click",drillOpen); sp.parentNode.classList.add("rgrid","stgrid"); } })();
+/* 서류 묶음에 증거 목록 */
+var _packItems=packItems; packItems=function(){ var a=_packItems(); a.splice(1,0,["ev","증거 목록","확보한 증거 목록표",true]); if(cur.cctvReq) a.push(["cc","CCTV 보존 요청서","작성한 요청서",true]); return a; };
+$("#pack-go").addEventListener("click",function(e){ var ev=$('#pack-list input[data-pk="ev"]'), cc=$('#pack-list input[data-pk="cc"]'); if(!(ev&&ev.checked)&&!(cc&&cc.checked)) return;
+  var real=printDoc; printDoc=function(h){ printDoc=real; var extra=(ev&&ev.checked?evDoc():"")+(cc&&cc.checked?(ccInit(),ccDoc()):""); real(h+extra); }; setTimeout(function(){ if(printDoc!==real) printDoc=real; },8000); },true);
+/* 진술서까지 끝나면 안내 띠에 지원 안내도 */
+var _flowRender2=flowRender; flowRender=function(){ _flowRender2(); var d=$("#flowbar .done .fl-acts"); if(d&&!d.querySelector('[data-fl="care"]')){ d.insertAdjacentHTML("beforeend",'<button type="button" class="btn ghost" data-fl="care">직원 지원 안내</button>'); } };
+$("#flowbar")&&$("#flowbar").addEventListener("click",function(e){ if(e.target.closest('[data-fl="care"]')) mOpen("m-care"); });
+window.addEventListener("resize",function(){ ["cc-pv","ev-pv","lr-pv"].forEach(function(i){ var e=$("#"+i); if(e&&e.offsetParent) fitPv(e); }); });
+/*MOREEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
