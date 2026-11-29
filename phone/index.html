@@ -348,7 +348,7 @@ footer .lkout{margin-top:8px;border:1px solid var(--line);background:none;color:
 </div>
 
 <main><div class="grid" id="list"></div></main>
-<footer><div class="disc">⚠ 연락처 정보는 사용자가 입력한 대로 보여주기에 실제와 다를 수 있습니다.</div><div class="dates" id="dateLbl"></div>개발자 노상엽<br><button class="lkout" onclick="relock()">🔒 이 기기 잠그기</button></footer>
+<footer><div class="disc">⚠ 연락처 정보는 사용자가 입력한 대로 보여주기에 실제와 다를 수 있습니다.</div><div class="dates" id="dateLbl"></div>개발자 노상엽</footer>
 
 <div class="dsheet" id="dialSheet"><div class="dbox"><div class="dt"></div><div class="dl"></div><button class="dcopy">닫기</button></div></div>
 <div class="toast" id="toast"></div>
@@ -1150,7 +1150,7 @@ document.addEventListener('click',ev=>{
 },true);
 
 // ===== 웹판 자료 잠금(AES-GCM, 비밀번호 PBKDF2) =====
-const WEB_SALT='dfD91aHTMoqOVd3M1gJF2w==', WEB_ITER=250000;
+const WEB_SALT='dfD91aHTMoqOVd3M1gJF2w==', WEB_ITER=250000, WEB_PW='2349';
 const b64e=buf=>{ let s=''; const a=new Uint8Array(buf); for(let i=0;i<a.length;i+=0x8000) s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000)); return btoa(s); };
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function webKey(pw,salt){
@@ -1379,7 +1379,12 @@ async function unlockStart(){
     lk.classList.remove('show'); document.body.classList.remove('locked');
     loadBase(); build(); afterStart();
   };
+  // 비밀번호 없이 바로 열기: 정해진 열쇠로 자동으로 풀고, 이 기기에 열쇠를 저장해 다음부터 빠르게 엶
   const saved=LS.get('webkey',null);
+  if(!(saved&&saved.salt===pack.salt)){
+    try{ const key=await webKey(WEB_PW,pack.salt); const d=await webDecrypt(pack,key);
+      LS.set('webkey',{salt:pack.salt,k:b64e(await crypto.subtle.exportKey('raw',key))}); go(d); return; }catch(err){}
+  }
   if(saved&&saved.salt===pack.salt){
     try{ const key=await crypto.subtle.importKey('raw',b64d(saved.k),'AES-GCM',false,['decrypt']); go(await webDecrypt(pack,key)); return; }catch(err){ LS.set('webkey',null); }
   }
