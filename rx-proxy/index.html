@@ -767,9 +767,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 /* ---------------- 버전 ---------------- */
 const CFG_DEFAULT={vKin:3,vEmp:1,vJail:1,vAdmit:1,noticeUrl:"https://appraisal-fee.github.io/rohslaw/rx-proxy-notice.json",configUrl:"https://appraisal-fee.github.io/rohslaw/rx-proxy-config.json"};
 let CFG=Object.assign({},CFG_DEFAULT);
-const APP_VERSION={ver:"v1.7.0",date:"2026. 11. 29.",name:"처방전대리수령 검토앱",dev:"노상엽"};
+const APP_VERSION={ver:"v1.7.1",date:"2026. 11. 30.",name:"처방전대리수령 검토앱",dev:"노상엽"};
 const UPD_DEFAULT="https://appraisal-fee.github.io/rohslaw/rx-proxy-version.json";
 const CHANGELOG=[
+ {v:"v1.7.1",d:"2026. 11. 30.",items:["웹앱에서 뒤로 가기를 눌러도 앱이 바로 닫히지 않음: 열린 창 닫기 → 이전 단계 → 이전 탭 순서로 돌아가고, 첫 화면에서는 ‘한 번 더 누르면 닫힘’ 안내","보호자 화면(QR 사전 체크·보호자 화면)에서는 뒤로 가기가 이전 질문으로 이동"]},
  {v:"v1.7.0",d:"2026. 11. 29.",items:["빠진 질문 하나씩 묻기: 큰 단추로 답하거나 “예/아니요/두 번째”처럼 말로 답하기","보호자 휴대폰 사전 체크: 창구 QR 안내문 → 보호자가 휴대폰으로 답하고 QR·여섯 글자 코드를 보여 주면 직원이 불러옴 (개인정보 없음)","등록번호 바코드 읽기(카메라·바코드 리더기)와 오늘 같은 환자 중복 판단 경고","주치의 확인 요청 문구, 불가·보완 안내문(대안 제도 포함) 출력","법무Unit 기준문의 문구·메일, 기록 대장에 회신 기록","비슷한 사례 보기, 월간 보고서 출력, 판단 점검(무작위 표본 재판단·경위서 일괄 인쇄)","서류 비춰 보며 대조(카메라 화면에만, 저장 안 함)","기준 조문 자동 점검: 매주 현행 법령과 비교해 바뀌면 알림"]},
  {v:"v1.6.1",d:"2026. 11. 27.",items:["글·말로 자동 판단한 결과의 각 항목을 누르면 해당 단계의 질문으로 바로 이동 (답한 곳은 초록 테두리, 빠진 곳은 깜빡임)","2~4단계 위쪽에도 ‘글로 판단한 결과’를 띄워 단계를 오가며 바로 이동"]},
  {v:"v1.6.0",d:"2026. 11. 27.",items:["법률상 가족관계가 없는 관계 15가지 반영: 사실혼 배우자, 수양아들·딸, 수양부모, 계부·계모, 의붓자녀·형제, 이혼한 배우자, 가정위탁 보호자, 후견인, 대부·대모 등","법적 양자녀·양부모(입양신고), 이복·이부 형제자매, 사별한 배우자의 부모는 친족 여부와 확인 서류 안내","관계로 찾기·자연어 판단·전화 문의에서 ‘수양아들’을 ‘아들’로 잘못 알아듣지 않도록 긴 말을 먼저 찾음","3단계에 ‘법률상 가족관계가 없거나 헷갈리는 경우’ 표 추가 · 누르면 바로 선택"]},
@@ -1926,7 +1927,8 @@ document.addEventListener("focusout",e=>{
 function showView(v){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.view===v));
   document.querySelectorAll(".view").forEach(s=>s.hidden=s.id!=="view-"+v);
-  try{history.replaceState(null,"","#"+v);}catch(e){}
+  try{history.replaceState(history.state,"","#"+v);}catch(e){}
+  if(typeof backView==="function") backView(v);
   if(v==="ledger") renderLedger();
   if(v==="quiz") renderQuiz();
   if(v==="law") renderNotice();
@@ -3489,6 +3491,31 @@ function lawWatchHTML(){
   const ch=lawChanged();
   return `<div class="law law-watch" id="lawWatch"><h3>기준 조문 자동 점검 <span class="print-note">매주 월요일 국가법령정보센터 현행 법령과 비교</span></h3>${LAWST?`<p style="margin:0 0 6px">마지막 확인 ${esc(LAWST.checked)} · ${ch.length?`<b style="color:var(--bad)">바뀐 조문 ${ch.length}개 — 법무Unit 검토 필요</b>`:`<b style="color:var(--ok)">앱 기준과 같음</b>`}</p><table class="nktbl" style="min-width:0"><colgroup><col><col style="width:26%"><col style="width:26%"><col style="width:84px"></colgroup><thead><tr><th>조문</th><th>공포</th><th>시행</th><th>상태</th></tr></thead><tbody>${Object.entries(LAW_BASE).map(([k,b])=>{const x=LAWST.items[k]||{};const bad=x.hash&&x.hash!==b.hash;return `<tr><th scope="row">${esc(b.art)}</th><td class="num">${esc(x.pub||"-")} (${esc(x.no||"-")})</td><td class="num">${esc(x.eff||"-")}</td><td class="${bad?"nk-o":"nk-k"}">${bad?"바뀜":"같음"}</td></tr>`;}).join("")}</tbody></table>`:`<p class="note" style="margin:0">인터넷에 연결되면 확인 결과가 여기에 나옵니다.</p>`}</div>`;
 }
+
+/* ---------- 뒤로 가기: 앱이 바로 닫히지 않게 ---------- */
+const BACK={armed:0,t:0,stack:[],cur:"judge",skip:false};
+function backGuard(){try{if(!(history.state&&history.state.rxg))history.pushState({rxg:1},"",location.href);}catch(e){}}
+function backView(v){if(BACK.skip){BACK.cur=v;return;}if(v!==BACK.cur){BACK.stack.push(BACK.cur);if(BACK.stack.length>20)BACK.stack.shift();BACK.cur=v;}}
+function backStep(){
+  if($("#gmodal")){ASK.on=false;closeModal();return true;}
+  if($("#welcome")){closeWelcome();return true;}
+  if(typeof tourI!=="undefined"&&tourI>=0){endTour();return true;}
+  if($("#lockScr")) return true;
+  if(document.body.classList.contains("pre-mode")){if(PRE.i>0){PRE.i--;preRender();window.scrollTo({top:0});return true;}return false;}
+  if($("#kiosk")){if(KZ.i>0){KZ.i--;kioskRender();}else toast("직원 화면으로 돌아가려면 위쪽 ‘직원 화면’을 누르세요");return true;}
+  if(BACK.cur!=="judge"){let v=BACK.stack.pop()||"judge";if(v===BACK.cur)v="judge";BACK.skip=true;try{showView(v);}finally{BACK.skip=false;}window.scrollTo({top:0});return true;}
+  if(S.step>0){S.step--;renderJudge();window.scrollTo({top:0});return true;}
+  return false;
+}
+window.addEventListener("popstate",()=>{
+  clearTimeout(BACK.t);
+  if(backStep()){BACK.armed=0;backGuard();return;}
+  // 첫 화면: 한 번 더 누르면 닫힘 (안내 후 2.5초 동안은 지킴 없이 둠)
+  BACK.armed=Date.now();
+  toast("뒤로 가기를 한 번 더 누르면 앱이 닫힙니다");
+  BACK.t=setTimeout(()=>{BACK.armed=0;backGuard();},2500);
+});
+(function(){const arm=()=>{if(!BACK.armed)backGuard();};["pointerdown","keydown","touchstart"].forEach(t=>document.addEventListener(t,arm,{capture:true,passive:true}));})();
 
 (function init(){
   applyConfig(cfgGet());
