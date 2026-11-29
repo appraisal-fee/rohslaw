@@ -1,0 +1,27 @@
+{
+  "_설명": "연명의료 현장 길라잡이 자동 점검 시나리오. fields는 케이스 판단 정보, route는 기대 결정 경로, fam은 기대 진행표 대상 인원.",
+  "routes": [
+    {"name":"판단 전", "fields":{"eol":"pending"}, "route":"PRE"},
+    {"name":"말기(이행 불가)", "fields":{"eol":"terminal"}, "route":"NOTEOL"},
+    {"name":"계획서 등록", "fields":{"eol":"yes","plan":"yes"}, "route":"A2"},
+    {"name":"계획서 등록 + 의향서도 있음 → 계획서 우선", "fields":{"eol":"yes","plan":"yes","ad":"yes","talk":"no"}, "route":"A2"},
+    {"name":"의향서 + 의사능력 있음", "fields":{"eol":"yes","plan":"no","ad":"yes","talk":"yes"}, "route":"B1"},
+    {"name":"의향서 + 의사능력 없음", "fields":{"eol":"yes","plan":"no","ad":"yes","talk":"no"}, "route":"B"},
+    {"name":"서식 없음 + 의사능력 있음 → 계획서 작성", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"yes"}, "route":"A"},
+    {"name":"미성년", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"no","adult":"no"}, "route":"M"},
+    {"name":"가족 진술", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"no","adult":"yes","stmt":"yes","family":{"sp":1,"ch":2}}, "route":"C"},
+    {"name":"진술 가능이라 했으나 가족 0명 → 진술 불가", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"no","adult":"yes","stmt":"yes","famKnown":true,"family":{}}, "route":"NONE"},
+    {"name":"전원합의", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"no","adult":"yes","stmt":"no","family":{"ch":3}}, "route":"D"},
+    {"name":"가족 없음", "fields":{"eol":"yes","plan":"no","ad":"no","talk":"no","adult":"yes","stmt":"no","famKnown":true,"family":{}}, "route":"NONE"},
+    {"name":"정보 부족 → 경로 미정", "fields":{"eol":"yes"}, "route":null}
+  ],
+  "family": [
+    {"name":"합의: 배우자+자녀2+부모1 → 4명", "route":"D", "family":{"sp":1,"ch":2,"pa":1,"gc":3}, "n":4},
+    {"name":"합의: 배우자만 → 2촌 제외, 1명", "route":"D", "family":{"sp":1,"gc":2,"gp":1}, "n":1},
+    {"name":"합의: 1촌 없음 → 손자녀·조부모", "route":"D", "family":{"gc":2,"gp":1,"sb":3}, "n":3},
+    {"name":"합의: 직계 없음 → 형제자매", "route":"D", "family":{"sb":3}, "n":3},
+    {"name":"진술: 직계 전체(손자녀 포함)", "route":"C", "family":{"sp":1,"gc":2}, "n":3},
+    {"name":"진술: 직계 없으면 형제자매", "route":"C", "family":{"sb":2}, "n":2}
+  ],
+  "forms": {"A":[1,9,13],"A2":[1,9,13],"B1":[9,10,13],"B":[9,10,13],"C":[9,11,13],"D":[9,12,13],"M":[9,12,13],"PRE":[9],"NOTEOL":[1],"NONE":[]}
+}

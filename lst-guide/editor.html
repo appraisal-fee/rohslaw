@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>내용 편집 · 연명의료 현장 길라잡이</title>
+<style>
+:root{--bg:#f3f5f7;--surface:#fff;--surface-2:#f7f9fa;--fg:#15202b;--muted:#5d6b78;--line:#e2e7ec;--ctl:#cbd4dc;--accent:#0b7a71;--accent-soft:#e3f4f1;--stop:#c2392b;--stop-soft:#fdecea;--ok:#1b7c46;--ok-soft:#e5f4eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1317;--surface:#161d23;--surface-2:#1b232a;--fg:#e7edf2;--muted:#98a6b3;--line:#25303a;--ctl:#3a4753;--accent:#45cbbd;--accent-soft:#123330;--stop:#f58e7d;--stop-soft:#3d1f1b;--ok:#7fd6a0;--ok-soft:#173022}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.55;word-break:keep-all}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:1.05rem;font-weight:800;letter-spacing:-.02em}
+header small{display:block;color:var(--muted);font-weight:500;font-size:.78rem}
+main{max-width:1000px;margin:0 auto;padding:16px 16px 80px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button,.btn{font:inherit;font-weight:600;min-height:40px;padding:6px 14px;border-radius:12px;border:1px solid var(--ctl);background:var(--surface);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--surface)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--stop);border-color:var(--stop)}
+.btn.sm{min-height:32px;padding:3px 10px;font-size:.82rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.item{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface-2);display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}
+.item .wide{grid-column:1/-1}
+.item .bar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);font-weight:600}
+input,textarea,select{font:inherit;font-size:.92rem;color:var(--fg);background:var(--surface);border:1px solid var(--ctl);border-radius:10px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:72px;resize:vertical}
+textarea.json{min-height:420px;font-family:ui-monospace,Consolas,monospace;font-size:.82rem}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.note{color:var(--muted);font-size:.86rem;margin:6px 0 0}
+.msg{padding:10px 12px;border-radius:12px;font-size:.88rem;margin-top:10px}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}.msg.err{background:var(--stop-soft);color:var(--stop)}
+ol.steps{margin:6px 0 0;padding-left:1.2em;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><h1>내용 편집<small>연명의료 현장 길라잡이 · 관리자용</small></h1>
+  <div class="row"><button class="btn" id="check">점검</button><button class="btn primary" id="out">content.js 내려받기</button><button class="btn" id="outSw">sw.js 내려받기</button></div></header>
+<main>
+  <div class="card"><b>쓰는 방법</b>
+    <ol class="steps"><li>아래에서 고칠 부분을 고릅니다. 고친 내용은 이 브라우저에 자동으로 임시 저장됩니다.</li><li>'점검'으로 틀린 곳이 없는지 확인합니다.</li><li>'content.js 내려받기'와 'sw.js 내려받기'로 두 파일을 받아 GitHub 저장소의 <code>lst-guide/</code> 폴더에 올립니다(같은 이름으로 덮어쓰기).</li><li>몇 분 뒤 앱을 열면 '새 내용이 있습니다' 알림과 함께 바뀝니다.</li></ol>
+    <p class="note">환자 정보는 이 화면에 적지 마세요. 앱의 동작 코드(index.html)는 바꾸지 않습니다.</p>
+    <div id="status"></div></div>
+  <div class="card"><div class="tabs" id="tabs" role="group" aria-label="고칠 부분"></div></div>
+  <div class="card" id="panel"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ROUTES=["PRE","NOTEOL","A","A2","B1","B","C","D","M","NONE"];
+const LABEL={CONTENT_META:"기본 정보",LAWNEWS:"개정 동향",CHANGELOG:"변경 이력",EDU:"퀴즈",SIMS:"사례 연습",SLANG:"현장 말",NEW_MARKS:"새로 바뀜 표시",LINKS:"누리집 링크",QUICK:"상황별 안내",FORMS:"서식",GUIDES:"지침·조문",TERMS:"용어",EXPLAIN6:"설명 의무",FAMTALK:"가족 설명(번역)",FAMTALK_NOTE:"번역 안내",CONTACTS:"기본 연락처"};
+const SCHEMA={
+  LAWNEWS:[["d","날짜(YYYY-MM-DD)"],["s","상태(반영·확인·권고·논의 중 등)"],["t","제목","wide"],["x","설명","area"]],
+  CHANGELOG:[["v","버전"],["d","날짜(YYYY-MM-DD)"],["items","바뀐 점(한 줄에 하나)","lines"]],
+  EDU:[["q","문제","wide"],["o","보기(한 줄에 하나)","lines"],["a","정답 번호(첫 보기=0)","int"],["e","해설","area"]],
+  SIMS:[["id","아이디"],["a","정답 경로","route"],["t","제목","wide"],["story","사례","area"],["opts","보기 경로(한 줄에 하나)","lines"],["e","해설","area"]],
+  SLANG:[["t","제목"],["go","이동(route:C / quick:ad / tab:forms / path)"],["k","찾을 말(한 줄에 하나)","lines"],["a","안내","area"]],
+  LINKS:[["name","이름"],["url","주소"],["note","설명","wide"]],
+  EXPLAIN6:[["t","항목","wide"],["h","쉬운 설명","area"]]
+};
+let ORDER=[], DATA={}, CUR=null, SRC_HEAD="";
+function parse(text){ ORDER=[...text.matchAll(/^const ([A-Z0-9_]+)\s*=/gm)].map(m=>m[1]); return new Function(text+"\nreturn {"+ORDER.join(",")+"};")(); }
+function save(){ try{ localStorage.setItem("lst-editor-draft",JSON.stringify({ORDER,DATA,t:Date.now()})); }catch(e){} }
+function msg(t,ok){ $("status").innerHTML=`<div class="msg ${ok?"ok":"err"}">${t}</div>`; }
+async function load(){
+  let draft=null; try{ draft=JSON.parse(localStorage.getItem("lst-editor-draft")||"null"); }catch(e){}
+  const text=await (await fetch("content.js",{cache:"no-store"})).text(); const live=parse(text);
+  if(draft&&draft.DATA&&draft.DATA.CONTENT_META&&confirm("이 브라우저에 임시 저장된 작업이 있습니다. 이어서 할까요?\n(취소를 누르면 지금 올라가 있는 내용을 불러옵니다)")){ ORDER=draft.ORDER; DATA=draft.DATA; msg("임시 저장된 작업을 불러왔습니다.",true); }
+  else { DATA=live; msg(`지금 올라가 있는 내용을 불러왔습니다 (버전 ${esc(live.CONTENT_META?.version)}).`,true); }
+  $("tabs").innerHTML=ORDER.map(k=>`<button type="button" data-k="${k}">${esc(LABEL[k]||k)}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.dataset.k)); show("LAWNEWS");
+}
+function field(v,[k,l,t],i){ const id=`f-${i}-${k}`;
+  if(t==="area") return `<label class="wide" for="${id}">${l}<textarea id="${id}" data-i="${i}" data-k="${k}">${esc(v)}</textarea></label>`;
+  if(t==="lines") return `<label class="wide" for="${id}">${l}<textarea id="${id}" data-i="${i}" data-k="${k}" data-t="lines">${esc((v||[]).join("\n"))}</textarea></label>`;
+  if(t==="int") return `<label for="${id}">${l}<input id="${id}" type="number" min="0" data-i="${i}" data-k="${k}" data-t="int" value="${esc(v)}"></label>`;
+  if(t==="route") return `<label for="${id}">${l}<select id="${id}" data-i="${i}" data-k="${k}">${ROUTES.map(r=>`<option${r===v?" selected":""}>${r}</option>`).join("")}</select></label>`;
+  return `<label class="${t==="wide"?"wide":""}" for="${id}">${l}<input id="${id}" data-i="${i}" data-k="${k}" value="${esc(v)}"></label>`; }
+function show(k){ CUR=k; $("tabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
+  const P=$("panel"), v=DATA[k], sc=SCHEMA[k];
+  if(k==="CONTENT_META"||k==="NEW_MARKS"){
+    P.innerHTML=`<b>${LABEL[k]}</b><div class="item">${Object.entries(v).map(([f,x])=>Array.isArray(x)?`<label class="wide">${esc(f)} (한 줄에 하나)<textarea data-o="${f}" data-t="lines">${esc(x.join("\n"))}</textarea></label>`:`<label>${esc(f)}<input data-o="${f}" value="${esc(x)}"></label>`).join("")}</div>${k==="CONTENT_META"?`<p class="note">내용을 고칠 때마다 version(예: 2.3.1)과 modified 날짜를 함께 바꾸세요. 바꾸면 앱에 '새로 바뀐 내용'이 뜹니다(변경 이력에도 같은 버전을 추가).</p>`:""}`;
+    P.querySelectorAll("[data-o]").forEach(e=>e.oninput=()=>{ v[e.dataset.o]=e.dataset.t==="lines"?e.value.split("\n").map(s=>s.trim()).filter(Boolean):e.value; save(); });
+    return; }
+  if(sc&&Array.isArray(v)){
+    P.innerHTML=`<div class="row" style="justify-content:space-between"><b>${LABEL[k]} · ${v.length}개</b><button class="btn" id="add">+ 맨 위에 추가</button></div>`+v.map((it,i)=>`<div class="item"><div class="bar"><b>${i+1}</b><span class="row"><button class="btn sm" data-up="${i}" ${i?"":"disabled"}>위로</button><button class="btn sm" data-dn="${i}" ${i<v.length-1?"":"disabled"}>아래로</button><button class="btn sm danger" data-del="${i}">삭제</button></span></div>${sc.map(s=>field(it[s[0]],s,i)).join("")}</div>`).join("");
+    P.querySelectorAll("[data-k]").forEach(e=>e.oninput=()=>{ const it=v[+e.dataset.i]; it[e.dataset.k]=e.dataset.t==="lines"?e.value.split("\n").map(s=>s.trim()).filter(Boolean):e.dataset.t==="int"?parseInt(e.value,10):e.value; save(); });
+    $("add").onclick=()=>{ const n={}; sc.forEach(([f,,t])=>n[f]=t==="lines"?[]:t==="int"?0:t==="route"?"C":""); v.unshift(n); save(); show(k); };
+    P.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="한 번 더"; return; } v.splice(+b.dataset.del,1); save(); show(k); });
+    P.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.up; [v[i-1],v[i]]=[v[i],v[i-1]]; save(); show(k); });
+    P.querySelectorAll("[data-dn]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.dn; [v[i+1],v[i]]=[v[i],v[i+1]]; save(); show(k); });
+    return; }
+  P.innerHTML=`<b>${LABEL[k]||k}</b><p class="note">JSON 형식으로 고칩니다. 따옴표·쉼표를 지우지 않게 조심하세요. 고친 뒤 '적용'을 누르세요.</p><textarea class="json" id="js" spellcheck="false">${esc(JSON.stringify(v,null,2))}</textarea><div class="row" style="margin-top:8px"><button class="btn primary" id="apply">적용</button><span id="jsm"></span></div>`;
+  $("apply").onclick=()=>{ try{ DATA[k]=JSON.parse($("js").value); save(); $("jsm").innerHTML=`<span class="msg ok">적용했습니다</span>`; }catch(e){ $("jsm").innerHTML=`<span class="msg err">JSON 형식 오류: ${esc(e.message)}</span>`; } };
+}
+function check(){ const E=[], D=DATA, date=/^\d{4}-\d{2}-\d{2}$/;
+  if(!D.CONTENT_META?.version) E.push("기본 정보: version이 없습니다");
+  if(D.CHANGELOG&&D.CHANGELOG[0]&&D.CHANGELOG[0].v!==D.CONTENT_META?.version) E.push(`변경 이력 맨 위 버전(${D.CHANGELOG[0].v})과 기본 정보 version(${D.CONTENT_META?.version})이 다릅니다`);
+  (D.LAWNEWS||[]).forEach((x,i)=>{ if(!date.test(x.d)) E.push(`개정 동향 ${i+1}: 날짜 형식`); if(!x.t) E.push(`개정 동향 ${i+1}: 제목 없음`); });
+  (D.EDU||[]).forEach((x,i)=>{ if(!x.q) E.push(`퀴즈 ${i+1}: 문제 없음`); if(!Array.isArray(x.o)||x.o.length<2) E.push(`퀴즈 ${i+1}: 보기 2개 이상`); if(!(x.a>=0&&x.a<(x.o||[]).length)) E.push(`퀴즈 ${i+1}: 정답 번호가 보기 범위 밖`); });
+  (D.SIMS||[]).forEach((x,i)=>{ if(!ROUTES.includes(x.a)) E.push(`사례 ${i+1}: 정답 경로`); if(!(x.opts||[]).includes(x.a)) E.push(`사례 ${i+1}: 보기에 정답 경로가 없습니다`); (x.opts||[]).forEach(o=>{ if(!ROUTES.includes(o)) E.push(`사례 ${i+1}: 보기 경로 ${o}`); }); });
+  (D.GUIDES||[]).forEach((g,i)=>(g.routes||[]).forEach(r=>{ if(!ROUTES.includes(r)) E.push(`지침 ${i+1}: 경로 ${r}`); }));
+  (D.SLANG||[]).forEach((x,i)=>{ if(!x.k||!x.k.length) E.push(`현장 말 ${i+1}: 찾을 말 없음`); });
+  if(D.NEW_MARKS&&!date.test(D.NEW_MARKS.until||"")) E.push("새로 바뀜 표시: until 날짜 형식");
+  return E; }
+$("check").onclick=()=>{ const E=check(); E.length?msg("고칠 곳 "+E.length+"건<br>"+E.map(esc).join("<br>"),false):msg("점검 통과. 내려받아도 됩니다.",true); };
+$("out").onclick=()=>{ const E=check(); if(E.length&&!confirm(`점검에서 ${E.length}건이 걸렸습니다. 그래도 내려받을까요?`)) return;
+  const head=`/* 연명의료 현장 길라잡이 — 내용 파일 (내용 편집 화면에서 ${new Date().toISOString().slice(0,10)} 생성)\n   법령·지침이 바뀌면 이 파일만 고칩니다. 화면 코드(index.html)는 건드리지 않아도 됩니다. */\n`;
+  const body=ORDER.map(k=>`const ${k} = ${JSON.stringify(DATA[k],null,1)};`).join("\n\n");
+  const blob=new Blob([head+body+"\n"],{type:"text/javascript;charset=utf-8"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="content.js"; a.click(); msg("content.js를 내려받았습니다. sw.js도 함께 받아 올리세요.",true); };
+$("outSw").onclick=async()=>{ const t=await (await fetch("sw.js",{cache:"no-store"})).text(); const v="lst-pub-"+new Date().toISOString().replace(/\D/g,"").slice(0,14);
+  const n=t.replace(/const VERSION = "[^"]*"/,`const VERSION = "${v}"`); const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([n],{type:"text/javascript;charset=utf-8"})); a.download="sw.js"; a.click(); msg(`sw.js를 내려받았습니다 (VERSION ${v}).`,true); };
+load().catch(e=>msg("content.js를 불러오지 못했습니다: "+esc(e.message),false));
+</script>
+</body>
+</html>
