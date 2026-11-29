@@ -524,6 +524,95 @@ footer{margin-top:28px;gap:4px}
 html.gated .totop{display:none}
 @media print{.hero,.totop,.toast{display:none!important}}
 body:not([data-tab="path"]) .notice{display:none}
+/* ===================== 2.2 ===================== */
+.btn.sm{min-height:34px;padding:4px 12px;font-size:.82rem;border-radius:10px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.stop{background:var(--stop-soft);color:var(--stop)}
+.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:.74rem;font-weight:800;margin-left:4px;vertical-align:2px}
+/* 진행 표시 */
+.prog{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.prog-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
+.prog-t{font-size:.84rem;font-weight:700;color:var(--accent)}
+.prog-bar{display:block;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.prog-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width .3s ease}
+.trail{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{font:inherit;display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:5px 10px;font-size:.8rem;font-weight:600;color:var(--fg);cursor:pointer;line-height:1.35;transition:border-color .15s,background .15s}
+.tchip small{font-size:.68rem;font-weight:500;color:var(--muted)}
+.tchip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tchip:focus-visible{outline:none;box-shadow:var(--ring)}
+/* 왜 이 결과 */
+.why{margin:12px 0 4px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:10px 12px}
+.why>summary{font-weight:700;font-size:.88rem;cursor:pointer;color:var(--accent)}
+.why ol,.why ul{margin:10px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:.86rem}
+.why ol li span{display:block;color:var(--muted);font-size:.8rem}
+.newmark{display:inline-block;font-size:.7rem;font-weight:800;color:#fff;background:var(--hosp);border-radius:999px;padding:1px 8px;vertical-align:1px}
+html[data-theme="dark"] .newmark{color:#2a0e19}
+/* 대화상자 */
+.mdl-bg{position:fixed;inset:0;z-index:80;background:rgba(10,16,22,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+.mdl{width:100%;max-width:640px;max-height:90vh;display:flex;flex-direction:column;background:var(--surface);color:var(--fg);border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (min-width:600px){.mdl-bg{align-items:center}.mdl{border-radius:24px;max-height:86vh}}
+.mdl-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+.mdl-hd h2{margin:0;font-size:1.08rem;font-weight:800;letter-spacing:-.03em}
+.mdl-bd{padding:14px 18px 20px;overflow:auto}
+.mdl.urgent .mdl-hd{border-bottom-color:color-mix(in srgb,var(--stop) 30%,var(--line))}
+.mdl.urgent .mdl-hd h2{color:var(--stop)}
+body.mdl-open{overflow:hidden}
+.note-ta{width:100%;min-height:220px;font:inherit;font-size:.88rem;line-height:1.6;padding:12px;border-radius:12px;border:1px solid var(--ctl);background:var(--surface-2);color:var(--fg);resize:vertical}
+/* 응급 */
+.hero-urgent{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:0 14px;background:rgba(194,57,43,.92);color:#fff;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;text-align:left}
+.hero-urgent:hover{background:#b23224}.hero-urgent svg{width:20px;height:20px;flex:0 0 auto}
+.hero-urgent small{margin-left:auto;font-weight:500;opacity:.85;font-size:.76rem}
+.urg-box{border-radius:14px;background:var(--stop-soft);border:1px solid color-mix(in srgb,var(--stop) 30%,transparent);padding:12px 14px;font-size:.9rem;line-height:1.6}
+.urg-box b{color:var(--stop)}
+.urg-steps{margin:14px 0 0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;font-size:.88rem;line-height:1.6}
+.urg-steps b{display:block;font-size:.92rem}
+/* 진행 중 케이스 */
+body:not([data-tab="path"]) #pendCard{display:none}
+.pend-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pend-item{font:inherit;display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface-2);border-radius:14px;padding:10px 12px;cursor:pointer;color:var(--fg);transition:border-color .15s,background .15s}
+.pend-item:hover{background:var(--accent-soft)}
+.pend-item.over{border-left-color:var(--stop)}
+.pend-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4}
+.pend-tx small{color:var(--muted);font-size:.8rem}
+.pend-due{flex:0 0 auto;font-size:.74rem;font-weight:700;color:var(--nibp);background:var(--nibp-soft);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pend-item.over .pend-due{color:var(--stop);background:var(--stop-soft)}
+/* 가족 진행표 */
+.ft{display:flex;flex-direction:column;gap:8px}
+.ft-row{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.ft-row>.seg,.ft-row>.ft-c{grid-column:2}
+.ft-row.is-ok{border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.ft-row.is-no{border-color:color-mix(in srgb,var(--stop) 45%,var(--line));background:var(--stop-soft)}
+.ft-row.is-ex{opacity:.85}
+.ft-who{font-size:.9rem;grid-row:1}
+@media (max-width:480px){.ft-row{grid-template-columns:1fr}.ft-row>.seg,.ft-row>.ft-c{grid-column:1}}
+.seg-sm button{min-height:34px;font-size:.8rem;padding:4px 12px}
+.ft-c{font-size:.84rem}
+/* 퀴즈 */
+.edu-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.edu-stat span{display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--surface-2);font-size:.86rem;color:var(--muted)}
+.edu-stat b{font-size:1.25rem;color:var(--fg);font-weight:800}
+.edu-stat small{font-size:.74rem}
+/* 바뀐 내용 */
+nav.tabs button.has-new{position:relative}
+nav.tabs button.has-new::after{content:"";position:absolute;top:6px;left:calc(50% + 12px);width:8px;height:8px;border-radius:50%;background:var(--stop);box-shadow:0 0 0 2px var(--surface)}
+.newcard{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:linear-gradient(180deg,var(--accent-soft),var(--surface) 70%)}
+.newcard ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:3px;font-size:.88rem}
+/* 서식 원본 */
+.formlink{margin-top:10px;text-decoration:none;display:inline-flex;align-items:center}
+/* QR */
+.qrbox{display:grid;place-items:center;padding:12px;border-radius:16px;background:#fff;border:1px solid var(--line);margin:0 auto;max-width:320px}
+.qrbox svg{width:100%;height:auto;display:block}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;max-width:420px;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-frame{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+/* 새 버전 알림 */
+.upbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:85;display:flex;align-items:center;gap:12px;background:var(--fg);color:var(--surface);padding:8px 8px 8px 16px;border-radius:999px;box-shadow:var(--sh-2);font-size:.88rem;font-weight:600;max-width:calc(100% - 32px)}
+.upbar button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:8px 14px;background:var(--accent);color:var(--on-accent);cursor:pointer;white-space:nowrap}
+@media print{.upbar,.mdl-bg{display:none!important}}
+.ft .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ft .seg[aria-label="how"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ft .seg button{width:100%;padding:4px 6px;white-space:nowrap}
+
 
 </style>
 
@@ -542,6 +631,7 @@ body:not([data-tab="path"]) .notice{display:none}
     <h1 class="hero-h" id="heroH"><span id="heroHi">오늘은</span> 어떤 결정을 도와드릴까요?</h1>
     <p class="hero-sub">질문에 차례로 답하면 법정 절차, 필요한 서식, 확인할 가족이 한 번에 정리됩니다.</p>
     <button class="hero-search" type="button" id="heroSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>용어·지침·서식 검색</span><kbd>Ctrl K</kbd></button>
+    <button class="hero-urgent" type="button" id="urgentBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>상태가 급히 나빠지고 있어요<small>지금 할 일</small></button>
     <div class="hero-acts">
       <button type="button" data-go="start"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i><b>결정 경로</b><small>처음부터 판단</small></button>
       <button type="button" data-go="case"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i><b>새 케이스</b><small>익명 기록·체크</small></button>
@@ -550,6 +640,7 @@ body:not([data-tab="path"]) .notice{display:none}
     </div>
     <button class="hero-install" type="button" id="installBtn" hidden>홈 화면에 앱으로 설치</button>
   </section>
+  <div class="card" id="pendCard" hidden></div>
   <div class="notice" id="notice"><span class="notice-ic" aria-hidden="true">!</span><div><b>절차 안내용 도구입니다.</b> 임종과정 판단과 이행은 담당의사·해당 분야 전문의와 의료기관윤리위원회 절차를 따르고, 조회·등록은 연명의료 정보처리시스템에서 합니다. 케이스에는 <b>익명 정보만</b> 적으세요. 식별정보 자동 가림은 일부만 걸러지니 저장 전 가림 결과를 꼭 확인하세요.</div><button class="notice-x" id="noticeClose" aria-label="안내 닫기">✕</button></div>
 
   <nav class="tabs" role="tablist"><div class="tabs-in">
@@ -1271,7 +1362,7 @@ function renderList(){
   elList.querySelectorAll(".citem").forEach(b=>b.onclick=()=>openCase(CASES.find(c=>c.id===b.dataset.id)));
 }
 function openCase(c){cur=JSON.parse(JSON.stringify(c)); cur._orig=JSON.parse(JSON.stringify(c)); elListCard.hidden=true; elEd.hidden=false; renderEditor(); window.scrollTo({top:0});}
-function caseDirty(){ if(!cur) return false; const pick=c=>JSON.stringify({l:c.label,a:c.ageBand,s:c.sex,w:c.ward,d:c.diag,n:c.notes,f:c.fields,i:c.implDate||""}); return !cur._orig || pick(cur)!==pick(cur._orig) && !(cur.id===null && pick(cur)===pick({...blankCase(),label:cur.label,createdAt:cur.createdAt})); }
+function caseDirty(){ if(!cur) return false; const pick=c=>JSON.stringify({l:c.label,a:c.ageBand,s:c.sex,w:c.ward,d:c.diag,n:c.notes,f:c.fields,i:c.implDate||"",g:c.fam2||null}); return !cur._orig || pick(cur)!==pick(cur._orig) && !(cur.id===null && pick(cur)===pick({...blankCase(),label:cur.label,createdAt:cur.createdAt})); }
 function closeCase(){cur=null; elEd.hidden=true; elListCard.hidden=false; elEd.innerHTML=""; renderList();}
 document.getElementById("newCase").onclick=()=>openCase(blankCase());
 
@@ -1367,14 +1458,15 @@ function refreshFlow(){
     ${(f.lst||[]).length&&["A","A2","B1","B","C","D","M"].includes(fl.route)?`<p class="qhint" style="margin:8px 0 0"><b>중단</b>에 해당합니다(시행 중: ${esc(f.lst.join(", "))}).</p>`:""}
     ${["A","A2","B1","B","C","D","M"].includes(fl.route)?`<div class="grid3" style="margin-top:10px"><div class="field"><label for="cImpl">이행일 (숫자 8자리 입력 가능)</label><input type="text" inputmode="numeric" id="cImpl" class="datein" placeholder="예: 20261127" value="${esc(c.implDate||"")}"></div></div>`:""}
     <h3 style="font-size:.82rem;color:var(--muted);margin:14px 0 6px">체크리스트</h3>
-    <div class="chk">${ck.map(k=>{const t=c.checks?.[k]; const lbl=ckLabel(k); let due=""; if(k==="sys"&&f13&&!t){const d=new Date(new Date(f13).getTime()+7*864e5); due=` <span class="due">통보 기한 ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}${implISO?"":" (제13호 체크 시각 기준 · 이행일을 넣으면 정확해집니다)"}</span>`;} return `<label><input type="checkbox" data-k="${k}" ${t?"checked":""}><span>${esc(lbl)}${t?`<span class="ts">완료 ${fmt(t)}</span>`:due?`<span class="ts">${due}</span>`:""}</span></label>`;}).join("")}</div>
-    ${guideUnlocked()?`<div class="hospbox"><div class="ttl">원내 지침 · ${esc(curHosp)} 내규</div>${must.map(guideP).join("")||'<p class="empty" style="margin:4px 0 0">해당 항목 없음</p>'}</div>`:lockedBox("원내 지침 · 내규")}
+    <div class="chk">${ck.map(k=>{const t=c.checks?.[k]; const lbl=ckLabel(k); let due=""; if(k==="sys"&&f13&&!t){const d=new Date(new Date(f13).getTime()+7*864e5); due=` <span class="due">통보 권고 기한 ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}${implISO?"":" (제13호 체크 시각 기준 · 이행일을 넣으면 정확해집니다)"}</span>`;} return `<label><input type="checkbox" data-k="${k}" ${t?"checked":""}><span>${esc(lbl)}${t?`<span class="ts">완료 ${fmt(t)}</span>`:due?`<span class="ts">${due}</span>`:""}</span></label>`;}).join("")}</div>
+    ${guideUnlocked()?`<div class="hospbox"><div class="ttl">원내 지침 · ${esc(curHosp)} 내규</div>${must.map(guideP).join("")||'<p class="empty" style="margin:4px 0 0">해당 항목 없음</p>'}</div>`:""}
     <h3 style="font-size:.82rem;color:var(--muted);margin:14px 0 6px">확인하는 사람</h3><ul>${r.who.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
     <div class="row" style="margin-top:12px"><button class="btn" type="button" id="handoverBtn">인수인계용 한 장 요약</button></div>`;
   const ci=document.getElementById("cImpl"); if(ci){ bindDateInput(ci,v=>{ if(v!==(c.implDate||"")){ c.implDate=v; c.log.push({t:now(),m:v?`이행일 ${v}`:"이행일 지움"}); renderLog(); refreshFlow(); if(c.id) saveCase(null);} }); }
   const hc=document.getElementById("handoverBtn"); if(hc) hc.onclick=()=>handoverPrint(c);
   rc.querySelectorAll("input[data-k]").forEach(i=>i.onchange=()=>{
     const k=i.dataset.k; c.checks=c.checks||{};
+    if(i.checked&&(k==="f11"||k==="f12")&&window.famGate&&!window.famGate(c)){ i.checked=false; toast("가족 진행표를 먼저 끝내야 체크할 수 있습니다"); document.getElementById("famTrack")?.scrollIntoView({behavior:"smooth",block:"center"}); return; }
     if(i.checked){c.checks[k]=now(); c.log.push({t:now(),m:`완료: ${CK[k]}`});} else {delete c.checks[k]; c.log.push({t:now(),m:`완료 취소: ${CK[k]}`});}
     refreshFlow(); renderLog(); if(c.id) saveCase(null);
   });
@@ -1404,7 +1496,7 @@ function saveCase(reason){
   if(reason){ const d=isNew?[]:diffLog(c._orig,c); if(isNew) c.log.push({t:now(),m:`케이스 생성 (${curHosp})`}); d.forEach(m=>c.log.push({t:now(),m})); }
   c.log=c.log.slice(-300); c.updatedAt=now(); c.hospital=c.hospital||curHosp;
   const st=document.getElementById("cStatus");
-  const body={label:c.label,ageBand:c.ageBand,sex:c.sex,ward:c.ward,hospital:c.hospital,diag:c.diag,notes:c.notes,fields:c.fields,checks:c.checks||{},route:c.route||null,implDate:c.implDate||"",createdAt:c.createdAt,updatedAt:c.updatedAt,log:c.log};
+  const body={label:c.label,ageBand:c.ageBand,sex:c.sex,ward:c.ward,hospital:c.hospital,diag:c.diag,notes:c.notes,fields:c.fields,checks:c.checks||{},route:c.route||null,implDate:c.implDate||"",fam2:c.fam2||null,createdAt:c.createdAt,updatedAt:c.updatedAt,log:c.log};
   if(localOnly||!DB||!UID){
     if(isNew) c.id="local-"+Date.now(); const i=CASES.findIndex(x=>x.id===c.id); const copy={...body,id:c.id}; i>=0?CASES[i]=copy:CASES.unshift(copy);
     c._orig=JSON.parse(JSON.stringify(copy)); if(st) st.textContent="이 화면에만 임시 보관했습니다(저장되지 않음)."; renderLog(); return;
@@ -2486,7 +2578,340 @@ function toast(msg){
 
 </script>
 <script>
-if("serviceWorker" in navigator && location.protocol!=="file:"){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+/* ===================== 2.2 현장·판단·교육 기능 (환자 식별정보는 받지 않음) ===================== */
+const GO_ROUTES=["A","A2","B1","B","C","D","M"];
+const Q_SHORT={start:"임종과정 판단",doc:"연명의료 의사표시 서식",adcap:"의향서 확인 의사능력",cap:"환자 의사능력",age:"19세 이상",est:"환자 의사 추정(가족 진술)",anyfam:"전원합의 대상 가족"};
+function ymd(d){ d=d instanceof Date?d:new Date(d); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function plain(h){ const t=document.createElement("div"); t.innerHTML=String(h||""); return t.textContent.replace(/\s+/g," ").trim(); }
+function copyText(txt,msg){
+  const ok=()=>toast(msg||"복사했습니다");
+  const fb=()=>{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); ok(); }catch(e){ toast("복사하지 못했습니다. 직접 선택해 복사하세요"); } ta.remove(); };
+  if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(txt).then(ok,fb); else fb();
+}
+/* ---------- 공용 대화상자 ---------- */
+let MDL_RET=null;
+function closeModal(){ const m=document.getElementById("mdl"); if(!m) return; if(m._onclose) try{ m._onclose(); }catch(e){} m.remove(); document.body.classList.remove("mdl-open"); if(MDL_RET&&MDL_RET.focus) MDL_RET.focus(); }
+function openModal(title,html,tone){
+  closeModal(); MDL_RET=document.activeElement;
+  const bg=document.createElement("div"); bg.id="mdl"; bg.className="mdl-bg";
+  bg.innerHTML=`<div class="mdl ${tone||""}" role="dialog" aria-modal="true" aria-labelledby="mdlH"><div class="mdl-hd"><h2 id="mdlH">${title}</h2><button class="btn" type="button" id="mdlX">닫기</button></div><div class="mdl-bd">${html}</div></div>`;
+  document.body.appendChild(bg); document.body.classList.add("mdl-open");
+  bg.addEventListener("click",e=>{ if(e.target===bg) closeModal(); });
+  document.getElementById("mdlX").onclick=closeModal;
+  setTimeout(()=>{ const f=bg.querySelector("textarea,button.primary,a.btn,button"); f&&f.focus(); },30);
+  return bg;
+}
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&document.getElementById("mdl")) closeModal();
+  if(e.key==="Tab"){ const m=document.querySelector("#mdl .mdl"); if(!m) return; const f=[...m.querySelectorAll("button,a[href],textarea,input,select")].filter(x=>!x.disabled&&x.offsetParent); if(!f.length) return; const a=f[0], z=f[f.length-1]; if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus(); } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus(); } } });
+
+/* ---------- 1. 의무기록 문구 ---------- */
+function showNote(text){
+  const m=openModal("기록 문구",`<p class="qhint" style="margin:0 0 8px">경과기록에 붙여 넣을 문구입니다. 필요하면 고친 뒤 복사하세요. <b>환자 이름·등록번호는 이 문구에 넣지 말고</b> 기록 시스템에서 확인합니다.</p>
+    <textarea id="noteTa" class="note-ta" spellcheck="false">${esc(text)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="noteCopy">복사</button></div>`);
+  m.querySelector("#noteCopy").onclick=()=>{ copyText(m.querySelector("#noteTa").value,"기록 문구를 복사했습니다"); bumpStat("note"); };
+}
+function noteFromTrail(key){
+  const r=RESULTS[key], L=[`[연명의료결정 절차 확인] ${ymd(new Date())}`];
+  trail.forEach(t=>L.push(`- ${Q_SHORT[t.id]||t.id}: ${t.label}`));
+  L.push(`- 확인 결과: ${plain(r.title)} (${r.law})`);
+  if(r.docs.length) L.push(`- 남길 서류: ${r.docs.map(plain).join(", ")}`);
+  L.push(`- 확인하는 사람: ${r.who.map(plain).join(", ")}`);
+  if(GO_ROUTES.includes(key)) L.push("- 통증 완화와 영양분·물·산소의 단순 공급은 유지함 (법 §19②)");
+  return L.join("\n");
+}
+function famLine(f){ return FAMK.filter(([k])=>+f.family?.[k]).map(([k,l])=>`${l} ${+f.family[k]}명`).join(", "); }
+function noteFromCase(c){
+  const f=c.fields, fl=computeFlow(f), L=[`[연명의료결정 경과] ${ymd(new Date())} · ${c.label||"케이스"}`];
+  fl.steps.forEach(s=>{ if(s.v) L.push(`- ${Q_SHORT[s.id]||s.id}: ${ANS[s.v]||s.v}`); });
+  if(fl.route){ const r=RESULTS[fl.route]; L.push(`- 결정 경로: ${plain(r.title)} (${r.law})`); } else L.push("- 결정 경로: 아직 정해지지 않음 (판단 정보 확인 필요)");
+  if(f.famKnown||famSum(f)) L.push(`- 19세 이상 가족: ${famLine(f)||"없음"}`);
+  const ft=famEval(c); if(ft) L.push(`- ${ft.kind}: ${ft.summary}`);
+  if((f.lst||[]).length) L.push(`- 시행 중 연명의료: ${f.lst.join(", ")}${GO_ROUTES.includes(fl.route)?" (중단 대상)":""}`);
+  if(c.implDate) L.push(`- 이행일: ${c.implDate}`);
+  if(fl.route){ const ck=checklist(fl.route,f), done=ck.filter(k=>c.checks?.[k]), todo=ck.filter(k=>!c.checks?.[k]);
+    if(done.length) L.push("- 완료: "+done.map(k=>`${plain(ckLabel(k)).split(/[:(]/)[0].trim()}(${ymd(c.checks[k])})`).join(", "));
+    if(todo.length) L.push("- 남은 일: "+todo.map(k=>plain(ckLabel(k)).split(/[:(]/)[0].trim()).join(", ")); }
+  return L.join("\n");
+}
+
+/* ---------- 2. 가족 진행표 (이름 없이 관계만) ---------- */
+function famRows(route,fam){
+  const n=k=>+fam?.[k]||0; let keys=[];
+  if(route==="D") keys=(n("sp")+n("ch")+n("pa"))?["sp","ch","pa"]:(n("gc")+n("gp"))?["gc","gp"]:["sb"];
+  else if(route==="C") keys=(n("sp")+n("ch")+n("pa")+n("gc")+n("gp"))?["sp","ch","pa","gc","gp"]:["sb"];
+  const rows=[]; keys.forEach(k=>{ const lbl=FAMK.find(x=>x[0]===k)[1], m=n(k); for(let i=1;i<=m;i++) rows.push({id:k+i,label:m>1?`${lbl} ${i}`:lbl}); });
+  return rows;
+}
+const FT_ST={D:[["","미확인"],["ok","동의"],["no","반대"],["ex","제외 사유"]],C:[["","미확인"],["ok","일치 진술"],["no","반대 진술"],["na","진술 안 함"]]};
+const FT_HOW=[["face","대면"],["rec","녹취·녹화"]];
+function famEval(c){
+  const route=c.route||computeFlow(c.fields).route; if(route!=="C"&&route!=="D") return null;
+  const rows=famRows(route,c.fields.family), st=(c.fam2&&c.fam2.rows)||{};
+  if(!rows.length) return {route,rows,kind:route==="D"?"전원합의":"가족 진술",done:false,blocked:false,summary:"대상 가족 수를 먼저 넣으세요"};
+  const g=id=>st[id]||{};
+  if(route==="D"){
+    const act=rows.filter(r=>g(r.id).st!=="ex"), ex=rows.filter(r=>g(r.id).st==="ex");
+    const ok=act.filter(r=>g(r.id).st==="ok"), no=act.filter(r=>g(r.id).st==="no");
+    const okFull=ok.filter(r=>g(r.id).how&&g(r.id).sg).length, exDoc=ex.filter(r=>g(r.id).doc).length;
+    const done=act.length>0&&!no.length&&ok.length===act.length&&okFull===act.length&&exDoc===ex.length;
+    const parts=[`대상 ${act.length}명 중 동의 ${ok.length}명`]; if(no.length) parts.push(`반대 ${no.length}명`); if(ex.length) parts.push(`제외 ${ex.length}명(증명 ${exDoc})`);
+    return {route,rows,kind:"전원합의",done,blocked:!!no.length||!act.length,summary:parts.join(", ")+(done?" · 합의 완료":no.length?" · 합의 불성립":" · 진행 중")};
+  }
+  const need=rows.length===1?1:2, ok=rows.filter(r=>g(r.id).st==="ok"), no=rows.filter(r=>g(r.id).st==="no");
+  const okFull=ok.filter(r=>g(r.id).how&&g(r.id).sg).length;
+  const done=!no.length&&okFull>=need;
+  return {route,rows,kind:"가족 진술",done,blocked:!!no.length,summary:`일치 진술 ${ok.length}명 / 필요 ${need}명${no.length?`, 반대 진술 ${no.length}명 · 진술 경로 사용 불가`:done?" · 요건 충족":" · 진행 중"}`};
+}
+window.famGate=c=>{ const e=famEval(c); return !e||e.done; };
+function renderFamTrack(){
+  const c=cur; if(!c) return; const host=document.getElementById("famTrack"); if(!host) return;
+  const ev=famEval(c); if(!ev){ host.hidden=true; host.innerHTML=""; return; } host.hidden=false;
+  c.fam2=c.fam2||{rows:{}}; const st=c.fam2.rows;
+  const segs=(id,name,opts,val)=>`<div class="seg seg-sm" role="group" aria-label="${esc(name)}">${opts.map(([v,l])=>`<button type="button" data-ft="${id}" data-fk="${name}" data-v="${v}" aria-pressed="${(val||"")===v}">${esc(l)}</button>`).join("")}</div>`;
+  const D=ev.route==="D";
+  host.innerHTML=`<div class="toolbar"><p class="q" style="margin:0">${D?"전원합의 가족 진행표":"가족 진술 진행표"}</p><span class="pill ${ev.done?"ok":ev.blocked?"stop":""}">${ev.done?"완료":ev.blocked?"막힘":"진행 중"}</span></div>
+    <p class="qhint" style="margin:6px 0 10px">${D?"법정 순위에 따른 합의 대상입니다. 한 명이라도 빠지거나 반대하면 결정할 수 없습니다.":"19세 이상 가족 2명 이상(가족이 1명뿐이면 1명)의 일치하는 진술이 필요하고, 반대 진술이 있으면 쓸 수 없습니다."} 이름은 적지 않습니다. <span class="src law">${D?"법 §18①2 · 시행령 §10":"법 §17①3"}</span></p>
+    ${ev.rows.length?`<div class="ft">${ev.rows.map(r=>{ const s=st[r.id]||{}; return `<div class="ft-row ${s.st==="ok"?"is-ok":s.st==="no"?"is-no":s.st==="ex"?"is-ex":""}"><b class="ft-who">${esc(r.label)}</b>
+      ${segs(r.id,"st",FT_ST[ev.route],s.st)}
+      ${s.st==="ok"?`${segs(r.id,"how",FT_HOW,s.how)}<label class="chkline ft-c"><input type="checkbox" data-ftc="${r.id}" data-fk="sg" ${s.sg?"checked":""}> ${D?"제12호 서명(녹취·녹화는 표기)":"제11호 진술·서명(녹취·녹화는 표기)"}</label>`:""}
+      ${s.st==="ex"?`<label class="chkline ft-c"><input type="checkbox" data-ftc="${r.id}" data-fk="doc" ${s.doc?"checked":""}> 제외 사유 증명서류 확인 (실종선고·행방불명 1년·전문의 진단)</label>`:""}
+    </div>`; }).join("")}</div>`:`<p class="empty" style="margin:0">위 '19세 이상 가족' 칸에 인원을 넣으면 대상자가 나옵니다.</p>`}
+    <p class="status ${ev.done?"":"err"}" style="margin:10px 0 0">${esc(ev.summary)}${ev.blocked&&D?" → 의료기관윤리위원회 상담을 요청하세요.":""}</p>`;
+  const upd=(id,k,v)=>{ st[id]={...(st[id]||{}),[k]:v}; if(k==="st"&&v!=="ok"){ delete st[id].how; delete st[id].sg; } if(k==="st"&&v!=="ex") delete st[id].doc; c.fam2.route=ev.route; renderFamTrack(); if(c.id) saveCase(null); };
+  host.querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>{ const cur_=(st[b.dataset.ft]||{})[b.dataset.fk]||""; upd(b.dataset.ft,b.dataset.fk,cur_===b.dataset.v?"":b.dataset.v); });
+  host.querySelectorAll("[data-ftc]").forEach(i=>i.onchange=()=>upd(i.dataset.ftc,i.dataset.fk,i.checked));
+}
+/* 결과 카드 뒤에 진행표·기록 문구·QR 버튼 붙이기 */
+const _refreshFlow=refreshFlow;
+refreshFlow=function(){
+  _refreshFlow();
+  const c=cur, rc=document.getElementById("cResultCard"); if(!c||!rc) return;
+  let ft=document.getElementById("famTrack");
+  if(!ft){ ft=document.createElement("div"); ft.className="card"; ft.id="famTrack"; ft.hidden=true; rc.after(ft); }
+  renderFamTrack();
+  const row=rc.querySelector("#handoverBtn")?.parentElement;
+  if(row&&!row.querySelector("#noteBtn")){
+    const nb=document.createElement("button"); nb.className="btn"; nb.type="button"; nb.id="noteBtn"; nb.textContent="기록 문구 복사"; nb.onclick=()=>showNote(noteFromCase(cur)); row.prepend(nb);
+    if(c.id){ const qb=document.createElement("button"); qb.className="btn"; qb.type="button"; qb.textContent="다른 기기로 옮기기 (QR)"; qb.onclick=()=>qrSend(cur); row.appendChild(qb); }
+  }
+};
+/* 가족 탭 → 케이스 */
+(function(){ const p=document.getElementById("p-family"); if(!p) return;
+  const card=document.createElement("div"); card.className="card"; card.innerHTML=`<div class="toolbar"><div><p class="q" style="margin:0">대상자별로 진행 기록하기</p><p class="qhint" style="margin:4px 0 0">이 가족 구성으로 케이스를 만들면 한 사람씩 동의·진술·서명 여부를 체크할 수 있습니다.</p></div><button class="btn primary" type="button" id="famToCase">케이스 만들기</button></div>`;
+  p.appendChild(card);
+  document.getElementById("famToCase").onclick=()=>{ const c=blankCase(); c.fields.family={...c.fields.family,...famVals}; c.fields.famKnown=true; c.log.push({t:now(),m:"가족 탭에서 생성"}); document.querySelector('[data-tab="case"]').click(); openCase(c); };
+})();
+
+/* ---------- 3. 진행 중인 케이스 ---------- */
+function pendingCases(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  return CASES.map(c=>{ const fl=computeFlow(c.fields); if(!fl.route) return {c,next:"판단 정보 확인 필요",over:false,due:null};
+    const todo=checklist(fl.route,c.fields).filter(k=>!c.checks?.[k]); if(!todo.length) return null;
+    let due=null, over=false; if(GO_ROUTES.includes(fl.route)&&c.implDate&&!c.checks?.sys){ due=new Date(c.implDate+"T00:00:00"); due.setDate(due.getDate()+7); over=due<today; }
+    return {c,next:plain(ckLabel(todo[0])).split(/[:(]/)[0].trim(),left:todo.length,route:fl.route,over,due}; }).filter(Boolean)
+    .sort((a,b)=>(b.over-a.over)||((b.due?1:0)-(a.due?1:0))||String(b.c.updatedAt).localeCompare(String(a.c.updatedAt)));
+}
+function renderPending(){
+  const el=document.getElementById("pendCard"); if(!el) return; const P=pendingCases();
+  if(!P.length){ el.hidden=true; return; } el.hidden=false;
+  el.innerHTML=`<div class="toolbar"><p class="q" style="margin:0">진행 중인 케이스 <span class="cnt">${P.length}</span></p><button class="btn" type="button" id="pendAll">전체 보기</button></div>
+    <div class="pend-list">${P.slice(0,3).map(p=>`<button type="button" class="pend-item ${p.over?"over":""}" data-pid="${esc(p.c.id)}"><span class="pend-tx"><b>${esc(p.c.label)}</b><small>${p.route?esc(ROUTE_LABEL[p.route])+" · ":""}다음: ${esc(p.next)}${p.left>1?` 외 ${p.left-1}건`:""}</small></span>${p.due?`<span class="pend-due">${p.over?"통보 권고 기한 지남":"통보 권고 "+ymd(p.due).slice(5)}</span>`:""}</button>`).join("")}</div>`;
+  document.getElementById("pendAll").onclick=()=>document.querySelector('[data-tab="case"]').click();
+  el.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{ const c=CASES.find(x=>x.id===b.dataset.pid); if(!c) return; document.querySelector('[data-tab="case"]').click(); openCase(c); });
+}
+const _renderList=renderList; renderList=function(){ _renderList(); renderPending(); };
+
+/* ---------- 5·6·10. 결정 경로: 진행 표시, 이전 답 고치기, 왜 이 경로, 새로 바뀜 ---------- */
+function trailHTML(){
+  const res=!!window._lastRes, k=trail.length;
+  const pct=res?100:Math.round(Math.min(k,5)/6*100)+8;
+  return `<div class="prog" role="group" aria-label="진행 상황"><div class="prog-top"><span class="prog-t">${res?"결과":`${k+1}단계 · ${esc(Q_SHORT[window._curNode]||"")}`}</span>${k?`<span class="row"><button class="btn sm" type="button" onclick="back()">이전</button><button class="btn sm" type="button" onclick="restart()">처음부터</button></span>`:""}</div>
+    <span class="prog-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    ${k?`<div class="trail">${trail.map((t,i)=>`<button type="button" class="tchip" data-ti="${i}" title="이 질문으로 돌아가 답을 바꿉니다"><small>${esc(Q_SHORT[t.id]||"")}</small>${esc(t.label)}</button>`).join("")}</div>`:""}</div>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-ti]"); if(!b) return; const i=+b.dataset.ti, t=trail[i]; if(!t) return; trail=trail.slice(0,i); renderNode(t.id); document.getElementById("pathBody")?.scrollIntoView({behavior:"smooth",block:"start"}); });
+function isNewMark(s){ try{ return typeof NEW_MARKS!=="undefined" && new Date()<=new Date(NEW_MARKS.until+"T23:59:59") && NEW_MARKS.words.some(w=>String(s).includes(w)); }catch(e){ return false; } }
+function renderResult(key){
+  window._lastRes=key; window._curNode=null;
+  const r=RESULTS[key], routeKey=r.route||key, G=allGuides();
+  const related=G.filter(g=>g.src==="law"&&g.routes.includes(routeKey));
+  const why=trail.length?`<details class="why"><summary>왜 이 결과인가요?</summary><ol>${trail.map(t=>`<li><span>${esc(NODES[t.id]?NODES[t.id].q:t.id)}</span><b>${esc(t.label)}</b></li>`).join("")}</ol><p class="qhint" style="margin:6px 0 0">답을 바꾸려면 위쪽의 답 칩을 누르세요.</p></details>`:"";
+  const stepLi=s=>{ const nb=/ \[안내서\]$/.test(s), t=s.replace(/ \[안내서\]$/,""); return `<li>${linkTerms(t)}${isNewMark(t)?` <span class="newmark">새로 바뀜</span>`:""}${nb?` <span class="src nibp">안내서</span>`:""}</li>`; };
+  pPath.innerHTML=trailHTML()+`<div class="card result fade">
+    <span class="tag ${r.tag[0]}">${r.tag[1]}</span>
+    <h2>${r.title}</h2><span class="src law">${r.law}</span>
+    ${why}
+    <h3>확인하는 사람</h3><ul>${r.who.map(w=>`<li>${w}</li>`).join("")}</ul>
+    ${r.docs.length?`<h3>남길 서류</h3><ul>${r.docs.map(d=>`<li>${d}</li>`).join("")}</ul>`:""}
+    <h3>절차와 주의</h3><ul>${r.steps.map(stepLi).join("")}</ul>
+    ${GO_ROUTES.includes(key)?`<h3>공통</h3><ul><li>통증 완화, 영양분·물·산소의 단순 공급은 중단하지 않습니다. <span class="src law">§19②</span></li></ul>`:""}
+    <div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="toCase">이 경로로 케이스 만들기</button><button class="btn" type="button" id="toNote">기록 문구 복사</button></div>
+  </div>
+  ${related.length?`<div class="card"><p class="q">관련 법령 조문</p>${related.map(g=>`<details><summary>${esc(g.q)}</summary><p>${esc(g.a)} ${badge(g)}</p></details>`).join("")}</div>`:""}`;
+  document.getElementById("toCase").onclick=()=>window.caseFromTrail&&window.caseFromTrail(trail);
+  document.getElementById("toNote").onclick=()=>showNote(noteFromTrail(key));
+  drawFlow();
+}
+window.rerenderPath=()=>{ if(window._lastRes) renderResult(window._lastRes); };
+
+/* ---------- 7. 상태가 급히 나빠질 때 ---------- */
+function showUrgent(){
+  let my=[]; try{ my=JSON.parse(localStorage.getItem("lst-mycontacts")||"[]"); }catch(e){}
+  const q=(QUICK||[]).find(x=>x.id==="crash");
+  const m=openModal("상태가 급히 나빠질 때",`<div class="urg-box"><b>판단 전에는 필요한 의료를 제공합니다.</b> 연명의료 유보·중단은 임종과정 판단과 환자 의사 확인이 끝난 뒤에만 할 수 있습니다. 가족의 요청만으로 심폐소생술 등을 하지 않기로 정할 수 없습니다. <span class="src law">법 §15·§16·§17·§18</span></div>
+    <ol class="urg-steps">
+      <li><b>등록 서식 조회</b> 연명의료 정보처리시스템과 전자의무기록의 '연명' 칸에서 계획서·의향서가 있는지 확인합니다.</li>
+      <li><b>임종과정 판단</b> 담당의사와 해당 분야 전문의 1명이 판단하고 제9호를 씁니다. 야간·주말이면 당직 전문의에게 연락합니다. 호스피스전문기관에서 호스피스를 이용하는 말기환자는 담당의사 판단으로 갈음할 수 있습니다.</li>
+      <li><b>환자 의사 확인</b> 계획서가 있으면 그 내용대로, 의향서는 의사 확인 절차를 거칩니다. 둘 다 없으면 가족 진술 또는 전원합의 경로입니다.</li>
+      <li><b>가족 연락</b> 진술·합의 대상 가족에게 연락합니다. 오기 어려운 가족은 녹취·녹화로 참여할 수 있습니다.</li>
+      <li><b>절차가 끝나기 전</b> 기본 원칙대로 진료하고, 판단이 어려우면 의료기관윤리위원회 상담을 요청합니다.</li>
+    </ol>
+    ${q?`<details class="why"><summary>${esc(q.t)}</summary><ul>${q.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></details>`:""}
+    <p class="q" style="margin:14px 0 6px;font-size:.95rem">바로 연락</p>
+    ${my.length?`<div class="ctlist">${my.map(c=>`<div class="ctitem"><span class="ct-av" aria-hidden="true">${esc((c.name||"?").slice(0,1))}</span><span class="ct-tx"><b>${esc(c.name)}</b><small>${esc(c.tel)}</small></span><a class="btn primary ct-call" href="tel:${esc(String(c.tel).replace(/[^\d+]/g,""))}">전화</a></div>`).join("")}</div>`:`<p class="empty" style="margin:0">저장한 번호가 없습니다. 핵심 탭 「바로 연락」에 당직·윤리위원회 번호를 넣어 두세요.</p>`}
+    <div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="urgPath">결정 경로 시작</button><button class="btn" type="button" id="urgFam">가족 범위 계산</button></div>`,"urgent");
+  m.querySelector("#urgPath").onclick=()=>{ closeModal(); selectTab(document.querySelector('[data-tab="path"]')); restart(); };
+  m.querySelector("#urgFam").onclick=()=>{ closeModal(); selectTab(document.querySelector('[data-tab="family"]')); };
+  bumpStat("urgent");
+}
+document.getElementById("urgentBtn")?.addEventListener("click",showUrgent);
+
+/* ---------- 8. 서식 원본 ---------- */
+const LAW_FORMS_URL="https://www.law.go.kr/법령/호스피스ㆍ완화의료및임종과정에있는환자의연명의료결정에관한법률시행규칙";
+const _renderForms=renderForms;
+renderForms=function(){ _renderForms();
+  const top=document.querySelector("#p-forms .card"); if(top&&!top.querySelector(".formsrc")){ const p=document.createElement("p"); p.className="qhint formsrc"; p.style.margin="8px 0 0"; p.innerHTML=`실제 작성은 대부분 연명의료 정보처리시스템에서 합니다. 종이 원본은 <a href="${LAW_FORMS_URL}" target="_blank" rel="noopener">국가법령정보센터 → 별표/서식</a>에서 받을 수 있습니다.`; top.appendChild(p); }
+  document.querySelectorAll("#p-forms .formcard").forEach(fc=>{ if(fc.querySelector(".formlink")) return; const no=fc.id.replace("form-",""); const a=document.createElement("a"); a.className="btn sm formlink"; a.href=LAW_FORMS_URL; a.target="_blank"; a.rel="noopener"; a.textContent=`원본 서식 보기 (별지 제${no}호)`; fc.appendChild(a); });
+};
+window.renderForms=renderForms;
+
+/* ---------- 9. 교육 퀴즈: 오답 다시 풀기 · 이수 ---------- */
+function renderEdu(){
+  const el=document.getElementById("eduCard"); if(!el) return;
+  const R=EDU_REC||{};
+  if(!EDU_ST){
+    const wrong=(R.wrong||[]).filter(i=>i<EDU.length);
+    el.innerHTML=`<div class="toolbar"><p class="q" style="margin:0">교육 퀴즈</p>${R.passed?`<span class="pill ok">이수 ${esc(String(R.passed).slice(0,10))}</span>`:""}</div>
+      <p class="qhint" style="margin:6px 0 0">핵심 규정 ${EDU.length}문항입니다. 한 번에 모두 맞히면 이수로 표시됩니다. 기록은 이 기기에만 남습니다.</p>
+      ${R.best!=null?`<div class="edu-stat"><span><b>${R.best}</b>/${EDU.length}<small>최고</small></span><span><b>${R.lastScore??"-"}</b>/${EDU.length}<small>최근</small></span><span><b>${R.count||0}</b>회<small>푼 횟수</small></span></div>`:""}
+      <div class="row" style="margin-top:12px"><button class="btn primary" type="button" id="eduStart">${R.count?"처음부터 다시":"시작"}</button>${wrong.length?`<button class="btn" type="button" id="eduWrong">틀린 문제만 (${wrong.length})</button>`:""}</div>`;
+    document.getElementById("eduStart").onclick=()=>{ EDU_ST={order:EDU.map((_,i)=>i),i:0,score:0,ans:null,wrong:[],full:true}; renderEdu(); };
+    const w=document.getElementById("eduWrong"); if(w) w.onclick=()=>{ EDU_ST={order:wrong,i:0,score:0,ans:null,wrong:[],full:false}; renderEdu(); };
+    return;
+  }
+  const s=EDU_ST, N=s.order.length;
+  if(s.i>=N){
+    let wrong; if(s.full) wrong=s.wrong; else { const fixed=s.order.filter(i=>!s.wrong.includes(i)); wrong=(R.wrong||[]).filter(i=>!fixed.includes(i)); }
+    const rec={...R,last:new Date().toISOString(),count:(R.count||0)+1,wrong};
+    if(s.full){ rec.best=Math.max(s.score,R.best||0); rec.lastScore=s.score; if(s.score===EDU.length&&!R.passed) rec.passed=new Date().toISOString(); }
+    saveEdu(rec); bumpStat("edu");
+    el.innerHTML=`<p class="q">${s.full?"교육 퀴즈 결과":"틀린 문제 다시 풀기 결과"}</p><p class="big" style="margin:0">${s.score} / ${N}</p>
+      <p class="qhint">${s.full&&s.score===EDU.length?"모두 맞혔습니다. 이수로 표시했습니다.":wrong.length?`아직 틀린 문제가 ${wrong.length}개 있습니다. '틀린 문제만'으로 다시 풀어 보세요.`:"틀린 문제를 모두 고쳐 풀었습니다."}</p>
+      <div class="row"><button class="btn" type="button" id="eduEnd">처음 화면으로</button></div>`;
+    document.getElementById("eduEnd").onclick=()=>{ EDU_ST=null; renderEdu(); };
+    return;
+  }
+  const qi=s.order[s.i], it=EDU[qi];
+  el.innerHTML=`<div class="prog-top"><span class="inline-note">${s.i+1} / ${N} · 맞힌 문항 ${s.score}</span>${!s.full?`<span class="pill">틀린 문제</span>`:""}</div><span class="prog-bar" aria-hidden="true"><i style="width:${Math.round(s.i/N*100)}%"></i></span>
+    <p class="q" style="margin-top:8px">${esc(it.q)}</p>
+    <div class="quiz-opt" role="group" aria-label="보기">${it.o.map((o,j)=>`<button type="button" data-j="${j}" ${s.ans!==null?"disabled":""} class="${s.ans!==null?(j===it.a?"right":j===s.ans?"wrong":""):""}">${esc(o)}</button>`).join("")}</div>
+    ${s.ans!==null?`<p class="qhint" style="margin:10px 0 0" role="status"><b>${s.ans===it.a?"정답":"오답"}</b> · ${esc(it.e)}</p><div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="eduNext">${s.i+1<N?"다음 문항":"결과 보기"}</button><button class="btn" type="button" id="eduQuit">그만 풀기</button></div>`:""}`;
+  el.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ s.ans=+b.dataset.j; if(s.ans===it.a) s.score++; else s.wrong.push(qi); renderEdu(); });
+  const nx=document.getElementById("eduNext"); if(nx){ nx.onclick=()=>{ s.i++; s.ans=null; renderEdu(); }; nx.focus(); }
+  const qt=document.getElementById("eduQuit"); if(qt) qt.onclick=()=>{ EDU_ST=null; renderEdu(); };
+}
+
+/* ---------- 10. 바뀐 내용 알림 ---------- */
+function renderWhatsNew(){
+  const ver=CONTENT_META.version, seen=lsGet("lst-seen-ver",null);
+  if(!seen){ lsSet("lst-seen-ver",ver); return; }
+  if(seen===ver) return;
+  const items=[]; for(const e of CHANGELOG){ if(e.v===seen) break; items.push(e); }
+  if(!items.length){ lsSet("lst-seen-ver",ver); return; }
+  const tb=document.querySelector('nav.tabs [data-tab="core"]'); if(tb) tb.classList.add("has-new");
+  const core=document.getElementById("p-core"); if(!core) return;
+  const card=document.createElement("div"); card.className="card newcard"; card.id="whatsNew";
+  card.innerHTML=`<div class="toolbar"><p class="q" style="margin:0">새로 바뀐 내용 <span class="pill ok">${esc(ver)}</span></p><button class="btn" type="button" id="wnOk">확인</button></div>
+    ${items.map(e=>`<p class="inline-note" style="margin:10px 0 4px"><b>${esc(e.v)}</b> · ${esc(e.d)}</p><ul>${e.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`).join("")}`;
+  core.prepend(card);
+  document.getElementById("wnOk").onclick=()=>{ lsSet("lst-seen-ver",ver); card.remove(); tb&&tb.classList.remove("has-new"); };
+}
+
+/* ---------- 11. QR로 케이스 옮기기 (서버 없이 화면 → 카메라) ---------- */
+function loadScript(src){ return new Promise((ok,no)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return ok(); const s=document.createElement("script"); s.src=src; s.dataset.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
+function b64u(u8){ return b64Of(u8).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function unb64u(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; return b64To(s); }
+async function zip(u8){ if(!window.CompressionStream) return null; try{ const cs=new CompressionStream("deflate-raw"); const out=new Response(new Blob([u8]).stream().pipeThrough(cs)); return new Uint8Array(await out.arrayBuffer()); }catch(e){ return null; } }
+async function unzip(u8){ const ds=new DecompressionStream("deflate-raw"); const out=new Response(new Blob([u8]).stream().pipeThrough(ds)); return new Uint8Array(await out.arrayBuffer()); }
+async function casePack(c){
+  const body={l:c.label,a:c.ageBand,s:c.sex,w:c.ward,d:c.diag,n:c.notes,f:c.fields,k:c.checks||{},i:c.implDate||"",f2:c.fam2||null,c:c.createdAt};
+  const raw=utf8(JSON.stringify(body)), z=await zip(raw);
+  return z&&z.length<raw.length?"LSTC1z"+b64u(z):"LSTC1j"+b64u(raw);
+}
+async function caseUnpack(t){
+  t=String(t||"").trim(); const m=t.match(/LSTC1([zj])([A-Za-z0-9_-]+)/); if(!m) throw new Error("form");
+  let u=unb64u(m[2]); if(m[1]==="z") u=await unzip(u);
+  const b=JSON.parse(new TextDecoder().decode(u));
+  const c=blankCase(); Object.assign(c,{label:b.l||c.label,ageBand:b.a||"",sex:b.s||"",ward:b.w||"",diag:b.d||"",notes:b.n||"",checks:b.k||{},implDate:b.i||"",fam2:b.f2||undefined,createdAt:b.c||c.createdAt});
+  c.fields={...c.fields,...(b.f||{}),family:{...c.fields.family,...((b.f||{}).family||{})}};
+  return c;
+}
+async function qrSend(c){
+  if(caseDirty()){ toast("먼저 저장한 뒤 옮기세요"); return; }
+  const txt=await casePack(c);
+  const m=openModal("다른 기기로 옮기기",`<p class="qhint" style="margin:0 0 10px">받을 기기에서 케이스 탭 → <b>QR로 받기</b>를 누르고 이 화면을 비추세요. 서버를 거치지 않고 화면에서 카메라로만 옮겨집니다. 이력은 옮기지 않습니다.</p><div class="qrbox" id="qrBox"><p class="status">QR 만드는 중…</p></div>
+    <details class="why"><summary>카메라를 쓸 수 없을 때</summary><p class="qhint" style="margin:6px 0">아래 코드를 복사해 받을 기기의 '코드 붙여넣기' 칸에 넣으세요. 메신저로 보내면 그 서비스에 내용이 남으니 피하세요.</p><button class="btn" type="button" id="qrCopy">코드 복사</button></details>`);
+  m.querySelector("#qrCopy").onclick=()=>copyText(txt,"코드를 복사했습니다");
+  try{ await loadScript("vendor/qrcode.js");
+    if(txt.length>2300) throw new Error("big");
+    const q=qrcode(0,"L"); q.addData(txt,"Byte"); q.make();
+    m.querySelector("#qrBox").innerHTML=q.createSvgTag({cellSize:4,margin:4,scalable:true}); bumpStat("qrsend");
+  }catch(e){ m.querySelector("#qrBox").innerHTML=`<p class="status err">${e.message==="big"?"케이스 내용이 길어 QR 하나에 담을 수 없습니다. 메모를 줄이거나 설정의 '내 케이스 백업'을 쓰세요.":"QR을 만들지 못했습니다. 아래 코드 복사를 쓰세요."}</p>`; }
+}
+async function qrReceive(){
+  const camOK=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.isSecureContext);
+  const m=openModal("QR로 케이스 받기",`${camOK?`<div class="cam"><video id="qrVid" playsinline muted></video><span class="cam-frame" aria-hidden="true"></span></div><p class="status" id="qrSt" style="margin:8px 0 0">카메라를 켜는 중…</p>`:`<p class="status err" style="margin:0">이 브라우저에서는 카메라를 쓸 수 없습니다. 아래 코드 붙여넣기를 쓰세요.</p>`}
+    <div class="field" style="margin-top:12px"><label for="qrCode">코드 붙여넣기</label><textarea id="qrCode" style="min-height:70px" placeholder="LSTC1로 시작하는 코드"></textarea></div>
+    <div class="row" style="margin-top:8px"><button class="btn" type="button" id="qrPaste">코드로 가져오기</button></div><div id="qrPv"></div>`);
+  let stream=null, raf=0, done=false;
+  const stop=()=>{ done=true; cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(t=>t.stop()); };
+  m._onclose=stop;
+  const got=async txt=>{ let c; try{ c=await caseUnpack(txt); }catch(e){ const st=m.querySelector("#qrSt"); if(st){ st.className="status err"; st.textContent="이 앱의 케이스 QR이 아닙니다."; } else toast("코드를 읽지 못했습니다"); return false; }
+    stop(); const fl=computeFlow(c.fields);
+    m.querySelector("#qrPv").innerHTML=`<div class="mpv" style="margin-top:12px"><b>이 케이스를 이 기기에 추가할까요?</b><dl><dt>별칭</dt><dd>${esc(c.label)}</dd><dt>경로</dt><dd>${esc(fl.route?ROUTE_LABEL[fl.route]:"확인 필요")}</dd><dt>체크 완료</dt><dd>${Object.keys(c.checks||{}).length}건</dd></dl><div class="row"><button class="btn primary" type="button" id="qrAdd">추가</button><button class="btn" type="button" id="qrCancel">취소</button></div></div>`;
+    m.querySelector("#qrAdd").onclick=()=>{ c.log=[{t:now(),m:"다른 기기에서 QR로 가져옴"}]; closeModal(); document.querySelector('[data-tab="case"]').click(); openCase(c); saveCase("QR로 가져옴"); bumpStat("qrrecv"); };
+    m.querySelector("#qrCancel").onclick=closeModal; m.querySelector("#qrAdd").focus(); return true; };
+  m.querySelector("#qrPaste").onclick=()=>got(m.querySelector("#qrCode").value);
+  if(!camOK) return;
+  try{ await loadScript("vendor/jsQR.js");
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    if(done){ stream.getTracks().forEach(t=>t.stop()); return; }
+    const v=m.querySelector("#qrVid"); v.srcObject=stream; await v.play(); m.querySelector("#qrSt").textContent="QR을 네모 안에 맞추세요.";
+    const cv=document.createElement("canvas"), cx=cv.getContext("2d",{willReadFrequently:true}); let last=0;
+    const tick=t=>{ if(done) return; raf=requestAnimationFrame(tick); if(t-last<180||v.readyState<2) return; last=t;
+      const w=Math.min(640,v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth); cv.width=w; cv.height=h; cx.drawImage(v,0,0,w,h);
+      const r=jsQR(cx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:"dontInvert"}); if(r&&r.data&&r.data.startsWith("LSTC1")) got(r.data); };
+    raf=requestAnimationFrame(tick);
+  }catch(e){ const st=m.querySelector("#qrSt"); if(st){ st.className="status err"; st.textContent="카메라를 켜지 못했습니다. 권한을 허용하거나 코드 붙여넣기를 쓰세요."; } }
+}
+(function(){ const nc=document.getElementById("newCase"); if(!nc) return; const b=document.createElement("button"); b.className="btn"; b.type="button"; b.id="qrRecv"; b.textContent="QR로 받기"; b.onclick=qrReceive; const wrap=document.createElement("div"); wrap.className="row"; nc.replaceWith(wrap); wrap.append(b,nc); })();
+
+/* ---------- 시작 ---------- */
+renderForms(); renderEdu(); renderWhatsNew();
+if(!trail.length&&!window._lastRes) renderNode("start");
+
+</script>
+<script>
+if("serviceWorker" in navigator && location.protocol!=="file:"){
+  window.addEventListener("load",()=>{
+    const had=!!navigator.serviceWorker.controller; let shown=false;
+    navigator.serviceWorker.register("sw.js").then(reg=>{ const chk=()=>reg.update().catch(()=>{}); setInterval(chk,30*60*1000); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") chk(); }); }).catch(()=>{});
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(!had||shown) return; shown=true;
+      const b=document.createElement("div"); b.className="upbar"; b.setAttribute("role","status"); b.innerHTML='<span>새 내용이 있습니다</span><button type="button">새로 고침</button>';
+      b.querySelector("button").onclick=()=>location.reload(); document.body.appendChild(b); });
+  });
+}
 </script>
 </body>
 </html>
