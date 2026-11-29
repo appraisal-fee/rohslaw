@@ -53,6 +53,8 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.cnt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tabs{display:flex;gap:4px;margin:16px 0 0;border-bottom:1px solid var(--line)}
 .tab{font-family:inherit;font-size:14px;font-weight:600;background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;color:var(--muted);cursor:pointer}
+.tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tabs .tab{white-space:nowrap;flex:0 0 auto}
+@media (max-width:640px){.tabs .tab{padding:10px 11px;font-size:13.5px}.tabs{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}.tabs.end{-webkit-mask-image:none;mask-image:none}}
 .tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin-top:16px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
@@ -390,6 +392,8 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
 .lk-pad button:active{background:var(--accent-soft)}
 .lk-pad button.fn{font-size:13.5px;font-weight:600;color:var(--muted)}
 .lk-msg{min-height:20px;font-size:13px;color:var(--bad);margin:6px 0 0}
+.lk-bio{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:2px 0 12px;font-size:15px}
+.lk-bio svg{width:22px;height:22px}
 .lk-links{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:12px}
 .lk-links .btn.link{font-size:12.5px}
 .lk-pw{display:flex;gap:6px;margin:4px 0 0}.lk-pw input{flex:1;min-width:0;text-align:center}
@@ -648,6 +652,12 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
           </div>
           <label class="chk" style="margin:10px 0 0"><input type="checkbox" id="lsOpen" checked> 앱을 열 때마다 잠금(새로 고침·창을 다시 열 때)</label>
           <label class="chk" style="margin:4px 0 0"><input type="checkbox" id="lsHide"> 다른 창·앱으로 넘어가면 바로 잠금(휴대폰 화면 끔 포함)</label>
+          <label class="chk" style="margin:4px 0 0"><input type="checkbox" id="lsQuick" checked> 앱을 열 때 로그인 화면 대신 PIN·비밀번호·지문으로 바로 열기</label>
+        </div>
+        <div id="lsBioBox" hidden style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">지문(생체 인증)으로 열기</b><span class="mini" id="lsBioState" style="margin:0"></span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn" id="lsBioReg" type="button"><svg style="width:18px;height:18px;vertical-align:-4px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3.5c0 2.2-.6 4.2-1.7 5.9"/><path d="M8.6 9.2A3.6 3.6 0 0 1 15.6 11v2.4c0 1.8-.3 3.5-.9 5.1"/><path d="M5.8 15.6c.3-1.3.4-2.6.4-4a5.8 5.8 0 0 1 9.4-4.5"/><path d="M18 9.4c.2.7.3 1.4.3 2.2v1.6c0 1.5-.2 3-.5 4.4"/><path d="M4.3 7.6A8.4 8.4 0 0 1 12 3.2c2 0 3.8.7 5.3 1.8"/></svg>지문 등록</button><button class="btn link" id="lsBioDel" type="button" hidden>지문 해제</button></div>
+          <p class="mini" id="lsBioNote" style="margin:6px 0 0">휴대폰에 등록된 지문(또는 얼굴)을 씁니다. 지문 정보는 휴대폰 밖으로 나가지 않으며, 이 앱은 「확인됨」 결과만 받습니다. 등록할 때 아래 칸에 지금 쓰는 PIN·비밀번호를 넣으세요.</p>
         </div>
         <div id="lsCurBox" hidden style="margin-top:10px;max-width:320px"><label class="f" for="lsCur">지금 쓰는 PIN · 비밀번호 (바꾸거나 끌 때 필요)</label><input id="lsCur" type="password" autocomplete="current-password"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
@@ -866,6 +876,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
     <div class="lk-ic" aria-hidden="true">🔒</div>
     <h2 id="lkTitle">앱이 잠겨 있습니다</h2>
     <div class="lk-who" id="lkWho"></div>
+    <button class="btn primary lk-bio" id="lkBio" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3.5c0 2.2-.6 4.2-1.7 5.9"/><path d="M8.6 9.2A3.6 3.6 0 0 1 15.6 11v2.4c0 1.8-.3 3.5-.9 5.1"/><path d="M5.8 15.6c.3-1.3.4-2.6.4-4a5.8 5.8 0 0 1 9.4-4.5"/><path d="M18 9.4c.2.7.3 1.4.3 2.2v1.6c0 1.5-.2 3-.5 4.4"/><path d="M4.3 7.6A8.4 8.4 0 0 1 12 3.2c2 0 3.8.7 5.3 1.8"/></svg>지문으로 열기</button>
     <div id="lkPinBox">
       <div class="lk-dots" id="lkDots" aria-live="polite"></div>
       <div class="lk-pad" id="lkPad"></div>
@@ -2338,6 +2349,13 @@ function gPrefill(){
 function gateInit(){
   let sess=""; try{ sess=sessionStorage.getItem(SKEY)||""; }catch(e){}
   if(sess&&uLoad().some(u=>u.name===sess)){ CURUSER=sess; $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=sess; let ok=false; try{ ok=sessionStorage.getItem("dc-holi-ok")==="1"; }catch(e){} if(ok) fetchHolidays(); else HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; afterLogin(true); return; }
+  { let q="", ag=false; try{ q=localStorage.getItem("dc-quick-v1")||""; ag=localStorage.getItem(AGKEY)==="1"; }catch(e){}
+    const QL=q&&lkLoad(q);
+    if(QL&&QL.quick!==false&&ag&&uLoad().some(u=>u.name===q)){
+      CURUSER=q; try{ sessionStorage.setItem(SKEY,q); }catch(e){} $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=q;
+      HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; drawHist();
+      afterLogin(true); setTimeout(()=>lockNow("앱을 열어 잠금"),0); return;
+    } }
   gSet(uLoad().length?"login":"reg");
   $("gate").hidden=false; gPrefill();
 }
@@ -2847,8 +2865,9 @@ $("tabVs").addEventListener("click",()=>showTab("v"));
 $("dlgVs").addEventListener("click",()=>{ closeDlg(); showTab("v"); window.scrollTo(0,0); });
 
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !inFrame){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
-const APP_VERSION="v1.7.1 (2026-11-30)";
+const APP_VERSION="v1.8 (2026-11-30)";
 const CHANGES=[
+ ["v1.8 (2026-11-30)",["휴대폰 지문(생체 인증)으로 잠금 풀기 — 관리 탭 「앱 잠금」에서 지문 등록, 잠금 화면이 뜨면 지문 확인 창이 바로 열림(PIN·비밀번호도 그대로 사용)","앱을 열 때 로그인 화면 대신 잠금 화면(PIN·비밀번호·지문)으로 바로 열기","웹앱에서 뒤로 가기를 눌러도 바로 닫히지 않음 — 열린 창 닫기 → 작성 탭으로 → 맨 위로 → 「한 번 더 누르면 닫힘」 안내 순서"]],
  ["v1.7.1 (2026-11-30)",["입력 칸의 회색 예시 글(환자 경과·보호자 이의 등)을 지우고 「무엇을 적는 칸인지」만 안내 — 보호자가 화면을 보아도 오해가 없도록","「사례 불러오기」: 휴대폰에서 고른 사례가 바로 보이도록 작성 탭으로 이동하고 사례 이름을 알림, 같은 사례를 다시 골라도 불러옴"]],
  ["v1.7 (2026-11-30)",["앱 잠금: 관리 탭에서 PIN(숫자 4~6자리) 또는 비밀번호로 잠금 설정 — 앱을 열 때, 자리 비움(1~30분), 다른 창으로 넘어갈 때 자동 잠금, 머리글 「🔒 잠그기」(Alt+L)","잠금 화면은 화면 숫자판으로 PIN을 눌러 풀어 휴대폰 키보드가 뜨지 않음. 5회 틀리면 30초, 10회 틀리면 5분 입력 제한, 잊으면 로그인 비밀번호로 풀기"]],
  ["v1.6.1 (2026-11-30)",["첫 화면 작성 예시를 목욕탕 온탕 익수 사례(오류 예시)로 바꿈 — 사망 현상·추정 표현·한 칸 두 사인·사망의 종류 오류와 변사 신고 안내를 보여 줌. 기존 뇌경색 예시는 「사례 불러오기」에 남김"]],
@@ -2890,7 +2909,9 @@ function lockNow(why){
   lkDots(); $("lockScr").hidden=false; document.body.style.overflow="hidden";
   document.querySelectorAll("body > :not(#lockScr)").forEach(e=>{ if(e.tagName!=="SCRIPT"&&e.id!=="toast") e.setAttribute("inert",""); });
   lkWait();
-  if(!pin) setTimeout(()=>$("lkPw").focus(),60);
+  const bio=!!(L.bio&&bioSupported()); $("lkBio").hidden=!bio;
+  if(bio&&why!=="직접 잠금"&&!document.hidden) setTimeout(()=>lkBioGo(true),350);
+  else if(!pin) setTimeout(()=>$("lkPw").focus(),60);
 }
 function lkUnlock(){
   LOCKED=false; _lkBuf=""; $("lockScr").hidden=true; document.body.style.overflow="";
@@ -2962,18 +2983,75 @@ function lkArm(){
 }
 ["pointerdown","keydown","wheel","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{ if(!LOCKED) _lkLast=Date.now(); },{passive:true,capture:true}));
 document.addEventListener("visibilitychange",()=>{
-  const L=lkLoad(); if(!L||!CURUSER||LOCKED) return;
+  const L=lkLoad(); if(!L||!CURUSER) return;
+  if(_bioBusy||Date.now()-_bioEnd<2500) return;
+  if(LOCKED){ if(!document.hidden&&L.bio&&bioSupported()) setTimeout(()=>lkBioGo(true),350); return; }
   if(document.hidden&&L.hide) lockNow("화면을 벗어나 잠금");
   else if(!document.hidden&&+L.idle&&Date.now()-_lkLast>=(+L.idle)*60000) lockNow((+L.idle)+"분 동안 쓰지 않아 잠금");
 });
+// 지문·얼굴 인식(WebAuthn, 휴대폰 생체 인증)
+var _bioBusy=false, _bioEnd=0;
+function b64e(buf){ let t=""; new Uint8Array(buf).forEach(b=>t+=String.fromCharCode(b)); return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function b64d(x){ x=String(x).replace(/-/g,"+").replace(/_/g,"/"); while(x.length%4) x+="="; const t=atob(x); return Uint8Array.from(t,c=>c.charCodeAt(0)); }
+function bioSupported(){ return !!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials&&!inFrame); }
+async function bioAvail(){ if(!bioSupported()) return false; try{ return !!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; } }
+function derToRaw(d){ let i=2; if(d[1]&0x80) i=2+(d[1]&0x7f); const rd=()=>{ i++; const n=d[i++]; let v=d.slice(i,i+n); i+=n; while(v.length>32&&v[0]===0) v=v.slice(1); const o=new Uint8Array(32); o.set(v,32-v.length); return o; }; const r=rd(), q=rd(), out=new Uint8Array(64); out.set(r); out.set(q,32); return out; }
+async function bioVerify(bio,a,ch){
+  const r=a.response; let cd; try{ cd=JSON.parse(new TextDecoder().decode(r.clientDataJSON)); }catch(e){ return false; }
+  if(cd.type!=="webauthn.get"||cd.challenge!==b64e(ch)||cd.origin!==location.origin) return false;
+  if(b64e(a.rawId)!==bio.id) return false;
+  const ad=new Uint8Array(r.authenticatorData); if(!(ad[32]&0x04)) return false;
+  if(!bio.pk) return true;
+  const h=new Uint8Array(await crypto.subtle.digest("SHA-256",r.clientDataJSON)); const data=new Uint8Array(ad.length+32); data.set(ad); data.set(h,ad.length);
+  const sig=new Uint8Array(r.signature);
+  try{
+    if(bio.alg===-257){ const k=await crypto.subtle.importKey("spki",b64d(bio.pk),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]); return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",k,sig,data); }
+    const k=await crypto.subtle.importKey("spki",b64d(bio.pk),{name:"ECDSA",namedCurve:"P-256"},false,["verify"]); return await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},k,derToRaw(sig),data);
+  }catch(e){ return false; }
+}
+async function bioUnlock(auto){
+  const L=lkLoad(); if(!L||!L.bio||_bioBusy||!bioSupported()) return false;
+  _bioBusy=true; const ch=crypto.getRandomValues(new Uint8Array(32));
+  try{
+    const a=await navigator.credentials.get({publicKey:{challenge:ch,allowCredentials:[{type:"public-key",id:b64d(L.bio.id),transports:["internal"]}],userVerification:"required",timeout:60000}});
+    if(a&&await bioVerify(L.bio,a,ch)) return true;
+    $("lkMsg").textContent="지문 확인 결과를 검증하지 못했습니다. PIN·비밀번호로 여세요."; return false;
+  }catch(e){
+    if(!auto) $("lkMsg").textContent=e&&e.name==="NotAllowedError"?"지문 확인을 취소했거나 시간이 지났습니다. 다시 누르거나 PIN·비밀번호로 여세요.":"이 기기에서 지문을 확인하지 못했습니다. PIN·비밀번호로 여세요.";
+    return false;
+  }finally{ _bioBusy=false; _bioEnd=Date.now(); }
+}
+async function lkBioGo(auto){ if(!LOCKED) return; if(await bioUnlock(auto)&&LOCKED){ const fb=$("lkForgotBox"); if(fb) fb.remove(); lkUnlock(); toast("지문으로 열었습니다."); } }
+$("lkBio").addEventListener("click",()=>lkBioGo(false));
+async function bioRegister(){
+  const L=lkLoad(); if(!L||!CURUSER){ toast("먼저 PIN·비밀번호 잠금을 저장하세요."); return; }
+  const cur=$("lsCur").value; if(!cur){ toast("지금 쓰는 PIN·비밀번호를 넣어야 지문을 등록할 수 있습니다."); $("lsCur").focus(); return; }
+  if(await hashPw(L.salt,cur)!==L.hash){ toast("지금 쓰는 PIN·비밀번호가 맞지 않습니다."); return; }
+  if(!await bioAvail()){ toast("이 기기·화면에서는 지문을 쓸 수 없습니다."); return; }
+  _bioBusy=true;
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"사망진단서 작성 보조도구"},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:CURUSER,displayName:CURUSER},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}});
+    const r=c.response; let pk=null, alg=-7;
+    try{ if(r.getPublicKey){ const k=r.getPublicKey(); if(k) pk=b64e(k); alg=r.getPublicKeyAlgorithm(); } }catch(e){ pk=null; }
+    const o=Object.assign({},lkLoad()); o.bio={id:b64e(c.rawId),pk,alg,at:localYMD()};
+    if(!lkStore(o)){ toast("지문 등록 정보를 저장하지 못했습니다."); return; }
+    lsDraw(); toast("지문을 등록했습니다. 잠금 화면에서 지문으로 열 수 있습니다.");
+  }catch(e){ toast(e&&e.name==="NotAllowedError"?"지문 등록을 취소했거나 시간이 지났습니다.":"이 기기에서 지문을 등록하지 못했습니다."); }
+  finally{ _bioBusy=false; _bioEnd=Date.now(); }
+}
+$("lsBioReg").addEventListener("click",bioRegister);
+$("lsBioDel").addEventListener("click",()=>{ const L=lkLoad(); if(!L||!L.bio) return; const o=Object.assign({},L); delete o.bio; lkStore(o); lsDraw(); toast("지문 열기를 해제했습니다. 휴대폰 설정의 지문은 그대로입니다."); });
+function quickSet(on){ try{ if(on) localStorage.setItem("dc-quick-v1",CURUSER); else if(localStorage.getItem("dc-quick-v1")===CURUSER) localStorage.removeItem("dc-quick-v1"); }catch(e){} }
 // 관리 탭 설정
 function lsDraw(){
   const L=lkLoad(); $("lsWho").textContent=CURUSER||"-";
   $("lsOn").checked=!!L; $("lsBody").hidden=!$("lsOn").checked;
-  if(L){ $("lsType").value=L.type; $("lsIdle").value=String(L.idle||0); $("lsOpen").checked=L.open!==false; $("lsHide").checked=!!L.hide; }
+  if(L){ $("lsType").value=L.type; $("lsIdle").value=String(L.idle||0); $("lsOpen").checked=L.open!==false; $("lsHide").checked=!!L.hide; $("lsQuick").checked=L.quick!==false; }
+  $("lsBioBox").hidden=!L; $("lsBioDel").hidden=!(L&&L.bio);
+  if(L){ $("lsBioState").textContent=L.bio?"등록됨("+(L.bio.at||"")+")":"등록 안 됨"; bioAvail().then(ok=>{ $("lsBioReg").disabled=!ok; $("lsBioNote").textContent=ok?"휴대폰에 등록된 지문(또는 얼굴)을 씁니다. 지문 정보는 휴대폰 밖으로 나가지 않으며, 이 앱은 「확인됨」 결과만 받습니다. 등록할 때 아래 칸에 지금 쓰는 PIN·비밀번호를 넣으세요.":"이 화면에서는 지문을 쓸 수 없습니다. 휴대폰에 설치한 웹앱(인터넷 주소로 연 앱)에서, 휴대폰에 지문을 등록해 둔 상태로 쓰세요. PC 파일·미리보기 창에서는 지원되지 않습니다."; }); }
   $("lsCurBox").hidden=!L; $("lsNew").value=$("lsNew2").value=$("lsCur").value="";
   const t=$("lsType").value; $("lsNew").inputMode=$("lsNew2").inputMode=t==="pin"?"numeric":"text"; $("lsNew").placeholder=t==="pin"?(L?"바꿀 때만 입력":"숫자 4~6자리"):(L?"바꿀 때만 입력":"4자 이상");
-  $("lsState").textContent=L?"지금: "+(L.type==="pin"?"PIN "+(L.len||4)+"자리":"비밀번호")+" 잠금"+(+L.idle?" · "+L.idle+"분 자동 잠금":"")+(L.hide?" · 화면 벗어나면 잠금":""):"지금: 잠금 안 함";
+  $("lsState").textContent=L?"지금: "+(L.type==="pin"?"PIN "+(L.len||4)+"자리":"비밀번호")+" 잠금"+(L.bio?" · 지문":"")+(+L.idle?" · "+L.idle+"분 자동 잠금":"")+(L.hide?" · 화면 벗어나면 잠금":"")+(L.quick!==false?" · 열 때 바로 잠금 화면":""):"지금: 잠금 안 함";
 }
 $("lsOn").addEventListener("change",()=>{ $("lsBody").hidden=!$("lsOn").checked; });
 $("lsType").addEventListener("change",()=>{ const t=$("lsType").value, L=lkLoad(); $("lsNew").inputMode=$("lsNew2").inputMode=t==="pin"?"numeric":"text"; $("lsNew").placeholder=t==="pin"?"숫자 4~6자리":"4자 이상"; if(L&&L.type!==t) toast("방식을 바꾸면 새 "+(t==="pin"?"PIN":"비밀번호")+"을 정해야 합니다."); });
@@ -2981,7 +3059,7 @@ $("lsSave").addEventListener("click",async()=>{
   if(!CURUSER){ toast("먼저 로그인하세요."); return; }
   const L=lkLoad(), on=$("lsOn").checked, type=$("lsType").value, nw=$("lsNew").value, nw2=$("lsNew2").value;
   if(L){ const cur=$("lsCur").value; if(!cur){ toast("지금 쓰는 PIN·비밀번호를 넣어야 바꿀 수 있습니다."); $("lsCur").focus(); return; } if(await hashPw(L.salt,cur)!==L.hash){ toast("지금 쓰는 PIN·비밀번호가 맞지 않습니다."); return; } }
-  if(!on){ lkStore(null); lkArm(); lsDraw(); toast("앱 잠금을 껐습니다."); return; }
+  if(!on){ lkStore(null); quickSet(false); lkArm(); lsDraw(); toast("앱 잠금을 껐습니다. 등록한 지문 열기도 함께 해제됩니다."); return; }
   let o=L?Object.assign({},L):{};
   const typeChanged=!L||L.type!==type;
   if(nw||typeChanged){
@@ -2991,16 +3069,16 @@ $("lsSave").addEventListener("click",async()=>{
     if(nw!==nw2){ toast("두 번 넣은 값이 같지 않습니다."); $("lsNew2").focus(); return; }
     o.salt=lkSalt(); o.hash=await hashPw(o.salt,nw); o.type=type; o.len=type==="pin"?nw.length:0;
   }
-  o.idle=+$("lsIdle").value; o.open=$("lsOpen").checked; o.hide=$("lsHide").checked;
+  o.idle=+$("lsIdle").value; o.open=$("lsOpen").checked; o.hide=$("lsHide").checked; o.quick=$("lsQuick").checked;
   if(!lkStore(o)){ toast("이 브라우저에서는 잠금 설정을 저장할 수 없습니다."); return; }
-  lkSetFails({n:0,until:0}); lkArm(); lsDraw(); toast("앱 잠금을 저장했습니다. 머리글의 「🔒 잠그기」로 바로 잠글 수도 있습니다.");
+  quickSet(o.quick); lkSetFails({n:0,until:0}); lkArm(); lsDraw(); toast("앱 잠금을 저장했습니다. 머리글의 「🔒 잠그기」로 바로 잠글 수도 있습니다.");
 });
 // 단축키 Alt+L
 document.addEventListener("keydown",e=>{ if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="l"||e.key==="L"||e.code==="KeyL")&&!LOCKED&&lkLoad()){ e.preventDefault(); lockNow("직접 잠금"); } });
 
 function afterLogin(silent){
   drawFav(); lkArm(); lsDraw();
-  { const L=lkLoad(); if(L&&L.open!==false&&(silent||window.__gPref)) setTimeout(()=>lockNow(silent?"다시 열어 잠금":"저장된 로그인으로 열어 잠금"),0); window.__gPref=false; }
+  { const L=lkLoad(); if(L&&L.quick!==false) quickSet(true); if(L&&(L.open!==false||L.quick!==false)&&(silent||window.__gPref)) setTimeout(()=>lockNow(silent?"다시 열어 잠금":"저장된 로그인으로 열어 잠금"),0); window.__gPref=false; }
   let z=""; try{ z=localStorage.getItem(zoomKey())||""; }catch(e){} applyZoom(!!z);
   let seenVer="", tourDone=""; try{ seenVer=localStorage.getItem("dc-ver")||""; tourDone=localStorage.getItem("dc-tour-"+(CURUSER||"_"))||""; localStorage.setItem("dc-ver",APP_VERSION); }catch(e){}
   if(silent) return;
@@ -3008,6 +3086,31 @@ function afterLogin(silent){
   else if(seenVer&&seenVer!==APP_VERSION){ info("새 버전 "+APP_VERSION,"<ul style='padding-left:20px;margin:0'>"+CHANGES[0][1].map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>"); }
 }
 $("tabAdmin").addEventListener("click",()=>showTab("a"));
+(function(){ const nav=document.querySelector("nav.tabs"); if(!nav) return; const f=()=>nav.classList.toggle("end",nav.scrollLeft+nav.clientWidth>=nav.scrollWidth-4); nav.addEventListener("scroll",f,{passive:true}); window.addEventListener("resize",f); f(); nav.addEventListener("click",e=>{ const t=e.target.closest(".tab"); if(t) t.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"}); }); })();
+/* ---------- 뒤로 가기: 웹앱이 바로 닫히지 않게 ---------- */
+(function(){
+  if(inFrame||!window.history||!history.pushState) return;
+  let cur="w"; const _show=showTab;
+  showTab=function(k){ cur=k; return _show(k); };
+  const armed=()=>!!(history.state&&history.state.dcBack);
+  const arm=()=>{ if(!armed()) try{ history.pushState({dcBack:1},""); }catch(e){} };
+  ["pointerdown","keydown","touchend"].forEach(ev=>document.addEventListener(ev,arm,{capture:true,passive:true}));
+  const vis=id=>{ const e=$(id); return !!(e&&!e.hidden); };
+  function handle(){
+    if(LOCKED) return true;
+    if(vis("tourBox")){ tourShow(-1); return true; }
+    if(vis("reportDlg")){ closeDlg(); return true; }
+    if(vis("copyDlg")){ $("copyDlg").hidden=true; return true; }
+    if(vis("infoDlg")){ $("infoDlg").hidden=true; return true; }
+    if(document.querySelector(".ac:not([hidden])")){ const ae=document.activeElement; if(ae&&ae.blur) ae.blur(); document.querySelectorAll(".ac").forEach(a=>a.hidden=true); return true; }
+    if(!vis("gate")){
+      if(cur!=="w"){ showTab("w"); window.scrollTo(0,0); return true; }
+      if(window.scrollY>300){ window.scrollTo({top:0,behavior:"smooth"}); return true; }
+    }
+    toast("뒤로 가기를 한 번 더 누르면 앱이 닫힙니다."); return false;
+  }
+  window.addEventListener("popstate",()=>{ if(handle()) arm(); });
+})();
 
 /* ---------- 시작 ---------- */
 if(S.course) $("course").value=S.course;
