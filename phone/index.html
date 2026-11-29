@@ -303,6 +303,37 @@ html.dark .xrk label:has(input:checked){background:#15302d;border-color:#0f8a83;
 html.dark .xbig{background:#222c38}html.dark .xbn2{color:#8fe0d6}
 html.dark .xnow.day{background:#3a2f12;color:#f1cf7a}
 html.dark mark{color:#fff}
+.xtools button#xSet{font-size:16px;min-width:34px}
+.xsw{flex:0 0 auto;width:42px;height:24px;border-radius:12px;background:#cdd5df;position:relative;transition:.15s}
+.xsw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+.xsw.on{background:var(--teal)}.xsw.on i{left:21px}
+.xsm{color:var(--muted);font-size:12.5px;margin-left:4px}
+/* 앱 잠금 */
+.alk{position:fixed;inset:0;z-index:120;background:linear-gradient(135deg,#1f3a5f,#2b4f7e);display:none;align-items:center;justify-content:center;padding:20px}
+.alk.show{display:flex}
+html.al-on body{overflow:hidden}
+.albox{background:#fff;border-radius:18px;width:min(340px,100%);padding:24px 20px 14px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.albox.shake{animation:alsh .35s}
+@keyframes alsh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.alic{font-size:30px}.alh{font-weight:800;color:#1f3a5f;font-size:18px;margin-top:4px}.alp{color:#6b7684;font-size:14px;margin:4px 0 14px}
+.aldots{display:flex;justify-content:center;gap:14px;height:18px;margin-bottom:16px}
+.aldots i{width:14px;height:14px;border-radius:50%;border:2px solid #2b4f7e;box-sizing:border-box}
+.aldots i.on{background:#2b4f7e}
+.alpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.alkey{height:58px;border:0;border-radius:14px;background:#f0f4f8;font-size:24px;font-weight:600;color:#1f3a5f;cursor:pointer;font-variant-numeric:tabular-nums}
+.alkey:active{background:#d9e3ee}
+.alkey.fn{font-size:16px;color:#3b4756;background:#e6ecf2}
+.alkey[data-alk="ok"]{background:#0f8a83;color:#fff}
+.alin{width:100%;box-sizing:border-box;height:52px;border:2px solid #2b4f7e;border-radius:12px;text-align:center;font-size:18px;outline:none}
+.algo{margin-top:10px;width:100%;height:50px;border:0;border-radius:12px;background:#0f8a83;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.almsg{min-height:20px;margin-top:10px;color:#c0392b;font-size:13.5px;font-weight:600}
+.almsg2{min-height:18px;margin:6px 0 2px;color:#c0392b;font-size:13px;font-weight:600}
+.alforget{margin-top:4px;border:0;background:none;color:#8a96a3;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.alnew{text-align:center;font-size:20px;letter-spacing:4px}
+html.dark .xsw{background:#3a4554}html.dark .xsw.on{background:#0f8a83}
+.xa .xsw{flex:0 0 42px}
+.xa .xico{font-style:normal;font-weight:800;width:24px;text-align:center;flex:0 0 24px;color:var(--navy)}
+/* ===== 편의 기능 끝 ===== */
 .lock{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#1f3a5f,#2b4f7e);display:none;align-items:center;justify-content:center;padding:20px}
 .lock.show{display:flex}
 .lkbox{background:#fff;border-radius:18px;width:min(360px,100%);padding:26px 22px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -1353,20 +1384,143 @@ function voiceAfter(){
 // --- 큰 글씨 · 어두운 화면 ---
 function applyView(){
   const v=LS.get('view',{}); document.documentElement.classList.toggle('big',!!v.big); document.documentElement.classList.toggle('dark',!!v.dark);
-  const b1=$('xBig'), b2=$('xDark'); if(b1) b1.classList.toggle('on',!!v.big); if(b2){ b2.classList.toggle('on',!!v.dark); b2.textContent=v.dark?'☀':'🌙'; }
   const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=v.dark?'#16273d':'#1f3a5f';
 }
+function openSettings(){
+  const v=LS.get('view',{}), L=LS.get('applock',null);
+  const sw=(on)=>`<span class="xsw${on?' on':''}"><i></i></span>`;
+  xSheet(`<div class="xt">⚙ 화면·잠금 설정</div><div class="xg">이 기기에만 적용됩니다.</div><div class="xl">
+    <button class="xa" data-xset="big"><i class="xico">가+</i><span>큰 글씨</span>${sw(v.big)}</button>
+    <button class="xa" data-xset="dark"><i class="xico">🌙</i><span>어두운 화면</span>${sw(v.dark)}</button>
+    ${typeof alSetup==='function'?`<button class="xa" data-xset="lock"><i class="xico">🔒</i><span>앱 잠금 <small class="xsm">${L?(L.type==='pin'?'PIN '+L.len+'자리':'비밀번호'):'꺼짐'}</small></span><i class="xico">›</i></button>`:''}
+  </div><button class="xclose" data-xdo="close">닫기</button>`);
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-xset]'); if(!b) return; ev.stopPropagation();
+  const k=b.dataset.xset;
+  if(k==='lock'){ alSetup('menu'); return; }
+  const v=LS.get('view',{}); v[k]=!v[k]; LS.set('view',v); applyView(); openSettings();
+},true);
 (function(){
-  const top=document.querySelector('header .htop'); if(top&&!$('xBig')){
+  const top=document.querySelector('header .htop'); if(top&&!$('xSet')){
     const w=document.createElement('span'); w.className='xtools';
-    w.innerHTML='<button id="xBig" title="큰 글씨" aria-label="큰 글씨">가<b>+</b></button><button id="xDark" title="어두운 화면" aria-label="어두운 화면">🌙</button>';
+    w.innerHTML='<button id="xSet" title="화면·잠금 설정" aria-label="화면·잠금 설정">⚙</button>';
     const hi=$('hinfo'); if(hi) hi.after(w); else top.appendChild(w);
-    $('xBig').onclick=()=>{ const v=LS.get('view',{}); v.big=!v.big; LS.set('view',v); applyView(); toast(v.big?'큰 글씨로 보여 줍니다':'보통 글씨로 돌아왔습니다'); };
-    $('xDark').onclick=()=>{ const v=LS.get('view',{}); v.dark=!v.dark; LS.set('view',v); applyView(); };
+    $('xSet').onclick=openSettings;
   }
   applyView();
 })();
 window.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&xIsOpen()){ ev.stopImmediatePropagation(); ev.preventDefault(); xClose(); } },true);
+// ===== 앱 잠금: 사용자가 이 기기에서 직접 정하는 PIN(숫자) 또는 비밀번호 =====
+const AL_ITER=120000, AL_IDLE=60*1000;   // 화면을 1분 넘게 떠나 있으면 다시 잠금
+async function alHash(secret,salt){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64d(salt),iterations:AL_ITER,hash:'SHA-256'},base,256);
+  return b64e(bits);
+}
+function alGet(){ return LS.get('applock',null); }
+async function alSave(type,secret){
+  const salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
+  LS.set('applock',{type,len:secret.length,salt,hash:await alHash(secret,salt)});
+}
+let alFails=0, alUntil=0, alBuf='', alHiddenAt=0;
+function alShow(){
+  const L=alGet(); if(!L) return;
+  let ov=$('appLock');
+  if(!ov){ ov=document.createElement('div'); ov.id='appLock'; ov.className='alk'; document.body.appendChild(ov); }
+  alBuf='';
+  const pad=['1','2','3','4','5','6','7','8','9','del','0','ok'].map(k=>`<button class="alkey${k==='del'||k==='ok'?' fn':''}" data-alk="${k}">${k==='del'?'⌫':k==='ok'?'확인':k}</button>`).join('');
+  ov.innerHTML=`<div class="albox"><div class="alic">🔒</div><div class="alh">원내 전화번호 검색</div>
+    <div class="alp">${L.type==='pin'?'PIN을 눌러 주세요':'비밀번호를 넣어 주세요'}</div>
+    ${L.type==='pin'?`<div class="aldots" id="alDots"></div><div class="alpad">${pad}</div>`:`<input id="alPw" class="alin" type="password" autocomplete="current-password" placeholder="비밀번호"><button class="algo" data-alk="ok">열기</button>`}
+    <div class="almsg" id="alMsg"></div><button class="alforget" data-alk="forget">잊어버렸어요</button></div>`;
+  ov.classList.add('show'); document.documentElement.classList.add('al-on');
+  alDots();
+  const pw=$('alPw'); if(pw){ setTimeout(()=>pw.focus(),60); pw.onkeydown=ev=>{ if(ev.key==='Enter') alTry(pw.value); }; }
+}
+function alDots(){ const d=$('alDots'), L=alGet(); if(!d||!L) return; d.innerHTML=Array.from({length:L.len},(_,i)=>`<i class="${i<alBuf.length?'on':''}"></i>`).join(''); }
+function alHide(){ const ov=$('appLock'); if(ov) ov.classList.remove('show'); document.documentElement.classList.remove('al-on'); }
+function alLocked(){ const ov=$('appLock'); return !!(ov&&ov.classList.contains('show')); }
+async function alTry(v){
+  const L=alGet(), msg=$('alMsg'); if(!L){ alHide(); return; }
+  if(Date.now()<alUntil){ msg.textContent=`잠시 뒤에 다시 해 주세요 (${Math.ceil((alUntil-Date.now())/1000)}초)`; return; }
+  if(!v){ return; }
+  if(await alHash(v,L.salt)===L.hash){ alFails=0; alHide(); return; }
+  alFails++; alBuf=''; alDots(); const pw=$('alPw'); if(pw){ pw.value=''; pw.focus(); }
+  if(alFails>=5){ alUntil=Date.now()+30000; alFails=0; msg.textContent='5번 틀렸습니다. 30초 뒤에 다시 해 주세요.'; }
+  else msg.textContent=`${L.type==='pin'?'PIN':'비밀번호'}이 맞지 않습니다 (${alFails}/5)`;
+  const box=document.querySelector('#appLock .albox'); if(box){ box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+}
+document.addEventListener('click',ev=>{
+  const k=ev.target.closest('[data-alk]'); if(!k||!alLocked()) return;
+  ev.stopPropagation(); const v=k.dataset.alk, L=alGet();
+  if(v==='forget'){
+    if(confirm('잠금을 지울까요?\n\n전화번호 자료는 그대로이고, 이 기기의 잠금만 풀립니다. 다시 쓰려면 ‘🔒’에서 새로 정해 주세요.')){ LS.set('applock',null); alHide(); toast('잠금을 지웠습니다'); }
+    return;
+  }
+  if(!L) return;
+  if(L.type==='pw'){ if(v==='ok') alTry(($('alPw')||{}).value||''); return; }
+  if(v==='del') alBuf=alBuf.slice(0,-1);
+  else if(v==='ok') { alTry(alBuf); return; }
+  else if(alBuf.length<L.len) alBuf+=v;
+  alDots(); $('alMsg').textContent='';
+  if(alBuf.length===L.len) setTimeout(()=>alTry(alBuf),80);
+},true);
+window.addEventListener('keydown',ev=>{
+  if(!alLocked()) return; const L=alGet(); if(!L||L.type!=='pin') return;
+  if(/^\d$/.test(ev.key)){ if(alBuf.length<L.len){ alBuf+=ev.key; alDots(); if(alBuf.length===L.len) setTimeout(()=>alTry(alBuf),80); } ev.preventDefault(); ev.stopImmediatePropagation(); }
+  else if(ev.key==='Backspace'){ alBuf=alBuf.slice(0,-1); alDots(); ev.preventDefault(); ev.stopImmediatePropagation(); }
+  else if(ev.key==='Escape'||ev.key==='Enter'){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+},true);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) alHiddenAt=Date.now();
+  else if(alGet()&&alHiddenAt&&Date.now()-alHiddenAt>AL_IDLE&&!alLocked()){ xClose(); alShow(); }
+});
+// --- 잠금 설정 창 ---
+let alSet={step:'menu'};
+function alSetup(step,extra){
+  alSet=Object.assign({step},extra||{});
+  const L=alGet();
+  if(step==='menu'){
+    xSheet(`<div class="xt">🔒 앱 잠금</div><div class="xg">${L?`지금 <b>${L.type==='pin'?'PIN('+L.len+'자리)':'비밀번호'}</b>로 잠겨 있습니다. 앱을 열 때와 1분 넘게 다른 화면에 있다 돌아올 때 물어봅니다.`:'지금은 잠금이 없습니다. 이 기기에서만 쓰는 잠금을 직접 정할 수 있습니다.'}</div>
+      <div class="xl">${L?`<button class="xa" data-als="pin">🔢 <span>PIN으로 바꾸기</span></button><button class="xa" data-als="pw">🔤 <span>비밀번호로 바꾸기</span></button><button class="xa" data-als="locknow">🔒 <span>지금 잠그기</span></button><button class="xa warnx" data-als="off">🔓 <span>잠금 끄기</span></button>`
+        :`<button class="xa call" data-als="pin">🔢 <span>PIN(숫자 4~6자리)으로 잠그기</span></button><button class="xa" data-als="pw">🔤 <span>비밀번호(글자·숫자 4자 이상)로 잠그기</span></button>`}</div>
+      <button class="xclose" data-xdo="close">닫기</button>`);
+    return;
+  }
+  if(step==='new'||step==='again'){
+    const t=alSet.type, isPin=t==='pin';
+    xSheet(`<div class="xt">${isPin?'🔢 PIN':'🔤 비밀번호'} ${step==='new'?'정하기':'한 번 더'}</div>
+      <div class="xg">${step==='new'?(isPin?'숫자 4~6자리로 정해 주세요.':'글자·숫자 4자 이상으로 정해 주세요.'):'확인을 위해 같은 것을 한 번 더 넣어 주세요.'}</div>
+      <input id="alNew" class="xin alnew" type="password" ${isPin?'inputmode="numeric" pattern="[0-9]*" maxlength="6"':''} autocomplete="new-password" placeholder="${isPin?'숫자 4~6자리':'비밀번호'}">
+      <div class="almsg2" id="alNewMsg"></div>
+      <div class="x2"><button class="xa prim" data-als="${step==='new'?'next':'save'}"><span>${step==='new'?'다음':'저장'}</span></button><button class="xa" data-als="menu"><span>뒤로</span></button></div>`);
+    const i=$('alNew'); setTimeout(()=>i.focus(),60); i.onkeydown=ev=>{ if(ev.key==='Enter') document.querySelector(`[data-als="${step==='new'?'next':'save'}"]`).click(); };
+    if(isPin) i.oninput=()=>{ i.value=i.value.replace(/\D/g,'').slice(0,6); };
+  }
+}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-als]'); if(!b) return;
+  ev.stopPropagation(); const v=b.dataset.als;
+  if(v==='menu') return alSetup('menu');
+  if(v==='pin'||v==='pw') return alSetup('new',{type:v});
+  if(v==='locknow'){ xClose(); alShow(); return; }
+  if(v==='off'){ if(confirm('이 기기의 앱 잠금을 끌까요?')){ LS.set('applock',null); xClose(); toast('잠금을 껐습니다'); } return; }
+  const val=($('alNew')||{}).value||'', m=$('alNewMsg');
+  if(v==='next'){
+    if(alSet.type==='pin'&&!/^\d{4,6}$/.test(val)){ m.textContent='숫자 4~6자리로 넣어 주세요.'; return; }
+    if(alSet.type==='pw'&&val.length<4){ m.textContent='4자 이상으로 넣어 주세요.'; return; }
+    return alSetup('again',{type:alSet.type,first:val});
+  }
+  if(v==='save'){
+    if(val!==alSet.first){ m.textContent='처음 넣은 것과 다릅니다. 다시 넣어 주세요.'; $('alNew').value=''; $('alNew').focus(); return; }
+    await alSave(alSet.type,val); xClose(); toast(`${alSet.type==='pin'?'PIN':'비밀번호'} 잠금을 켰습니다. 앱을 열 때마다 물어봅니다.`);
+  }
+},true);
+(function(){
+  if(alGet()) alShow();   // 열 때 잠금
+})();
+// ===== 앱 잠금 끝 =====
 // ===== 시작: 잠금 풀고 자료 불러오기 =====
 async function unlockStart(){
   const lk=$('lock'), msg=$('lkMsg'), inp=$('lkPw'), btn=$('lkGo');
@@ -1419,7 +1573,7 @@ unlockStart();
 // 안드로이드 크롬(120 이상): CloseWatcher가 휴대폰 뒤로 버튼을 먼저 받아 주므로 앱을 열자마자 눌러도 바로 꺼지지 않음.
 // 그 밖의 브라우저: 탭·클릭(사용자 활성화) 때 뒤로가기 칸을 하나 걸어 둠.
 (function(){
-  const inApp=()=>{ if(typeof xIsOpen==='function'&&xIsOpen()){ xClose(); return '창을 닫았습니다'; } const ds=document.getElementById('dialSheet'); if(ds&&ds.classList.contains('show')){ ds.classList.remove('show'); return '번호 고르기를 닫았습니다'; } const q=document.getElementById('q'); if(q&&q.value){ q.value=''; render(); window.scrollTo(0,0); return '검색어를 지웠습니다'; } return ''; };
+  const inApp=()=>{ if(typeof alLocked==='function'&&alLocked()) return '잠겨 있습니다'; if(typeof xIsOpen==='function'&&xIsOpen()){ xClose(); return '창을 닫았습니다'; } const ds=document.getElementById('dialSheet'); if(ds&&ds.classList.contains('show')){ ds.classList.remove('show'); return '번호 고르기를 닫았습니다'; } const q=document.getElementById('q'); if(q&&q.value){ q.value=''; render(); window.scrollTo(0,0); return '검색어를 지웠습니다'; } return ''; };
   const EXIT='뒤로 버튼을 한 번 더 누르면 종료됩니다';
   const touch=matchMedia('(pointer:coarse)').matches;
   if(typeof CloseWatcher==='function' && touch){
