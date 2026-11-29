@@ -1173,6 +1173,15 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
 .sppv{width:100%;height:auto;border-radius:8px;border:1px solid #d0d5dd;display:block}
 #m-stamp .f>.opt{display:flex;width:100%;box-sizing:border-box}
 @media (max-width:760px){.stgrid2>div:last-child{order:-1}}
+
+/* ===== 지문으로 열기 ===== */
+.lockbio{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin:12px 0 4px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.lockbio i{width:26px;height:26px;border-radius:50%;border:2px solid #fff;position:relative;flex:none}
+.lockbio i:after{content:"";position:absolute;inset:5px;border-radius:50%;border:2px solid #fff;border-bottom-color:transparent}
+.lsbiorow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center}
+.lsbiorow span{padding:9px 12px;border-radius:8px;background:#f2f4f7;font-size:14px;color:#344054}
+.lsbiorow span.on{background:#ecfdf3;color:#027a48;font-weight:700}
+.lsbiorow .btn{width:100%}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -4289,7 +4298,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.30-3";
+var APPVER="2026.11.30-4";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6586,6 +6595,46 @@ function spOpen(){ spForm(); mOpen("m-stamp"); setTimeout(spPreview,30); }
   var sc=$("#sos-cam span"); if(sc) sc.textContent="일시·병원명 각인";
 })();
 /*STPEND*/
+/*BIOJS*//* ============================================================
+   지문·얼굴(생체 인증)으로 잠금 열기 — WebAuthn 플랫폼 인증기
+   ============================================================ */
+function bioOK(){ return !!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext); }
+function bioAvail(){ if(!bioOK()) return Promise.resolve(false); try{ return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function(){return false;}); }catch(e){ return Promise.resolve(false); } }
+function bioOn(){ return !!(LOCK.bio&&LOCK.bio.id); }
+function rnd(n){ return crypto.getRandomValues(new Uint8Array(n)); }
+function bioRegister(){ return navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"의료기관 폭행 등 해결도우미"},user:{id:rnd(16),name:"lfv-"+Date.now(),displayName:"해결도우미 잠금"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}})
+  .then(function(c){ LOCK.bio={id:b64e(new Uint8Array(c.rawId)),at:Date.now()}; ls.set("lfv_lock",LOCK); return true; }); }
+function bioVerify(){ return navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:b64u(LOCK.bio.id),transports:["internal"]}],userVerification:"required",timeout:60000}})
+  .then(function(a){ return !!(a&&a.response&&a.response.authenticatorData); }); }
+/* 잠금 화면 버튼 */
+(function(){ var pad=$("#lock-pwbox"); if(!pad) return; pad.insertAdjacentHTML("afterend",'<button type="button" class="lockbio hidden" id="lock-bio"><i></i>지문(생체 인증)으로 열기</button>');
+  $("#lock-bio").addEventListener("click",bioUnlock); })();
+var BIOBUSY=false;
+function bioUnlock(){ if(BIOBUSY||!bioOn()) return; if(Date.now()<LK.until){ $("#lock-msg").textContent="잠시 뒤에 다시 하세요"; return; } BIOBUSY=true; $("#lock-msg").textContent="";
+  bioVerify().then(function(ok){ BIOBUSY=false; if(ok) lockOpenOk("지문으로 열었습니다"); else $("#lock-msg").textContent="생체 인증이 확인되지 않았습니다. PIN·비밀번호로 여세요."; },
+    function(e){ BIOBUSY=false; $("#lock-msg").textContent=(e&&e.name==="NotAllowedError")?"생체 인증을 취소했거나 시간이 지났습니다. 다시 누르거나 PIN·비밀번호로 여세요.":"이 기기에서 생체 인증을 쓸 수 없습니다. PIN·비밀번호로 여세요."; }); }
+var _lockPaintB=lockPaint; lockPaint=function(){ _lockPaintB(); var b=$("#lock-bio"); if(b) b.classList.toggle("hidden",!(bioOn()&&bioOK())); };
+var _lockNowB=lockNow; lockNow=function(){ _lockNowB(); if(bioOn()&&bioOK()&&/Android/i.test(navigator.userAgent)&&!$("#lock").classList.contains("hidden")) setTimeout(function(){ bioUnlock(); },350); };
+/* 설정 창 */
+(function(){ var st=$("#ls-state"); if(!st) return; var box=document.createElement("div"); box.className="f lsbio"; box.id="ls-biobox";
+  box.innerHTML='<label class="l">지문·얼굴로 열기<small>휴대폰에 등록된 지문(또는 얼굴)을 씁니다</small></label><div class="lsbiorow"><span id="ls-biostate"></span><button type="button" class="btn ghost" id="ls-bioset">켜기</button></div><p class="sphint" id="ls-biohint"></p>';
+  var ref=$("#ls-min")&&$("#ls-min").closest(".f"); ref.parentNode.insertBefore(box,ref.nextSibling);
+  $("#ls-bioset").addEventListener("click",function(){
+    if(bioOn()){ if(!lsCurOk()) return; delete LOCK.bio; ls.set("lfv_lock",LOCK); bioPaint(); toast("지문으로 열기를 껐습니다"); return; }
+    if(!appSet()&&!USERS.some(function(u){return u.pin;})){ toast("먼저 PIN이나 비밀번호를 정하세요 — 지문이 안 될 때 씁니다"); return; }
+    if(!lsCurOk()) return;
+    bioRegister().then(function(){ if(!LOCK.on){ LOCK.on=true; ls.set("lfv_lock",LOCK); } bioPaint(); try{ lockUI(); }catch(e){} toast("지문으로 열기를 켰습니다"); },
+      function(e){ toast(e&&e.name==="NotAllowedError"?"지문 등록을 취소했습니다":"지문 등록에 실패했습니다 — 휴대폰에 지문이 등록되어 있는지 확인하세요"); }); }); })();
+function bioPaint(){ var s=$("#ls-biostate"), b=$("#ls-bioset"), h=$("#ls-biohint"); if(!s) return;
+  if(!bioOK()){ s.textContent="이 화면에서는 쓸 수 없음"; b.disabled=true; h.textContent=window.isSecureContext?"이 브라우저는 생체 인증을 지원하지 않습니다.":"인터넷 주소(https)로 연 앱에서만 쓸 수 있습니다 — 공개 사이트 주소로 여세요."; return; }
+  bioAvail().then(function(av){ if(bioOn()){ s.textContent="켜짐"; s.className="on"; b.textContent="끄기"; b.disabled=false; h.textContent="잠금 화면에서 [지문으로 열기]를 누르세요. 지문이 안 되면 PIN·비밀번호로 열 수 있습니다."; }
+    else if(!av){ s.textContent="지문·얼굴 인증 없음"; s.className=""; b.disabled=true; h.textContent="이 기기에 지문(또는 얼굴)이 등록되어 있지 않거나 지원하지 않습니다. 휴대폰 설정에서 지문을 등록한 뒤 다시 여세요."; }
+    else { s.textContent="꺼짐"; s.className=""; b.textContent="켜기"; b.disabled=false; h.textContent="켜면 휴대폰이 지문을 한 번 확인합니다. 지문 정보는 휴대폰 안에만 있고 앱에는 저장되지 않습니다."; } }); }
+var _lsPaintB=lsPaint; lsPaint=function(){ _lsPaintB(); bioPaint(); };
+/* 비밀번호·PIN을 해제하면 지문도 함께 끔 */
+$("#ls-off").addEventListener("click",function(){ setTimeout(function(){ if(!appSet()&&!USERS.some(function(u){return u.pin;})&&LOCK.bio){ delete LOCK.bio; ls.set("lfv_lock",LOCK); bioPaint(); } },50); });
+/*BIOEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
