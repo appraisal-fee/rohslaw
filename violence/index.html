@@ -1164,6 +1164,15 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
 #m-lockset input[type=password],#m-lockset input[type=text],#m-lockset select{width:100%;box-sizing:border-box}
 #m-lockset .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:760px){#m-lockset .row{grid-template-columns:1fr}}
+
+/* ===== 사진 각인 설정 ===== */
+.stgrid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.stgrid2{grid-template-columns:1fr}}
+.stfix{padding:9px 12px;border-radius:8px;background:#f2f4f7;font-size:14px;color:#344054}
+.sphint{display:block;font-size:12.5px;color:#667085;margin-top:4px}
+.sppv{width:100%;height:auto;border-radius:8px;border:1px solid #d0d5dd;display:block}
+#m-stamp .f>.opt{display:flex;width:100%;box-sizing:border-box}
+@media (max-width:760px){.stgrid2>div:last-child{order:-1}}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -4280,7 +4289,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.30-1";
+var APPVER="2026.11.30-2";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6405,7 +6414,7 @@ window.addEventListener("resize",function(){ ["cc-pv","ev-pv","lr-pv"].forEach(f
 /*RSTJS*//* ============================================================
    초기화 — 지금 사건만 / 설정만 / 앱 전체, 그리고 화면·서식별 비우기
    ============================================================ */
-var RS_SET=["lfv_users","lfv_me","lfv_lock","lfv_dict","lfv_vopt","lfv_sitfav","lfv_vf_wait","lfv_vf_empty","lfv_user_skip","lfv_police","lfv_view","lfv_tab","lfv_cert"];
+var RS_SET=["lfv_stamp","lfv_users","lfv_me","lfv_lock","lfv_dict","lfv_vopt","lfv_sitfav","lfv_vf_wait","lfv_vf_empty","lfv_user_skip","lfv_police","lfv_view","lfv_tab","lfv_cert"];
 mkModal("m-reset","초기화","지울 범위를 고르세요. 지운 내용은 되살릴 수 없으니, 필요하면 먼저 <b>전체 백업</b>을 받아 두세요.",
  '<div class="rsgrid">'
  +'<div class="rscard"><h3>지금 사건만 비우기</h3><p>현장 대응에서 고른 상황, 사건 기록, 작성 중인 진술서, 상병경위보고서, 법률지원 서식을 비웁니다.</p><p class="keep">사건 대장·사용자 설정은 그대로 둡니다.</p><button type="button" class="btn" id="rs-case">지금 사건 비우기</button></div>'
@@ -6526,6 +6535,56 @@ function lsHdr(){ var b=$("#lockbtn"); if(!b) return; b.classList.remove("hidden
 if(lockable()&&appSet()&&$("#lock").classList.contains("hidden")) lockNow(); else if(lockable()&&appSet()){ LK.u="__app"; lockPaint(); }
 setTimeout(function(){ if(lockable()&&$("#lock").classList.contains("hidden")&&!window.__lfvUnlocked) lockNow(); },400);
 /*LOCKEND*/
+/*STPJS*//* ============================================================
+   사진 각인 — 사용자가 미리 정한 값으로 새기기
+   ============================================================ */
+var STAMPDEF={place:true,defPlace:"",hosp:true,who:true,note:"",case:false};
+var STAMP=Object.assign({},STAMPDEF,ls.get("lfv_stamp",{}));
+function stampLines(d){ var me=uMe(), f=cur.f||{};
+  var t1=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+". "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  var pl=STAMP.place?((f.place||"").trim()||(STAMP.defPlace||"").trim()||(me&&me.dept)||""):"";
+  var t2=[pl,STAMP.hosp?"가톨릭대학교 부천성모병원":""].filter(Boolean).join(" · ");
+  var who=STAMP.who&&me?("촬영 "+me.name+(me.dept?" ("+me.dept+")":"")):"";
+  var cs=STAMP.case&&validISO(f.date)?("사건 "+kd(f.date)+(f.time?" "+f.time:"")):"";
+  var t3=[who,cs,(STAMP.note||"").trim()].filter(Boolean).join(" · ");
+  return [t1,t2,t3].filter(function(x,i){return i===0||x;}); }
+function stampDraw(g,W,H,lines){ var fs=Math.max(18,Math.round(W*0.026)), lh=Math.round(fs*1.18), pad2=Math.round(fs*.55), bh=pad2*2+fs+(lines.length-1)*lh;
+  g.fillStyle="rgba(0,0,0,.62)"; g.fillRect(0,H-bh,W,bh); g.textBaseline="middle";
+  lines.forEach(function(t,i){ g.fillStyle=i===0?"#ffe14d":"#fff"; var sz=i===0?fs:Math.round(fs*.82); g.font=(i===0?"700 ":"600 ")+sz+"px 'Malgun Gothic','맑은 고딕',sans-serif";
+    var y=H-bh+pad2+fs/2+(i===0?0:(i*lh)); var maxW=W-fs*1.4, s=t; while(g.measureText(s).width>maxW&&s.length>4) s=s.slice(0,-2); if(s!==t) s=s.slice(0,-1)+"…"; g.fillText(s,Math.round(fs*.7),y); }); }
+stampPhoto=function(file){ return new Promise(function(res){ var u=URL.createObjectURL(file), im=new Image();
+  im.onload=function(){ var W=im.naturalWidth, H=im.naturalHeight, k=Math.min(1,2400/Math.max(W,H)); W=Math.round(W*k); H=Math.round(H*k);
+    var cv=document.createElement("canvas"); cv.width=W; cv.height=H; var g=cv.getContext("2d"); g.drawImage(im,0,0,W,H);
+    var d=new Date(file.lastModified||Date.now()); stampDraw(g,W,H,stampLines(d)); URL.revokeObjectURL(u);
+    cv.toBlob(function(b){ var nm=ymd()+"_"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds()); res([new File([b],"사진_각인_"+nm+".jpg",{type:"image/jpeg"}),new File([file],"사진_원본_"+nm+"."+((file.name||"").split(".").pop()||"jpg"),{type:file.type||"image/jpeg"})]); },"image/jpeg",.92); };
+  im.onerror=function(){ URL.revokeObjectURL(u); res([file]); }; im.src=u; }); };
+mkModal("m-stamp","사진 각인 설정","사진을 찍으면 아래 설정대로 날짜·시각과 함께 새겨집니다. 원본 사진도 그대로 함께 저장됩니다.",
+ '<div class="stgrid2"><div>'
+ +'<div class="f"><label class="l">항상 새김</label><div class="stfix">촬영 날짜·시각 (초 단위)</div></div>'
+ +'<div class="f"><label class="opt"><input type="checkbox" id="sp-place"><span>장소</span></label><small class="sphint">사건 기록의 장소 → 없으면 아래 기본 장소 → 없으면 내 부서</small><input type="text" id="sp-def" placeholder="기본 장소 — 예: 응급실, 7층 병동" style="margin-top:6px"></div>'
+ +'<div class="f"><label class="opt"><input type="checkbox" id="sp-hosp"><span>병원 이름 (가톨릭대학교 부천성모병원)</span></label></div>'
+ +'<div class="f"><label class="opt"><input type="checkbox" id="sp-who"><span>촬영자 이름·부서</span></label><small class="sphint" id="sp-whohint"></small></div>'
+ +'<div class="f"><label class="opt"><input type="checkbox" id="sp-case"><span>사건 일시</span></label></div>'
+ +'<div class="f"><label class="l">덧붙일 문구<small>예: 증거용 · 원본 별도 보관</small></label><input type="text" id="sp-note" maxlength="40"></div>'
+ +'<div class="acts3 two"><button type="button" class="btn" id="sp-save">저장</button><button type="button" class="btn ghost" id="sp-def0">처음 설정으로</button></div>'
+ +'</div><div><label class="l">미리보기</label><canvas id="sp-pv" width="800" height="520" class="sppv"></canvas></div></div>',"xmid");
+function spForm(){ $("#sp-place").checked=STAMP.place; $("#sp-def").value=STAMP.defPlace||""; $("#sp-hosp").checked=STAMP.hosp; $("#sp-who").checked=STAMP.who; $("#sp-case").checked=STAMP.case; $("#sp-note").value=STAMP.note||"";
+  var me=uMe(); $("#sp-whohint").textContent=me?"지금 사용자: "+me.name+(me.dept?" ("+me.dept+")":""):"사용자 설정에 이름을 등록하면 새겨집니다"; }
+function spRead(){ return {place:$("#sp-place").checked,defPlace:$("#sp-def").value.trim(),hosp:$("#sp-hosp").checked,who:$("#sp-who").checked,case:$("#sp-case").checked,note:$("#sp-note").value.trim()}; }
+function spPreview(){ var keep=STAMP; STAMP=spRead(); var cv=$("#sp-pv"), g=cv.getContext("2d"), W=cv.width, H=cv.height;
+  var gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,"#cfd8e3"); gr.addColorStop(1,"#8fa3b8"); g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.fillStyle="rgba(255,255,255,.55)"; g.font="600 26px 'Malgun Gothic',sans-serif"; g.textAlign="center"; g.fillText("촬영한 사진",W/2,H/2-30); g.textAlign="left";
+  stampDraw(g,W,H,stampLines(new Date())); STAMP=keep; }
+$("#m-stamp").addEventListener("input",spPreview); $("#m-stamp").addEventListener("change",spPreview);
+$("#sp-save").addEventListener("click",function(){ STAMP=spRead(); ls.set("lfv_stamp",STAMP); toast("사진 각인 설정을 저장했습니다"); $("#m-stamp").classList.add("hidden"); });
+$("#sp-def0").addEventListener("click",function(){ STAMP=Object.assign({},STAMPDEF); spForm(); spPreview(); });
+function spOpen(){ spForm(); mOpen("m-stamp"); setTimeout(spPreview,30); }
+(function(){ /* 여는 곳: 증거 자료, 사용자 설정, 비상 화면 사진 버튼 아래 */
+  var ev=$(".evtools"); if(ev){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost"; b.id="ev-stampset"; b.textContent="각인 설정"; ev.appendChild(b); b.addEventListener("click",spOpen); }
+  var ul=$("#m-user .ulock"); if(ul){ var h=document.createElement("button"); h.type="button"; h.className="btn ghost"; h.id="u-stampset"; h.textContent="사진 각인 설정"; ul.appendChild(h); h.addEventListener("click",function(){ $("#m-user").classList.add("hidden"); spOpen(); }); }
+  var sc=$("#sos-cam span"); if(sc) sc.textContent="날짜·장소·촬영자 각인";
+})();
+/*STPEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
