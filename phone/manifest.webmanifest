@@ -21,5 +21,51 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "말로 찾기",
+      "short_name": "말로 찾기",
+      "url": "./?go=voice",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "즐겨찾기",
+      "short_name": "즐겨찾기",
+      "url": "./?go=fav",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "주취자·폭력",
+      "short_name": "주취자·폭력",
+      "url": "./?go=sit:drunk",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "변사·사망 신고",
+      "short_name": "변사 신고",
+      "url": "./?go=sit:death",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
