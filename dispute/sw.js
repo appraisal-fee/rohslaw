@@ -1,5 +1,5 @@
 /* 의료분쟁 대응 및 교육앱 — 오프라인 캐시 */
-var C="dispute-v4";
+var C="dispute-v5";
 var PRE=["./","index.html","ck/checklist.js","ck/checklist.css","ck/modern.css","ck/guard.js","ck/guard.css","ck/voice.js","ck/fit.js","ck/ux.js","ck/ux.css","ck/manifest.webmanifest","ck/icon-192.png","ck/icon-512.png"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return Promise.all(PRE.map(function(u){return c.add(u).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n!==C}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});

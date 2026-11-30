@@ -78,3 +78,5 @@ header.top .rolesw>*{align-self:stretch;display:inline-flex;align-items:center}
 .g-pat i::after{content:"";position:absolute;inset:-22px;border-radius:50%}
 .g-pat i.on{background:var(--accent,#0f5e6e);opacity:1;transform:scale(1.45);box-shadow:0 0 0 8px color-mix(in srgb,var(--accent,#0f5e6e) 18%,transparent)}
 .g-pat.bad i.on{background:var(--alert,#c2362f)}
+.g-qr{display:block;width:220px;height:220px;margin:12px auto 6px;image-rendering:pixelated;background:#fff;padding:8px;border-radius:12px}
+.g-url{text-align:center;font-size:13px;word-break:break-all;color:var(--muted,#56656e);margin:0 0 8px}
