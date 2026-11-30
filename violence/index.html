@@ -1221,6 +1221,39 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
 .lbcount{text-align:center;padding:8px 0 14px;font-size:13px;opacity:.8}
 body:has(#lb:not(.hidden)) .bkbar,body:has(#lb:not(.hidden)) .vafab,body:has(#lb:not(.hidden)) .vffab,body:has(#lb:not(.hidden)) .sosfab,body:has(#lb:not(.hidden)) .toast{display:none!important}
 .lightbox{background:#000}
+
+/* ===== 설정 탭 ===== */
+.setcard h2{margin:0 0 10px}
+.setcard .setsec h3,.seth{font-size:15px;margin:14px 0 8px}
+.setrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px;color:#344054}
+.setbtns{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.setrow{grid-template-columns:1fr}.setrow .btn,.setbtns .btn{width:100%}.setbtns{display:grid;grid-template-columns:1fr 1fr}}
+.setver{text-align:center;margin:8px 0 24px}
+#set-lock .lsnote{margin-top:12px}
+.biodiag{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.biodiag li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;padding:8px 10px;border-radius:8px;background:#f9fafb;font-size:14px}
+.biodiag li b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:13px;color:#fff;background:#12b76a}
+.biodiag li.no b{background:#d92d20}.biodiag li.q b{background:#f79009}
+.biodiag li small{display:block;color:#667085;font-size:12.5px;margin-top:2px;line-height:1.5}
+/* ===== 증거 삭제 ===== */
+.evdcell{position:relative;display:flex}
+.evdcell .evdph{flex:1}
+.evdx{position:absolute;top:6px;right:6px;font:inherit;font-size:12px;padding:4px 8px;min-height:30px;border-radius:7px;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.evdrow .evdel{min-height:40px}
+@media (min-width:761px){.evdrow{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto auto}}
+@media (max-width:760px){.evdrow{grid-template-columns:minmax(0,1fr) auto auto}.evdrow audio,.evdrow video,.evdrow .evdmiss{grid-column:1/-1;grid-row:2}.evdrow .evdsave{grid-row:1;grid-column:2}.evdrow .evdel{grid-row:1;grid-column:3}}
+.lbdel{border-color:#fda29b!important;color:#ffb4ab!important}
+.evdelbox{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;margin:6px 0 12px}
+.evdelpv{width:110px;height:110px;border-radius:10px;background:#f2f4f7;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#667085}
+.evdelpv img{width:100%;height:100%;object-fit:cover}
+.evdelinfo{display:flex;flex-direction:column;gap:3px;min-width:0}.evdelinfo b{overflow-wrap:anywhere}.evdelinfo small{color:#667085;font-size:12.5px}
+#m-evdel .opt{display:flex;margin:0 0 10px}
+#set-lock input[type=password],#set-lock input[type=text],#set-lock select{width:100%;box-sizing:border-box}
+#set-lock .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:760px){#set-lock .row{grid-template-columns:1fr}}
+#set-bio .setbtns{display:grid;grid-template-columns:1fr}
+#set-bio .setbtns .btn{width:100%}
+#set-bio .lsbiorow{grid-template-columns:minmax(0,1fr) 120px}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1449,6 +1482,17 @@ body:has(#lb:not(.hidden)) .bkbar,body:has(#lb:not(.hidden)) .vafab,body:has(#lb
     <h3 class="evdh">문서·기타 <small id="evd-dn"></small></h3><div class="evdaud" id="evd-docs"></div>
     <p class="foot" id="evd-where"></p>
   </div>
+</section>
+<section id="v-settings" class="view hidden">
+  <div class="card setcard"><h2>설정</h2><p class="evdnote">이 기기에서 쓰는 앱의 설정입니다. 다른 기기와는 따로 저장됩니다.</p>
+    <div class="setsec" id="set-user"><h3>사용자(직원)</h3><div class="setrow"><span id="set-uname"></span><button type="button" class="btn ghost" id="set-uopen">사용자 설정 열기</button></div></div>
+  </div>
+  <div class="card setcard" id="set-lock"><h2>잠금 — 비밀번호·PIN</h2></div>
+  <div class="card setcard" id="set-bio"><h2>지문(생체 인증)으로 열기</h2></div>
+  <div class="card setcard"><h2>사진 각인</h2><div class="setrow"><span id="set-stamp"></span><button type="button" class="btn ghost" id="set-stampopen">각인 설정</button></div></div>
+  <div class="card setcard"><h2>백업·복원</h2><div class="setrow"><span id="set-bklast"></span><div class="setbtns"><button type="button" class="btn" id="set-bksave">전체 백업 받기</button><button type="button" class="btn ghost" id="set-bkload">백업으로 복원</button></div></div></div>
+  <div class="card setcard"><h2>초기화</h2><div class="setrow"><span>지금 사건만, 설정만, 또는 앱 전체를 처음 상태로 돌립니다.</span><button type="button" class="btn ghost danger" id="set-reset">초기화 열기</button></div></div>
+  <p class="foot setver" id="set-ver"></p>
 </section>
 <section id="v-stats" class="view hidden">
   <div class="sechd" style="margin-top:0"><h2>사건 통계</h2><select id="st-year" style="max-width:160px"></select></div>
@@ -3487,19 +3531,20 @@ function sitNames(c){return c.sits.map(function(id){return SIT.filter(function(x
 /* ============================================================
    탭
    ============================================================ */
-var TABS=[["field","현장 대응"],["record","사건 기록"],["stmt","진술서"],["form","법률지원 서식"],["ledger","사건 대장"],["evid","증거 자료"],["manual","응대 매뉴얼"],["cert","인증기준"],["law","법령·처벌"],["elem","구성요건 해설"]];
+var TABS=[["field","현장 대응"],["record","사건 기록"],["stmt","진술서"],["form","법률지원 서식"],["ledger","사건 대장"],["evid","증거 자료"],["manual","응대 매뉴얼"],["cert","인증기준"],["law","법령·처벌"],["elem","구성요건 해설"],["settings","설정"]];
 $("#tabs-in").innerHTML=TABS.map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(t[0]==="field"?' class="urg"':'')+'>'+t[1]+'</button>';}).join("");
 var curTab="field";
 function tab(t){
   curTab=t;
   $$("#tabs-in button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t);});
-  ["field","record","stmt","ledger","evid","manual","cert","law","elem"].forEach(function(v){$("#v-"+v).classList.toggle("hidden",v!==t);}); $("#v-stats").classList.add("hidden");
+  ["field","record","stmt","ledger","evid","manual","cert","law","elem","settings"].forEach(function(v){$("#v-"+v).classList.toggle("hidden",v!==t);}); $("#v-stats").classList.add("hidden");
   $("#v-form").classList.toggle("hidden",t!=="form");
   $("#home").classList.toggle("hidden", t!=="form" || !$("#s-start").classList.contains("hidden"));
   if(t==="field") renderField();
   if(t==="record") fillRec();
   if(t==="ledger"){ renderLed(); renderSh(); }
   if(t==="evid") renderEvid();
+  if(t==="settings"&&typeof renderSettings==="function") renderSettings();
   if(t==="stmt") openStmt();
   if(t==="manual") renderManual();
   if(t==="record") renderCam();
@@ -4349,7 +4394,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.30-5";
+var APPVER="2026.11.30-6";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -6740,6 +6785,110 @@ $("#ev-list").addEventListener("click",function(e){ var b=e.target.closest("[dat
 /* 새 자료가 붙으면 갱신 */
 var _renderEvE=renderEv; renderEv=function(){ _renderEvE(); if(curTab==="evid") renderEvid(); };
 /*EVDEND*/
+/*SETJS*//* ============================================================
+   설정 탭 — 사용자·잠금·지문·각인·백업·초기화를 한곳에
+   + 증거 자료 삭제(확인 후)
+   ============================================================ */
+(function(){ /* 잠금 설정 내용을 설정 탭으로 옮김 */
+  var box=$("#m-lockset .box"), dst=$("#set-lock"); if(!box||!dst) return;
+  Array.prototype.slice.call(box.children).forEach(function(el){ if(el.hasAttribute("data-close")||el.tagName==="H2") return; if(el.id==="ls-biobox") return; dst.appendChild(el); });
+  var bio=$("#ls-biobox"); if(bio){ $("#set-bio").appendChild(bio); bio.querySelector("label.l").remove(); }
+  $("#set-bio").insertAdjacentHTML("beforeend",'<div class="setbtns" style="margin-top:8px"><button type="button" class="btn ghost" id="bio-test">지문 시험하기</button></div><h3 class="seth">이 기기 점검</h3><ul class="biodiag" id="bio-diag"></ul>');
+})();
+lsOpen=function(){ ["ls-cur","ls-new","ls-new2"].forEach(function(i){ var e=$("#"+i); if(e) e.value=""; }); if(appSet()){ var r=$('input[name="ls-type"][value="'+LOCK.app.type+'"]'); if(r) r.checked=true; }
+  tab("settings"); setTimeout(function(){ lsPaint(); var c=$("#set-lock"); if(c) c.scrollIntoView({block:"start",behavior:"smooth"}); },120); };
+/* 지문: 진단과 시험 */
+function bioEnv(){ var ua=navigator.userAgent;
+  return {file:location.protocol==="file:",secure:!!window.isSecureContext&&location.protocol!=="file:",wa:!!(window.PublicKeyCredential&&navigator.credentials),
+    inapp:/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|\bLine\/|DaumApps|Whale\/.*inapp|; wv\)/i.test(ua),ios:/iPhone|iPad|iPod/.test(ua),android:/Android/i.test(ua)}; }
+function bioErr(e){ var n=e&&e.name||"";
+  if(n==="NotAllowedError") return "취소했거나 시간이 지났습니다. 또는 이 브라우저가 지문 사용을 막았습니다.";
+  if(n==="SecurityError") return "이 주소에서는 지문을 쓸 수 없습니다. 공개 사이트 주소(https)로 여세요.";
+  if(n==="NotSupportedError") return "이 브라우저·기기는 지문 인증을 지원하지 않습니다. 크롬(안드로이드)이나 사파리(아이폰)로 여세요.";
+  if(n==="InvalidStateError") return "이미 이 기기에 등록되어 있습니다.";
+  if(n==="AbortError") return "지문 확인이 중단되었습니다. 다시 해 보세요.";
+  return "지문 인증에 실패했습니다"+(n?" ("+n+")":"")+"."; }
+bioOK=function(){ var v=bioEnv(); return v.secure&&v.wa; };
+bioRegister=function(){ return navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"의료기관 폭행 등 해결도우미"},user:{id:rnd(16),name:"lfv-"+Date.now(),displayName:"해결도우미 잠금"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred",requireResidentKey:false},timeout:90000,attestation:"none"}})
+  .then(function(c){ LOCK.bio={id:b64e(new Uint8Array(c.rawId)),at:Date.now()}; ls.set("lfv_lock",LOCK); return true; }); };
+bioVerify=function(){ return navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:b64u(LOCK.bio.id)}],userVerification:"required",timeout:90000}})
+  .then(function(a){ return !!(a&&a.response&&a.response.authenticatorData); }); };
+bioPaint=function(){ var s=$("#ls-biostate"), b=$("#ls-bioset"), h=$("#ls-biohint"), d=$("#bio-diag"), t=$("#bio-test"); if(!s) return; var v=bioEnv();
+  var li=function(ok,txt,fix){ return '<li class="'+(ok===true?"ok":ok===false?"no":"q")+'"><b>'+(ok===true?"✓":ok===false?"✕":"?")+'</b><span>'+esc(txt)+(fix?'<small>'+esc(fix)+'</small>':'')+'</span></li>'; };
+  bioAvail().then(function(av){
+    var rows=[li(!v.file,"인터넷 주소로 열기",v.file?"내려받은 파일로 열면 지문을 쓸 수 없습니다. 공개 사이트 주소로 여세요.":""),
+      li(v.secure,"보안 연결(https)",v.secure?"":"https 주소에서만 지문을 쓸 수 있습니다."),
+      li(!v.inapp,"일반 브라우저에서 열기",v.inapp?"카카오톡·네이버 앱 안에서 열었습니다. 오른쪽 위 메뉴의 ‘다른 브라우저로 열기’로 크롬·사파리에서 여세요.":""),
+      li(v.wa,"브라우저의 생체 인증 지원",v.wa?"":"크롬(안드로이드)이나 사파리(아이폰) 최신 버전을 쓰세요."),
+      li(av?true:"q","휴대폰에 지문(또는 얼굴) 등록",av?"":"확인되지 않았습니다. 휴대폰 설정 → 보안에서 지문과 화면 잠금을 등록했는지 보세요. 등록되어 있다면 그대로 [켜기]를 눌러 보세요."),
+      li(appSet()||USERS.some(function(u){return u.pin;}),"앱 PIN·비밀번호 설정","지문이 안 될 때 열 수 있도록 먼저 위에서 PIN이나 비밀번호를 정하세요.")];
+    if(d) d.innerHTML=rows.join("");
+    var can=bioOK()&&!v.file;
+    if(bioOn()){ s.textContent="켜짐"; s.className="on"; b.textContent="끄기"; b.disabled=false; h.textContent="잠금 화면에서 [지문으로 열기]를 누르세요. 안 되면 PIN·비밀번호로 열 수 있습니다."; }
+    else { s.textContent=can?"꺼짐":"이 화면에서는 쓸 수 없음"; s.className=""; b.textContent="켜기"; b.disabled=!can; h.textContent=can?"켜면 휴대폰이 지문을 한 번 확인합니다. 지문 정보는 휴대폰 안에만 있고 앱에는 저장되지 않습니다.":"아래 점검 항목의 ✕를 먼저 해결하세요."; }
+    if(t) t.disabled=!(bioOn()&&can); }); };
+/* 켜기 버튼 다시 연결 (자세한 오류 안내) */
+(function(){ var b=$("#ls-bioset"); if(!b) return; var nb=b.cloneNode(true); b.parentNode.replaceChild(nb,b);
+  nb.addEventListener("click",function(){
+    if(bioOn()){ if(!lsCurOk()) return; delete LOCK.bio; ls.set("lfv_lock",LOCK); bioPaint(); toast("지문으로 열기를 껐습니다"); return; }
+    if(!appSet()&&!USERS.some(function(u){return u.pin;})){ toast("먼저 위에서 PIN이나 비밀번호를 정하세요"); var c=$("#set-lock"); if(c) c.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+    if(!lsCurOk()) return;
+    bioRegister().then(function(){ if(!LOCK.on){ LOCK.on=true; ls.set("lfv_lock",LOCK); } bioPaint(); try{ lockUI(); }catch(e){} toast("지문으로 열기를 켰습니다 — [지문 시험하기]로 확인해 보세요"); },
+      function(e){ toast(bioErr(e)); $("#ls-biohint").textContent=bioErr(e); }); }); })();
+$("#bio-test").addEventListener("click",function(){ if(!bioOn()) return; bioVerify().then(function(ok){ toast(ok?"지문 확인에 성공했습니다":"지문이 확인되지 않았습니다"); $("#ls-biohint").textContent=ok?"시험 성공 — 잠금 화면에서도 같은 방법으로 열립니다.":"지문이 확인되지 않았습니다."; },function(e){ toast(bioErr(e)); $("#ls-biohint").textContent=bioErr(e); }); });
+/* 잠금 화면 지문 오류도 자세히 */
+bioUnlock=function(){ if(BIOBUSY||!bioOn()) return; if(Date.now()<LK.until){ $("#lock-msg").textContent="잠시 뒤에 다시 하세요"; return; } BIOBUSY=true; $("#lock-msg").textContent="";
+  bioVerify().then(function(ok){ BIOBUSY=false; if(ok) lockOpenOk("지문으로 열었습니다"); else $("#lock-msg").textContent="지문이 확인되지 않았습니다. PIN·비밀번호로 여세요."; },
+    function(e){ BIOBUSY=false; $("#lock-msg").textContent=bioErr(e)+" PIN·비밀번호로 열 수도 있습니다."; }); };
+(function(){ var b=$("#lock-bio"); if(!b) return; var nb=b.cloneNode(true); b.parentNode.replaceChild(nb,b); nb.addEventListener("click",function(){ bioUnlock(); }); })();
+/* 설정 탭 그리기 */
+function renderSettings(){ var me=uMe(); $("#set-uname").textContent=me?"지금 사용자: "+me.name+(me.dept?" ("+me.dept+")":"")+(USERS.length>1?" 외 "+(USERS.length-1)+"명":""):"등록한 직원이 없습니다";
+  $("#set-stamp").textContent="지금 새기는 내용: 촬영 일시"+(STAMP.hosp?" · 병원명":"")+(STAMP.place?" · 장소":"")+(STAMP.who?" · 촬영자":"")+(STAMP.case?" · 사건 일시":"")+(STAMP.note?" · 덧붙일 문구":"");
+  var t=ls.get("lfv_bk_last",0); $("#set-bklast").textContent=t?"마지막 백업: "+new Date(t).toLocaleString("ko-KR"):"아직 백업한 적이 없습니다";
+  $("#set-ver").textContent="버전 "+APPVER+" · 개발 노상엽"; lsPaint(); }
+$("#set-uopen").addEventListener("click",function(){ uOpen(); });
+$("#set-stampopen").addEventListener("click",spOpen);
+$("#set-bksave").addEventListener("click",function(){ var b=$("#bk-save"); if(b) b.click(); setTimeout(renderSettings,800); });
+$("#set-bkload").addEventListener("click",function(){ var f=$("#bk-file"); if(f) f.click(); });
+$("#set-reset").addEventListener("click",function(){ $("#rstbtn").click(); });
+/* 머리글 [잠금 설정]은 설정 탭으로 */
+var _lsHdr=lsHdr; lsHdr=function(){ _lsHdr(); var b=$("#lockbtn"); if(b) b.title=lockable()?"지금 잠그기 (길게 누르면 설정 탭)":"설정 탭에서 비밀번호·PIN 설정"; };
+/* 사용자 설정 창의 바로가기도 설정 탭으로 */
+(function(){ var x=$("#u-lockset"); if(x){ var n=x.cloneNode(true); x.parentNode.replaceChild(n,x); n.addEventListener("click",function(){ $("#m-user").classList.add("hidden"); lsOpen(); }); } })();
+
+/* ---------- 증거 자료 삭제 (확인 후) ---------- */
+mkModal("m-evdel","증거 자료 삭제","지운 파일은 되살릴 수 없습니다. 필요하면 먼저 [저장]으로 내려받아 두세요.",'<div class="evdelbox"><div class="evdelpv" id="evdel-pv"></div><div class="evdelinfo" id="evdel-info"></div></div><label class="opt hidden" id="evdel-pairw"><input type="checkbox" id="evdel-pair" checked><span id="evdel-pairt"></span></label><p class="small hidden" id="evdel-sh"></p><div class="acts3 two"><button type="button" class="btn red" id="evdel-go">삭제</button><button type="button" class="btn ghost" data-close>취소</button></div>',"xnarrow");
+var EVDEL=null;
+function evPair(a){ var m=/^사진_(각인|원본)_(\d{8}_\d{6})/.exec(a.name||""); if(!m) return null; var want=(m[1]==="각인"?"사진_원본_":"사진_각인_")+m[2];
+  var hit=null; evdAllItems().forEach(function(x){ if(!hit&&x.a.id!==a.id&&(x.a.name||"").indexOf(want)===0) hit=x.a; }); return hit; }
+function evdAllItems(){ var out=[], seen={}; [cur].concat(LED).forEach(function(c){ (c.att||[]).forEach(function(a){ if(!seen[a.id]){ seen[a.id]=1; out.push({a:a,c:c}); } }); }); return out; }
+function evdDelAsk(id){ var x=evdAllItems().filter(function(y){return y.a.id===id;})[0]; if(!x) return; var a=x.a, pr=evPair(a); EVDEL={a:a,pair:pr};
+  var pv=$("#evdel-pv"); pv.innerHTML='<span>'+evKind(a.type)+'</span>'; if(/^image\//.test(a.type)) evdUrl(a).then(function(u){ if(u) pv.innerHTML='<img alt="" src="'+u+'">'; });
+  $("#evdel-info").innerHTML='<b>'+esc(a.name)+'</b><small>'+esc(evKind(a.type))+' · '+esc(a.at||"")+' · '+fsize(a.size||0)+'</small><small>'+esc(evdCase(x.c))+'</small>';
+  $("#evdel-pairw").classList.toggle("hidden",!pr); if(pr){ $("#evdel-pair").checked=true; $("#evdel-pairt").textContent=(/원본/.test(pr.name)?"같이 저장된 원본 사진도 함께 지우기":"같이 저장된 각인 사진도 함께 지우기"); }
+  $("#evdel-sh").classList.toggle("hidden",!a.sh); $("#evdel-sh").textContent=a.sh?"공유 폴더 ‘증거자료’에 저장된 사본은 지워지지 않습니다. 필요하면 공유 폴더에서 직접 지우세요.":"";
+  mOpen("m-evdel"); }
+function evdDel(ids){ var set={}; ids.forEach(function(i){ set[i]=1; });
+  cur.att=(cur.att||[]).filter(function(a){return !set[a.id];}); LED.forEach(function(c){ c.att=(c.att||[]).filter(function(a){return !set[a.id];}); });
+  saveCur(); saveLed(); ids.forEach(function(i){ idbDel("files",i).catch(function(){}); if(EVD.urls[i]){ URL.revokeObjectURL(EVD.urls[i]); delete EVD.urls[i]; } if(THUMB[i]){ try{ URL.revokeObjectURL(THUMB[i]); }catch(e){} delete THUMB[i]; } });
+  quick("증거 자료 삭제 ("+ids.length+"개)",[]); saveCur(); renderEv(); renderEvid(); }
+$("#evdel-go").addEventListener("click",function(){ if(!EVDEL) return; var ids=[EVDEL.a.id]; if(EVDEL.pair&&$("#evdel-pair").checked) ids.push(EVDEL.pair.id);
+  var lbOn=!$("#lb").classList.contains("hidden"); evdDel(ids); $("#m-evdel").classList.add("hidden"); EVDEL=null; toast(ids.length+"개 파일을 지웠습니다");
+  if(lbOn){ if(!EVD.list.length) lbClose(); else { LB.i=Math.min(LB.i,EVD.list.length-1); lbShow(); } } });
+/* 버튼 넣기: 사진 칸·크게 보기·녹음/영상/문서 줄 */
+var _renderEvidD=renderEvid; renderEvid=function(){ _renderEvidD();
+  $$("#evd-photos .evdph").forEach(function(b){ var x=EVD.list[+b.dataset.pi]; if(!x||b.parentNode.classList.contains("evdcell")) return; var w=document.createElement("div"); w.className="evdcell"; b.parentNode.insertBefore(w,b); w.appendChild(b);
+    w.insertAdjacentHTML("beforeend",'<button type="button" class="evdx" data-del="'+x.a.id+'" aria-label="삭제">삭제</button>'); });
+  $$("#v-evid .evdrow").forEach(function(r){ var s=r.querySelector("[data-sv]"); if(s&&!r.querySelector("[data-del]")) s.insertAdjacentHTML("afterend",'<button type="button" class="btn ghost danger evdel" data-del="'+s.dataset.sv+'">삭제</button>'); }); };
+$("#v-evid").addEventListener("click",function(e){ var d=e.target.closest("[data-del]"); if(d){ e.stopPropagation(); evdDelAsk(d.dataset.del); } },true);
+(function(){ var bt=$("#lb .lbbtns"); if(!bt) return; bt.insertAdjacentHTML("afterbegin",'<button type="button" id="lb-del" class="lbdel">삭제</button>'); $("#lb-del").addEventListener("click",function(){ var x=EVD.list[LB.i]; if(x) evdDelAsk(x.a.id); }); })();
+/* 사건 기록의 [삭제]도 같은 확인 창으로 */
+$("#ev-list").addEventListener("click",function(e){ var b=e.target.closest("[data-evd]"); if(!b) return; e.stopImmediatePropagation(); var a=cur.att[+b.dataset.evd]; if(a) evdDelAsk(a.id); },true);
+
+/* 옮긴 잠금 설정에서도 방식·자동 잠금 바꾸기가 바로 반영되도록 */
+$("#set-lock").addEventListener("change",function(e){ if(e.target.name==="ls-type") lsPaint(); if(e.target.id==="ls-min"){ LOCK.min=+e.target.value; ls.set("lfv_lock",LOCK); try{ lockUI(); }catch(x){} } });
+/*SETEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
