@@ -1440,17 +1440,32 @@ async function bioRegister(){
     timeout:60000, attestation:'none'}});
   const L=alGet(); L.bio=b64e(cred.rawId); LS.set('applock',L);
 }
-let bioBusy=false;
-async function bioUnlock(auto){
-  const L=alGet(); if(!L||!L.bio||bioBusy) return; bioBusy=true;
-  try{
-    await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials:[{type:'public-key',id:b64d(L.bio),transports:['internal']}], userVerification:'required', timeout:60000}});
-    alFails=0; alHide();
-  }catch(e){ if(!auto){ const m=$('alMsg'); if(m) m.textContent='지문으로 열지 못했습니다. PIN·비밀번호로 열어 주세요.'; } }
-  bioBusy=false;
+let bioCtl=null;
+function bioErr(e){
+  const n=e&&e.name||'';
+  if(n==='NotAllowedError') return '지문 확인이 취소되었거나 시간이 지났습니다. 다시 눌러 주세요.';
+  if(n==='InvalidStateError') return '이 휴대폰에 등록된 지문 열쇠를 찾지 못했습니다. ⚙ → 앱 잠금에서 지문을 끄고 다시 켜 주세요.';
+  if(n==='SecurityError') return '이 주소에서는 지문을 쓸 수 없습니다. 크롬으로 연 웹판에서 해 주세요.';
+  if(n==='NotSupportedError') return '이 브라우저는 지문 잠금을 지원하지 않습니다. 크롬으로 열어 주세요.';
+  return '지문으로 열지 못했습니다'+(n?` (${n})`:'')+'. PIN·비밀번호로 열어 주세요.';
 }
-function alShow(){
+async function bioUnlock(auto){
+  const L=alGet(); if(!L||!L.bio) return;
+  // 자동 시도가 대기 중이면 끊고, 버튼을 누른 이번 요청으로 새로 시작
+  if(bioCtl){ try{ bioCtl.abort(); }catch(e){} }
+  const ctl=new AbortController(); bioCtl=ctl;
+  const m=$('alMsg'); if(!auto&&m) m.textContent='지문을 대 주세요…';
+  try{
+    await navigator.credentials.get({signal:ctl.signal, publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{type:'public-key',id:b64d(L.bio),transports:['internal']}], userVerification:'required', timeout:60000}});
+    if(bioCtl===ctl) bioCtl=null;
+    alFails=0; alHide();
+  }catch(e){
+    if(bioCtl!==ctl) return;          // 새 요청으로 바뀐 경우(끊긴 옛 요청)는 조용히
+    bioCtl=null;
+    if(m&&!(auto&&e&&e.name==='NotAllowedError')) m.textContent=bioErr(e);
+  }
+}function alShow(){
   const L=alGet(); if(!L) return;
   let ov=$('appLock');
   if(!ov){ ov=document.createElement('div'); ov.id='appLock'; ov.className='alk'; document.body.appendChild(ov); }
@@ -1463,7 +1478,7 @@ function alShow(){
     <div class="almsg" id="alMsg"></div><button class="alforget" data-alk="forget">잊어버렸어요</button></div>`;
   ov.classList.add('show'); document.documentElement.classList.add('al-on');
   alDots();
-  if(L.bio) setTimeout(()=>bioUnlock(true),250);
+  if(L.bio) setTimeout(()=>{ if(document.visibilityState==='visible'&&document.hasFocus()) bioUnlock(true); },400);
   const pw=$('alPw'); if(pw&&!L.bio){ setTimeout(()=>pw.focus(),60); }
   if(pw){ pw.onkeydown=ev=>{ if(ev.key==='Enter') alTry(pw.value); }; }
 }
@@ -1537,7 +1552,7 @@ document.addEventListener('click',async ev=>{
   if(v==='menu') return alSetup('menu');
   if(v==='pin'||v==='pw') return alSetup('new',{type:v});
   if(v==='locknow'){ xClose(); alShow(); return; }
-  if(v==='bioon'){ try{ await bioRegister(); toast('지문·얼굴로 열기를 켰습니다'); alSetup('menu'); }catch(e){ toast('지문 등록을 하지 못했습니다. 휴대폰에 지문이나 화면 잠금이 설정돼 있는지 확인해 주세요.'); } return; }
+  if(v==='bioon'){ try{ await bioRegister(); toast('지문·얼굴로 열기를 켰습니다. 다음에 열 때 지문을 대면 됩니다.'); alSetup('menu'); }catch(e){ toast(e&&e.name==='NotAllowedError'?'지문 등록이 취소되었습니다. 다시 눌러 주세요.':e&&e.name==='InvalidStateError'?'이미 등록돼 있습니다. 끄고 다시 켜 주세요.':'지문 등록을 하지 못했습니다'+(e&&e.name?` (${e.name})`:'')+'. 휴대폰에 지문·화면 잠금이 설정돼 있는지 확인해 주세요.'); } return; }
   if(v==='biooff'){ const L=alGet(); if(L){ delete L.bio; LS.set('applock',L); } toast('지문·얼굴로 열기를 껐습니다'); alSetup('menu'); return; }
   if(v==='off'){ if(confirm('이 기기의 앱 잠금을 끌까요?')){ LS.set('applock',null); xClose(); toast('잠금을 껐습니다'); } return; }
   const val=($('alNew')||{}).value||'', m=$('alNewMsg');
