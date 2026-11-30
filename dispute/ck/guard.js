@@ -93,37 +93,60 @@ function unb64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt
 function bioRegister(done){try{navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"의료분쟁 대응 및 교육앱"},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:"앱 사용자",displayName:"앱 사용자"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}}).then(function(c){sv("gBio",b64(c.rawId));done(true)},function(){done(false)})}catch(e){done(false)}}
 function bioUnlock(done){var id=bioId();if(!id)return done(false);try{navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(id)}],userVerification:"required",timeout:60000}}).then(function(){done(true)},function(){done(false)})}catch(e){done(false)}}
 function lock(){if(noLock()){if(legalOK())setLegal(false);return}locked=true;de.classList.add("glock");if(legalOK())setLegal(false);showLock()}
-function unlock(){locked=false;lastAct=Date.now();de.classList.remove("glock");close(lockEl);lockEl=null;buf="";pinFail={n:0,t:0};sv("gPinFail",pinFail)}
-var lkMode="pin";function curMode(){return stage==="in"?((ld("gPin")||{}).t||"pin"):lkMode}
+function unlock(){chg=false;locked=false;lastAct=Date.now();de.classList.remove("glock");close(lockEl);lockEl=null;buf="";pinFail={n:0,t:0};sv("gPinFail",pinFail)}
+var lkMode="pat";function curMode(){return(stage==="in"||stage==="chk"||stage==="off")?((ld("gPin")||{}).t||"pin"):lkMode}
 function showLock(){
  if(lockEl)close(lockEl);stage=hasPin()?"in":"new1";buf="";first="";
  lockEl=document.createElement("div");lockEl.className="g-lock";document.body.appendChild(lockEl);drawLock();
  if(stage==="in"&&bioId())setTimeout(function(){bioUnlock(function(ok){if(ok)unlock()})},300);
 }
+var MN={pat:"패턴",pin:"PIN",pw:"비밀번호"};
 function drawLock(msg){
- if(!lockEl)return;var pw=curMode()==="pw",tt=pw?{in:"비밀번호를 입력하세요",new1:"이 기기에서 쓸 비밀번호를 만드세요 (4~32자, 글자·숫자·기호)",new2:"비밀번호를 한 번 더 입력하세요"}[stage]:{in:"PIN을 입력하세요",new1:"이 기기에서 쓸 PIN을 만드세요 (숫자 4~8자리)",new2:"한 번 더 입력하세요"}[stage];
- lockEl.innerHTML='<div class="g-lbox"><b class="g-ttl">의료분쟁 대응 및 교육앱</b>'+(stage==="new1"?'<div class="g-mode" role="group" aria-label="잠금 방식"><button type="button" data-k="m:pin" aria-pressed="'+!pw+'">숫자 PIN</button><button type="button" data-k="m:pw" aria-pressed="'+pw+'">비밀번호</button></div>':'')+'<p class="g-sub">'+tt+'</p>'+(pw?'<div class="g-pwrow"><input type="password" id="gPwIn" data-af maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="비밀번호"><button type="button" class="g-btn" data-k="ok">확인</button></div><p class="g-err">'+esc(msg||"")+'</p>':'<div class="g-dots">'+(function(){var s="";for(var i=0;i<Math.max(4,buf.length);i++)s+='<i class="'+(i<buf.length?"on":"")+'"></i>';return s})()+'</div><p class="g-err">'+esc(msg||"")+'</p>'+
-  '<div class="g-pad">'+[1,2,3,4,5,6,7,8,9].map(function(n){return'<button type="button" data-k="'+n+'">'+n+'</button>'}).join("")+'<button type="button" data-k="del" aria-label="지우기">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok">확인</button></div>')+
+ if(!lockEl)return;var m=curMode(),pw=m==="pw",pat=m==="pat",nm=MN[m];
+ var tt={in:nm+(pat?"을 그리세요":"를 입력하세요"),chk:"지금 쓰는 "+nm+(pat?"을 그리세요":"를 입력하세요"),off:"잠금을 끄려면 지금 쓰는 "+nm+(pat?"을 그리세요":"를 입력하세요"),
+  new1:pat?"이 기기에서 쓸 패턴을 그리세요 (점 4개 이상 이어서)":pw?"이 기기에서 쓸 비밀번호를 만드세요 (4~32자, 글자·숫자·기호)":"이 기기에서 쓸 PIN을 만드세요 (숫자 4~8자리)",
+  new2:nm+(pat?"을 한 번 더 그리세요":"를 한 번 더 입력하세요")}[stage];
+ var body;
+ if(pat)body='<div class="g-pat" id="gPat" role="application" aria-label="패턴 입력"><svg class="g-patl" viewBox="0 0 300 300" aria-hidden="true"><polyline points="" /><line x1="0" y1="0" x2="0" y2="0" style="display:none"/></svg>'+[0,1,2,3,4,5,6,7,8].map(function(n){return'<i data-p="'+n+'" style="left:'+(50+100*(n%3))/3+'%;top:'+(50+100*Math.floor(n/3))/3+'%"></i>'}).join("")+'</div><p class="g-err">'+esc(msg||"")+'</p>';
+ else if(pw)body='<div class="g-pwrow"><input type="password" id="gPwIn" data-af maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="비밀번호"><button type="button" class="g-btn" data-k="ok">확인</button></div><p class="g-err">'+esc(msg||"")+'</p>';
+ else body='<div class="g-dots">'+(function(){var s="";for(var i=0;i<Math.max(4,buf.length);i++)s+='<i class="'+(i<buf.length?"on":"")+'"></i>';return s})()+'</div><p class="g-err">'+esc(msg||"")+'</p>'+
+  '<div class="g-pad">'+[1,2,3,4,5,6,7,8,9].map(function(n){return'<button type="button" data-k="'+n+'">'+n+'</button>'}).join("")+'<button type="button" data-k="del" aria-label="지우기">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok">확인</button></div>';
+ lockEl.innerHTML='<div class="g-lbox"><b class="g-ttl">의료분쟁 대응 및 교육앱</b>'+(stage==="new1"?'<div class="g-mode g-mode3" role="group" aria-label="잠금 방식">'+["pat","pin","pw"].map(function(k){return'<button type="button" data-k="m:'+k+'" aria-pressed="'+(m===k)+'">'+(k==="pin"?"숫자 PIN":MN[k])+'</button>'}).join("")+'</div>':'')+'<p class="g-sub">'+tt+'</p>'+body+
   (stage==="in"&&bioId()?'<button type="button" class="g-btn ghost g-biob" data-k="bio">지문·얼굴로 열기</button>':'')+
-  (stage==="in"?'<button type="button" class="g-link" data-k="forgot">'+(pw?"비밀번호":"PIN")+'를 잊으셨나요?</button>':'<p class="g-note">'+(pw?"비밀번호":"PIN")+'는 이 기기에만 저장됩니다. 만든 뒤 지문·얼굴로 열기도 켤 수 있습니다. 앱을 열 때와 10분 동안 쓰지 않으면 잠깁니다.</p>')+'</div>';
-;if(pw)setTimeout(function(){var x=lockEl&&lockEl.querySelector("#gPwIn");if(x)x.focus()},60)
+  (stage==="in"?'<button type="button" class="g-link" data-k="forgot">'+nm+(pat?"을":"를")+' 잊으셨나요?</button>':stage==="chk"||stage==="off"||(stage!=="in"&&chg)?'<button type="button" class="g-link" data-k="cancel">취소</button>':'<p class="g-note">잠금은 이 기기에만 저장됩니다. 만든 뒤 지문·얼굴로 열기도 켤 수 있습니다. 앱을 열 때와 10분 동안 쓰지 않으면 잠깁니다.</p>')+'</div>';
+ if(pw)setTimeout(function(){var x=lockEl&&lockEl.querySelector("#gPwIn");if(x)x.focus()},60);
+ if(pat)patBind();
 }
+var chg=false;
+function patBind(){var box=lockEl.querySelector("#gPat");if(!box)return;var pl=box.querySelector("polyline"),ln=box.querySelector("line"),dots=box.querySelectorAll("i"),seq=[],on=false;
+ function ctr(n){return[50+100*(n%3),50+100*Math.floor(n/3)]}
+ function pt(e){var r=box.getBoundingClientRect();return[(e.clientX-r.left)/r.width*300,(e.clientY-r.top)/r.height*300]}
+ function add(n){if(seq.indexOf(n)>=0)return;var l=seq[seq.length-1];if(l!=null){var a=ctr(l),b=ctr(n),mid=-1;var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;for(var k=0;k<9;k++){var c=ctr(k);if(c[0]===mx&&c[1]===my)mid=k}if(mid>=0&&seq.indexOf(mid)<0){seq.push(mid);dots[mid].classList.add("on")}}seq.push(n);dots[n].classList.add("on");try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}draw()}
+ function draw(p){pl.setAttribute("points",seq.map(function(n){return ctr(n).join(",")}).join(" "));if(p&&seq.length){var c=ctr(seq[seq.length-1]);ln.setAttribute("x1",c[0]);ln.setAttribute("y1",c[1]);ln.setAttribute("x2",p[0]);ln.setAttribute("y2",p[1]);ln.style.display=""}else ln.style.display="none"}
+ function hit(p){for(var k=0;k<9;k++){var c=ctr(k);if(Math.hypot(p[0]-c[0],p[1]-c[1])<34)return k}return -1}
+ box.addEventListener("pointerdown",function(e){e.preventDefault();on=true;seq=[];box.classList.remove("bad","ok");Array.prototype.forEach.call(dots,function(d){d.classList.remove("on")});try{box.setPointerCapture(e.pointerId)}catch(x){}var er=lockEl.querySelector(".g-err");if(er)er.textContent="";var p=pt(e),h=hit(p);if(h>=0)add(h);draw(p)});
+ box.addEventListener("pointermove",function(e){if(!on)return;e.preventDefault();var p=pt(e),h=hit(p);if(h>=0)add(h);draw(p)});
+ function end(){if(!on)return;on=false;draw();if(!seq.length)return;if(seq.length<4){box.classList.add("bad");var er=lockEl.querySelector(".g-err");if(er)er.textContent="점 4개 이상을 이어 주세요.";setTimeout(function(){if(box.isConnected){seq=[];draw();box.classList.remove("bad");Array.prototype.forEach.call(dots,function(d){d.classList.remove("on")})}},700);return}buf=seq.join("");pinKey("ok")}
+ box.addEventListener("pointerup",end);box.addEventListener("pointercancel",end)}
+function startChange(){chg=true;locked=true;de.classList.add("glock");if(lockEl)close(lockEl);stage="chk";buf="";first="";lockEl=document.createElement("div");lockEl.className="g-lock";document.body.appendChild(lockEl);drawLock()}
+function startOff(){chg=true;locked=true;de.classList.add("glock");if(lockEl)close(lockEl);stage="off";buf="";first="";lockEl=document.createElement("div");lockEl.className="g-lock";document.body.appendChild(lockEl);drawLock()}
 function dots(){var g=lockEl&&lockEl.querySelector(".g-dots");if(!g)return drawLock();var h="";for(var i=0;i<Math.max(4,buf.length);i++)h+='<i class="'+(i<buf.length?"on":"")+'"></i>';g.innerHTML=h;var er=lockEl.querySelector(".g-err");if(er)er.textContent=""}
 function pinKey(k){
  if(k==="del"){buf=buf.slice(0,-1);dots();return}
  if(k==="bio"){bioUnlock(function(ok){if(ok)unlock();else drawLock("지문 확인이 안 됐습니다. PIN을 입력하세요.")});return}
  if(k==="forgot"){forgot();return}
+ if(k==="cancel"){chg=false;unlock();return}
  if(k.slice(0,2)==="m:"){lkMode=k.slice(2);buf="";drawLock();return}
- var pwm=curMode()==="pw";if(pwm&&k==="ok"){var xi=lockEl&&lockEl.querySelector("#gPwIn");buf=xi?xi.value:""}
+ var pwm=curMode()==="pw",patm=curMode()==="pat";if(patm&&k!=="ok")return;if(pwm&&k==="ok"){var xi=lockEl&&lockEl.querySelector("#gPwIn");buf=xi?xi.value:""}
  if(pwm&&k!=="ok")return;
  if(k!=="ok"){if(buf.length<8){buf+=k;dots()}if(stage==="in"&&buf.length>=4&&ld("gPin")&&buf.length===ld("gPin").len)setTimeout(function(){pinKey("ok")},80);return}
- if(buf.length<4){drawLock(pwm?"4자 이상 입력하세요.":"4자리 이상 입력하세요.");return}
+ if(buf.length<4){drawLock(patm?"점 4개 이상을 이어 주세요.":pwm?"4자 이상 입력하세요.":"4자리 이상 입력하세요.");return}
  if(stage==="new1"){first=buf;buf="";stage="new2";drawLock();return}
- if(stage==="new2"){if(buf!==first){stage="new1";buf="";drawLock("두 번 입력한 내용이 다릅니다. 처음부터 다시 만드세요.");return}
-  var salt=rnd();sv("gPin",{s:salt,h:slow(buf,salt),len:buf.length,t:pwm?"pw":"pin"});unlock();bioAvail(function(av){if(av&&!bioId())offerBio()});return}
+ if(stage==="new2"){if(buf!==first){stage="new1";buf="";drawLock(patm?"두 번 그린 패턴이 다릅니다. 처음부터 다시 그리세요.":"두 번 입력한 내용이 다릅니다. 처음부터 다시 만드세요.");return}
+  var salt=rnd();sv("gPin",{s:salt,h:slow(buf,salt),len:buf.length,t:patm?"pat":pwm?"pw":"pin"});rm("gNoLock");var wasChg=chg;chg=false;unlock();if(wasChg){toast("잠금을 바꿨습니다.");return}bioAvail(function(av){if(av&&!bioId())offerBio()});return}
  var w=pinFail.t-Date.now();if(w>0){buf="";drawLock(Math.ceil(w/1000)+"초 뒤에 다시 시도하세요.");return}
- var p=ld("gPin");if(slow(buf,p.s)===p.h){unlock();return}
- pinFail.n++;if(pinFail.n>=5){pinFail.t=Date.now()+30000*Math.pow(2,Math.min(4,(pinFail.r||0)));pinFail.r=(pinFail.r||0)+1;pinFail.n=0}sv("gPinFail",pinFail);buf="";drawLock(pinFail.t>Date.now()?"5번 틀렸습니다. 잠시 뒤 다시 시도하세요.":(pwm?"비밀번호":"PIN")+"가 맞지 않습니다.");
+ var p=ld("gPin");if(slow(buf,p.s)===p.h){if(stage==="chk"){stage="new1";lkMode=p.t||"pin";buf="";drawLock();return}if(stage==="off"){sv("gNoLock",true);rm("gBio");chg=false;unlock();toast("잠금을 껐습니다.");return}unlock();return}
+ pinFail.n++;if(pinFail.n>=5){pinFail.t=Date.now()+30000*Math.pow(2,Math.min(4,(pinFail.r||0)));pinFail.r=(pinFail.r||0)+1;pinFail.n=0}sv("gPinFail",pinFail);buf="";drawLock(pinFail.t>Date.now()?"5번 틀렸습니다. 잠시 뒤 다시 시도하세요.":patm?"패턴이 맞지 않습니다.":(pwm?"비밀번호":"PIN")+"가 맞지 않습니다.");
 }
 function offerBio(){var d=dlg('<h2>지문·얼굴로 열기</h2><p>이 기기의 지문이나 얼굴 인식으로 잠금을 풀 수 있게 등록할까요? PIN은 그대로 쓸 수 있습니다.</p><p class="g-err"></p><div class="g-btns"><button type="button" class="g-btn" data-g="ok">등록</button><button type="button" class="g-btn ghost" data-g="no">나중에</button></div>');
  d.addEventListener("click",function(e){var b=e.target.closest("[data-g]");if(!b)return;if(b.dataset.g==="no")return close(d);bioRegister(function(ok){if(ok)close(d);else d.querySelector(".g-err").textContent="이 환경에서는 지문 등록이 되지 않습니다. PIN으로 쓰세요."})})}
@@ -135,7 +158,7 @@ function forgot(){var d=dlg('<h2>PIN을 잊으셨나요?</h2><p>법무코드를 
 /* 이벤트 */
 var pdT=0;document.addEventListener("pointerdown",function(e){var b=e.target.closest&&e.target.closest(".g-lock .g-pad [data-k]");if(!b||e.button>0)return;e.preventDefault();pdT=Date.now();b.classList.add("hit");setTimeout(function(){b.classList.remove("hit")},120);pinKey(b.dataset.k)},true);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".g-lock [data-k]");if(!b)return;e.preventDefault();if(b.closest(".g-pad")&&Date.now()-pdT<800)return;pinKey(b.dataset.k)},true);
-document.addEventListener("keydown",function(e){if(!locked||!lockEl||document.querySelector(".g-dlg"))return;if(curMode()==="pw"){if(e.key==="Enter"){e.preventDefault();pinKey("ok")}return}if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==="Backspace")pinKey("del");else if(e.key==="Enter")pinKey("ok")},true);
+document.addEventListener("keydown",function(e){if(!locked||!lockEl||document.querySelector(".g-dlg"))return;if(curMode()==="pat")return;if(curMode()==="pw"){if(e.key==="Enter"){e.preventDefault();pinKey("ok")}return}if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==="Backspace")pinKey("del");else if(e.key==="Enter")pinKey("ok")},true);
 ["pointerdown","keydown","touchstart","wheel","scroll"].forEach(function(t){window.addEventListener(t,function(){if(!locked)lastAct=Date.now()},{passive:true,capture:true})});
 setInterval(function(){if(!locked&&!noLock()&&Date.now()-lastAct>idleMs())lock()},15000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!locked&&!noLock()&&Date.now()-lastAct>idleMs())lock()});
@@ -193,8 +216,8 @@ function openSettings(view,msg){
  }else{
   h='<h2>설정</h2><div class="g-sec"><b>사용자</b><div class="g-row"><span>'+(uname()?esc(uname()):"등록된 사용자가 없습니다")+'</span><button type="button" class="g-sbtn" data-s="user">'+(uname()?"사용자 변경":"사용자 등록")+'</button></div></div>'+
    '<div class="g-sec"><b>잠금</b>'+
-   '<div class="g-row"><span>PIN·비밀번호 잠금</span><button type="button" class="g-tg" role="switch" aria-checked="'+pinOn+'" data-s="pintg">'+(pinOn?"사용":"끔")+'</button></div>'+
-   (pinOn?'<div class="g-row"><span>잠금 방식·비밀번호 바꾸기<br><small class="g-sub">지금: '+((ld("gPin")||{}).t==="pw"?"비밀번호":"숫자 PIN")+'</small></span><button type="button" class="g-sbtn" data-s="pinchg">바꾸기</button></div>'+
+   '<div class="g-row"><span>잠금 (패턴·PIN·비밀번호)</span><button type="button" class="g-tg" role="switch" aria-checked="'+pinOn+'" data-s="pintg">'+(pinOn?"사용":"끔")+'</button></div>'+
+   (pinOn?'<div class="g-row"><span>잠금 방식 바꾸기<br><small class="g-sub">지금: '+({pat:"패턴",pw:"비밀번호"}[(ld("gPin")||{}).t]||"숫자 PIN")+'</small></span><button type="button" class="g-sbtn" data-s="pinchg">바꾸기</button></div>'+
    '<div class="g-row"><span>지문·얼굴로 열기</span><button type="button" class="g-tg" role="switch" aria-checked="'+bio+'" data-s="biotg">'+(bio?"사용":"끔")+'</button></div>'+
    '<div class="g-row"><span>자동 잠금</span><select id="gIdleSel" aria-label="자동 잠금 시간">'+[3,5,10,30].map(function(m){return'<option value="'+m+'"'+(idleMs()===m*60000?" selected":"")+'>'+m+'분 동안 안 쓰면</option>'}).join("")+'</select></div>'+
    '<div class="g-row"><span>지금 잠그기</span><button type="button" class="g-sbtn" data-s="lock">잠그기</button></div>':'<p class="g-note">PIN 잠금을 켜면 PIN을 새로 만들게 됩니다.</p>')+'</div>'+
@@ -219,8 +242,8 @@ function openSettings(view,msg){
   if(a==="install"){if(instEvt){instEvt.prompt();instEvt.userChoice.then(function(r){if(r&&r.outcome==="accepted")toast("홈 화면에 설치했습니다.")});instEvt=null;return}
    er.textContent=/iphone|ipad/i.test(navigator.userAgent)?"사파리 아래쪽 공유 버튼 → ‘홈 화면에 추가’를 누르세요.":"브라우저 메뉴(⋮) → ‘홈 화면에 추가’ 또는 ‘앱 설치’를 누르세요. Claude 미리보기 창에서는 설치할 수 없습니다.";return}
   if(a==="legal"){close(d);if(legalOK()){setLegal(false);toast("법무 권한을 끝냈습니다.")}else askLegal("법무코드를 입력하세요.",function(){toast("법무 권한을 켰습니다.")});return}
-  if(a==="pintg"){if(noLock()){rm("gNoLock");rm("gPin");rm("gBio");close(d);lock();toast("새 PIN을 만들어 주세요.")}else openSettings("pinoff");return}
-  if(a==="pinchg")return openSettings("pinchg");
+  if(a==="pintg"){if(noLock()){rm("gNoLock");rm("gPin");rm("gBio");close(d);lock();toast("새 잠금을 만들어 주세요.")}else{close(d);startOff()}return}
+  if(a==="pinchg"){close(d);startChange();return}
   if(a==="biotg"){if(bioId()){rm("gBio");openSettings(null,"");toast("지문·얼굴 잠금 해제를 껐습니다.")}else bioAvail(function(av){if(!av){er.textContent="이 기기·화면에서는 지문을 쓸 수 없습니다. 휴대폰 브라우저에서 열면 쓸 수 있습니다.";return}bioRegister(function(ok){if(ok){openSettings();toast("지문·얼굴로 열 수 있게 등록했습니다.")}else er.textContent="등록하지 못했습니다. 다시 시도하세요."})});return}
   var po=d.querySelector("#gPinOld");
   if(a==="pinoffok"){var wt=pinFail.t-Date.now();if(wt>0){er.textContent=Math.ceil(wt/1000)+"초 뒤에 다시 시도하세요.";return}

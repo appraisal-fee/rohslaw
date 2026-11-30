@@ -69,3 +69,12 @@ header.top .rolesw>*{align-self:stretch;display:inline-flex;align-items:center}
 .g-pad button,.g-mode button,.g-pwrow button,.g-biob{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .g-pad button.hit{transform:scale(.94);filter:brightness(.92)}
 .g-lock{touch-action:manipulation}
+.g-mode3{grid-template-columns:repeat(3,1fr)}
+.g-pat{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:14px auto 4px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.g-pat svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.g-pat polyline,.g-pat line{fill:none;stroke:var(--accent,#0f5e6e);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.g-pat.bad polyline{stroke:var(--alert,#c2362f)}
+.g-pat i{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--muted,#56656e);opacity:.55;transition:transform .12s,background .12s}
+.g-pat i::after{content:"";position:absolute;inset:-22px;border-radius:50%}
+.g-pat i.on{background:var(--accent,#0f5e6e);opacity:1;transform:scale(1.45);box-shadow:0 0 0 8px color-mix(in srgb,var(--accent,#0f5e6e) 18%,transparent)}
+.g-pat.bad i.on{background:var(--alert,#c2362f)}
