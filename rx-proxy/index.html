@@ -616,6 +616,10 @@ body.pre-mode>*:not(#preView):not(#toast):not(.toast){display:none!important}
 @media (max-width:760px){.judge.wide{grid-template-columns:minmax(0,1fr)}}
 .nl-row{justify-content:flex-start}.nl-row #nlMic{margin-left:auto}
 @media (max-width:760px){.nl-row #nlMic{margin-left:0}.nl-row>.btn{flex:1 1 140px}}
+.bio-btn{width:100%;font-size:16px;padding:12px}
+.rg-bio .bio-row{margin-top:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface-2)}
+.rg-bio .bio-row small{display:block;font-size:12.5px;color:var(--ink-2);margin-top:2px}
+.rg-bio .bio-row .btn{flex:none;white-space:nowrap}
 </style>
 
 </head><body>
@@ -767,9 +771,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 /* ---------------- 버전 ---------------- */
 const CFG_DEFAULT={vKin:3,vEmp:1,vJail:1,vAdmit:1,noticeUrl:"https://appraisal-fee.github.io/rohslaw/rx-proxy-notice.json",configUrl:"https://appraisal-fee.github.io/rohslaw/rx-proxy-config.json"};
 let CFG=Object.assign({},CFG_DEFAULT);
-const APP_VERSION={ver:"v1.7.1",date:"2026. 11. 30.",name:"처방전대리수령 검토앱",dev:"노상엽"};
+const APP_VERSION={ver:"v1.8.0",date:"2026. 11. 30.",name:"처방전대리수령 검토앱",dev:"노상엽"};
 const UPD_DEFAULT="https://appraisal-fee.github.io/rohslaw/rx-proxy-version.json";
 const CHANGELOG=[
+ {v:"v1.8.0",d:"2026. 11. 30.",items:["휴대폰 지문(얼굴)으로 앱 잠금 풀기: 사용자 설정에서 켜면 앱을 열 때 지문을 대면 바로 열림 (비밀번호는 예비 수단으로 그대로)","휴대폰 웹앱은 5분 넘게 다른 앱에 갔다 오면 다시 잠금"]},
  {v:"v1.7.1",d:"2026. 11. 30.",items:["웹앱에서 뒤로 가기를 눌러도 앱이 바로 닫히지 않음: 열린 창 닫기 → 이전 단계 → 이전 탭 순서로 돌아가고, 첫 화면에서는 ‘한 번 더 누르면 닫힘’ 안내","보호자 화면(QR 사전 체크·보호자 화면)에서는 뒤로 가기가 이전 질문으로 이동"]},
  {v:"v1.7.0",d:"2026. 11. 29.",items:["빠진 질문 하나씩 묻기: 큰 단추로 답하거나 “예/아니요/두 번째”처럼 말로 답하기","보호자 휴대폰 사전 체크: 창구 QR 안내문 → 보호자가 휴대폰으로 답하고 QR·여섯 글자 코드를 보여 주면 직원이 불러옴 (개인정보 없음)","등록번호 바코드 읽기(카메라·바코드 리더기)와 오늘 같은 환자 중복 판단 경고","주치의 확인 요청 문구, 불가·보완 안내문(대안 제도 포함) 출력","법무Unit 기준문의 문구·메일, 기록 대장에 회신 기록","비슷한 사례 보기, 월간 보고서 출력, 판단 점검(무작위 표본 재판단·경위서 일괄 인쇄)","서류 비춰 보며 대조(카메라 화면에만, 저장 안 함)","기준 조문 자동 점검: 매주 현행 법령과 비교해 바뀌면 알림"]},
  {v:"v1.6.1",d:"2026. 11. 27.",items:["글·말로 자동 판단한 결과의 각 항목을 누르면 해당 단계의 질문으로 바로 이동 (답한 곳은 초록 테두리, 빠진 곳은 깜빡임)","2~4단계 위쪽에도 ‘글로 판단한 결과’를 띄워 단계를 오가며 바로 이동"]},
@@ -2313,7 +2318,7 @@ function openRegister(first){
     <div class="f"><label for="rg-pw2">비밀번호 확인</label><input id="rg-pw2" type="password" placeholder="한 번 더" autocomplete="new-password"></div>
    </div>
    <p class="fhint" style="margin:8px 0 0">비밀번호를 정하면 이 PC에서 앱을 열 때마다 비밀번호를 물어 다른 사람이 기록 대장을 보지 못하게 합니다. 이 PC 브라우저에만 저장되며, 잊으면 등록 정보와 기록 대장을 지우고 다시 등록해야 합니다.</p>
-   ${u.pw?`<label class="opt" style="margin-top:8px"><input type="checkbox" id="rg-nopw"><span class="ol">비밀번호 잠금 끄기</span></label>`:""}</div>`;
+   ${u.pw?`<label class="opt" style="margin-top:8px"><input type="checkbox" id="rg-nopw"><span class="ol">비밀번호 잠금 끄기</span></label>`:""}<div id="rg-bio" class="rg-bio"></div></div>`;
   const save=async(skipOpt)=>{
     const dept=$("#rg-dept").value.trim(),unit=$("#rg-unit").value.trim(),name=$("#rg-name").value.trim(),pw=$("#rg-pw").value,pw2=$("#rg-pw2").value,nopw=$("#rg-nopw")&&$("#rg-nopw").checked;
     const miss=[];if(!dept)miss.push($("#rg-dept").closest(".f"));if(!name)miss.push($("#rg-name").closest(".f"));
@@ -2330,6 +2335,7 @@ function openRegister(first){
       regWarned=true;return;}
     const nu={dept,unit,name,at:new Date().toISOString(),salt:u.salt||Math.random().toString(36).slice(2)};
     if(pw){nu.pw=await pwHash(pw,nu.salt);} else if(keepPw){nu.pw=u.pw;}
+    if(u.bio&&nu.pw) nu.bio=u.bio;
     if(!userSet(nu))return;
     try{localStorage.setItem("rx_checker",name);}catch(e){}
     if(!S.form.checker||S.form.checker===u.name) S.form.checker=name;
@@ -2341,6 +2347,7 @@ function openRegister(first){
   const m=showModal(first?"사용자 등록":"사용자 설정",html,[...(first?[]:[{label:"취소"}]),{label:"저장",cls:"primary",keep:true,on:()=>save(regWarned)}]);
   if(first){m.addEventListener("click",e=>{if(e.target===m)e.stopImmediatePropagation();},true);}
   setTimeout(()=>{const f=$("#rg-dept");f&&!f.value?f.focus():$("#rg-name")&&$("#rg-name").focus();},50);
+  bioRegBox();
   m.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input[type=text],input[type=password]")){e.preventDefault();save(regWarned);}});
 }
 function showLock(){
@@ -2350,8 +2357,10 @@ function showLock(){
   const bg=document.createElement("div");bg.className="lock-bg";bg.id="lockScr";
   bg.innerHTML=`<form class="lock" id="lockForm" autocomplete="off"><h3>처방전 대리수령 요건 검토</h3><p style="margin:0;color:var(--ink-2)">${esc(userLabel(u))}</p>
     <input id="lockPw" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password"><div class="err" id="lockErr"></div>
-    <button class="btn primary" type="submit">열기</button><button class="linkbtn" type="button" id="lockForgot" style="font-size:13px;color:var(--ink-3)">비밀번호를 잊었나요?</button></form>`;
-  document.body.appendChild(bg); setTimeout(()=>$("#lockPw").focus(),50);
+    <button class="btn primary" type="submit">열기</button>${u.bio?`<button class="btn bio-btn" type="button" id="lockBio" hidden>👆 지문으로 열기</button>`:""}<button class="linkbtn" type="button" id="lockForgot" style="font-size:13px;color:var(--ink-3)">비밀번호를 잊었나요?</button></form>`;
+  document.body.appendChild(bg);
+  if(u.bio){bioAvail().then(ok=>{const b=$("#lockBio");if(!ok||!b){setTimeout(()=>{const i=$("#lockPw");i&&i.focus();},50);return;}b.hidden=false;b.onclick=()=>bioUnlock(false);setTimeout(()=>{if(document.visibilityState==="visible"&&$("#lockScr"))bioUnlock(true);},400);});}
+  else setTimeout(()=>$("#lockPw").focus(),50);
   let fails=0;
   $("#lockForm").addEventListener("submit",async e=>{e.preventDefault();const h=await pwHash($("#lockPw").value,u.salt);
     if(h===u.pw){try{sessionStorage.setItem("rx_unlocked","1");}catch(err){}bg.remove();afterUnlock();}
@@ -2363,7 +2372,7 @@ function showLock(){
   return true;
 }
 function lockNow(){try{sessionStorage.removeItem("rx_unlocked");}catch(e){}const ls=$("#lockScr");if(ls)ls.remove();showLock();}
-function afterUnlock(){renderUserChip();toast("어서 오세요, "+(userGet()||{}).name+" 님");}
+function afterUnlock(){renderUserChip();toast("어서 오세요, "+(userGet()||{}).name+" 님");bioOffer();}
 
 /* ---------------- 공통 확인창 ---------------- */
 function showModal(title,html,buttons){
@@ -3516,6 +3525,78 @@ window.addEventListener("popstate",()=>{
   BACK.t=setTimeout(()=>{BACK.armed=0;backGuard();},2500);
 });
 (function(){const arm=()=>{if(!BACK.armed)backGuard();};["pointerdown","keydown","touchstart"].forEach(t=>document.addEventListener(t,arm,{capture:true,passive:true}));})();
+
+/* ---------- 지문·얼굴로 잠금 풀기 (기기 생체 인증, WebAuthn) ---------- */
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const b64d=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+async function bioAvail(){
+  // https 웹앱 주소에서만: 내려받은 파일(file://)·미리보기 화면은 브라우저가 막음
+  if(framed||!window.PublicKeyCredential||!window.isSecureContext||(location.protocol!=="https:"&&location.hostname!=="localhost")) return false;
+  try{return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(e){return false;}
+}
+async function bioRegister(){
+  const u=userGet(); if(!u||!u.pw) throw {name:"NoPw"};
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"처방전 대리수령 요건 검토"},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:u.name||"직원",displayName:(u.name||"직원")+" · 처방전 대리수령 검토"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}});
+  userSet(Object.assign({},userGet(),{bio:b64e(cred.rawId)}));
+}
+function bioOff(){const u=userGet();if(!u)return;delete u.bio;userSet(u);}
+function bioErr(e){
+  const n=e&&e.name||"";
+  if(n==="NotAllowedError") return "지문 확인이 취소되었거나 시간이 지났습니다. ‘지문으로 열기’를 다시 누르세요.";
+  if(n==="InvalidStateError") return "이 휴대폰에 등록된 지문 열쇠를 찾지 못했습니다. 비밀번호로 연 뒤 사용자 설정에서 지문을 끄고 다시 켜 주세요.";
+  if(n==="SecurityError") return "이 주소에서는 지문을 쓸 수 없습니다. 웹앱(크롬)으로 열어 주세요.";
+  if(n==="NotSupportedError") return "이 브라우저는 지문 잠금을 지원하지 않습니다. 크롬으로 열어 주세요.";
+  return "지문으로 열지 못했습니다"+(n?" ("+n+")":"")+". 비밀번호로 열어 주세요.";
+}
+let bioCtl=null;
+async function bioUnlock(auto){
+  const u=userGet(); if(!u||!u.bio) return;
+  if(bioCtl){try{bioCtl.abort();}catch(e){}}
+  const ctl=new AbortController(); bioCtl=ctl;
+  const m=$("#lockErr"); if(!auto&&m) m.textContent="지문을 대 주세요…";
+  try{
+    await navigator.credentials.get({signal:ctl.signal,publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:b64d(u.bio),transports:["internal"]}],userVerification:"required",timeout:60000}});
+    if(bioCtl===ctl) bioCtl=null;
+    try{sessionStorage.setItem("rx_unlocked","1");}catch(e){}
+    const ls=$("#lockScr"); if(ls){ls.remove();afterUnlock();}
+  }catch(e){
+    if(bioCtl!==ctl) return; bioCtl=null;
+    if(m&&!(auto&&e&&e.name==="NotAllowedError")) m.textContent=bioErr(e);
+    if(auto){const i=$("#lockPw");i&&i.focus();}
+  }
+}
+function bioRegBox(){
+  const box=$("#rg-bio"); if(!box) return; const u=userGet()||{};
+  bioAvail().then(ok=>{
+    if(!$("#rg-bio")) return;
+    if(!ok){box.innerHTML=/Android|iPhone|iPad/i.test(navigator.userAgent)?`<p class="fhint" style="margin:10px 0 0">지문으로 열기는 휴대폰에 설치한 웹앱(크롬·사파리)에서 켤 수 있습니다.</p>`:"";return;}
+    if(!u.pw){box.innerHTML=`<p class="fhint" style="margin:10px 0 0">👆 비밀번호를 정해 저장하면 이 휴대폰의 <b>지문(얼굴)으로 열기</b>도 켤 수 있습니다.</p>`;return;}
+    box.innerHTML=`<div class="bio-row"><span><b>👆 지문(얼굴)으로 열기</b><small>${u.bio?"켜져 있습니다 · 앱을 열 때 지문을 대면 바로 열립니다":"휴대폰에 등록된 지문으로 잠금을 풉니다 · 비밀번호는 예비로 그대로 씁니다"}</small></span><button type="button" class="btn sm ${u.bio?"":"primary"}" id="rgBioBtn">${u.bio?"끄기":"켜기"}</button></div>`;
+    $("#rgBioBtn").onclick=async()=>{
+      if(userGet().bio){bioOff();toast("지문으로 열기를 껐습니다");bioRegBox();return;}
+      try{await bioRegister();toast("지문으로 열기를 켰습니다 · 다음에 열 때 지문을 대면 됩니다");bioRegBox();}
+      catch(e){toast(e&&e.name==="NoPw"?"먼저 비밀번호를 정해 저장하세요":e&&e.name==="NotAllowedError"?"지문 등록이 취소되었습니다":bioErr(e));}
+    };
+  });
+}
+function bioOffer(){ // 잠금을 비밀번호로 처음 연 휴대폰에 한 번만 안내
+  const u=userGet(); if(!u||!u.pw||u.bio) return;
+  let asked=false;try{asked=localStorage.getItem("rx_bio_ask")==="1";}catch(e){}
+  if(asked) return;
+  bioAvail().then(ok=>{if(!ok)return;try{localStorage.setItem("rx_bio_ask","1");}catch(e){}
+    showModal("지문으로 열까요?",`<p style="margin:0">다음부터 비밀번호 대신 <b>이 휴대폰의 지문(얼굴)</b>으로 앱을 열 수 있습니다. 지문 정보는 휴대폰 밖으로 나가지 않으며, 비밀번호는 예비 수단으로 그대로 씁니다.</p>`,
+      [{label:"나중에"},{label:"👆 지문으로 열기 켜기",cls:"primary",on:async()=>{try{await bioRegister();toast("지문으로 열기를 켰습니다");}catch(e){toast(e&&e.name==="NotAllowedError"?"지문 등록이 취소되었습니다 · 사용자 설정에서 다시 켤 수 있습니다":bioErr(e));}}}]);});
+}
+/* 휴대폰 웹앱: 5분 넘게 다른 앱에 있다가 돌아오면 다시 잠금 */
+(function(){let hidAt=0;document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){hidAt=Date.now();return;}
+  const u=userGet(); if(!u||!u.pw||!hidAt||$("#lockScr")) return;
+  const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent)||matchMedia("(display-mode: standalone)").matches;
+  if(mobile&&Date.now()-hidAt>5*60*1000){hidAt=0;ASK.on=false;closeModal();lockNow();}
+});})();
 
 (function init(){
   applyConfig(cfgGet());
