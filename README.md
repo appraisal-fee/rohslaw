@@ -19,4 +19,5 @@
 - 의료광고 검토 도우미(광고 문구 점검·심의 대상 판단·판례 검색·검토 대장·음성 명령, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/adreview/ (`adreview/` 폴더, 홈 화면 설치 가능) — 앱이 바뀌면 `adreview/index.html`을 교체하고 `sw.js`의 CACHE 번호를 올림
 - 수술실 CCTV 검토앱(촬영·녹음 요청 판정·열람·제공 점검·안내문·서식·내규 13.19 전문, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/cctv/ (`cctv/` 폴더, 홈 화면 설치 가능) — 접속 비밀번호로 암호화(AES-GCM·PBKDF2)되어 비밀번호 없이는 내용을 볼 수 없음. 병원 설정·의료진 명단·내규가 암호화된 상태로 들어 있음. 앱이 바뀌면 암호화한 `cctv/index.html`로 교체하고 `sw.js`의 CACHE 번호를 올림
 - 연명의료 현장 길라잡이(전공의·인턴용 연명의료결정 절차 안내·케이스 기록·서식·가족 범위, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/lst-guide/ (`lst-guide/` 폴더, 홈 화면 설치 가능) — 내용은 `lst-guide/content.js`만 고치고 `sw.js`의 VERSION을 바꿈. 특정 병원 명칭·로고·연락처와 병원별 내규는 넣지 않음
+- 의료분쟁 대응 및 교육앱(유형별 체크리스트·사건 대응·교육자료, 판례 DB 제외, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/dispute/ (`dispute/` 폴더, 홈 화면 설치 가능) — 이용 코드(1일~영구)를 넣어야 열림. 코드는 별도 발생기에서 만듦. 앱이 바뀌면 `dispute/` 파일을 교체하고 `dispute/sw.js`의 캐시 이름을 올림
 - 개발자: 노상엽
