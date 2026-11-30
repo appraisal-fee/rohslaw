@@ -1182,6 +1182,45 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
 .lsbiorow span{padding:9px 12px;border-radius:8px;background:#f2f4f7;font-size:14px;color:#344054}
 .lsbiorow span.on{background:#ecfdf3;color:#027a48;font-weight:700}
 .lsbiorow .btn{width:100%}
+
+/* ===== 증거 자료 보기 ===== */
+.evdhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.evdhead h2{margin:0}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid #d0d5dd;border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;padding:8px 16px;min-height:40px;border:0;background:#fff;color:#344054;cursor:pointer}
+.seg button.on{background:#14284a;color:#fff;font-weight:700}
+.evdnote{font-size:14px;color:#475467;margin:10px 0 6px}
+.evdbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 8px;font-size:13.5px;color:#475467}
+.evdbar .opt{margin:0}
+.evdh{margin:18px 0 8px;font-size:16px;display:flex;align-items:baseline;gap:8px}.evdh small{font-size:13px;color:#667085;font-weight:400}
+.evdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+@media (max-width:760px){.evdgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}
+@media (max-width:380px){.evdgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.evdph{display:flex;flex-direction:column;padding:0;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;font:inherit;text-align:left}
+.evdph .im{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;background:#f2f4f7;color:#98a2b3;font-size:12px;overflow:hidden}
+.evdph .im img{width:100%;height:100%;object-fit:cover;display:block}
+.evdph .cap{padding:6px 8px;font-size:11.5px;color:#475467;line-height:1.35;min-height:2.7em}
+.evdaud{display:flex;flex-direction:column;gap:8px}
+.evdrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid #e4e7ec;border-radius:10px;background:#fff}
+.evdrow audio{width:100%;height:40px}.evdrow video{width:100%;max-height:260px;border-radius:8px;background:#000}
+.evdmeta{display:flex;flex-direction:column;min-width:0}.evdmeta b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evdmeta small{font-size:12px;color:#667085}
+.evdrow .btn{min-height:40px;white-space:nowrap}
+@media (max-width:760px){.evdrow{grid-template-columns:minmax(0,1fr) auto}.evdrow audio,.evdrow video,.evdrow .evdmiss{grid-column:1/-1;grid-row:2}.evdrow .evdsave{grid-row:1;grid-column:2}}
+.evdempty{padding:14px;border:1px dashed #d0d5dd;border-radius:10px;color:#667085;font-size:13.5px;text-align:center}
+.evdmiss{font-size:13px;color:#b42318}
+.evdgo{width:100%;margin:10px 0 4px;min-height:44px}
+.lightbox{position:fixed;inset:0;z-index:2600;background:rgba(0,0,0,.94);display:flex;flex-direction:column;color:#fff}
+.lbtop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px}
+.lbtop span{font-size:14px;opacity:.9;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbbtns{display:flex;gap:6px;flex:none}
+.lbbtns button{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff}
+.lbimg{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;padding:0 8px}
+.lbimg img{max-width:100%;max-height:100%;object-fit:contain;user-select:none}
+.lbnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:34px;line-height:1;cursor:pointer}
+#lb-prev{left:8px}#lb-next{right:8px}
+.lbcount{text-align:center;padding:8px 0 14px;font-size:13px;opacity:.8}
+body:has(#lb:not(.hidden)) .bkbar,body:has(#lb:not(.hidden)) .vafab,body:has(#lb:not(.hidden)) .vffab,body:has(#lb:not(.hidden)) .sosfab,body:has(#lb:not(.hidden)) .toast{display:none!important}
+.lightbox{background:#000}
 </style>
 <meta name="theme-color" content="#1f3a68">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1399,6 +1438,18 @@ body:has(.modal:not(.hidden)) .bkbar,body:has(#warnscr:not(.hidden)) .bkbar{disp
 </section>
 
 <!-- ================= 통계 ================= -->
+<section id="v-evid" class="view hidden">
+  <div class="card">
+    <div class="evdhead"><h2>증거 자료 보기</h2><div class="seg" id="evd-scope"><button type="button" data-sc="cur" class="on">지금 사건</button><button type="button" data-sc="all">모든 사건</button></div></div>
+    <p class="evdnote">현장에서 찍은 사진과 녹음을 여기서 바로 보고 들을 수 있습니다. 사진을 누르면 크게 보이고, 옆으로 넘겨 볼 수 있습니다.</p>
+    <div class="evdbar"><span id="evd-count"></span><label class="opt evdorig"><input type="checkbox" id="evd-orig"><span>원본 사진도 보기</span></label></div>
+    <h3 class="evdh">사진 <small id="evd-pn"></small></h3><div class="evdgrid" id="evd-photos"></div>
+    <h3 class="evdh">녹음 <small id="evd-an"></small></h3><div class="evdaud" id="evd-audio"></div>
+    <h3 class="evdh">영상 <small id="evd-vn"></small></h3><div class="evdaud" id="evd-video"></div>
+    <h3 class="evdh">문서·기타 <small id="evd-dn"></small></h3><div class="evdaud" id="evd-docs"></div>
+    <p class="foot" id="evd-where"></p>
+  </div>
+</section>
 <section id="v-stats" class="view hidden">
   <div class="sechd" style="margin-top:0"><h2>사건 통계</h2><select id="st-year" style="max-width:160px"></select></div>
   <div class="kpis" id="st-kpi"></div>
@@ -3436,19 +3487,19 @@ function sitNames(c){return c.sits.map(function(id){return SIT.filter(function(x
 /* ============================================================
    탭
    ============================================================ */
-var TABS=[["field","현장 대응"],["record","사건 기록"],["stmt","진술서"],["form","법률지원 서식"],["ledger","사건 대장"],["stats","통계"],["manual","응대 매뉴얼"],["cert","인증기준"],["law","법령·처벌"],["elem","구성요건 해설"]];
+var TABS=[["field","현장 대응"],["record","사건 기록"],["stmt","진술서"],["form","법률지원 서식"],["ledger","사건 대장"],["evid","증거 자료"],["manual","응대 매뉴얼"],["cert","인증기준"],["law","법령·처벌"],["elem","구성요건 해설"]];
 $("#tabs-in").innerHTML=TABS.map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(t[0]==="field"?' class="urg"':'')+'>'+t[1]+'</button>';}).join("");
 var curTab="field";
 function tab(t){
   curTab=t;
   $$("#tabs-in button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t);});
-  ["field","record","stmt","ledger","stats","manual","cert","law","elem"].forEach(function(v){$("#v-"+v).classList.toggle("hidden",v!==t);});
+  ["field","record","stmt","ledger","evid","manual","cert","law","elem"].forEach(function(v){$("#v-"+v).classList.toggle("hidden",v!==t);}); $("#v-stats").classList.add("hidden");
   $("#v-form").classList.toggle("hidden",t!=="form");
   $("#home").classList.toggle("hidden", t!=="form" || !$("#s-start").classList.contains("hidden"));
   if(t==="field") renderField();
   if(t==="record") fillRec();
   if(t==="ledger"){ renderLed(); renderSh(); }
-  if(t==="stats") renderStats();
+  if(t==="evid") renderEvid();
   if(t==="stmt") openStmt();
   if(t==="manual") renderManual();
   if(t==="record") renderCam();
@@ -4298,7 +4349,7 @@ function docFile(name,html){
 /* ============================================================
    음성 받아쓰기 (말로 쓰기)
    ============================================================ */
-var APPVER="2026.11.30-4";
+var APPVER="2026.11.30-5";
 function isTouch(){ try{ return window.matchMedia("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0); }catch(e){ return false; } }
 /* 음성 입력 중 휴대폰 키보드 막기: 칸을 잠시 읽기 전용 + inputmode none */
 function kbLock(el,tag){ tag=tag||"sr"; kbHide(); if(!isTouch()||!el||el.dataset.kbl) return; el.dataset.kbl=tag; el.dataset.kbro=el.readOnly?"1":""; el.dataset.kbim=el.getAttribute("inputmode")||""; el.setAttribute("inputmode","none"); el.readOnly=true; }
@@ -4635,7 +4686,7 @@ var CERT=[
        ["c7","고객응대근로자 건강장해 예방 조치를 한다 (업무 중단·휴식, 진료·상담 연계)","현장 대응 ‘피해 직원 보호’ 단계 — 산안법 제41조"],
        ["c8","직원에게 폭력 상담·신고 창구(고충처리 담당자 등)를 안내한다","법률지원 서식 탭 — 법률 지원 요청서·확인서"],
        ["c9","환자·보호자에게 직원 폭력 발견 시 신고 절차를 게시물·안내자료로 안내한다",""],
-       ["c10","폭력 예방 및 관리 활동 기록이 남아 있다","사건 기록·사건 대장·통계 탭"]]},
+       ["c10","폭력 예방 및 관리 활동 기록이 남아 있다","사건 기록·사건 대장·증거 자료 탭"]]},
  {no:"11.4",ch:"11장 시설 및 환경관리",t:"보안체계를 갖추고 운영한다",
   aim:"환자의 사고·상해·감염을 예방하고 안전한 의료환경을 제공하기 위해 보안체계를 운영한다.",
   items:[["환자안전 보안체계가 있다","S","정규"],["보안사고 발생을 예방한다","P","정규"],["통제/제한구역을 지정하고 모니터링한다","P","정규"],["보안사고 발생 시 보고한다","P","정규"],["병문안객을 관리한다","P","상급 필수 · 종합·병원 정규"]],
@@ -4654,7 +4705,7 @@ var CERT=[
        "<b>직원 안전사고 관리 규정</b> — 유형, 예방활동, 보고체계(감염 노출 외 보고체계 포함), 치료 및 관리 절차, 처리결과 경영진 보고"],
   chk:[["h1","직원 안전사고 유형에 ‘폭력 피해’가 들어 있다",""],
        ["h2","폭력 피해 직원의 보고 → 진료·치료 → 사후관리 절차가 있다","현장 대응 ‘피해 직원 보호’ — 진료, 공상 처리, 산재, 심리 상담"],
-       ["h3","처리결과를 경영진에게 보고한다","통계 탭 · ‘폭력 관리 실적 인쇄’"]]},
+       ["h3","처리결과를 경영진에게 보고한다","사건 기록 · ‘법무 Unit 보고서’, 사건 대장 · ‘엑셀용 CSV 저장’"]]},
  {no:"10.5",ch:"10장 인적자원관리",t:"직원에게 지속적인 교육 및 훈련을 제공한다",
   aim:"필수교육에 ‘의료기관 내 폭력 예방’이 들어 있으며 최소 연 1회 시행한다.",
   items:[["직원 교육체계(경영진·신규·재직직원)를 갖추고 운영한다","S·P","정규"]],
@@ -5693,7 +5744,7 @@ var VACMD=[
  [/^진술서\s*(열어|가|보여|화면)/,function(){ tab("stmt"); return "진술서를 열었습니다"; }],
  [/^법률\s*지원/,function(){ tab("form"); return "법률지원 서식을 열었습니다"; }],
  [/^사건\s*대장/,function(){ tab("ledger"); return "사건 대장을 열었습니다"; }],
- [/^(통계|응대\s*매뉴얼|매뉴얼|인증\s*기준|법령|구성\s*요건)/,function(t){ var k=/통계/.test(t)?"stats":/매뉴얼/.test(t)?"manual":/인증/.test(t)?"cert":/법령/.test(t)?"law":"elem"; tab(k); return "열었습니다"; }],
+ [/^(증거\s*자료|증거|통계|응대\s*매뉴얼|매뉴얼|인증\s*기준|법령|구성\s*요건)/,function(t){ var k=/증거|통계/.test(t)?"evid":/매뉴얼/.test(t)?"manual":/인증/.test(t)?"cert":/법령/.test(t)?"law":"elem"; tab(k); return "열었습니다"; }],
  [/^(112|경찰)\s*(신고|불러|부르)/,function(){ quick("112 신고",["r1","r1b"]); sosPaint(); $("#sos").classList.remove("hidden"); return "112 신고를 기록했습니다. 화면의 112 버튼을 누르면 전화가 걸립니다"; }],
  [/^보안\s*요원\s*(불러|호출|부르)/,function(){ quick("보안요원 호출",[]); sosPaint(); $("#sos").classList.remove("hidden"); return "보안요원 호출을 기록했습니다. 화면의 보안요원 버튼을 누르면 안내실로 전화가 걸립니다"; }],
  [/^녹음\s*(시작|해)/,function(){ if(REC) return "이미 녹음 중입니다"; vaStop(true); recToggle(); return "녹음을 시작했습니다. 녹음하는 동안은 받아쓰기를 멈춥니다"; }],
@@ -6635,6 +6686,60 @@ var _lsPaintB=lsPaint; lsPaint=function(){ _lsPaintB(); bioPaint(); };
 /* 비밀번호·PIN을 해제하면 지문도 함께 끔 */
 $("#ls-off").addEventListener("click",function(){ setTimeout(function(){ if(!appSet()&&!USERS.some(function(u){return u.pin;})&&LOCK.bio){ delete LOCK.bio; ls.set("lfv_lock",LOCK); bioPaint(); } },50); });
 /*BIOEND*/
+/*EVDJS*//* ============================================================
+   증거 자료 보기 — 사진 모아 보기·크게 보기, 녹음·영상 바로 재생
+   ============================================================ */
+var EVD={scope:"cur",urls:{},list:[]};
+function evdItems(){ var out=[], seen={}; var add=function(c,isCur){ (c.att||[]).forEach(function(a){ if(seen[a.id]) return; seen[a.id]=1; out.push({a:a,c:c,cur:isCur}); }); };
+  add(cur,true); if(EVD.scope==="all") LED.forEach(function(c){ add(c,c.id===cur.id); });
+  out.sort(function(x,y){ return String(y.a.at||"").localeCompare(String(x.a.at||"")); }); return out; }
+function evdCase(c){ var f=c.f||{}; return [validISO(f.date)?kd(f.date):"",f.place].filter(Boolean).join(" ")||"작성 중인 사건"; }
+function evdUrl(a){ if(EVD.urls[a.id]) return Promise.resolve(EVD.urls[a.id]); if(THUMB[a.id]) return Promise.resolve(THUMB[a.id]);
+  return getBlob(a).then(function(b){ if(!b) return null; var u=URL.createObjectURL(b.type?b:new Blob([b],{type:a.type})); EVD.urls[a.id]=u; return u; }).catch(function(){ return null; }); }
+function renderEvid(){ var all=evdItems(), orig=$("#evd-orig").checked;
+  var ph=all.filter(function(x){ return /^image\//.test(x.a.type)&&(orig||!/^사진_원본_/.test(x.a.name)); }), au=all.filter(function(x){return /^audio\//.test(x.a.type);}), vi=all.filter(function(x){return /^video\//.test(x.a.type);}), dc=all.filter(function(x){return !/^(image|audio|video)\//.test(x.a.type);});
+  EVD.list=ph; var showCase=EVD.scope==="all";
+  $("#evd-count").textContent=all.length?"모두 "+all.length+"개":"";
+  $("#evd-pn").textContent=ph.length?ph.length+"장":""; $("#evd-an").textContent=au.length?au.length+"개":""; $("#evd-vn").textContent=vi.length?vi.length+"개":""; $("#evd-dn").textContent=dc.length?dc.length+"개":"";
+  var empty=function(t){ return '<div class="evdempty">'+t+'</div>'; };
+  $("#evd-photos").innerHTML=ph.length?ph.map(function(x,i){ return '<button type="button" class="evdph" data-pi="'+i+'"><span class="im" data-im="'+x.a.id+'"></span><span class="cap">'+esc(x.a.at||"")+(showCase?'<br>'+esc(evdCase(x.c)):'')+'</span></button>'; }).join(""):empty("아직 찍은 사진이 없습니다. 비상 화면이나 사건 기록의 [사진 찍기]로 찍으세요.");
+  var row=function(x,kind){ return '<div class="evdrow"><div class="evdmeta"><b>'+esc(x.a.name)+'</b><small>'+esc(x.a.at||"")+' · '+fsize(x.a.size||0)+(showCase?' · '+esc(evdCase(x.c)):'')+'</small></div>'
+      +(kind?'<'+kind+' controls preload="metadata" data-md="'+x.a.id+'"'+(kind==="video"?' playsinline':'')+'></'+kind+'>':'<button type="button" class="btn ghost" data-op="'+x.a.id+'">열기</button>')
+      +'<button type="button" class="btn ghost evdsave" data-sv="'+x.a.id+'">저장</button></div>'; };
+  $("#evd-audio").innerHTML=au.length?au.map(function(x){return row(x,"audio");}).join(""):empty("아직 녹음한 자료가 없습니다.");
+  $("#evd-video").innerHTML=vi.length?vi.map(function(x){return row(x,"video");}).join(""):empty("영상이 없습니다.");
+  $("#evd-docs").innerHTML=dc.length?dc.map(function(x){return row(x,null);}).join(""):empty("문서가 없습니다.");
+  $("#evd-where").textContent="자료는 이 기기(PC·휴대폰)의 앱 안에 저장되어 있습니다. 휴대폰 사진첩이나 다른 기기에 두려면 [저장]을 누르세요.";
+  ph.forEach(function(x){ evdUrl(x.a).then(function(u){ var t=$('#evd-photos [data-im="'+x.a.id+'"]'); if(!t) return; if(u) t.innerHTML='<img alt="" loading="lazy" src="'+u+'">'; else t.textContent="이 기기에 없음"; }); });
+  $$("#v-evid [data-md]").forEach(function(el){ var a=all.filter(function(x){return x.a.id===el.dataset.md;})[0]; if(a) evdUrl(a.a).then(function(u){ if(u) el.src=u; else el.outerHTML='<span class="evdmiss">이 기기에 파일이 없습니다</span>'; }); }); }
+$("#evd-scope").addEventListener("click",function(e){ var b=e.target.closest("[data-sc]"); if(!b) return; EVD.scope=b.dataset.sc; $$("#evd-scope button").forEach(function(x){ x.classList.toggle("on",x===b); }); renderEvid(); });
+$("#evd-orig").addEventListener("change",renderEvid);
+function evdFind(id){ return evdItems().filter(function(x){return x.a.id===id;})[0]; }
+function evdSave(a){ getBlob(a).then(function(b){ if(!b){ toast("이 기기에서 파일을 찾지 못했습니다"); return; } download(a.name,b); }); }
+$("#v-evid").addEventListener("click",function(e){ var p=e.target.closest("[data-pi]"); if(p){ lbOpen(+p.dataset.pi); return; }
+  var s=e.target.closest("[data-sv]"); if(s){ var x=evdFind(s.dataset.sv); if(x) evdSave(x.a); return; }
+  var o=e.target.closest("[data-op]"); if(o){ var y=evdFind(o.dataset.op); if(y) evdUrl(y.a).then(function(u){ if(u){ var w=window.open(u,"_blank"); if(!w) evdSave(y.a); } }); } });
+/* 크게 보기 */
+document.body.insertAdjacentHTML("beforeend",'<div class="lightbox hidden" id="lb"><div class="lbtop"><span id="lb-cap"></span><div class="lbbtns"><button type="button" id="lb-save">저장</button><button type="button" id="lb-close">닫기</button></div></div><div class="lbimg"><button type="button" class="lbnav" id="lb-prev" aria-label="이전">‹</button><img id="lb-img" alt=""><button type="button" class="lbnav" id="lb-next" aria-label="다음">›</button></div><div class="lbcount" id="lb-n"></div></div>');
+var LB={i:0};
+function lbShow(){ var x=EVD.list[LB.i]; if(!x) return; $("#lb-img").removeAttribute("src"); evdUrl(x.a).then(function(u){ if(u) $("#lb-img").src=u; });
+  $("#lb-cap").textContent=(x.a.at||"")+(EVD.scope==="all"?" · "+evdCase(x.c):""); $("#lb-n").textContent=(LB.i+1)+" / "+EVD.list.length;
+  $("#lb-prev").style.visibility=LB.i>0?"visible":"hidden"; $("#lb-next").style.visibility=LB.i<EVD.list.length-1?"visible":"hidden"; }
+function lbOpen(i){ if(!EVD.list.length) return; LB.i=i; $("#lb").classList.remove("hidden"); lbShow(); }
+function lbClose(){ $("#lb").classList.add("hidden"); }
+$("#lb-close").addEventListener("click",lbClose); $("#lb-prev").addEventListener("click",function(){ if(LB.i>0){ LB.i--; lbShow(); } }); $("#lb-next").addEventListener("click",function(){ if(LB.i<EVD.list.length-1){ LB.i++; lbShow(); } });
+$("#lb-save").addEventListener("click",function(){ var x=EVD.list[LB.i]; if(x) evdSave(x.a); });
+$("#lb").addEventListener("click",function(e){ if(e.target.id==="lb"||e.target.classList.contains("lbimg")) lbClose(); });
+document.addEventListener("keydown",function(e){ if($("#lb").classList.contains("hidden")) return; if(e.key==="Escape") lbClose(); else if(e.key==="ArrowLeft") $("#lb-prev").click(); else if(e.key==="ArrowRight") $("#lb-next").click(); });
+(function(){ var sx=null; var im=$("#lb .lbimg"); im.addEventListener("touchstart",function(e){ sx=e.touches[0].clientX; },{passive:true}); im.addEventListener("touchend",function(e){ if(sx==null) return; var dx=e.changedTouches[0].clientX-sx; sx=null; if(Math.abs(dx)>50) (dx<0?$("#lb-next"):$("#lb-prev")).click(); }); })();
+/* 사건 기록의 [열기]도 이 화면으로, 사건 기록에서 바로가기 */
+$("#ev-list").addEventListener("click",function(e){ var b=e.target.closest("[data-evo]"); if(!b) return; var a=cur.att[+b.dataset.evo]; if(!a) return;
+  e.stopImmediatePropagation(); if(/^image\//.test(a.type)){ EVD.scope="cur"; $$("#evd-scope button").forEach(function(x){ x.classList.toggle("on",x.dataset.sc==="cur"); }); if(/^사진_원본_/.test(a.name)) $("#evd-orig").checked=true; renderEvid(); var i=-1; EVD.list.forEach(function(x,j){ if(x.a.id===a.id) i=j; }); lbOpen(Math.max(0,i)); }
+  else { tab("evid"); setTimeout(function(){ var el=$('#v-evid [data-md="'+a.id+'"]'); if(el){ el.scrollIntoView({block:"center"}); try{ el.play(); }catch(x){} } },300); } },true);
+(function(){ var c=$("#ev-where"); if(!c) return; var b=document.createElement("button"); b.type="button"; b.className="btn ghost evdgo"; b.textContent="증거 자료 모아 보기 (사진·녹음)"; c.parentNode.insertBefore(b,c); b.addEventListener("click",function(){ tab("evid"); }); })();
+/* 새 자료가 붙으면 갱신 */
+var _renderEvE=renderEv; renderEv=function(){ _renderEvE(); if(curTab==="evid") renderEvid(); };
+/*EVDEND*/
 /* 시작 */
 renderField(); setInterval(renderContacts,60000); shInit();
 tab(ls.get("lfv_tab","field"));
