@@ -2313,12 +2313,13 @@ async function fetchHolidays(){
     }
   }
   const today=localYMD();
-  if(got.length){ HOLI_SRC="인터넷 공휴일 달력 "+got.join("·")+"년("+today+" 내려받음, 우주항공청 월력요항 기반 holidays-kr)"; toast("공휴일 달력을 내려받았습니다("+got.join("·")+"년)."); }
+  if(got.length){ HOLI_SRC="인터넷 공휴일 달력 "+got.join("·")+"년("+today+" 내려받음, 우주항공청 월력요항 기반 holidays-kr)"; if(!IS_WEB) toast("공휴일 달력을 내려받았습니다("+got.join("·")+"년)."); }
   else { HOLI_SRC="내려받기 실패 → 앱 기본 목록(2026-12-25 ~ 2027년)"; toast("공휴일 달력을 내려받지 못했습니다. 앱 기본 목록을 씁니다."); }
   update(true);
 }
+const IS_WEB=!!(window.isSecureContext&&/^https?:$/.test(location.protocol)&&!inFrame);
 function gEnter(name){
-  let ok=$("gHoli").checked; try{ if(ok) sessionStorage.setItem("dc-holi-ok","1"); else sessionStorage.removeItem("dc-holi-ok"); }catch(e){}
+  let ok=IS_WEB||$("gHoli").checked; try{ if(ok) sessionStorage.setItem("dc-holi-ok","1"); else sessionStorage.removeItem("dc-holi-ok"); }catch(e){}
   if(ok) fetchHolidays(); else HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음";
   CURUSER=name; try{ sessionStorage.setItem(SKEY,name); }catch(e){}
   $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=name;
@@ -2339,6 +2340,7 @@ function gPrefill(){
   let agreed=false, rm=null;
   try{ agreed=localStorage.getItem(AGKEY)==="1"; rm=JSON.parse(localStorage.getItem(RMKEY)||"null"); }catch(e){}
   $("gAgree").checked=agreed;
+  if(IS_WEB){ $("gHoli").closest("label").hidden=true; if(agreed){ document.querySelector("#gate .gatewarn").hidden=true; $("gAgree").closest("label").hidden=true; } }
   if(rm&&rm.name&&uLoad().some(u=>u.name===rm.name)){
     gSet("login"); $("gName").value=rm.name; try{ $("gPw").value=decodeURIComponent(escape(atob(rm.p||""))); window.__gPref=!!$("gPw").value; }catch(e){ $("gPw").value=""; }
     $("gRemember").checked=true; setTimeout(()=>$("gGo").focus(),60); return;
@@ -2348,12 +2350,12 @@ function gPrefill(){
 }
 function gateInit(){
   let sess=""; try{ sess=sessionStorage.getItem(SKEY)||""; }catch(e){}
-  if(sess&&uLoad().some(u=>u.name===sess)){ CURUSER=sess; $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=sess; let ok=false; try{ ok=sessionStorage.getItem("dc-holi-ok")==="1"; }catch(e){} if(ok) fetchHolidays(); else HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; afterLogin(true); return; }
+  if(sess&&uLoad().some(u=>u.name===sess)){ CURUSER=sess; $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=sess; let ok=false; try{ ok=IS_WEB||sessionStorage.getItem("dc-holi-ok")==="1"; }catch(e){} if(ok) fetchHolidays(); else HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; afterLogin(true); return; }
   { let q="", ag=false; try{ q=localStorage.getItem("dc-quick-v1")||""; ag=localStorage.getItem(AGKEY)==="1"; }catch(e){}
     const QL=q&&lkLoad(q);
     if(QL&&QL.quick!==false&&ag&&uLoad().some(u=>u.name===q)){
       CURUSER=q; try{ sessionStorage.setItem(SKEY,q); }catch(e){} $("gate").hidden=true; $("whoBox").hidden=false; $("whoName").textContent=q;
-      HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; drawHist();
+      if(IS_WEB) fetchHolidays(); else HOLI_SRC="앱 기본 목록(2026-12-25 ~ 2027년) · 이번 실행에서 내려받기를 허용하지 않음"; drawHist();
       afterLogin(true); setTimeout(()=>lockNow("앱을 열어 잠금"),0); return;
     } }
   gSet(uLoad().length?"login":"reg");
@@ -2865,8 +2867,9 @@ $("tabVs").addEventListener("click",()=>showTab("v"));
 $("dlgVs").addEventListener("click",()=>{ closeDlg(); showTab("v"); window.scrollTo(0,0); });
 
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !inFrame){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
-const APP_VERSION="v1.8 (2026-11-30)";
+const APP_VERSION="v1.8.1 (2026-11-30)";
 const CHANGES=[
+ ["v1.8.1 (2026-11-30)",["웹앱: 첫 화면의 경고 문구 「확인했습니다」 체크는 처음 한 번만 받고, 그다음부터는 문구와 체크 칸을 숨김(화면 아래 안내 문구는 늘 표시)","웹앱: 공휴일 달력을 묻지 않고 자동으로 내려받음(환자 정보는 보내지 않음). PC 파일은 예전처럼 허용할 때만 내려받음"]],
  ["v1.8 (2026-11-30)",["휴대폰 지문(생체 인증)으로 잠금 풀기 — 관리 탭 「앱 잠금」에서 지문 등록, 잠금 화면이 뜨면 지문 확인 창이 바로 열림(PIN·비밀번호도 그대로 사용)","앱을 열 때 로그인 화면 대신 잠금 화면(PIN·비밀번호·지문)으로 바로 열기","웹앱에서 뒤로 가기를 눌러도 바로 닫히지 않음 — 열린 창 닫기 → 작성 탭으로 → 맨 위로 → 「한 번 더 누르면 닫힘」 안내 순서"]],
  ["v1.7.1 (2026-11-30)",["입력 칸의 회색 예시 글(환자 경과·보호자 이의 등)을 지우고 「무엇을 적는 칸인지」만 안내 — 보호자가 화면을 보아도 오해가 없도록","「사례 불러오기」: 휴대폰에서 고른 사례가 바로 보이도록 작성 탭으로 이동하고 사례 이름을 알림, 같은 사례를 다시 골라도 불러옴"]],
  ["v1.7 (2026-11-30)",["앱 잠금: 관리 탭에서 PIN(숫자 4~6자리) 또는 비밀번호로 잠금 설정 — 앱을 열 때, 자리 비움(1~30분), 다른 창으로 넘어갈 때 자동 잠금, 머리글 「🔒 잠그기」(Alt+L)","잠금 화면은 화면 숫자판으로 PIN을 눌러 풀어 휴대폰 키보드가 뜨지 않음. 5회 틀리면 30초, 10회 틀리면 5분 입력 제한, 잊으면 로그인 비밀번호로 풀기"]],
