@@ -552,6 +552,103 @@ var CK_SCN=[
  {id:"s-cvr",type:"cvr",t:"위험 수치 통보",story:"야간에 검사실에서 칼륨 6.8 mmol/L 위험 수치를 전화로 알려 왔습니다. 환자는 자고 있습니다.",
   wrong:["아침 회진 때 알리려고 메모만 해 둔다","환자가 자고 있으니 깨우지 않는다","검사 오류일 테니 재검만 요청한다"]}
 ];
+/* 환자안전 주의경보(의료기관평가인증원 중앙환자안전센터, KOPS) 58건 요약
+   no: 발령 번호, d: 발령일, t: 제목, c: 분야, n: 간호사용 유형, l: 법무용 유형,
+   k: 위험요인·위해, r: 재발방지 권고(앱에서 줄여 정리), o: 1=주의경보지 본문에서 정리 / 0=제목 중심 요약(원문 확인 권장) */
+var CK_PSA_URL="https://www.kops.or.kr/portal/aam/atent/atentAlarmCntrmsrList.do";
+var CK_PSA=[
+{no:58,d:"2026.08.26",t:"유사 의약품 투여 전 확인 필요 ②편 유사 외관",c:"투약",n:["med","verbal"],l:["med"],o:1,k:"모양이 닮은 약을 혼동해 다른 약 투여 — 투약 지침 미준수",r:["모양이 아닌 라벨(약품명·함량)로 확인","유사 외관 약품 목록을 만들어 분리 보관하고 '모양 주의' 표시","환자·보호자에게 평소 약과 모양이 다르면 꼭 묻도록 교육","투약 5Rights(환자·약·용량·경로·시간) 확인"]},
+{no:57,d:"2026.07.21",t:"유사 의약품 투여 전 확인 필요 ①편 유사 발음",c:"투약",n:["med","verbal"],l:["med"],o:0,k:"이름이 비슷한 약(LASA)을 혼동해 처방·조제·투여",r:["유사 발음 약품 목록 관리, 대문자 강조 표기(Tall-man) 등 구분 표시","구두처방은 되읽어 확인(Read-back)하고 약품명·함량을 함께 확인","처방 입력 시 성분명·함량까지 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:56,d:"2026.04.15",t:"환자에게 의약품 투여 전 경로 확인 필요",c:"투약",n:["med","pump","line"],l:["med"],o:0,k:"처방과 다른 경로(정맥·경구·경관 등)로 투여",r:["투여 직전 처방 경로와 실제 연결 라인을 함께 확인","경구·경관용은 경구용 주사기 등 구분된 기구 사용","라인마다 이름표를 붙이고 따라가며(line tracing) 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:55,d:"2025.12.23",t:"보행 보조기구 사용 중 낙상",c:"낙상",n:["fall"],l:["fall"],o:1,k:"보행 보조기구 부적절 사용 → 뇌출혈·골절 등",r:["보행 능력에 맞는 기구 선정(지팡이·보행기·휠체어)","키·보폭에 맞게 조절하고 휠체어 이동 시 안전벨트·바퀴 잠금","브레이크·바퀴 공기압·고무 팁 등 주기 점검","환자·보호자에게 올바른 사용법 교육"]},
+{no:54,d:"2025.11.04",t:"분만 시 정확한 산모 및 신생아 확인 필요",c:"환자확인",n:["wrongpt"],l:[],o:1,k:"분만 단계별 환자 확인 미준수 → 신생아 뒤바뀜",r:["분만 관련 환자 확인 기준 수립","부서 간 연락 시 산모 이름·등록번호 두 가지로 확인","신생아 인식밴드에 산모 이름·출생시각·성별 기재, 이동 시 함께 확인"]},
+{no:53,d:"2025.07.15",t:"입원환자의 무단이탈로 인한 환자안전사고 발생",c:"기타",n:["elope"],l:[],o:1,k:"입원환자 관리·협조 부족 → 이탈 중 낙상·상해",r:["병동 밖 이동 시 의료인에게 알리도록 교육","이탈 위험 환자(이탈 경험·인지장애 등) 확인·표시, 보안팀 공유","순회 때 위치 확인, 연락→보고→수색→신고 단계 절차 마련","보호자 연락 체계 유지"]},
+{no:52,d:"2025.05.22",t:"전문소생술(ALS) 지연으로 환자의 생명 위협",c:"응급",n:["rrt","death"],l:["death"],o:1,k:"CPR 방송 오류·응급장비 이송 지연 → 사망 등",r:["심폐소생술팀 호출 절차와 도착시간 지표 관리","CPR 방송 정기 테스트, 안 들리는 구역 개선","응급카트 위치와 이동 경로 확보","CPR 기록지로 시각(목격·방송·도착·투약) 기록"]},
+{no:51,d:"2025.02.20",t:"올바른 장갑형 신체보호대 사용",c:"신체보호대",n:["restraint","skin"],l:["skin"],o:1,k:"장갑형 보호대 사용 중 관찰 미흡 → 피부손상·순환장애",r:["손가락 두 개 들어갈 여유, 돌출부 패드, 손가락 움직임 확인","실밥·노후 보호대 제거, 세탁·소독","말단 순환·피부·통증 주기 관찰, 정해진 시간마다 풀었다 다시 적용","필요성 재평가로 최소 적용"]},
+{no:50,d:"2024.12.19",t:"수술 후 수술기구 파편의 체내 잔류",c:"수술·시술",n:["site","surg"],l:["surg"],o:1,k:"기구 계수·완전성 확인 미흡 → 재수술·감염",r:["사용 전후 기구 외형(부러짐·분해) 확인, 이상 시 즉시 집도의 보고","계수 불일치 시 재계수·주변 확인 후 X-ray/CT","기구 정기 점검·교체, 직원 교육","제거가 위험하면 환자·보호자 설명 후 기록"]},
+{no:49,d:"2024.11.05",t:"전신마취 후 환자의 안전한 회복(재환류)",c:"수술·시술",n:["surg","rrt"],l:["surg"],o:1,k:"마취 회복 중 모니터링 미흡 → 저산소증·저혈압",r:["응급처치 가능한 장소에서 회복 모니터링","Aldrete 등 기준으로 훈련된 인력이 퇴실 결정","회복실을 거치지 않고 중환자실 이동 시 동행·감시장치 적용","산소·흡인·소생장비 갖춤"]},
+{no:48,d:"2024.08.29",t:"정확한 수술 부위 표시 및 확인 필요",c:"수술·시술",n:["site","surg"],l:["surg"],o:1,k:"수술 부위 표시·재확인 누락 → 다른 부위 수술",r:["수술에 참여하는 의사가 환자와 함께 직접 표시","척추·연부조직 등은 영상으로 확인하는 특수 표식","체위 변경·환자 이동 시 단계별 재확인","표시를 거부하면 수술명·부위 팔찌 착용"]},
+{no:47,d:"2024.06.05",t:"처방과 다른 수액 주입 환자안전사고의 빈번한 발생",c:"투약",n:["med","pump"],l:["med"],o:0,k:"처방과 다른 수액·혼합 약물 주입",r:["수액 연결 직전 처방·라벨·환자를 두 가지 지표로 확인","혼합 수액은 라벨에 성분·용량 기재","바코드 투약 확인 활용","원문 주의경보지에서 세부 권고 확인"]},
+{no:46,d:"2023.12.20",t:"정전으로 인한 환자안전사고 발생",c:"설비·기기",n:["device","fire"],l:[],o:1,k:"정전 시 의료장비 미작동",r:["생명유지 장비는 비상전원·UPS 콘센트에 연결","콘센트에 전원 종류 색 표시","정전 복구 후 장비 전원·설정 재확인","문어발 연결·개인 충전기 비상전원 사용 금지 교육"]},
+{no:45,d:"2023.11.01",t:"인공호흡기 회로(Circuit) 연결 오류",c:"설비·기기",n:["device","extub"],l:[],o:1,k:"회로 잘못 연결·분리 → 저산소·무호흡",r:["적용 전·교대 때 알람 설정·음량 확인","흡기·호기 회로를 따라가며 연결·누출 확인, 색 라벨","연결 후 흉곽 움직임·산소포화도 확인","알람·분리 발견 시 즉시 의료진 호출 교육"]},
+{no:44,d:"2023.08.30",t:"의약품 주입펌프 연결 수액의 급속 주입 발생",c:"투약",n:["pump"],l:["med"],o:0,k:"주입펌프 세트 장착 오류·클램프 개방으로 자유 낙하 주입",r:["펌프 장착 후 클램프·주입속도를 다시 확인","자유흐름 방지 기능 세트 사용","고위험약은 2인 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:43,d:"2023.07.11",t:"환자에게 수액 주입 전 유효기간 확인 필요(재환류)",c:"투약",n:["med"],l:["med"],o:1,k:"유효기간 지난 수액 주입 → 감염 위험",r:["입고 시 유효기간 확인, 선입선출 진열","월 1회 이상 점검, 임박·경과 수액 교환·폐기","준비·주입 직전 유효기간 재확인","바코드 스캔 경고 활용"]},
+{no:42,d:"2023.05.03",t:"환자의 약물 알레르기 정보 반드시 확인",c:"투약",n:["med"],l:["med"],o:0,k:"알려진 알레르기 약물 처방·투여",r:["입원·처방·투약 전 알레르기 이력 확인과 전산 등록","알레르기 팔찌·경고 표시","새 약 투여 전 환자에게 다시 묻기","원문 주의경보지에서 세부 권고 확인"]},
+{no:41,d:"2023.02.23",t:"와파린(Warfarin)의 잘못된 처방으로 과용량 투약",c:"투약",n:["med","verbal"],l:["med"],o:0,k:"와파린 용량 단위·처방 오류 → 출혈",r:["항응고제는 고위험약으로 처방·조제·투여 각 단계 확인","INR 결과와 용량을 함께 확인","용량 단위(mg) 명확히 기재","원문 주의경보지에서 세부 권고 확인"]},
+{no:40,d:"2022.12.13",t:"입원 후 발생한 섬망",c:"기타",n:["selfharm","fall","restraint"],l:[],o:1,k:"섬망으로 낙상·자해·상해",r:["Nu-DESC·CAM-ICU 등으로 조기 선별","수면·환경·약물(벤조디아제핀 등)·영양 등 다면 중재","환자·보호자 교육과 참여"]},
+{no:39,d:"2022.10.28",t:"의료인과 환자가 함께하는 수혈 전 정확한 확인",c:"수혈",n:["transfusion","wrongpt"],l:[],o:1,k:"환자·혈액형 확인 누락 → 용혈반응·쇼크",r:["수혈 직전 의료인 2인이 환자와 함께 확인","혈액백 라벨과 환자 정보(이름·등록번호·혈액형) 대조","혈액 수령부터 시작까지 확인 절차 준수"]},
+{no:38,d:"2022.09.06",t:"보건의료기관 내 폭언 및 폭행 절대 금지",c:"폭력",n:["viol","angry"],l:["viol"],o:0,k:"진료 중 폭언·폭행으로 직원·환자 위해",r:["폭력 발생 시 즉시 분리·보안 호출·신고","피해 직원 보호와 치료, 경위 기록","예방 안내문 게시와 대응 교육","원문 주의경보지에서 세부 권고 확인"]},
+{no:37,d:"2022.05.19",t:"분무요법(Nebulizer Therapy) 투약 오류 발생",c:"투약",n:["med"],l:["med"],o:1,k:"흡입용 약을 다른 경로(주사)로 투여 → 흉통·부정맥",r:["분무용 약은 주사기에 '흡입용' 주의 라벨","준비 단계에서 투여 경로 재확인","흡입용 약을 주사제와 분리 보관"]},
+{no:36,d:"2022.04.15",t:"욕창으로 인해 환자에게 심각한 위해 발생",c:"피부",n:["skin"],l:["skin"],o:0,k:"욕창 위험 평가·체위변경 미흡",r:["입원 시·상태 변화 시 위험 평가(Braden 등)","체위변경·감압 매트리스·영양 관리","발견 시 단계 기록·사진·보고","원문 주의경보지에서 세부 권고 확인"]},
+{no:35,d:"2022.02.08",t:"수술·시술 안전 체크리스트 점검 미흡으로 환자안전사고 발생",c:"수술·시술",n:["site","surg"],l:["surg"],o:1,k:"체크리스트 누락 → 다른 환자·부위 수술",r:["모든 팀원이 참여한 타임아웃","체크리스트 주도자·단계별 역할 지정","중단 없이 끝까지 시행하는지 점검"]},
+{no:34,d:"2021.12.10",t:"환자 확인 오류 발생",c:"환자확인",n:["wrongpt"],l:[],o:1,k:"이름·생년월일만으로 확인 → 동명이인 오류",r:["동명이인(생년월일까지 같은 경우) 별도 표시","이름과 등록번호 등 추가 지표로 확인","접수·진료 단계마다 환자가 직접 말하게 하기"]},
+{no:33,d:"2021.10.19",t:"자기공명영상(MRI) 검사 중 환자안전사고 발생",c:"설비·기기",n:["device"],l:[],o:0,k:"자성 물체 반입·감시장치 부적합으로 사고",r:["MRI실 입실 전 금속·이식기기 선별","MRI 호환 장비·산소통 사용","검사 중 환자 관찰 유지","원문 주의경보지에서 세부 권고 확인"]},
+{no:32,d:"2021.09.29",t:"희석되지 않은 염화칼륨(KCl)의 정맥 내 단독 주입으로 환자에게 치명적 위험 초래",c:"투약",n:["pump","med"],l:["med"],o:1,k:"KCl 원액 정맥 단독 주입 → 부정맥·심정지",r:["가능하면 혼합 완제품(Pre-mix) 사용","원액 단독 처방 금지, 반드시 수액에 혼합","투여 직전 용량·속도 2인 확인","환자·보호자는 주입속도를 임의로 바꾸지 않도록 안내"]},
+{no:31,d:"2021.07.21",t:"보건의료기관 내 식품알레르기 환자안전사고 발생",c:"기타",n:["med"],l:[],o:1,k:"알레르기 유발 식품이 든 환자식 제공 → 아나필락시스",r:["식품알레르기 정보를 영양팀에 빠짐없이 전달","경고 시스템과 배식 시 식판 이름 확인","조리실 교차오염 관리"]},
+{no:30,d:"2021.06.03",t:"환자에게 처방되지 않은 다른 의약품 투여",c:"투약",n:["med","wrongpt"],l:["med"],o:1,k:"투약 지침 미준수로 처방과 다른 약 투여",r:["투약 5Rights 확인","투약 직전 환자 확인 두 가지 지표","준비한 약과 처방을 대조"]},
+{no:29,d:"2021.04.13",t:"전기수술기(Electro Surgical Unit)에 의한 화상",c:"수술·시술",n:["skin","surg","device"],l:["skin","surg"],o:1,k:"플레이트 접촉 불량·알코올 소독제 미건조 → 화상·화재",r:["플레이트 크기·부착 상태 확인","알코올 소독제 완전 건조 후 사용","장비 예방점검과 사용법 교육"]},
+{no:28,d:"2021.01.26",t:"이물질(음식물)에 의한 기도폐쇄(choking)",c:"기타",n:["rrt"],l:["death"],o:1,k:"삼킴장애 환자 식사 관찰 소홀 → 질식",r:["식사 중 섭취·기침 관찰, 먹는 속도 확인","연하 단계에 맞는 식이·점도증진제","보호자가 주는 음식 주의 교육","질식 시 응급처치 숙지"]},
+{no:27,d:"2020.12.11",t:"특정 의약품 투여 후 안내염 발생",c:"감염·멸균",n:["infect","med"],l:["infect"],o:1,k:"무균시험 부적합 의약품 투여 → 안내염",r:["사용중지 품목 처방·투여 중지, 대체약 사용","투여받은 환자에게 정보 제공","부작용은 한국의약품안전관리원에 보고"]},
+{no:26,d:"2020.11.27",t:"멸균 치료재료의 멸균 여부 확인 필요",c:"감염·멸균",n:["infect","device"],l:["infect"],o:1,k:"멸균 누락 재료 사용 → 감염",r:["사용 전 멸균 표시·포장 상태 확인","이상 재료는 사용 중지·반품, 사용 환자 추적"]},
+{no:25,d:"2020.11.12",t:"수술/시술 전 후 항혈전제 투약 관리 오류",c:"투약",n:["med","surg"],l:["med","surg"],o:1,k:"항혈전제 과도한 중단 → 뇌경색·심근경색",r:["수술 전 복용력 확인","출혈·혈전 위험 함께 고려해 중단·재개 일정 결정","재개 일정을 환자에게 미리 안내"]},
+{no:24,d:"2020.10.27",t:"조직·세포병리 검체 관리 오류 발생",c:"검사",n:["site","wrongpt"],l:["diag"],o:0,k:"검체 라벨·전달 오류·분실",r:["채취 즉시 환자 앞에서 라벨 부착","검체 개수·부위를 수술 후 체크리스트로 확인","전달·접수 기록","원문 주의경보지에서 세부 권고 확인"]},
+{no:23,d:"2020.10.06",t:"이상검사결과의 보고(CVR) 지연 또는 누락",c:"검사",n:["cvr"],l:["diag"],o:1,k:"CVR 지침 미숙지 → 진단·치료 지연",r:["CVR 항목·보고 시간 기준 마련","담당의 연락 불가 시 대체 보고 경로","보고 시각·받은 사람 기록"]},
+{no:22,d:"2020.09.18",t:"조영제 자동주입기 사용상의 부주의로 치명적 위험 초래",c:"설비·기기",n:["device"],l:[],o:1,k:"주입기 내 공기 유입 → 공기색전증",r:["교육받은 사람만 사용, 정기 역량 평가","사용 전 공기 제거 확인 절차","업무 분장·사용 절차 마련"]},
+{no:21,d:"2020.08.04",t:"보건의료기관에서 발생하는 노인 낙상",c:"낙상",n:["fall"],l:["fall"],o:1,k:"침대난간 넘기·약물 등 → 경막하혈종·골절",r:["입원 시·상태 변화 시 낙상 위험 재평가","이뇨제 등 낙상 위험 약물 검토","다학제 낙상 관리팀, 환자·보호자 교육"]},
+{no:20,d:"2020.06.09",t:"의료기관에서 발생하는 소아 낙상",c:"낙상",n:["fall"],l:["fall"],o:1,k:"호기심·보호자 부주의 → 머리 손상",r:["Humpty Dumpty 등으로 위험 평가","보호자 눈높이 교육, 되묻기(Teach back)로 이해 확인","침대 난간·수액걸이 등 환경 점검"]},
+{no:19,d:"2019.12.16",t:"수술 부위 착오로 다른 부위 수술",c:"수술·시술",n:["site","surg"],l:["surg"],o:0,k:"부위 표시·타임아웃 누락",r:["환자와 함께 수술 부위 표시","수술 직전 팀 전체 타임아웃","좌우·레벨을 영상과 대조","원문 주의경보지에서 세부 권고 확인"]},
+{no:18,d:"2019.10.15",t:"신경근 차단제의 잘못된 처방으로 인한 환자안전사고 발생",c:"투약",n:["med","verbal"],l:["med"],o:1,k:"신경근 차단제를 근이완제로 혼동 → 호흡근 마비",r:["신경근 차단제는 마취·기계환기 목적으로만","보관 시 '호흡마비 약물' 경고 표시","처방 시스템에서 경고"]},
+{no:17,d:"2019.08.19",t:"고위험의약품이 혼합된 수액의 급속 주입으로 인해 환자에게 치명적 위험 초래",c:"투약",n:["pump"],l:["med"],o:0,k:"고위험약 혼합 수액의 속도 오류",r:["고위험약 혼합 수액은 주입펌프로","속도·농도 2인 확인","라벨에 고위험약 표시","원문 주의경보지에서 세부 권고 확인"]},
+{no:16,d:"2019.06.24",t:"이동식 산소탱크 잔량 미확인으로 사용 중 산소 공급 중단",c:"설비·기기",n:["device","rrt"],l:[],o:0,k:"이송 중 산소 고갈 → 저산소",r:["이송 전 산소통 잔량과 예상 사용시간 확인","이송 중 산소포화도 관찰","여분 산소통 준비","원문 주의경보지에서 세부 권고 확인"]},
+{no:15,d:"2019.05.07",t:"조영제 투여 후 과민반응 발생",c:"투약",n:["med","rrt"],l:["med"],o:0,k:"조영제 과민반응 이력 미확인",r:["검사 전 과민반응 이력 확인","고위험군 전처치·관찰","응급약·장비 준비","원문 주의경보지에서 세부 권고 확인"]},
+{no:14,d:"2019.04.11",t:"심부체강창상피복재 사용 후 안구 내 염증(포도막염) 발생",c:"감염·멸균",n:["infect","device"],l:["infect"],o:0,k:"특정 치료재료 사용 후 염증",r:["해당 제품 사용 중지·회수 확인","사용 환자 추적 관찰","원문 주의경보지에서 세부 권고 확인"]},
+{no:13,d:"2019.03.21",t:"수술/시술 후 안전 체크리스트 점검 미흡",c:"수술·시술",n:["site","surg"],l:["surg"],o:1,k:"수술 후 체크리스트 미확인 → 이물 잔류·검체 오류",r:["퇴실 전 계수·검체(개수·부위)·라벨 확인","모든 팀원이 소리 내어 확인"]},
+{no:12,d:"2019.02.26",t:"환자 미 확인에 따른 환자안전사고 지속 발생",c:"환자확인",n:["wrongpt"],l:[],o:0,k:"환자 확인 생략",r:["모든 처치 전 두 가지 지표 확인","환자가 직접 이름·생년월일 말하기","원문 주의경보지에서 세부 권고 확인"]},
+{no:11,d:"2018.12.12",t:"진정약물 투여 후 환자 감시 미흡 관련(재환류)",c:"투약",n:["rrt","med"],l:["med"],o:0,k:"진정 후 감시 미흡 → 호흡억제",r:["진정 중·후 산소포화도·호흡 감시","회복 기준 충족 후 퇴실","길항제·응급장비 준비","원문 주의경보지에서 세부 권고 확인"]},
+{no:10,d:"2018.09.20",t:"메토트렉세이트(MTX) 과용량 투약 관련",c:"투약",n:["med","verbal"],l:["med"],o:0,k:"주 1회 약을 매일 투여",r:["주 1회 투여 약은 요일을 명시","처방·조제·투약 단계에서 투여 간격 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:9,d:"2018.07.30",t:"잘못된 혈액형의 수혈 오류 발생",c:"수혈",n:["transfusion","wrongpt"],l:[],o:0,k:"혈액형 확인 오류",r:["수혈 직전 2인이 침상에서 환자와 혈액백 대조","원문 주의경보지에서 세부 권고 확인"]},
+{no:8,d:"2018.06.11",t:"의약품 주입펌프 사용 시 조작오류 발생",c:"투약",n:["pump"],l:["med"],o:0,k:"펌프 설정 입력 오류",r:["투약 오류 감소 소프트웨어(DERS)·약물 라이브러리 사용","설정 후 다른 사람이 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:7,d:"2018.05.02",t:"의료기관의 진료재료 사용 시 오염·불량 발견",c:"감염·멸균",n:["device","infect"],l:["infect"],o:0,k:"오염·불량 재료 사용",r:["사용 전 포장·상태 확인","불량 발견 시 사용 중지·보고·보관","원문 주의경보지에서 세부 권고 확인"]},
+{no:6,d:"2018.03.21",t:"의료기관에서 발생하는 낙상",c:"낙상",n:["fall"],l:["fall"],o:0,k:"낙상 위험 평가·예방활동 미흡",r:["입원 시 위험 평가, 고위험 표시·공유","환경 정리·호출벨 교육","원문 주의경보지에서 세부 권고 확인"]},
+{no:5,d:"2018.01.30",t:"의료기관에서 발생하는 환자의 자살·자해",c:"기타",n:["selfharm"],l:["death"],o:0,k:"자살 위험 평가·환경 관리 미흡",r:["위험 평가와 관찰 수준 결정","위험 물품·환경 점검","원문 주의경보지에서 세부 권고 확인"]},
+{no:4,d:"2017.12.26",t:"Ketamine 투여용량 오류사고 발생",c:"투약",n:["med","verbal"],l:["med"],o:0,k:"유사 약품명·용량 혼동",r:["유사 이름 약품 구분 표기","용량 2인 확인","원문 주의경보지에서 세부 권고 확인"]},
+{no:3,d:"2017.12.18",t:"신생아 중환자실 내 미숙아 4명 사망",c:"감염·멸균",n:["infect"],l:["death","infect"],o:0,k:"감염관리·주사제 준비 문제",r:["주사제 무균 준비와 분할 사용 금지","감염관리 지침 준수","원문 주의경보지에서 세부 권고 확인"]},
+{no:2,d:"2017.12.13",t:"수술 후 체내 이물질 잔류 사건",c:"수술·시술",n:["site","surg"],l:["surg"],o:1,k:"거즈 계수 오류",r:["수술 시작 전·체강 닫기 전·상처 닫을 때·마지막·교대 전 계수","불일치 시 재계수·수술 중지·영상 확인"]},
+{no:1,d:"2017.11.24",t:"흡수성 체내용 지혈용품 사용 후 감염 발생",c:"감염·멸균",n:["infect","device"],l:["infect"],o:0,k:"특정 지혈용품 사용 후 감염",r:["해당 제품 사용 중지 확인","사용 환자 추적","원문 주의경보지에서 세부 권고 확인"]}
+];
+/* 환자안전 주의경보 보기 (CK_PSA 사용) */
+(function(){
+var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var CATS=["전체","투약","낙상","수술·시술","환자확인","수혈","설비·기기","감염·멸균","검사","신체보호대","피부","응급","폭력","기타"];
+function byNo(n){for(var i=0;i<CK_PSA.length;i++)if(CK_PSA[i].no===+n)return CK_PSA[i];return null}
+function forType(id,mode){return CK_PSA.filter(function(a){return(mode==="legal"?a.l:a.n).indexOf(id)>=0})}
+function card(a,open){
+ return'<details class="psa-c"'+(open?" open":"")+' id="psa-'+a.no+'"><summary><span class="psa-no">제'+a.no+'호</span><span class="psa-t">'+esc(a.t)+'</span><span class="psa-d">'+esc(a.d)+' · '+esc(a.c)+'</span></summary>'+
+ '<div class="psa-b"><p class="psa-k"><b>위험요인</b><span>'+esc(a.k)+'</span></p><b class="psa-h">재발방지 권고</b><ul>'+a.r.map(function(r){return"<li>"+esc(r)+"</li>"}).join("")+'</ul>'+
+ (a.o?'':'<p class="psa-note">원문 PDF에서 본문을 읽지 못해 제목·일반 지침 중심으로 정리했습니다. 원문을 확인하세요.</p>')+
+ '<a class="psa-src" href="'+CK_PSA_URL+'" target="_blank" rel="noopener">출처: 의료기관평가인증원 환자안전 보고학습시스템(KOPS) 주의경보 원문 보기</a></div></details>'}
+function open(no,q){
+ var old=document.getElementById("psaDlg");if(old)old.remove();
+ var d=document.createElement("div");d.className="g-dlg psa-dlg";d.id="psaDlg";
+ d.innerHTML='<div class="g-box psa-box" role="dialog" aria-modal="true" aria-label="환자안전 주의경보"><div class="psa-top"><h2>환자안전 주의경보</h2><button type="button" class="btn ghost" aria-label="닫기">닫기</button></div>'+
+ '<p class="psa-lead">중앙환자안전센터가 발령한 주의경보 '+CK_PSA.length+'건의 위험요인과 재발방지 권고를 줄여 정리했습니다. 병원 지침이 우선입니다.</p>'+
+ '<input type="search" class="psa-q" placeholder="찾기 예: 낙상, 수혈, KCl, 신체보호대" value="'+esc(q||"")+'"><div class="psa-cats">'+CATS.map(function(c,i){return'<button type="button" data-pc="'+c+'" aria-pressed="'+(i===0)+'">'+c+'</button>'}).join("")+'</div><div class="psa-list"></div></div>';
+ document.body.appendChild(d);
+ var cat="전체",inp=d.querySelector(".psa-q"),list=d.querySelector(".psa-list");
+ function draw(){var t=inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  var R=CK_PSA.filter(function(a){if(cat!=="전체"&&a.c!==cat)return false;var h=(a.no+" "+a.t+" "+a.c+" "+a.k+" "+a.r.join(" ")).toLowerCase();return t.every(function(k){return h.indexOf(k)>=0})});
+  list.innerHTML=R.length?R.map(function(a){return card(a,a.no===+no)}).join(""):'<p class="psa-lead">찾는 주의경보가 없습니다.</p>'}
+ inp.addEventListener("input",draw);
+ d.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;if(b.dataset.pc){cat=b.dataset.pc;d.querySelectorAll("[data-pc]").forEach(function(x){x.setAttribute("aria-pressed",x===b)});draw()}else if(b.getAttribute("aria-label")==="닫기")d.remove()});
+ d.addEventListener("click",function(e){if(e.target===d)d.remove()});
+ draw();if(no){var el=d.querySelector("#psa-"+no);if(el)setTimeout(function(){el.scrollIntoView({block:"start"})},30)}
+}
+function box(def,mode){var A=forType(def.id,mode);if(!A.length)return"";
+ return'<div class="psa-rel"><b>관련 환자안전 주의경보</b><div class="psa-chips">'+A.map(function(a){return'<button type="button" data-psa="'+a.no+'"><i>제'+a.no+'호</i>'+esc(a.t.replace(/\s*\(재환류\)/,""))+'</button>'}).join("")+'</div></div>'}
+function home(){return'<button type="button" class="psa-home" data-psa="0"><b>환자안전 주의경보 '+CK_PSA.length+'건</b><span>KOPS 발령 주의경보의 위험요인·재발방지 권고 한눈에 보기</span></button>'}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-psa]");if(!b)return;e.preventDefault();open(+b.dataset.psa||0)});
+window.CKPSA={list:CK_PSA,byNo:byNo,forType:forType,open:open,box:box,home:home};
+})();
 (function(){
 var KC="ckCases_v1",KAPP="incident-checklist-v1",KM="ckMode_v1";
 function KT(){return mode==="nurse"?"ckTypesN_v1":"ckTypes_v1"}
@@ -797,7 +894,7 @@ function render(){
  if(showList)h+=listHtml();
  if(showEdit)h+=editHtml();
  if(prac){h+=pracHtml();root.innerHTML=h;fxApply();return}
- var gv=showGrid||!(cur||selType);if(gv){h+=bkHtml()+resumeHtml()+quickHtml()}
+ var gv=showGrid||!(cur||selType);if(gv){h+=bkHtml()+resumeHtml()+quickHtml()+(window.CKPSA?CKPSA.home():"")}
  h+=gv?gridHtml():curBar();
  if(cur&&caseById(cur))h+=caseHtml(caseById(cur));else if(selType&&tById(selType))h+=previewHtml(tById(selType));
  root.innerHTML=h;fxApply();updAlarm();
@@ -841,12 +938,13 @@ function stagesHtml(def,c){
 }
 function bigBtn(){return'<button type="button" class="btn ghost ck-bigb" data-a="big" aria-pressed="'+big+'">'+(big?"기본 화면":"큰 버튼 모드")+'</button>'}
 function favBtn(id){var f=isFav(id);return'<button type="button" class="btn ghost ck-favb" data-fav="'+esc(id)+'" aria-pressed="'+f+'">'+(f?"★ 즐겨찾기":"☆ 즐겨찾기")+'</button>'}
+function psaBox(def,m){return window.CKPSA?CKPSA.box(def,m):""}
 function dontHtml(def){if(!def.dont||!def.dont.length||(def.stages[1]&&def.stages[1].talk))return"";return'<div class="ck-dont"><b>하지 말아야 할 것</b><ul>'+def.dont.map(function(d){return"<li>"+esc(d)+"</li>"}).join("")+'</ul></div>'}
 function goRow(def){var g=['diag|사건 대응·경위서'];if(def.go)g.push('pdb:'+def.go+'|관련 판례');if(mode==="legal"&&def.cat==="사고")g.push('dmg|손해배상 기준');if(def.id==="death")g.push('death|사망진단서 점검');g.push('notes|법률 노트');
  return'<div class="ck-gorow"><span>바로 가기</span>'+g.map(goLink).join("")+'</div>'}
 function previewHtml(t){
  return'<div class="ck-panel"><div class="ck-ph"><div><span class="ck-tag">'+esc(t.cat)+'</span><h3>'+esc(t.name)+'</h3></div><div class="ck-tb"><button type="button" class="btn" data-a="new">이 유형으로 사건 시작</button>'+bigBtn()+favBtn(t.id)+'</div></div>'+
-  '<p class="ck-call">'+contactNow(t)+'</p><p class="ck-hint">항목을 바로 체크해도 오늘 날짜로 사건이 만들어집니다.</p>'+goRow(t)+certBox(t)+dontHtml(t)+stagesHtml(t,null)+'</div>';
+  '<p class="ck-call">'+contactNow(t)+'</p><p class="ck-hint">항목을 바로 체크해도 오늘 날짜로 사건이 만들어집니다.</p>'+goRow(t)+certBox(t)+dontHtml(t)+psaBox(t,mode)+stagesHtml(t,null)+'</div>';
 }
 function duesHtml(c){var L=duesOf(c);
  var h='<div class="ck-dues"><div class="ck-dues-h"><b>기한</b><span>발생 일시, 조정 통지일, 소장 송달일을 넣으면 계산됩니다.</span></div>';
@@ -864,7 +962,7 @@ function caseHtml(c){
   '<label class="ck-f ck-wide"><span>사건 개요</span><textarea data-f="memo" rows="3" placeholder="언제, 어디서, 무슨 일이 있었는지 사실 중심으로">'+esc(c.memo||"")+'</textarea></label></div>'+
   (c.mode==='nurse'?'':duesHtml(c))+
   (c.mode==="nurse"?'<p class="ck-hint">환자 이름·등록번호는 넣지 마세요. 병실 번호나 이니셜로 충분합니다.</p>':'')+(c.mode==="nurse"?'<p class="ck-call" id="ckFlag"'+(flagOf(c)?'':' hidden')+'>'+(flagOf(c)?"기록에 '"+esc(flagOf(c))+"' 같은 판단 단어가 있습니다. 본 것·잰 것·한 일(시각, 수치, 행동)로 바꿔 쓰세요.":"")+'</p>':'')+'<p class="ck-call" id="ckPii"'+(piiOf(c)?'':' hidden')+'>개인정보로 보이는 글자(이름+님/환자, 6자리 이상 숫자)가 있습니다. 지워 주세요.</p>'+'<p class="ck-call">'+contactNow()+'</p><div class="ck-prog"><div class="ck-bar"><i style="width:'+p.p+'%"></i></div><span>'+p.n+' / '+p.t+' 완료 ('+p.p+'%)</span></div>'+
-  goRow(c.def)+certBox(c.def)+dontHtml(c.def)+stagesHtml(c.def,c)+'</div>';
+  goRow(c.def)+certBox(c.def)+dontHtml(c.def)+psaBox(c.def,c.mode)+stagesHtml(c.def,c)+'</div>';
 }
 function listHtml(){
  var h='<div class="ck-panel ck-list"><div class="ck-ph"><h3>저장한 사건</h3><div class="ck-tb"><button type="button" class="btn ghost" data-a="backup">백업(JSON)</button><button type="button" class="btn ghost" data-a="bcopy">백업 글 복사</button><label class="btn ghost ck-file">백업 불러오기<input type="file" accept=".json,application/json" data-a="import" hidden></label><button type="button" class="btn ghost" data-a="list">닫기</button></div></div>';
