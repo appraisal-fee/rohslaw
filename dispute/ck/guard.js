@@ -108,14 +108,15 @@ function drawLock(msg){
   (stage==="in"?'<button type="button" class="g-link" data-k="forgot">'+(pw?"비밀번호":"PIN")+'를 잊으셨나요?</button>':'<p class="g-note">'+(pw?"비밀번호":"PIN")+'는 이 기기에만 저장됩니다. 만든 뒤 지문·얼굴로 열기도 켤 수 있습니다. 앱을 열 때와 10분 동안 쓰지 않으면 잠깁니다.</p>')+'</div>';
 ;if(pw)setTimeout(function(){var x=lockEl&&lockEl.querySelector("#gPwIn");if(x)x.focus()},60)
 }
+function dots(){var g=lockEl&&lockEl.querySelector(".g-dots");if(!g)return drawLock();var h="";for(var i=0;i<Math.max(4,buf.length);i++)h+='<i class="'+(i<buf.length?"on":"")+'"></i>';g.innerHTML=h;var er=lockEl.querySelector(".g-err");if(er)er.textContent=""}
 function pinKey(k){
- if(k==="del"){buf=buf.slice(0,-1);drawLock();return}
+ if(k==="del"){buf=buf.slice(0,-1);dots();return}
  if(k==="bio"){bioUnlock(function(ok){if(ok)unlock();else drawLock("지문 확인이 안 됐습니다. PIN을 입력하세요.")});return}
  if(k==="forgot"){forgot();return}
  if(k.slice(0,2)==="m:"){lkMode=k.slice(2);buf="";drawLock();return}
  var pwm=curMode()==="pw";if(pwm&&k==="ok"){var xi=lockEl&&lockEl.querySelector("#gPwIn");buf=xi?xi.value:""}
  if(pwm&&k!=="ok")return;
- if(k!=="ok"){if(buf.length<8){buf+=k;drawLock()}if(stage==="in"&&buf.length>=4&&ld("gPin")&&buf.length===ld("gPin").len)setTimeout(function(){pinKey("ok")},80);return}
+ if(k!=="ok"){if(buf.length<8){buf+=k;dots()}if(stage==="in"&&buf.length>=4&&ld("gPin")&&buf.length===ld("gPin").len)setTimeout(function(){pinKey("ok")},80);return}
  if(buf.length<4){drawLock(pwm?"4자 이상 입력하세요.":"4자리 이상 입력하세요.");return}
  if(stage==="new1"){first=buf;buf="";stage="new2";drawLock();return}
  if(stage==="new2"){if(buf!==first){stage="new1";buf="";drawLock("두 번 입력한 내용이 다릅니다. 처음부터 다시 만드세요.");return}
@@ -132,7 +133,8 @@ function forgot(){var d=dlg('<h2>PIN을 잊으셨나요?</h2><p>법무코드를 
   if(g==="code"){close(d);askLegal("새 PIN을 만들려면 법무코드를 입력하세요.",function(){rm("gPin");rm("gBio");setLegal(false);showLock()});return}
   if(g==="wipe"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="한 번 더 누르면 모두 지웁니다";return}try{localStorage.clear()}catch(x){}close(d);showLock()}})}
 /* 이벤트 */
-document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".g-lock [data-k]");if(b){e.preventDefault();pinKey(b.dataset.k)}},true);
+var pdT=0;document.addEventListener("pointerdown",function(e){var b=e.target.closest&&e.target.closest(".g-lock .g-pad [data-k]");if(!b||e.button>0)return;e.preventDefault();pdT=Date.now();b.classList.add("hit");setTimeout(function(){b.classList.remove("hit")},120);pinKey(b.dataset.k)},true);
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".g-lock [data-k]");if(!b)return;e.preventDefault();if(b.closest(".g-pad")&&Date.now()-pdT<800)return;pinKey(b.dataset.k)},true);
 document.addEventListener("keydown",function(e){if(!locked||!lockEl||document.querySelector(".g-dlg"))return;if(curMode()==="pw"){if(e.key==="Enter"){e.preventDefault();pinKey("ok")}return}if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==="Backspace")pinKey("del");else if(e.key==="Enter")pinKey("ok")},true);
 ["pointerdown","keydown","touchstart","wheel","scroll"].forEach(function(t){window.addEventListener(t,function(){if(!locked)lastAct=Date.now()},{passive:true,capture:true})});
 setInterval(function(){if(!locked&&!noLock()&&Date.now()-lastAct>idleMs())lock()},15000);
@@ -203,6 +205,7 @@ function openSettings(view,msg){
  }
  var d=dlg(h);d.id="gSet";var er=d.querySelector("#gSetErr");
  var tsel=d.querySelector("#gThemeSel");if(tsel)tsel.addEventListener("change",function(){sv("gTheme",tsel.value);applyTheme();toast("밝기 모드를 바꿨습니다.")});
+ var pm=d.querySelector("#gPinMode");function pmSet(){var num=pm.value==="pin";["#gPinNew","#gPinNew2"].forEach(function(q){var x=d.querySelector(q);if(!x)return;if(num){x.setAttribute("inputmode","numeric");x.setAttribute("pattern","[0-9]*");x.maxLength=8}else{x.removeAttribute("inputmode");x.removeAttribute("pattern");x.maxLength=32}x.value=""})}if(pm){pm.addEventListener("change",pmSet);pmSet()}
  var fsel=d.querySelector("#gFontSel");if(fsel)fsel.addEventListener("change",function(){sv("gFont",+fsel.value);applyFont();toast("글자 크기를 바꿨습니다.")});
  var isel=d.querySelector("#gIdleSel");if(isel)isel.addEventListener("change",function(){sv("gIdle",+isel.value);lastAct=Date.now();toast(isel.value+"분 동안 쓰지 않으면 잠깁니다.")});
  d.addEventListener("keydown",function(e){if(e.key==="Enter"){var b=d.querySelector("[data-s=pinsave],[data-s=pinoffok]");if(b)b.click()}});
