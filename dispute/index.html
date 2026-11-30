@@ -968,8 +968,9 @@ header.top h1{margin:0;font-size:clamp(20px,3.2vw,24px)}
 <div class="docview" id="docView" hidden role="dialog" aria-modal="true" aria-label="문서 미리보기"><div class="docbar"><b id="docViewT">문서</b><span class="docbtns"><button type="button" class="btn" data-dv="print">인쇄·PDF</button><button type="button" class="btn ghost" data-dv="word">Word로 저장</button><button type="button" class="btn ghost" data-dv="copy">글 복사</button><button type="button" class="btn ghost" data-dv="close">닫기</button></span><span class="toast" id="dvToast"></span></div><div class="a4" id="docBody"></div></div>
 <div class="ureg" id="uReg" hidden role="dialog" aria-modal="true" aria-labelledby="uRegT"><form class="ureg-box" id="uRegForm" novalidate>
   <h2 id="uRegT">사용자 등록</h2>
-  <p class="small muted" style="margin:0">이름과 소속은 보고서와 경위서에 표시됩니다.</p>
+  <p class="small muted" style="margin:0">이름과 소속(기관·부서)은 보고서와 경위서에 표시됩니다. 모두 적어 주세요.</p>
   <label class="f">이름<input type="text" id="uRegName" maxlength="20" autocomplete="name" placeholder="예: 홍길동"></label>
+  <label class="f">소속 기관(병원)<input type="text" id="uRegOrg" maxlength="40" placeholder="예: 가톨릭대학교 부천성모병원"></label>
   <label class="f">소속 부서<input type="text" id="uRegDept" maxlength="30" placeholder="예: 7병동, 원무팀"></label>
   <div class="f" hidden><span>구분</span><span class="seg ugrp" id="uRegRole" role="radiogroup" aria-label="구분"><button type="button" data-ur="doc" role="radio">의사</button><button type="button" data-ur="nurse" role="radio">간호사</button><button type="button" data-ur="admin" role="radio">원무팀</button></span></div>
   <label class="f" id="uRegCodeRow" hidden data-off>원무팀 확인 코드<input type="password" id="uRegCode" inputmode="numeric" autocomplete="off" placeholder="원무팀에서 받은 코드"></label>
@@ -2112,7 +2113,7 @@ var pendingAnchor="";
 var ROLES={clin:"의사 · 간호사",admin:"원무팀 직원"};
 var UROLE={doc:"의사",nurse:"간호사",admin:"원무팀"};
 function isAdmin(){return !!(window.CKG&&window.CKG.legal())}
-function userText(){var u=state.user;return u?(u.name+(u.dept?" · "+u.dept:"")):""}
+function userText(){var u=state.user;return u?(u.name+((u.org||u.dept)?" · "+[u.org,u.dept].filter(Boolean).join(" "):"")):""}
 function renderRole(){
   state.role=isAdmin()?"admin":"clin";
   var u=state.user;document.getElementById("uName").textContent=u?u.name:"미등록";
@@ -2125,7 +2126,7 @@ function needCode(){return false}
 function syncCodeRow(){var r=document.getElementById("uRegCodeRow");r.hidden=!needCode();if(r.hidden)document.getElementById("uRegCode").value=""}
 function openReg(){
   var u=state.user||{};uPick="admin";
-  document.getElementById("uRegName").value=u.name||"";document.getElementById("uRegDept").value=u.dept||"";
+  document.getElementById("uRegName").value=u.name||"";document.getElementById("uRegDept").value=u.dept||"";document.getElementById("uRegOrg").value=u.org||(window.CKHosp?window.CKHosp.get().full:"");
   document.querySelectorAll("#uRegRole [data-ur]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.ur===uPick));b.setAttribute("aria-checked",String(b.dataset.ur===uPick))});
   document.getElementById("uRegMsg").hidden=true;document.getElementById("uRegCancel").hidden=!state.user;syncCodeRow();
   document.getElementById("uReg").hidden=false;setTimeout(function(){document.getElementById("uRegName").focus()},30);
@@ -2137,11 +2138,14 @@ document.getElementById("uEdit").addEventListener("click",openReg);
 document.getElementById("uRegRole").addEventListener("click",function(e){var b=e.target.closest("[data-ur]");if(!b)return;uPick=b.dataset.ur;document.querySelectorAll("#uRegRole [data-ur]").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));x.setAttribute("aria-checked",String(x===b))});syncCodeRow();if(needCode())document.getElementById("uRegCode").focus()});
 document.getElementById("uRegCancel").addEventListener("click",function(){document.getElementById("uReg").hidden=true});
 document.getElementById("uRegForm").addEventListener("submit",function(e){e.preventDefault();
-  var n=document.getElementById("uRegName").value.trim(),d=document.getElementById("uRegDept").value.trim(),m=document.getElementById("uRegMsg");
+  var n=document.getElementById("uRegName").value.trim(),d=document.getElementById("uRegDept").value.trim(),o=document.getElementById("uRegOrg").value.trim(),m=document.getElementById("uRegMsg");
   if(!n){m.textContent="이름을 입력하세요.";m.hidden=false;return}
+  if(!o){m.textContent="소속 기관(병원)을 입력하세요.";m.hidden=false;document.getElementById("uRegOrg").focus();return}
+  if(!d){m.textContent="소속 부서를 입력하세요.";m.hidden=false;document.getElementById("uRegDept").focus();return}
   if(needCode()){var c=document.getElementById("uRegCode").value.replace(/\D/g,"");if(codeHash(c)!=="a63c8d87"){m.textContent=c?"원무팀 확인 코드가 맞지 않습니다.":"원무팀 확인 코드를 입력하세요.";m.hidden=false;document.getElementById("uRegCode").select();return}}
-  state.user={name:n,dept:d,role:"admin"};save();document.getElementById("uReg").hidden=true;applyRole();});
+  state.user={name:n,org:o,dept:d,role:"admin"};save();document.getElementById("uReg").hidden=true;applyRole();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&state.user)document.getElementById("uReg").hidden=true});
+setTimeout(function(){if(state.user&&(!state.user.org||!state.user.dept)){openReg();var m=document.getElementById("uRegMsg");m.textContent="소속 기관(병원)과 부서를 추가해 주세요.";m.hidden=false}},1200);
 
 function visStages(){return STAGES.filter(function(s){return s.aud!=="admin"||isAdmin()})}
 
