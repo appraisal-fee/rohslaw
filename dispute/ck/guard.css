@@ -59,3 +59,10 @@ header.top .rolesw>*{align-self:stretch;display:inline-flex;align-items:center}
 .g-dlg .g-licbox input{font:inherit;font-size:16px;letter-spacing:.02em;padding:0 8px;text-align:center;width:100%;height:52px;border-radius:12px;border:1.5px solid var(--accent,#0f5e6e);box-sizing:border-box}
 .g-link{display:block;margin:12px auto 0;font:inherit;font-size:13px;color:var(--muted,#56656e);background:none;border:0;text-decoration:underline;cursor:pointer}
 .g-sub{font-size:12px;color:var(--muted,#56656e);font-weight:400}
+.g-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:rgba(127,127,127,.15);margin:10px 0 4px}
+.g-mode button{font:inherit;font-size:14px;font-weight:700;min-height:40px;border:0;border-radius:999px;background:none;color:inherit;opacity:.7;cursor:pointer}
+.g-mode button[aria-pressed="true"]{background:var(--sheet,#fff);color:var(--accent,#0f5e6e);opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.g-pwrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+.g-pwrow input{font:inherit;font-size:18px;height:52px;padding:0 14px;border-radius:12px;border:1.5px solid var(--accent,#0f5e6e);background:var(--paper,#f5f7f8);color:var(--ink,#18242b);min-width:0}
+.g-pwrow .g-btn{height:52px}
+.g-biob{display:block;width:100%;margin-top:12px;min-height:48px}

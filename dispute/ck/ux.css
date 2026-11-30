@@ -35,3 +35,6 @@ html.ux-lock,html.ux-lock body{overflow:hidden}
 .ux-r em{font-style:normal;font-size:20px;color:var(--muted,#56656e)}
 .ux-r a{font-weight:700;font-size:13.5px;color:var(--accent,#0f5e6e);text-decoration:none;padding:8px 10px;border-radius:10px;background:var(--accent-soft,#e2eff1);white-space:nowrap}
 .ux-hint{margin:14px 4px;font-size:13.5px;color:var(--muted,#56656e);line-height:1.6}
+.ux-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:300;background:#1b262c;color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);text-align:center}
+.ux-toast.on{opacity:1}
+@media (min-width:761px){.ux-toast{bottom:32px}}

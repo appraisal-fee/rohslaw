@@ -46,5 +46,35 @@ function closeS(){dlg.hidden=true;de.classList.remove("ux-lock")}
 function searchBtn(){var vi=document.querySelector(".vc-in");if(!vi||document.getElementById("uxSearch"))return!!vi;var b=document.createElement("button");b.type="button";b.id="uxSearch";b.className="ux-sbtn";b.setAttribute("aria-label","전체 검색");b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';b.addEventListener("click",function(){openSearch("")});vi.appendChild(b);return true}
 function boot(){navIcons();fab();var n=0,iv=setInterval(function(){if(searchBtn()||++n>40)clearInterval(iv)},100)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
-window.CKSearch={open:openSearch};
+window.CKSearch={open:openSearch,close:function(){if(dlg&&!dlg.hidden){closeS();return true}return false}};
+/* 뒤로 가기: 앱 안에서 한 단계씩 돌아가고, 첫 화면에서 두 번 눌러야 닫힘 */
+(function(){var top=false;try{top=window.top===window}catch(e){}if(!top||!history.pushState)return;
+ var prev=null,exitAt=0,tEl=null,tT=0;
+ function depth(){var st=history.state;return st&&typeof st.uxd==="number"?st.uxd:null}
+ function msg(t){if(!tEl){tEl=document.createElement("div");tEl.className="ux-toast";tEl.setAttribute("role","status");document.body.appendChild(tEl)}tEl.textContent=t;tEl.classList.add("on");clearTimeout(tT);tT=setTimeout(function(){tEl.classList.remove("on")},2000)}
+ function vis(el){return el&&!el.hidden&&el.offsetParent!==null||(el&&!el.hidden&&getComputedStyle(el).position==="fixed"&&getComputedStyle(el).display!=="none")}
+ function closeBtn(el){var bs=el.querySelectorAll("button,[role=button]");for(var i=0;i<bs.length;i++){var t=(bs[i].textContent||"").trim(),l=bs[i].getAttribute("aria-label")||"";if(/^(닫기|취소|나중에|✕|×|뒤로)$/.test(t)||/닫기/.test(l)||bs[i].dataset.z==="x"||bs[i].dataset.g==="no"||bs[i].dataset.s==="close"||bs[i].dataset.s==="back"||bs[i].dataset.l==="no")return bs[i]}return null}
+ function overlay(){
+  if(window.CKSearch&&window.CKSearch.close())return true;
+  var vh=document.querySelector(".vc-help");if(vh){vh.remove();return true}
+  var ds=document.querySelectorAll(".g-dlg");if(ds.length){var d=ds[ds.length-1],b=closeBtn(d);if(b)b.click();else d.remove();return true}
+  var pv=document.getElementById("ckPrint");if(pv&&!pv.hidden){pv.hidden=true;document.body.classList.remove("ckprint");return true}
+  var ids=["zoomBox","docView","caseDlg","urgDlg","resetConfirm","tplAsk","cbConfirm"];for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&!e.hidden){var b2=closeBtn(e);if(b2)b2.click();else e.hidden=true;return true}}
+  var zs=document.querySelectorAll(".zm:not([hidden]),.ck-urg");for(var j=0;j<zs.length;j++){var z=zs[j];if(getComputedStyle(z).display==="none")continue;var b3=closeBtn(z);if(b3)b3.click();else if(z.classList.contains("zm"))z.hidden=true;else z.remove();return true}
+  var op=document.querySelector("details.ux-back[open]");if(op){op.open=false;return true}
+  return false}
+ function home(){var h=location.hash||"";return(!h||h==="#diag"||h==="#")&&!(window.CKList&&window.CKList.isActive())}
+ function armGuard(){history.pushState({uxd:1,g:1},"",location.href);prev={st:history.state,url:location.href}}
+ try{var d0=depth();if(d0===null)history.replaceState({uxd:0},"",location.href);if(!(history.state&&history.state.g))armGuard();else prev={st:history.state,url:location.href}}catch(e){return}
+ window.addEventListener("hashchange",function(){if(depth()===null){var pd=prev&&prev.st&&typeof prev.st.uxd==="number"?prev.st.uxd:1;try{history.replaceState({uxd:pd+1},"",location.href)}catch(e){}}prev={st:history.state,url:location.href}});
+ window.addEventListener("popstate",function(e){var st=e.state,d=st&&typeof st.uxd==="number"?st.uxd:null;
+  var locked=document.documentElement.classList.contains("glock");
+  if(locked||overlay()||(window.CKList&&window.CKList.back())){window.__uxHold=Date.now();if(prev){try{history.pushState(prev.st,"",prev.url)}catch(x){}}return}
+  if(d===0){
+   if(window.CKList&&window.CKList.isActive()){window.CKList.leave();if(location.hash&&location.hash!=="#diag")location.replace("#diag");armGuard();return}
+   if(!home()){location.replace("#diag");armGuard();window.scrollTo(0,0);return}
+   if(Date.now()-exitAt<2000){history.back();return}
+   exitAt=Date.now();msg("뒤로 버튼을 한 번 더 누르면 앱을 닫습니다.");armGuard();return}
+  prev={st:history.state,url:location.href}});
+})();
 })();
