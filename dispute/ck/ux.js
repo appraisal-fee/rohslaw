@@ -26,12 +26,13 @@ function sources(q){var R=[],toks=q.split(/\s+/).map(nz).filter(Boolean);if(!tok
   t.stages.forEach(function(s){(s.talk||[]).forEach(function(x){if(hit(x))R.push({g:"응대 멘트",t:"“"+x+"”",s:t.name,sc:1,go:function(){window.CKList.openAs(t.id,m[0])}})})})})});
  try{var TP=typeof visTopics==="function"?visTopics():(window.TOPICS||[]);TP.forEach(function(t){if(hit([t.t,t.s,t.kw,t.g].join(" ")))R.push({g:"대응 안내",t:t.t,s:t.g+(t.s?" · "+t.s:""),sc:sc(t.t)+2,go:function(){location.hash="#t-"+t.id}})})}catch(e){}
  try{(window.NOTES||[]).forEach(function(n){if(hit([n.title,n.cat,n.src].join(" ")))R.push({g:"법률 노트",t:n.title,s:n.cat||"",sc:sc(n.title),go:function(){location.hash="#notes";setTimeout(function(){var el=document.getElementById("note-"+n.id);if(el){el.scrollIntoView({block:"start"});if(el.tagName==="DETAILS")el.open=true}},350)}})})}catch(e){}
+ try{(window.CK_PSA||[]).forEach(function(a){if(hit(a.no+"호 "+a.t+" "+a.c+" "+a.k+" "+a.r.join(" ")))R.push({g:"환자안전 주의경보",t:"제"+a.no+"호 "+a.t,s:a.d+" · "+a.c,sc:sc(a.t),go:function(){window.CKPSA&&window.CKPSA.open(a.no)}})})}catch(e){}
  try{var C=window.CKList&&window.CKList.contacts?window.CKList.contacts():[];C.forEach(function(c){if(hit(c.n+" "+c.t))R.push({g:"연락처",t:c.n,s:c.t,sc:3,tel:c.t})})}catch(e){}
  if(!window.NO_PDB)R.push({g:"판례",t:"판례검색에서 ‘"+q+"’ 찾기",s:"사건번호 일부는 가려서 보입니다",sc:-1,go:function(){location.hash="#pdb";setTimeout(function(){var i=document.getElementById("pdbQ");if(i){i.value=q;i.dispatchEvent(new Event("input",{bubbles:true}))}},300)}});
- var G=["체크리스트","체크리스트 항목","대응 안내","응대 멘트","법률 노트","연락처","판례"];
+ var G=["체크리스트","체크리스트 항목","환자안전 주의경보","대응 안내","응대 멘트","법률 노트","연락처","판례"];
  return R.sort(function(a,b){return G.indexOf(a.g)-G.indexOf(b.g)||b.sc-a.sc})}
 var cur=[];
-function draw(q){var box=dlg.querySelector(".ux-res");cur=sources(q);if(!q.trim()){box.innerHTML='<p class="ux-hint">체크리스트 유형·항목, 응대 멘트, 대응 안내, 법률 노트, 연락처를 한 번에 찾습니다. 예: 낙상, 보호자 항의, 수혈, 보안</p>';return}
+function draw(q){var box=dlg.querySelector(".ux-res");cur=sources(q);if(!q.trim()){box.innerHTML='<p class="ux-hint">체크리스트 유형·항목, 환자안전 주의경보, 응대 멘트, 대응 안내, 법률 노트, 연락처를 한 번에 찾습니다. 예: 낙상, 보호자 항의, 수혈, 보안</p>';return}
  var g="",h="",n={};cur.forEach(function(r,i){n[r.g]=(n[r.g]||0)+1;if(n[r.g]>8)return;if(r.g!==g){g=r.g;h+='<h4>'+esc(g)+'</h4>'}
   h+=r.tel?'<div class="ux-r"><span><b>'+esc(r.t)+'</b><i>'+esc(r.s)+'</i></span>'+r.tel.split(/[,\/]/).map(function(x){x=x.trim();return'<a href="tel:'+esc(x.replace(/[^\d+]/g,""))+'">'+esc(x)+'</a>'}).join("")+'</div>'
   :'<button type="button" class="ux-r" data-i="'+i+'"><span><b>'+esc(r.t)+'</b><i>'+esc(r.s)+'</i></span><em>›</em></button>'});
