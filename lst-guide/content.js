@@ -3,14 +3,18 @@
    법령·지침이 바뀌면 이 블록(원내 배포판에서는 content.js)만 고치면 됩니다.
    ============================================================ */
 /* 내용 기준 정보 — 바꾼 날, 검수 상태, 다음 재검토일 */
-const CONTENT_META = {edition:"공개판", version:"2.3.0", modified:"2026-11-29", basis:"2026-11-28", review:"법령 조문 대조 2026-11-28 · 전문가 검수 전", nextReview:"2027-02-27"};
+const CONTENT_META = {edition:"공개판", version:"2.4.0", modified:"2026-12-01", basis:"2026-11-28", review:"법령 조문 대조 2026-11-28 · 전문가 검수 전", nextReview:"2027-02-27"};
 
 /* 연락처 — 번호가 바뀌면 여기만 고칩니다 */
-const CONTACTS = [];  /* 공개판: 병원 번호는 사용자가 앱에서 직접 저장 */
+const CONTACTS = [
+  {name:"국립연명의료관리기관 대표전화", tel:"1855-0075", note:"1855-0075 · 유료 · 평일 09~18시 · 제도 문의"},
+];
 const LINKS = [
   {name:"국립연명의료관리기관 누리집", url:"https://www.lst.go.kr", note:"제도 안내·자료실 (인터넷 필요)"},
   {name:"연명의료 정보처리시스템", url:"https://intra.lst.go.kr", note:"서식 조회·등록·통보 (기관 계정 필요)"},
   {name:"국가법령정보센터", url:"https://www.law.go.kr", note:"연명의료결정법·시행령·시행규칙 원문"},
+  {name:"의향서 작성 가능 기관 찾기", url:"https://www.lst.go.kr/addt/composableorgan.do", note:"가까운 사전연명의료의향서 등록기관 검색"},
+  {name:"계획서 작성 가능 기관", url:"https://www.lst.go.kr/plan/composableorgan.do", note:"의료기관윤리위원회를 둔 의료기관"},
 ];
 
 /* 법정 서식 길잡이 (시행규칙 별지). tips의 src가 "cmc"인 항목은 잠금 해제 후에만 보입니다. */
@@ -87,6 +91,7 @@ const LAWNEWS = [
 
 /* 변경 이력 */
 const CHANGELOG = [
+  {v:"2.4.0", d:"2026-12-01", items:["설정에서 케이스 메뉴를 켜고 끌 수 있음","웹판 앱 잠금: PIN(케이스 열쇠 암호화)과 지문·얼굴 인식","첫 화면에 환자·보호자용 쉬운 설명 입구","가족 설명에 '미리 뜻을 남겨 두려면'(의향서 작성 안내) 추가","국립연명의료관리기관 대표전화, 의향서·계획서 작성 가능 기관 찾기 링크"]},
   {v:"2.3.0", d:"2026-11-29", items:["홈 화면 아이콘을 길게 눌러 결정 경로·새 케이스·급히 나빠질 때로 바로 이동","케이스 알림을 휴대폰 달력에 넣는 파일(.ics)","휴대폰에서 답 버튼을 엄지 닿는 아래쪽에 고정","DNR·보호자·Hopeless discharge 같은 현장 말 검색과 오타 제안","가족에게 보여 주는 큰 글씨 설명(한국어·영어·중국어·베트남어, 번역 검수 전)","계획서 작성 전 설명 의무 6가지 대본과 기록 문구","가상 사례 연습 8개","명함 크기 주머니 카드 인쇄·PDF","기관 설정 파일(병원 이름·연락처·원내 지침)","관리자용 내용 편집 화면, 자동 점검 시나리오, 법령 개정 감시"]},
   {v:"2.2.0", d:"2026-11-29", items:["결정 경로·케이스에서 경과기록에 붙일 '기록 문구 복사'","전원합의·가족 진술 대상자별 진행표(이름 없이 관계만), 미완료면 제11·12호 체크 막음","첫 화면에 진행 중인 케이스와 통보 권고 기한","'상태가 급히 나빠지고 있어요' 지금 할 일 화면","결정 경로 진행 표시, 답 칩을 눌러 그 질문부터 다시, '왜 이 결과인가요?'","서식 원본(국가법령정보센터) 바로 열기","퀴즈 틀린 문제만 다시 풀기·이수 표시","바뀐 내용 알림, 새 버전 알림","QR로 다른 기기에 케이스 옮기기(서버 없이)"]},
   {v:"2.1.2", d:"2026-11-29", items:["웹판은 사용자 등록·로그인 없이 바로 사용","케이스는 이 기기 브라우저에만 암호화해 저장"]},
@@ -173,6 +178,7 @@ const SLANG = [
   {k:["AD","advance directive","사전의료지시서","리빙윌","living will"], t:"사전의료지시서(AD)와 의향서", a:"법 시행 전이나 민간에서 쓴 사전의료지시서는 사전연명의료의향서로 인정되지 않습니다. 다만 가족 진술의 증거자료로 쓸 수 있습니다.", go:"quick:ad"},
   {k:["POLST","폴스트"], t:"POLST와 연명의료계획서", a:"환자가 담당의사와 함께 쓰는 연명의료계획서(별지 제1호)가 POLST에 가까운 서식입니다. 말기·임종과정 환자가 요청할 때 의료기관윤리위원회를 둔 기관에서 씁니다.", go:"route:A"},
   {k:["무연고","가족 없음","독거","연고자 없음"], t:"가족이 없는 환자", a:"본인이 남긴 계획서·의향서가 없고 법정 가족도 없으면 현행법상 결정 경로가 없습니다. 의료기관윤리위원회 상담을 요청하세요.", go:"quick:nofam"},
+  {k:["등록기관","의향서 쓰는 곳","의향서 작성 기관","의향서 어디서"], t:"사전연명의료의향서 등록기관", a:"19세 이상 누구나 신분증을 가지고 등록기관(보건소·국민건강보험공단 지사·병원 등)을 직접 방문해 작성합니다. 가까운 기관은 국립연명의료관리기관 누리집 '작성 가능 기관'에서 찾습니다.", go:"tab:core"},
   {k:["연명 서류","LST 서류","연명의료 서류","서류 순서"], t:"연명의료 서류 순서", a:"제9호(판단서) → 환자 의사 확인(제1·10·11·12호) → 제13호(이행서) 순서로 씁니다.", go:"tab:forms"}
 ];
 
@@ -206,27 +212,31 @@ const FAMTALK = {
     ["환자의 뜻이 가장 먼저입니다","환자가 미리 남긴 연명의료계획서나 사전연명의료의향서가 있으면 그 뜻을 따릅니다. 없다면 가족분들이 기억하는 환자의 평소 뜻을 말씀해 주세요. 19세 이상 가족 두 분 이상이 같은 내용을 말하면 환자의 뜻으로 봅니다."],
     ["환자의 뜻을 알 수 없을 때","법이 정한 순서의 가족 모두가 합의하면 환자를 위한 결정을 할 수 있습니다. 한 분이라도 동의하지 않으면 할 수 없습니다. 멀리 계신 가족은 녹음·녹화로 참여할 수 있습니다."],
     ["돌봄은 계속됩니다","연명의료를 하지 않거나 멈추더라도 통증 조절, 영양·물·산소 공급, 몸을 편안하게 하는 돌봄은 계속합니다. 환자를 포기하는 것이 아닙니다."],
-    ["언제든 물어보세요","궁금한 점이나 다른 의견이 있으면 의료진에게 말씀해 주세요. 결정이 어려우면 병원의 의료기관윤리위원회에 상담을 요청할 수 있습니다."]]},
+    ["언제든 물어보세요","궁금한 점이나 다른 의견이 있으면 의료진에게 말씀해 주세요. 결정이 어려우면 병원의 의료기관윤리위원회에 상담을 요청할 수 있습니다."],
+    ["미리 뜻을 남겨 두려면","19세 이상이면 누구나 사전연명의료의향서를 쓸 수 있습니다. 신분증을 가지고 가까운 등록기관(보건소, 국민건강보험공단 지사, 병원 등)을 직접 방문하면 되고 비용은 들지 않습니다. 언제든 바꾸거나 철회할 수 있습니다. 문의: 국립연명의료관리기관 1855-0075"]]},
   en:{name:"English", slides:[
     ["What are we deciding?","Life-sustaining treatment means medical procedures that only prolong the dying process when there is no chance of recovery and death is near — such as CPR, a ventilator, dialysis, chemotherapy, ECMO, blood transfusion, and blood-pressure-raising drugs."],
     ["Doctors decide whether the patient is dying","Whether the patient is in the dying process is decided together by the attending physician and one specialist in the relevant field. This is not something the family has to decide."],
     ["The patient's wishes come first","If the patient made a Life-Sustaining Treatment Plan or an Advance Statement on Life-Sustaining Treatment, we follow it. If not, please tell us what the patient usually wished. When two or more family members aged 19 or older say the same thing, it is taken as the patient's wish."],
     ["When the patient's wishes are unknown","A decision for the patient can be made only if all family members in the order set by law agree. If even one does not agree, it cannot be made. Family members far away can take part by audio or video recording."],
     ["Care continues","Even if life-sustaining treatment is withheld or stopped, pain relief, nutrition, water, oxygen, and comfort care continue. It does not mean giving up on the patient."],
-    ["Please ask at any time","If you have questions or a different opinion, please tell the medical team. If the decision is difficult, you can ask for a consultation with the hospital's ethics committee."]]},
+    ["Please ask at any time","If you have questions or a different opinion, please tell the medical team. If the decision is difficult, you can ask for a consultation with the hospital's ethics committee."],
+    ["To record your own wishes in advance","Anyone aged 19 or older can write an Advance Statement on Life-Sustaining Treatment. Visit a registered institution near you (public health center, National Health Insurance Service branch, hospital, etc.) in person with your ID. There is no fee, and you can change or withdraw it at any time. Inquiries: National Agency for Management of Life-Sustaining Treatment, 1855-0075."]]},
   zh:{name:"中文", slides:[
     ["我们现在要决定什么？","维持生命治疗是指在没有康复可能、临近死亡的情况下，只是延长临终过程而没有治疗效果的医疗措施，例如心肺复苏、呼吸机、血液透析、抗癌药、体外生命支持（ECMO）、输血和升压药等。"],
     ["是否处于临终过程由医生判断","患者是否处于临终过程，由主治医生和一名相关领域的专科医生共同判断。这不是需要家属来判断的事情。"],
     ["首先尊重患者本人的意愿","如果患者事先签署过维持生命治疗计划书或事前维持生命治疗意向书，就按照其意愿执行。如果没有，请告诉我们患者平时的想法。两名以上年满19岁的家属说法一致时，即视为患者的意愿。"],
     ["无法得知患者意愿时","只有法律规定顺序内的全体家属一致同意，才能为患者作出决定。只要有一人不同意，就不能作出决定。不在身边的家属可以通过录音或录像参与。"],
     ["照护仍会继续","即使不进行或停止维持生命治疗，止痛、营养、水分、氧气供给和让身体舒适的照护仍会继续。这并不是放弃患者。"],
-    ["随时都可以询问","如有疑问或不同意见，请随时告诉医护人员。如果难以决定，可以申请医院医疗伦理委员会的咨询。"]]},
+    ["随时都可以询问","如有疑问或不同意见，请随时告诉医护人员。如果难以决定，可以申请医院医疗伦理委员会的咨询。"],
+    ["如果想提前留下自己的意愿","年满19岁的任何人都可以填写事前维持生命治疗意向书。请携带身份证件，亲自前往附近的登记机构（保健所、国民健康保险公团分部、医院等），无需费用。可以随时修改或撤回。咨询：国立维持生命治疗管理机构 1855-0075。"]]},
   vi:{name:"Tiếng Việt", slides:[
     ["Chúng ta đang quyết định điều gì?","Điều trị duy trì sự sống là các thủ thuật y tế chỉ kéo dài quá trình hấp hối khi không còn khả năng hồi phục và cái chết đã cận kề, ví dụ: hồi sức tim phổi (CPR), máy thở, lọc máu, thuốc điều trị ung thư, tuần hoàn ngoài cơ thể (ECMO), truyền máu và thuốc nâng huyết áp."],
     ["Bác sĩ xác định bệnh nhân có đang hấp hối hay không","Việc bệnh nhân có đang trong quá trình hấp hối hay không do bác sĩ điều trị và một bác sĩ chuyên khoa liên quan cùng xác định. Gia đình không phải tự quyết định việc này."],
     ["Ý muốn của bệnh nhân được ưu tiên trước hết","Nếu bệnh nhân đã lập Kế hoạch điều trị duy trì sự sống hoặc Bản ý nguyện trước về điều trị duy trì sự sống, chúng tôi sẽ làm theo. Nếu không có, xin gia đình cho biết mong muốn thường ngày của bệnh nhân. Khi từ hai người thân từ 19 tuổi trở lên nói giống nhau, điều đó được xem là ý muốn của bệnh nhân."],
     ["Khi không biết ý muốn của bệnh nhân","Chỉ có thể quyết định thay cho bệnh nhân khi tất cả người thân theo thứ tự luật định đều đồng ý. Chỉ cần một người không đồng ý thì không thể quyết định. Người thân ở xa có thể tham gia bằng ghi âm hoặc ghi hình."],
     ["Việc chăm sóc vẫn tiếp tục","Dù không thực hiện hoặc ngừng điều trị duy trì sự sống, việc giảm đau, cung cấp dinh dưỡng, nước, oxy và chăm sóc cho bệnh nhân dễ chịu vẫn được tiếp tục. Điều đó không có nghĩa là bỏ rơi bệnh nhân."],
-    ["Xin hỏi bất cứ lúc nào","Nếu có thắc mắc hoặc ý kiến khác, xin hãy nói với đội ngũ y tế. Nếu khó quyết định, gia đình có thể yêu cầu Ủy ban đạo đức y khoa của bệnh viện tư vấn."]]}
+    ["Xin hỏi bất cứ lúc nào","Nếu có thắc mắc hoặc ý kiến khác, xin hãy nói với đội ngũ y tế. Nếu khó quyết định, gia đình có thể yêu cầu Ủy ban đạo đức y khoa của bệnh viện tư vấn."],
+    ["Nếu muốn để lại ý nguyện của mình trước","Bất kỳ ai từ 19 tuổi trở lên đều có thể lập Bản ý nguyện trước về điều trị duy trì sự sống. Hãy mang giấy tờ tùy thân và trực tiếp đến cơ quan đăng ký gần nhất (trung tâm y tế công cộng, chi nhánh Bảo hiểm Y tế Quốc gia, bệnh viện…). Không mất phí và có thể thay đổi hoặc rút lại bất cứ lúc nào. Liên hệ: Cơ quan Quản lý Điều trị Duy trì Sự sống Quốc gia 1855-0075."]]}
 };
 const FAMTALK_NOTE = {en:"Translation not yet reviewed by a professional translator.", zh:"本译文尚未经过专业审校。", vi:"Bản dịch chưa được kiểm duyệt chuyên môn."};

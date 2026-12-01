@@ -663,6 +663,13 @@ nav.tabs button.has-new::after{content:"";position:absolute;top:6px;left:calc(50
 /* 기관 설정 */
 .ctitem.org{border-color:color-mix(in srgb,var(--hosp) 30%,var(--line))}
 #orgSec .row2 .row{flex-wrap:nowrap}
+/* 2.4 */
+.hero-family{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px dashed rgba(255,255,255,.45);border-radius:14px;padding:0 14px;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;text-align:left}
+.hero-family:hover{background:rgba(255,255,255,.1)}.hero-family svg{width:20px;height:20px;flex:0 0 auto}.hero-family small{margin-left:auto;font-weight:500;opacity:.8;font-size:.76rem;white-space:nowrap}.hero-family span{min-width:0}
+html.no-cases nav.tabs [data-tab="case"],html.no-cases .hero-acts [data-go="case"],html.no-cases #pendCard,html.no-cases #toCase,html.no-cases .card:has(#famToCase){display:none!important}
+html.no-cases .hero-acts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pin-in{font-size:1.5rem!important;letter-spacing:.5em;text-align:center;font-variant-numeric:tabular-nums}
+
 
 .ft .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .ft .seg[aria-label="how"]{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -850,7 +857,7 @@ nav.tabs button.has-new::after{content:"";position:absolute;top:6px;left:calc(50
     <div class="row2"><span>안내 문구 다시 보기</span><button class="btn" id="noticeShow">보기</button></div>
     <div class="row2"><span>글자 크기</span><div class="seg" role="group" aria-label="글자 크기" id="fsSeg"><button type="button" data-v="1">보통</button><button type="button" data-v="1.15">크게</button><button type="button" data-v="1.3">아주 크게</button></div></div>
     <div class="row2"><span>화면</span><div class="seg" role="group" aria-label="화면 밝기" id="thSeg"><button type="button" data-v="auto">자동</button><button type="button" data-v="light">밝게</button><button type="button" data-v="dark">어둡게</button></div></div>
-    <label class="row2" for="idleSel" hidden><span>자동 잠금<br><span class="who">쓰지 않으면 이 시간 뒤 입장 화면으로 돌아갑니다</span></span><select id="idleSel"><option value="5">5분</option><option value="10">10분</option><option value="15">15분</option><option value="30">30분</option></select></label>
+    <label class="row2" for="idleSel" hidden><span>자동 잠금<br><span class="who">쓰지 않으면 이 시간 뒤 잠금 화면으로 돌아갑니다</span></span><select id="idleSel"><option value="5">5분</option><option value="10">10분</option><option value="15">15분</option><option value="30">30분</option></select></label>
     <div class="row2"><span>케이스 저장 위치<br><span class="who">로그인 없이 이 기기 브라우저에만 암호화해 저장하고, 어디로도 보내지 않습니다. 브라우저 기록을 지우면 함께 지워지니 필요하면 백업해 두세요. 공용 PC에서는 다 쓴 뒤 '오래된 케이스 정리'로 지우세요.</span></span></div>
     <div id="dataSec"></div>
     <div class="row2"><span>앱 주소 공유<br><span class="who">동료에게 링크를 보내거나 복사합니다</span></span><button class="btn" type="button" id="shareBtn">공유</button></div>
@@ -2168,6 +2175,9 @@ async function initGate(){
   } else {
     gateMode="local"; const DEV="이 기기";
     /* 웹판: 사용자 등록 없이 바로 사용. 케이스는 이 기기에서 만든 열쇠로 암호화해 이 브라우저에만 저장 */
+    if(document.readyState==="loading") await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));
+    if(window.LOCKCFG&&LOCKCFG.on()){ document.documentElement.classList.add("noreg"); if(ls.get("lst-user")!==DEV){ ls.set("lst-user",DEV); location.reload(); return; }
+      if(ss.get("lst-ck")){ ss.set("lst-auth",DEV); window._who=DEV; return enter(); } return showLock(); }
     let dk=ls.get("lst-dk");
     if(!dk||!/^[0-9a-f]{64}$/.test(dk)){ const a=new Uint8Array(32); crypto.getRandomValues(a); dk=Array.from(a,b=>b.toString(16).padStart(2,"0")).join(""); ls.set("lst-dk",dk); }
     ss.set("lst-ck",dk); ss.set("lst-auth",DEV); document.documentElement.classList.add("noreg");
@@ -2476,8 +2486,8 @@ var IDLE_LAST=Date.now();
 ["pointerdown","keydown","scroll","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{ IDLE_LAST=Date.now(); },{passive:true,capture:true}));
 function idleMinutes(){ const v=+lsGet("lst-idle",15); return [5,10,15,30].includes(v)?v:15; }
 function lockNow(){ try{ sessionStorage.removeItem("lst-auth"); sessionStorage.removeItem("lst-ck"); sessionStorage.removeItem("lst-gl"); }catch(e){} location.reload(); }
-setInterval(()=>{ if(document.documentElement.classList.contains("gated")||document.documentElement.classList.contains("guest")||document.documentElement.classList.contains("noreg")) return; if(Date.now()-IDLE_LAST>idleMinutes()*60000) lockNow(); },15000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!document.documentElement.classList.contains("gated")&&!document.documentElement.classList.contains("guest")&&!document.documentElement.classList.contains("noreg")&&Date.now()-IDLE_LAST>idleMinutes()*60000) lockNow(); });
+setInterval(()=>{ if(document.documentElement.classList.contains("gated")||document.documentElement.classList.contains("guest")||(document.documentElement.classList.contains("noreg")&&!(window.LOCKCFG&&LOCKCFG.on()))) return; if(Date.now()-IDLE_LAST>idleMinutes()*60000) lockNow(); },15000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!document.documentElement.classList.contains("gated")&&!document.documentElement.classList.contains("guest")&&!(document.documentElement.classList.contains("noreg")&&!(window.LOCKCFG&&LOCKCFG.on()))&&Date.now()-IDLE_LAST>idleMinutes()*60000) lockNow(); });
 const idleSel=document.getElementById("idleSel"); idleSel.value=String(idleMinutes()); idleSel.onchange=()=>lsSet("lst-idle",+idleSel.value);
 
 /* ---------- 관리자 비밀번호 변경 ---------- */
@@ -3200,6 +3210,102 @@ renderContacts=function(){ _renderContacts230(); const o=orgGet(); if(!o||!o.con
 })();
 renderSim(); applyOrg(); renderForms();
 if(window._lastRes) renderResult(window._lastRes);
+
+</script>
+<script>
+/* ===================== 2.4 케이스 메뉴 설정 · 보호자 입구 · 웹판 앱 잠금(PIN·지문) ===================== */
+/* ---------- 케이스 메뉴 보이기 ---------- */
+function casesOn(){ return lsGet("lst-cases","1")!=="0"; }
+function applyCasesOn(){ const on=casesOn(); document.documentElement.classList.toggle("no-cases",!on);
+  const sw=document.getElementById("casesToggle"); if(sw) sw.setAttribute("aria-checked",String(on));
+  if(!on&&document.querySelector('nav.tabs [data-tab="case"][aria-selected="true"]')) selectTab(document.querySelector('nav.tabs [data-tab="path"]')); }
+(function(){ const anchor=document.getElementById("srcToggle")?.closest(".row2"); if(!anchor) return;
+  const r=document.createElement("div"); r.className="row2"; r.innerHTML=`<span>케이스 메뉴<br><span class="who">끄면 케이스 탭과 케이스 만들기 버튼을 숨깁니다. 저장된 케이스는 지워지지 않습니다</span></span><button class="switch" id="casesToggle" role="switch" aria-checked="true" aria-label="케이스 메뉴 보이기"><span></span></button>`;
+  anchor.before(r); document.getElementById("casesToggle").onclick=()=>{ lsSet("lst-cases",casesOn()?"0":"1"); applyCasesOn(); toast(casesOn()?"케이스 메뉴를 켰습니다":"케이스 메뉴를 숨겼습니다"); };
+  applyCasesOn(); })();
+const _applyDeepLink240=applyDeepLink;
+applyDeepLink=function(){ if(!casesOn()&&/go=newcase/.test(location.hash)) history.replaceState(null,"",location.pathname); _applyDeepLink240(); };
+
+/* ---------- 보호자 입구 ---------- */
+(function(){ const acts=document.querySelector(".hero-acts"); if(!acts) return; const b=document.createElement("button"); b.type="button"; b.className="hero-family"; b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><span>환자·보호자용 쉬운 설명</span><small>4개 언어</small>`; b.onclick=()=>showFamTalk(); acts.after(b); })();
+
+/* ---------- 웹판 앱 잠금: PIN(기기 열쇠 암호화) + 지문·얼굴(WebAuthn PRF) ---------- */
+const LOCK_ITER=310000;
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const LOCKCFG={ get(){ const c=lsGet("lst-lock",null); return c&&c.pin?c:null; }, on(){ return !!this.get(); }, save(c){ lsSet("lst-lock",c); }, del(){ try{ localStorage.removeItem("lst-lock"); }catch(e){} } };
+window.LOCKCFG=LOCKCFG;
+async function pinKey(pin,salt,iter){ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:iter||LOCK_ITER},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }
+async function rawKey(bytes){ const h=await crypto.subtle.digest("SHA-256",bytes); return crypto.subtle.importKey("raw",h,{name:"AES-GCM"},false,["encrypt","decrypt"]); }
+async function wrapDk(key,dk){ const iv=rnd(12); const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(dk)); return {iv:b64e(iv),ct:b64e(ct)}; }
+async function unwrapDk(key,w){ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(w.iv)},key,b64d(w.ct)); return new TextDecoder().decode(pt); }
+function curDk(){ return ss.get("lst-ck")||ls.get("lst-dk"); }
+async function lockSetPin(pin){ const dk=curDk(); if(!dk) throw new Error("nokey"); const salt=rnd(16);
+  const w=await wrapDk(await pinKey(pin,salt),dk); const old=LOCKCFG.get();
+  LOCKCFG.save({v:1,pin:{salt:b64e(salt),iter:LOCK_ITER,...w},bio:old&&old.bio?old.bio:null}); try{ localStorage.removeItem("lst-dk"); }catch(e){} }
+function lockOff(){ const dk=curDk(); if(dk) ls.set("lst-dk",dk); LOCKCFG.del(); }
+const bioSupported=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
+async function bioPrf(credId,prfSalt){ const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:credId}],userVerification:"required",timeout:60000,extensions:{prf:{eval:{first:prfSalt}}}}});
+  const r=a&&a.getClientExtensionResults&&a.getClientExtensionResults(); const out=r&&r.prf&&r.prf.results&&r.prf.results.first; if(!out) throw new Error("noprf"); return new Uint8Array(out); }
+async function lockEnableBio(){ const cfg=LOCKCFG.get(); if(!cfg) throw new Error("nopin"); if(!bioSupported()) throw new Error("unsupported");
+  if(window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) throw new Error("noplatform");
+  const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"연명의료 현장 길라잡이"},user:{id:rnd(16),name:"lst-guide",displayName:"연명의료 현장 길라잡이"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},timeout:60000,extensions:{prf:{}}}});
+  const ext=cred.getClientExtensionResults?cred.getClientExtensionResults():{}; if(ext.prf&&ext.prf.enabled===false) throw new Error("noprf");
+  const prfSalt=rnd(32), id=new Uint8Array(cred.rawId); const out=await bioPrf(id,prfSalt);
+  const dk=curDk(); if(!dk) throw new Error("nokey"); const w=await wrapDk(await rawKey(out),dk);
+  cfg.bio={id:b64e(id),salt:b64e(prfSalt),...w}; LOCKCFG.save(cfg); }
+function lockErr(e){ const m=String(e&&e.message||e); return m==="noprf"?"이 기기·브라우저는 지문 잠금에 필요한 기능(WebAuthn PRF)을 지원하지 않습니다. PIN으로 쓰세요.":m==="noplatform"||m==="unsupported"?"이 기기에서는 지문·얼굴 인식을 쓸 수 없습니다. PIN으로 쓰세요.":m==="nopin"?"먼저 PIN을 정하세요.":/NotAllowed|AbortError/.test(e&&e.name||m)?"인증이 취소되었거나 시간이 지났습니다.":"설정하지 못했습니다: "+m; }
+function pinOk(p){ return /^\d{4,6}$/.test(p); }
+/* 잠금 화면 */
+async function showLock(msg){
+  const cfg=LOCKCFG.get(); document.documentElement.classList.add("gated"); gate.hidden=false; setInert(true);
+  gate.innerHTML=gateShell(`<form id="lockForm" autocomplete="off">
+    <p class="gate-h">잠금 해제</p>
+    <div class="field"><label for="lkPin">PIN (숫자 4~6자리)</label><input type="password" id="lkPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" class="pin-in"></div>
+    <p class="status err" id="lkMsg">${msg?esc(msg):""}</p>
+    <button class="btn primary" type="submit" style="width:100%">열기</button>
+    ${cfg&&cfg.bio?`<button class="btn" type="button" id="lkBio" style="width:100%">지문·얼굴로 열기</button>`:""}
+    <button class="linkbtn" type="button" id="lkForgot">PIN을 잊었어요</button></form>`);
+  const pin=document.getElementById("lkPin"), m=document.getElementById("lkMsg"); setTimeout(()=>pin.focus(),60);
+  const done=dk=>{ ss.set("lst-ck",dk); ss.set("lst-auth","이 기기"); window._who="이 기기"; failClear("lock"); enter(); };
+  document.getElementById("lockForm").onsubmit=async e=>{ e.preventDefault(); const w=failWait("lock"); if(w){ m.textContent=`여러 번 틀려 ${w}초 뒤에 다시 입력할 수 있습니다.`; return; }
+    const p=pin.value.trim(); if(!pinOk(p)){ m.textContent="숫자 4~6자리를 입력하세요."; return; }
+    m.className="status"; m.textContent="확인하는 중…";
+    try{ const c=LOCKCFG.get(); done(await unwrapDk(await pinKey(p,b64d(c.pin.salt),c.pin.iter),c.pin)); }
+    catch(x){ const ww=failNote("lock"); m.className="status err"; m.textContent="PIN이 맞지 않습니다."+(ww?` ${ww}초 뒤에 다시 입력하세요.`:""); pin.value=""; pin.focus(); } };
+  document.getElementById("lkBio")?.addEventListener("click",async()=>{ try{ const c=LOCKCFG.get(); const out=await bioPrf(b64d(c.bio.id),b64d(c.bio.salt)); done(await unwrapDk(await rawKey(out),c.bio)); }catch(x){ m.className="status err"; m.textContent=lockErr(x); } });
+  document.getElementById("lkForgot").onclick=()=>{ gate.innerHTML=gateShell(`<div class="gate-h">PIN을 잊었어요</div><p class="qhint" style="margin:0">케이스는 PIN으로 잠긴 열쇠로 암호화되어 있어 PIN 없이는 열 수 없습니다. 초기화하면 <b>이 기기의 케이스가 모두 지워지고</b> 잠금이 풀립니다. 백업 파일이 있으면 나중에 '백업 가져오기'로 되살릴 수 있습니다.</p>
+      <label class="chkline"><input type="checkbox" id="lkOk"> 케이스가 지워지는 것을 확인했습니다</label><button class="btn danger-fill" type="button" id="lkReset" style="width:100%" disabled>초기화</button><button class="btn" type="button" id="lkBack" style="width:100%">돌아가기</button>`);
+    document.getElementById("lkOk").onchange=e=>{ document.getElementById("lkReset").disabled=!e.target.checked; };
+    document.getElementById("lkBack").onclick=()=>showLock();
+    document.getElementById("lkReset").onclick=()=>{ try{ window.LST_LOCAL&&LST_LOCAL.wipe("data/users/"); }catch(e){} LOCKCFG.del(); try{ localStorage.removeItem("lst-dk"); }catch(e){} ss.del("lst-ck"); location.reload(); }; };
+}
+window.showLock=showLock;
+/* 설정 화면 */
+function renderAppLock(){
+  const el=document.getElementById("appLockSec"); if(!el) return; const web=document.documentElement.classList.contains("noreg"); if(!web){ el.innerHTML=""; return; }
+  const cfg=LOCKCFG.get(), idle=document.querySelector('label[for="idleSel"]'); if(idle) idle.hidden=!cfg;
+  el.innerHTML=cfg?`<div class="row2"><span>앱 잠금<br><span class="who">PIN${cfg.bio?" · 지문·얼굴 인식":""}으로 엽니다. 케이스 열쇠가 PIN으로 암호화되어 있습니다</span></span><span class="row"><button class="btn" type="button" id="lkNow">지금 잠그기</button></span></div>
+      <div class="row2"><span>지문·얼굴 인식<br><span class="who">${cfg.bio?"켜져 있습니다":bioSupported()?"휴대폰·PC의 지문, 얼굴 인식, Windows Hello로 엽니다":"이 브라우저에서는 쓸 수 없습니다"}</span></span>${cfg.bio?`<button class="btn" type="button" id="lkBioOff">끄기</button>`:bioSupported()?`<button class="btn" type="button" id="lkBioOn">켜기</button>`:""}</div>
+      <div class="row2"><span>PIN 바꾸기 · 잠금 끄기</span><span class="row"><button class="btn" type="button" id="lkChg">PIN 바꾸기</button><button class="btn danger" type="button" id="lkOff">잠금 끄기</button></span></div>`
+    :`<div class="row2"><span>앱 잠금<br><span class="who">PIN(숫자 4~6자리)이나 지문·얼굴 인식으로 앱을 잠급니다</span></span><button class="btn" type="button" id="lkSet">켜기</button></div>`;
+  const pinModal=(title,after)=>{ const m=openModal(title,`<form id="pinF" autocomplete="off"><div class="field"><label for="pn1">새 PIN (숫자 4~6자리)</label><input type="password" id="pn1" inputmode="numeric" pattern="[0-9]*" maxlength="6" class="pin-in"></div><div class="field"><label for="pn2">한 번 더</label><input type="password" id="pn2" inputmode="numeric" pattern="[0-9]*" maxlength="6" class="pin-in"></div><p class="status err" id="pnM"></p><p class="qhint" style="margin:0">PIN을 잊으면 이 기기의 케이스를 열 수 없습니다. 생일·1234 같은 쉬운 번호는 피하세요.</p><div class="row" style="margin-top:10px"><button class="btn primary" type="submit">저장</button></div></form>`);
+    m.querySelector("#pinF").onsubmit=async e=>{ e.preventDefault(); const a=m.querySelector("#pn1").value, b=m.querySelector("#pn2").value, M=m.querySelector("#pnM");
+      if(!pinOk(a)) return M.textContent="숫자 4~6자리로 정하세요."; if(/^(\d)\1+$/.test(a)||"0123456789".includes(a)||"9876543210".includes(a)) return M.textContent="같은 숫자나 연속된 숫자는 쓸 수 없습니다."; if(a!==b) return M.textContent="두 번 입력한 PIN이 다릅니다.";
+      M.className="status"; M.textContent="저장하는 중…"; try{ await lockSetPin(a); closeModal(); renderAppLock(); toast("PIN을 저장했습니다"); after&&after(); }catch(x){ M.className="status err"; M.textContent=lockErr(x); } }; };
+  document.getElementById("lkSet")?.addEventListener("click",()=>pinModal("앱 잠금 켜기 · PIN 정하기",()=>{ if(bioSupported()) toast("지문·얼굴 인식도 켤 수 있습니다"); }));
+  document.getElementById("lkChg")?.addEventListener("click",()=>pinModal("PIN 바꾸기"));
+  document.getElementById("lkNow")?.addEventListener("click",()=>lockNow());
+  document.getElementById("lkOff")?.addEventListener("click",e=>{ const b=e.currentTarget; if(b.dataset.c!=="1"){ b.dataset.c="1"; b.textContent="한 번 더 누르면 끕니다"; return; } lockOff(); renderAppLock(); toast("앱 잠금을 껐습니다"); });
+  document.getElementById("lkBioOn")?.addEventListener("click",async e=>{ const b=e.currentTarget; b.disabled=true; b.textContent="인증 중…"; try{ await lockEnableBio(); toast("지문·얼굴 인식을 켰습니다"); }catch(x){ toast(lockErr(x)); } renderAppLock(); });
+  document.getElementById("lkBioOff")?.addEventListener("click",()=>{ const c=LOCKCFG.get(); if(c){ c.bio=null; LOCKCFG.save(c); } renderAppLock(); toast("지문·얼굴 인식을 껐습니다"); });
+}
+(function(){ const idle=document.querySelector('label[for="idleSel"]'); if(idle){ const d=document.createElement("div"); d.id="appLockSec"; idle.before(d); } })();
+const _afterEnter240=afterEnter; afterEnter=function(){ _afterEnter240(); renderAppLock(); };
+renderAppLock();
 
 </script>
 <script>
