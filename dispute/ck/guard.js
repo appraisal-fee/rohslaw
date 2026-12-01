@@ -272,7 +272,7 @@ window.CKG={manual:manual,openSettings:function(){openSettings()},legal:legalOK,
 var APPURL="https://appraisal-fee.github.io/rohslaw/dispute/",QRB64="iVBORw0KGgoAAAANSUhEUgAAAN4AAADeCAIAAADdBSngAAAEI0lEQVR42u3dW24qMRAFQBNl/1smC8jPyOrHIan6vhcIHNnqcdt+vd/vA3m+fAWIJogmogmiiWiCaIJoIpogmogmTPt+8o9er9fiR/y9yv/k8zzpDfj9Onfv1fd3Vf0V+b+pURMTOogmogmiiQq9r8K6U1V9V1Wyfe81WY/n/6ZGTUzoIJqIJogmKvTdKqyqKrx7976nAXe1/93n6avZd39ToyYmdBBNRBNEExV6vqoO7d0e8t0VfKMmiCaiCaKJaIIK/cTsXt+tZJ9U8bur2EZNEE1EE0QT0YRPrNB3q8KqrvLJbvnJ7vS+Xn2jJiZ0EE0QTUQTdiv03ZPAJ8+Fq1rFrjo7Lm3XuVETEzqIJogmoglVhewndkTv3oA22WOwW7MbNUE0EU0QTUQT0ir0qhpw9/7x3fvFJmv/tO/wLj9GTUzoIJqIJogmKvTJfdZ9J6VX1ZK7VWranvfJk+uMmpjQQTQRTRBNjn3oqyeGPakl71aN7175yetU3a1WVX2fsDPzjZqY0EE0EU0QTdhdQ+97nb6u8qpOgMnadveb7zu1z6iJCR1EE9EE0USFnn/C22SHdtq7T3bv9z1nUKFjQgfRRDRBNOFcdblP7j7uW0Pv2y1e1Znf97dPdgtUPfMxamJCB9FENEE0UaHv7n3u6ypPq6P7+hCqduXv1uxGTUzoIJqIJogmKvQT1u08ed9333p03zntk3X95O51oyYmdBBNRBNEExX6bgd73/r47ntVfZ60nva+JypGTUzoIJqIJogmx0lxqyfFVX2eydPdz+BTjr5+9bRf0KiJCR1EE9EE0eRYQw/rx+7rhH9SyU7eNDfZ4V/1d/U9DTBqYkIH0UQ0QTRRoU+a3Ic+uZ9997S93d/LfeiY0EE0QTQRTThtXe5p55mnPQ3o+1+Ta+i7d6sZNTGhg2gimiCaHGvo8SuwaSfFTZ7lPlnpp/UqGDUxoYNoIpogmhxr6IP7mndXadNOZuvrMeh7d/vQMaGDaIJoIpqQf5Z73/3ak7VkWtW8uz5u1ATRRDRBNBFNSNuHnlZZn7bO877v5xNPipvsizBqYkIH0UQ0QTRRoX/Ah149zy3/rvPJM9j73t2oiQkdRBPRBNHkOCnuT5zBPtmZn3+r++4nNGpiQgfRRDRBNKHvLPfd3et9O8r7ngakVcR3rzO5J8KoiQkdRBPRBNFEhZ52LtzuTeJpe/DzewOqPrNRExM6iCaiCaKJCv38idPJJuvxu7p18jlD37l5fav8Rk1M6CCaiCaIJir0/3yieFUlO7lzf/fOOKMmJnQQTRBNRBN2b1ub3Ieedt9Z3z3mJ+z8PaMmiCaiCaKJaMKJX0PfrS6r3r1vF3z+Pe/5T12MmpjQQTQRTRBNjjV0MGqCaCKaIJqIJogmiCaiCaKJaIJo8h/9ADSL7LUnzVcRAAAAAElFTkSuQmCC";
 /* 이용 코드(기간 제한) */
 var KL="gLic",licEl=null;
-function licState(){var l=ld(KL);if(!l)return{ok:false};if(l.m)return{ok:true,m:1};if(typeof LIC==="undefined")return{ok:true,m:1};var c=LIC.check(l.c);if(!c.ok)return{ok:false};
+function licState(){var l=ld(KL);if(!l)return{ok:false};if(l.m)return window.NO_PDB?{ok:false}:{ok:true,m:1};if(typeof LIC==="undefined")return{ok:true,m:1};var c=LIC.check(l.c);if(!c.ok)return{ok:false};
  var now=Math.max(Date.now(),l.seen||0);if(c.exp&&now>c.exp.getTime())return{ok:false,expired:c};return{ok:true,c:c,left:c.exp?Math.max(0,Math.ceil((c.exp.getTime()-now)/864e5)):null}}
 function licTxt(){var st=licState();if(!st.ok)return"이용 코드 없음";if(st.m)return"관리자(법무 코드)로 열림 · 기간 제한 없음";if(!st.c.exp)return st.c.label+" 코드 · 기간 제한 없음";return st.c.label+" 코드 · "+LIC.fmt(st.c.exp)+"까지 ("+st.left+"일 남음)"}
 function seen(){var l=ld(KL);if(l&&!l.m){var n=Math.max(l.seen||0,Date.now());if(n!==l.seen){l.seen=n;sv(KL,l)}}}
@@ -282,14 +282,14 @@ function licGate(done,soft){var st=licState();if(st.ok&&!soft){seen();done&&done
  licEl.innerHTML='<div class="g-box g-licbox"><h2>이용 코드 입력</h2><p>이 앱은 이용 코드가 있어야 쓸 수 있습니다. 담당자에게 받은 20자리 코드를 넣으세요. 하이픈(-)은 넣지 않아도 됩니다.</p>'+ex+
   '<input type="text" id="gLicIn" data-af autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" maxlength="29"><p class="g-err" id="gLicErr"></p>'+
   '<div class="g-btns"><button type="button" class="g-btn" data-l="ok">확인</button>'+(soft?'<button type="button" class="g-btn ghost" data-l="no">닫기</button>':'')+'</div>'+
-  '<button type="button" class="g-link" data-l="legal">관리자: 법무 코드로 열기</button>'+(soft?'':'<p class="g-note">개발 노상엽 (ace@cmcnu.or.kr) · 판례 제공 정석관</p>')+'</div>';
+  (window.NO_PDB?'':'<button type="button" class="g-link" data-l="legal">관리자: 법무 코드로 열기</button>')+(soft?'':'<p class="g-note">개발 노상엽 (ace@cmcnu.or.kr) · 판례 제공 정석관</p>')+'</div>';
  document.body.appendChild(licEl);var inp=licEl.querySelector("#gLicIn"),er=licEl.querySelector("#gLicErr");setTimeout(function(){inp.focus()},60);
  inp.addEventListener("input",function(){var v=inp.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,20);var f=v.replace(/(.{5})(?=.)/g,"$1-");if(f!==inp.value)inp.value=f});
  function finish(msg){close(licEl);licEl=null;if(!soft){de.classList.remove("glock")}toast(msg);done&&done()}
  function go(){var r=LIC.check(inp.value);if(!r.ok){er.textContent=r.why;return}if(r.exp&&Date.now()>r.exp.getTime()){er.textContent="이 코드는 "+LIC.fmt(r.exp)+"에 기간이 끝났습니다.";return}
   sv(KL,{c:r.code,at:Date.now(),seen:Date.now()});finish(r.exp?"이용 코드를 확인했습니다. "+LIC.fmt(r.exp)+"까지 쓸 수 있습니다.":"이용 코드를 확인했습니다. 기간 제한이 없습니다.")}
  licEl.addEventListener("click",function(e){var b=e.target.closest("[data-l]");if(!b)return;var a=b.dataset.l;if(a==="ok")go();else if(a==="no"){close(licEl);licEl=null}
-  else if(a==="legal")askLegal("관리자 확인: 법무 코드를 넣으면 이 기기에서 기간 제한 없이 쓸 수 있습니다.",function(){sv(KL,{m:1,at:Date.now()});finish("관리자로 열었습니다.")})});
+  else if(a==="legal"&&!window.NO_PDB)askLegal("관리자 확인: 법무 코드를 넣으면 이 기기에서 기간 제한 없이 쓸 수 있습니다.",function(){sv(KL,{m:1,at:Date.now()});finish("관리자로 열었습니다.")})});
  inp.addEventListener("keydown",function(e){if(e.key==="Enter")go()})}
 function startLock(){if(noLock()&&hasPin())unlock();else{rm("gNoLock");showLock()}}
 function boot(){header();guardSettle();walk(document.body);observe();
