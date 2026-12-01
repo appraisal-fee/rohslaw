@@ -3215,12 +3215,12 @@ if(window._lastRes) renderResult(window._lastRes);
 <script>
 /* ===================== 2.4 케이스 메뉴 설정 · 보호자 입구 · 웹판 앱 잠금(PIN·지문) ===================== */
 /* ---------- 케이스 메뉴 보이기 ---------- */
-function casesOn(){ return lsGet("lst-cases","1")!=="0"; }
+function casesOn(){ return lsGet("lst-cases","0")==="1"; }
 function applyCasesOn(){ const on=casesOn(); document.documentElement.classList.toggle("no-cases",!on);
   const sw=document.getElementById("casesToggle"); if(sw) sw.setAttribute("aria-checked",String(on));
   if(!on&&document.querySelector('nav.tabs [data-tab="case"][aria-selected="true"]')) selectTab(document.querySelector('nav.tabs [data-tab="path"]')); }
 (function(){ const anchor=document.getElementById("srcToggle")?.closest(".row2"); if(!anchor) return;
-  const r=document.createElement("div"); r.className="row2"; r.innerHTML=`<span>케이스 메뉴<br><span class="who">끄면 케이스 탭과 케이스 만들기 버튼을 숨깁니다. 저장된 케이스는 지워지지 않습니다</span></span><button class="switch" id="casesToggle" role="switch" aria-checked="true" aria-label="케이스 메뉴 보이기"><span></span></button>`;
+  const r=document.createElement("div"); r.className="row2"; r.innerHTML=`<span>케이스 메뉴<br><span class="who">기본은 숨김입니다. 켜면 케이스 탭과 케이스 만들기 버튼이 나타납니다. 저장된 케이스는 지워지지 않습니다</span></span><button class="switch" id="casesToggle" role="switch" aria-checked="false" aria-label="케이스 메뉴 보이기"><span></span></button>`;
   anchor.before(r); document.getElementById("casesToggle").onclick=()=>{ lsSet("lst-cases",casesOn()?"0":"1"); applyCasesOn(); toast(casesOn()?"케이스 메뉴를 켰습니다":"케이스 메뉴를 숨겼습니다"); };
   applyCasesOn(); })();
 const _applyDeepLink240=applyDeepLink;
