@@ -579,7 +579,7 @@ th,td{border-color:var(--line)}
     </div>
   </section>
 
-  <footer>아파트 온 에어 (관리소 안내방송) <span id="verTxt"></span> · 개발자 노상엽</footer>
+  <footer>아파트 온 에어 (관리소 안내방송) <span id="verTxt"></span> · 개발자 바른아파트만들기카페 @어이쿠왕</footer>
   <datalist id="dongList"></datalist>
 </div>
 <div class="toast" id="toast"></div>
@@ -597,7 +597,7 @@ th,td{border-color:var(--line)}
   <textarea id="licIn" style="min-height:110px;font-family:Consolas,monospace;font-size:13px" placeholder="ANN1.로 시작하는 사용 코드"></textarea>
   <div class="note" id="licErr" style="color:var(--accent);min-height:20px"></div>
   <div class="foot"><button id="licCancel" style="display:none">취소</button><button class="p" id="licOk">등록하기</button></div>
-  <p class="note">사용 코드 문의: 개발자 노상엽</p>
+  <p class="note">사용 코드 문의: 개발자 바른아파트만들기카페 @어이쿠왕</p>
 </div></div>
 <div id="printArea"></div>
 
@@ -1503,7 +1503,7 @@ async function licSave(code){if(SERVER){const r=await fetch('api/license',{metho
 function licShow(p){LIC.ok=true;LIC.info=p;const left=p.e?Math.ceil((new Date(p.e.slice(0,4)+'-'+p.e.slice(4,6)+'-'+p.e.slice(6,8)+'T23:59:59')-new Date())/864e5):null;
   $('licBadge').style.display='';$('licBadge').textContent=`🔑 ${p.n} · ${p.e?'~'+ymdFmt(p.e):'기한 없음'}`;
   $('licCard').style.display='';$('licName').textContent=p.n;$('licExp').textContent=p.e?`${ymdFmt(p.e)} 까지 (${left}일 남음)`:'기한 없음';
-  if(left!=null&&left<=30){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';w.textContent=`🔑 사용 기한이 ${left}일 남았습니다 (${ymdFmt(p.e)}). 새 사용 코드를 개발자 노상엽에게 받아 [설정 → 사용 코드 바꾸기]로 등록하세요.`;document.querySelector('.wrap').prepend(w)}
+  if(left!=null&&left<=30){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';w.textContent=`🔑 사용 기한이 ${left}일 남았습니다 (${ymdFmt(p.e)}). 새 사용 코드를 개발자 바른아파트만들기카페 @어이쿠왕에게 받아 [설정 → 사용 코드 바꾸기]로 등록하세요.`;document.querySelector('.wrap').prepend(w)}
   const st=siteGet();if(ED.id==='a'&&!st.name){store.set('site',{...st,name:p.n});bindSite()}}
 function showLock(msg,cancel){$('lockMsg').textContent=msg||'이 프로그램은 사용 코드를 등록해야 쓸 수 있습니다. 받으신 사용 코드(ANN1.로 시작)를 아래 칸에 붙여 넣으세요.';
   $('licErr').textContent='';$('licCancel').style.display=cancel?'':'none';$('lock').hidden=false;setTimeout(()=>$('licIn').focus(),50)}
