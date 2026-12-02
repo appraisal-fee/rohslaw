@@ -1,7 +1,7 @@
 {
-  "name": "업무팀 커피 주문",
+  "name": "원무팀 커피 주문",
   "short_name": "커피 주문",
-  "description": "업무팀 커피 주문·취합",
+  "description": "원무팀 커피 주문·취합",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

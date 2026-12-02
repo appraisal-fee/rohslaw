@@ -1,20 +1,19 @@
 /**
- * 업무팀 커피 주문 — 서버(구글 시트 + 앱스스크립트)
+ * 원무팀 커피 주문 — 서버(구글 시트 + 앱스스크립트)
  * 화면: https://appraisal-fee.github.io/rohslaw/coffee/
  * 개발: 노상엽
  *
  * 시트 구성 (처음 실행 때 자동으로 만들어집니다)
  *  - 메뉴 : 분류·세부·메뉴명·가격·ICE가격·온도·신메뉴·사용(N이면 숨김)
  *  - 옵션 : 옵션명·추가금액·적용(음료/전체)
- *  - 설정 : 관리자PIN·추천메뉴·분류순서
- *  - 직원 : 이름
- *  - 회차 : 주문 회차(열기·마감) — 새 주문을 열면 '지금 회차 + 직전 회차'만 남고 나머지는 자동 삭제
- *  - 주문 : 주문 내역 (위와 같이 두 회차분만 보관)
+ *  - 설정 : 장소·추천메뉴·분류순서
+ *  - 직원 : 이름·장소·비밀번호·관리자(Y)
+ *  - 회차 : 장소별 주문 회차 — 열기·마감 시각을 미리 예약할 수 있음.
+ *           새 회차를 만들면 장소마다 '지금 회차 + 직전 회차'만 남고 나머지는 자동 삭제
+ *  - 주문 : 주문 내역
  *  - 인기 : 지워진 회차의 메뉴별 잔 수 누적 (우리 팀 인기 순위용)
  *
- * 권한
- *  - 관리자 : 관리자 비밀번호 — 전체 (설정 포함)
- *  - 취합 담당 직원 : 이름 + 취합 비밀번호 — 취합 보기, 주문 열기·마감
+ * 로그인 : 이름 + 비밀번호. '관리자' 칸이 Y인 직원은 설정·회차·취합을 모두 할 수 있음
  */
 
 const SH = { MENU: '메뉴', OPT: '옵션', CFG: '설정', STAFF: '직원', SES: '회차', ORD: '주문', POP: '인기' };
@@ -227,12 +226,22 @@ function doPost(e) {
 }
 
 /* ───────── 시트 준비 ───────── */
+const HEAD = {
+  STAFF: ['이름','장소','비밀번호','관리자'],
+  SES: ['회차ID','장소','제목','열기','마감','수동','만든사람','만든시각'],
+  ORD: ['회차ID','이름','메뉴명','온도','옵션','수량','단가','금액','요청사항','주문시각']
+};
+const PLACE_SEED = ['입원원무','응급원무','외래원무','법무'];
+
 function setup() {
   const ss = book_();
   const make = (name, header, rows, textCols) => {
     let s = ss.getSheetByName(name);
-    if (s) return s;
-    s = ss.insertSheet(name);
+    if (s) {
+      const cur = s.getRange(1, 1, 1, header.length).getValues()[0];
+      if (cur.join('|') === header.join('|')) return s;
+      s.clear();                                   // 예전 형식이면 새 형식으로 바꿈
+    } else s = ss.insertSheet(name);
     (textCols || []).forEach(c => s.getRange(c + ':' + c).setNumberFormat('@'));
     s.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold').setBackground('#FFE45C');
     if (rows && rows.length) s.getRange(2, 1, rows.length, header.length).setValues(rows);
@@ -243,21 +252,21 @@ function setup() {
     MENU_SEED.map(r => [r[0], r[1], r[2], r[3], '', ({I:'ICE',H:'HOT',IH:'ICE/HOT'})[r[4]] || '', r[5] ? 'Y' : '', 'Y']));
   make(SH.OPT, ['옵션명','추가금액','적용'], OPT_SEED);
   make(SH.CFG, ['항목','값'], [
-    ['관리자PIN', '1234'],
-    ['취합PIN', '0000'],
-    ['취합담당', '[]'],
+    ['장소', JSON.stringify(PLACE_SEED)],
     ['추천메뉴', JSON.stringify(REC_SEED)],
     ['분류순서', JSON.stringify(CAT_ORDER_SEED)]
   ], ['B']);
-  make(SH.STAFF, ['이름'], [], ['A']);
-  make(SH.SES, ['회차ID','제목','상태','열린시각','마감시각'], [], ['A','D','E']);
+  make(SH.STAFF, HEAD.STAFF, [], ['A','B','C','D']);
+  make(SH.SES, HEAD.SES, [], ['A','B','C','D','E','F','G','H']);
   make(SH.POP, ['메뉴명','누적수량'], []);
-  make(SH.ORD, ['회차ID','이름','메뉴명','온도','옵션','수량','단가','금액','요청사항','주문시각'], [], ['A','J']);
+  make(SH.ORD, HEAD.ORD, [], ['A','J']);
+  if (!cfg_()['장소']) setCfg_('장소', JSON.stringify(PLACE_SEED));
 }
 
 /* ───────── 공통 ───────── */
 function sh_(n) { return book_().getSheetByName(n); }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function fmt_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v); }
 function rows_(n) {
   const v = sh_(n).getDataRange().getValues();
   const h = v[0];
@@ -268,11 +277,16 @@ function setCfg_(k, val) {
   const s = sh_(SH.CFG);
   const hit = rows_(SH.CFG).find(r => r['항목'] === k);
   if (hit) s.getRange(hit._row, 2).setNumberFormat('@').setValue(val);
-  else { s.appendRow([k, val]); }
+  else s.getRange(s.getLastRow() + 1, 1, 1, 2).setNumberFormat('@').setValues([[k, val]]);
 }
-function fmt_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v); }
 function json_(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
-function staff_() { return rows_(SH.STAFF).map(r => String(r['이름']).trim()).filter(Boolean); }
+function places_() { return json_(cfg_()['장소'], PLACE_SEED); }
+function staffAll_() {
+  return rows_(SH.STAFF).filter(r => String(r['이름']).trim()).map(r => ({
+    name: String(r['이름']).trim(), place: String(r['장소']).trim(), pw: String(r['비밀번호']).trim(),
+    admin: String(r['관리자']).toUpperCase() === 'Y'
+  }));
+}
 function menu_() {
   return rows_(SH.MENU).filter(r => r['메뉴명'] && String(r['사용']).toUpperCase() !== 'N').map(r => ({
     cat: String(r['분류']), sub: String(r['세부']), name: String(r['메뉴명']).trim(),
@@ -287,19 +301,35 @@ function opts_() {
     name: String(r['옵션명']).trim(), price: Number(r['추가금액']) || 0, scope: String(r['적용'] || '음료')
   }));
 }
-function sessions_() {
-  return rows_(SH.SES).filter(r => r['회차ID']).map(r => ({
-    id: fmt_(r['회차ID']), title: String(r['제목']), status: String(r['상태']),
-    openedAt: fmt_(r['열린시각']), closedAt: fmt_(r['마감시각']), _row: r._row
-  }));
+// 회차 상태: 예약(열기 전) / 주문중 / 마감 — 시각으로 자동 판단
+function status_(x, now) {
+  if (x.manual === '마감') return '마감';
+  if (x.openAt && now < x.openAt) return '예약';
+  if (x.closeAt && now >= x.closeAt) return '마감';
+  return '주문중';
 }
-function currentSession_() {
-  const all = sessions_();
-  const open = all.filter(s => s.status === '주문중').pop();
-  return open || all.pop() || null;
+function sessions_() {
+  const now = now_();
+  return rows_(SH.SES).filter(r => r['회차ID']).map(r => {
+    const x = { id: fmt_(r['회차ID']), place: String(r['장소']), title: String(r['제목']),
+      openAt: fmt_(r['열기']), closeAt: fmt_(r['마감']), manual: String(r['수동'] || ''),
+      by: String(r['만든사람'] || ''), _row: r._row };
+    x.status = status_(x, now);
+    return x;
+  }).sort((a, b) => a.openAt < b.openAt ? -1 : a.openAt > b.openAt ? 1 : 0);
+}
+function pub_(x) { if (!x) return null; const o = Object.assign({}, x); delete o._row; return o; }
+// 장소의 지금 회차: 주문중 중 가장 늦게 열린 것 → 없으면 다음 예약 → 없으면 가장 최근 마감
+function currentFor_(place, list) {
+  const ps = (list || sessions_()).filter(x => x.place === place);
+  const open = ps.filter(x => x.status === '주문중');
+  if (open.length) return open[open.length - 1];
+  const next = ps.filter(x => x.status === '예약');
+  if (next.length) return next[0];
+  return ps.filter(x => x.status === '마감').pop() || null;
 }
 function orders_(sid) {
-  return rows_(SH.ORD).filter(r => !sid || String(r['회차ID']) === sid).map(r => ({
+  return rows_(SH.ORD).filter(r => !sid || fmt_(r['회차ID']) === sid).map(r => ({
     sid: fmt_(r['회차ID']), name: String(r['이름']), menu: String(r['메뉴명']), temp: String(r['온도']),
     opts: String(r['옵션'] || ''), qty: Number(r['수량']) || 0, unit: Number(r['단가']) || 0,
     amount: Number(r['금액']) || 0, memo: String(r['요청사항'] || ''), time: fmt_(r['주문시각']), _row: r._row
@@ -311,31 +341,40 @@ function popular_() {
   orders_().forEach(o => cnt[o.menu] = (cnt[o.menu] || 0) + o.qty);
   return Object.keys(cnt).map(k => ({ name: k, count: cnt[k] })).sort((a, b) => b.count - a.count).slice(0, 10);
 }
-function deleteRows_(rowsArr) {
-  const s = sh_(SH.ORD);
+function deleteRows_(sheetName, rowsArr) {
+  const s = sh_(sheetName);
   rowsArr.sort((a, b) => b - a).forEach(r => s.deleteRow(r));
 }
-function collectors_() { return json_(cfg_()['취합담당'], []); }
-// level: 'admin' = 관리자만, 'collect' = 관리자 또는 취합 담당 직원
-function auth_(p, level) {
-  const c = cfg_(), pin = String(p.pin || '');
-  if (pin && pin === String(c['관리자PIN'])) return 'admin';
-  if (level === 'collect') {
-    const name = String(p.name || '').trim();
-    if (name && collectors_().indexOf(name) >= 0 && c['취합PIN'] && pin === String(c['취합PIN'])) return 'collect';
-    throw new Error('비밀번호가 맞지 않거나 취합 담당 직원이 아닙니다.');
-  }
-  throw new Error('관리자 비밀번호가 맞지 않습니다.');
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
 }
-function checkPin_(p) { return auth_(p, 'admin'); }
-// 지금 회차와 직전 회차만 남기고 정리 (지우는 주문의 잔 수는 인기 시트에 누적)
+function strip_(o) { const c = Object.assign({}, o); delete c._row; return c; }
+
+/* ── 로그인 ── */
+function user_(p) {
+  const name = String(p.name || '').trim(), pw = String(p.pw || '').trim();
+  const u = staffAll_().find(x => x.name === name);
+  if (!u || !pw || u.pw !== pw) throw new Error('이름 또는 비밀번호가 맞지 않습니다.');
+  return u;
+}
+function admin_(p) {
+  const u = user_(p);
+  if (!u.admin) throw new Error('관리자만 할 수 있습니다.');
+  return u;
+}
+
+// 장소마다 '지금 회차 + 직전 회차'만 남기고 정리 (예약 회차는 남김). 지우는 주문의 잔 수는 인기 시트에 누적
 function prune_() {
   const list = sessions_();
-  if (list.length <= 2) return;
-  const keep = list.slice(-2).map(x => x.id);
-  const drop = list.filter(x => keep.indexOf(x.id) < 0);
-  const dropIds = drop.map(x => x.id);
-  const gone = orders_().filter(o => dropIds.indexOf(o.sid) >= 0);
+  const drop = [];
+  const byPlace = {};
+  list.filter(x => x.status !== '예약').forEach(x => (byPlace[x.place] = byPlace[x.place] || []).push(x));
+  Object.keys(byPlace).forEach(k => { const a = byPlace[k]; if (a.length > 2) drop.push.apply(drop, a.slice(0, a.length - 2)); });
+  if (!drop.length) return;
+  const ids = drop.map(x => x.id);
+  const gone = orders_().filter(o => ids.indexOf(o.sid) >= 0);
   if (gone.length) {
     const ps = sh_(SH.POP), cur = rows_(SH.POP), add = {};
     gone.forEach(o => add[o.menu] = (add[o.menu] || 0) + o.qty);
@@ -344,15 +383,21 @@ function prune_() {
       if (hit) ps.getRange(hit._row, 2).setValue((Number(hit['누적수량']) || 0) + add[m]);
       else ps.appendRow([m, add[m]]);
     });
-    deleteRows_(gone.map(o => o._row));
+    deleteRows_(SH.ORD, gone.map(o => o._row));
   }
-  const ss = sh_(SH.SES);
-  drop.map(x => x._row).sort((a, b) => b - a).forEach(r => ss.deleteRow(r));
+  deleteRows_(SH.SES, drop.map(x => x._row));
 }
-function withLock_(fn) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try { return fn(); } finally { lock.releaseLock(); }
+function setSes_(x, fields) {
+  const s = sh_(SH.SES);
+  const col = { title: 3, openAt: 4, closeAt: 5, manual: 6 };
+  Object.keys(fields).forEach(k => s.getRange(x._row, col[k]).setNumberFormat('@').setValue(fields[k]));
+}
+function normTime_(v) {
+  v = String(v || '').trim();
+  if (!v) return '';
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/);
+  if (!m) throw new Error('시각 형식이 맞지 않습니다: ' + v);
+  return v.replace('T', ' ');
 }
 
 /* ───────── 화면에서 부르는 함수 ───────── */
@@ -370,34 +415,37 @@ const API = {
   boot() {
     const c = cfg_();
     return {
-      staff: staff_(), menu: menu_(), options: opts_(),
+      menu: menu_(), options: opts_(), places: places_(),
       catOrder: json_(c['분류순서'], CAT_ORDER_SEED), recommended: json_(c['추천메뉴'], []),
-      session: currentSession_(), popular: popular_()
+      popular: popular_(), now: now_()
     };
   },
 
+  // 로그인 + 주문 화면 정보. sid를 주면 그 회차, 없으면 내 장소의 지금 회차
   me(p) {
-    const name = String(p.name || '').trim();
-    if (staff_().indexOf(name) < 0) throw new Error('직원 명단에 없는 이름입니다. 담당자에게 문의하세요.');
-    const cur = currentSession_();
+    const u = user_(p);
+    const list = sessions_();
+    let ses = p.sid ? list.find(x => x.id === p.sid) : null;
+    if (!ses) ses = currentFor_(u.place, list);
     const all = orders_();
-    const mine = cur ? all.filter(o => o.sid === cur.id && o.name === name) : [];
-    const past = all.filter(o => o.name === name && (!cur || o.sid !== cur.id));
+    const mine = ses ? all.filter(o => o.sid === ses.id && o.name === u.name) : [];
+    const past = all.filter(o => o.name === u.name && (!ses || o.sid !== ses.id));
     let last = null;
     if (past.length) {
       const sid = past[past.length - 1].sid;
-      const ses = sessions_().find(s => s.id === sid);
-      last = { title: ses ? ses.title : '', items: past.filter(o => o.sid === sid) };
+      const ps = list.find(x => x.id === sid);
+      last = { title: ps ? ps.title : '', items: past.filter(o => o.sid === sid).map(strip_) };
     }
-    return { session: cur, mine: mine, last: last, isCollector: collectors_().indexOf(name) >= 0 };
+    const live = list.filter(x => x.status !== '마감').map(pub_);
+    return { user: { name: u.name, place: u.place, admin: u.admin }, session: pub_(ses), live: live,
+      mine: mine.map(strip_), last: last, now: now_() };
   },
 
   submit(p) {
     return withLock_(() => {
-      const name = String(p.name || '').trim();
-      if (staff_().indexOf(name) < 0) throw new Error('직원 명단에 없는 이름입니다.');
-      const cur = currentSession_();
-      if (!cur || cur.status !== '주문중') throw new Error('지금은 주문을 받지 않습니다.');
+      const u = user_(p);
+      const ses = sessions_().find(x => x.id === p.sid);
+      if (!ses || ses.status !== '주문중') throw new Error(ses && ses.status === '예약' ? '아직 주문 시간이 아닙니다. (' + ses.openAt.slice(11) + '부터)' : '주문이 마감되었습니다.');
       const items = p.items || [];
       if (!items.length) throw new Error('담은 메뉴가 없습니다.');
       if (items.length > 10) throw new Error('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
@@ -413,109 +461,136 @@ const API = {
         chosen.forEach(n => unit += opts.find(o => o.name === n).price);
         const qty = Math.max(1, Math.min(20, Number(it.qty) || 1));
         const memo = String(it.memo || '').trim().slice(0, 60);
-        return [cur.id, name, m.name, temp, chosen.join(', '), qty, unit, unit * qty, memo, t];
+        return [ses.id, u.name, m.name, temp, chosen.join(', '), qty, unit, unit * qty, memo, t];
       });
-      deleteRows_(orders_(cur.id).filter(o => o.name === name).map(o => o._row));
+      deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
       const s = sh_(SH.ORD);
       s.getRange(s.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-      return API.me({ name: name });
+      return API.me({ name: p.name, pw: p.pw, sid: ses.id });
     });
   },
 
   cancel(p) {
     return withLock_(() => {
-      const name = String(p.name || '').trim();
-      const cur = currentSession_();
-      if (!cur || cur.status !== '주문중') throw new Error('마감된 주문은 취소할 수 없습니다.');
-      deleteRows_(orders_(cur.id).filter(o => o.name === name).map(o => o._row));
-      return API.me({ name: name });
+      const u = user_(p);
+      const ses = sessions_().find(x => x.id === p.sid);
+      if (!ses || ses.status !== '주문중') throw new Error('마감된 주문은 취소할 수 없습니다.');
+      deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
+      return API.me({ name: p.name, pw: p.pw, sid: ses.id });
     });
   },
 
-  /* ── 담당자 ── */
-  adminLogin(p) { return auth_(p, p.name ? 'collect' : 'admin'); },
-
+  /* ── 관리자 ── */
   adminData(p) {
-    const role = auth_(p, 'collect');
+    admin_(p);
     const list = sessions_();
-    const cur = currentSession_();
-    const sid = p.sid || (cur ? cur.id : '');
-    const ses = list.find(s => s.id === sid) || null;
-    return { role: role, sessions: list.slice().reverse(), session: ses, orders: sid ? orders_(sid) : [], staff: staff_(),
-      collectors: role === 'admin' ? collectors_() : [] };
+    let ses = p.sid ? list.find(x => x.id === p.sid) : null;
+    if (!ses) ses = list.filter(x => x.status === '주문중').pop() || list.filter(x => x.status === '마감').pop() || list[list.length - 1] || null;
+    return {
+      sessions: list.slice().reverse().map(pub_), session: pub_(ses),
+      orders: ses ? orders_(ses.id).map(strip_) : [],
+      staff: staffAll_().map(x => ({ name: x.name, place: x.place })), places: places_(), now: now_()
+    };
   },
 
-  openSession(p) {
-    auth_(p, 'collect');
+  createSession(p) {
+    const u = admin_(p);
     return withLock_(() => {
-      const s = sh_(SH.SES), t = now_();
-      sessions_().filter(x => x.status === '주문중').forEach(x => s.getRange(x._row, 3, 1, 3).setValues([['마감', x.openedAt, t]]));
-      const id = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss');
-      const title = String(p.title || '').trim() || Utilities.formatDate(new Date(), TZ, 'M/d') + ' 커피';
-      s.getRange(s.getLastRow() + 1, 1, 1, 5).setNumberFormat('@').setValues([[id, title, '주문중', t, '']]);
+      const place = String(p.place || '').trim();
+      if (places_().indexOf(place) < 0) throw new Error('장소를 골라 주세요.');
+      const now = now_();
+      const openAt = normTime_(p.openAt) || now;
+      const closeAt = normTime_(p.closeAt);
+      if (closeAt && closeAt <= openAt) throw new Error('마감 시각은 여는 시각보다 뒤여야 합니다.');
+      if (closeAt && closeAt <= now) throw new Error('마감 시각이 이미 지났습니다.');
+      const title = String(p.title || '').trim() || place + ' 커피';
+      const id = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
+      const s = sh_(SH.SES);
+      s.getRange(s.getLastRow() + 1, 1, 1, HEAD.SES.length).setNumberFormat('@')
+        .setValues([[id, place, title, openAt, closeAt, '', u.name, now]]);
       prune_();
-      return API.adminData({ pin: p.pin, name: p.name, sid: id });
+      return API.adminData({ name: p.name, pw: p.pw, sid: id });
     });
   },
 
-  closeSession(p) {
-    auth_(p, 'collect');
+  // 지금 열기(예약 회차를 바로 열거나, 마감된 회차를 다시 열기)
+  openNow(p) {
+    admin_(p);
     return withLock_(() => {
-      const s = sh_(SH.SES), t = now_();
-      sessions_().filter(x => x.status === '주문중').forEach(x => s.getRange(x._row, 3, 1, 3).setValues([['마감', x.openedAt, t]]));
-      return API.adminData({ pin: p.pin, name: p.name, sid: p.sid });
+      const x = sessions_().find(s => s.id === p.sid);
+      if (!x) throw new Error('회차를 찾을 수 없습니다.');
+      const now = now_();
+      const f = { manual: '' };
+      if (x.status === '예약') f.openAt = now;
+      if (x.closeAt && x.closeAt <= now) f.closeAt = '';
+      setSes_(x, f);
+      return API.adminData({ name: p.name, pw: p.pw, sid: x.id });
     });
   },
 
-  reopenSession(p) {
-    auth_(p, 'collect');
+  closeNow(p) {
+    admin_(p);
     return withLock_(() => {
-      const s = sh_(SH.SES), t = now_();
-      sessions_().forEach(x => {
-        if (x.status === '주문중') s.getRange(x._row, 3, 1, 3).setValues([['마감', x.openedAt, t]]);
-      });
-      const target = sessions_().find(x => x.id === p.sid);
-      if (!target) throw new Error('회차를 찾을 수 없습니다.');
-      s.getRange(target._row, 3, 1, 3).setValues([['주문중', target.openedAt, '']]);
-      return API.adminData({ pin: p.pin, name: p.name, sid: p.sid });
+      const x = sessions_().find(s => s.id === p.sid);
+      if (!x) throw new Error('회차를 찾을 수 없습니다.');
+      setSes_(x, { manual: '마감', closeAt: x.closeAt && x.closeAt <= now_() ? x.closeAt : now_() });
+      return API.adminData({ name: p.name, pw: p.pw, sid: x.id });
     });
   },
 
+  // 예약 시각·제목 고치기
+  updateSession(p) {
+    admin_(p);
+    return withLock_(() => {
+      const x = sessions_().find(s => s.id === p.sid);
+      if (!x) throw new Error('회차를 찾을 수 없습니다.');
+      const openAt = normTime_(p.openAt) || x.openAt, closeAt = normTime_(p.closeAt);
+      if (closeAt && closeAt <= openAt) throw new Error('마감 시각은 여는 시각보다 뒤여야 합니다.');
+      setSes_(x, { title: String(p.title || x.title).trim(), openAt: openAt, closeAt: closeAt });
+      return API.adminData({ name: p.name, pw: p.pw, sid: x.id });
+    });
+  },
+
+  deleteSession(p) {
+    admin_(p);
+    return withLock_(() => {
+      const x = sessions_().find(s => s.id === p.sid);
+      if (!x) throw new Error('회차를 찾을 수 없습니다.');
+      if (orders_(x.id).length) throw new Error('주문이 들어온 회차는 지울 수 없습니다. 마감해 주세요.');
+      deleteRows_(SH.SES, [x._row]);
+      return API.adminData({ name: p.name, pw: p.pw });
+    });
+  },
+
+  getStaff(p) { admin_(p); return staffAll_(); },
+
+  // 직원 명단 저장. 아직 관리자가 한 명도 없을 때(처음 설치)만 로그인 없이 저장할 수 있음
   saveStaff(p) {
-    checkPin_(p);
+    const cur = staffAll_();
+    if (cur.some(x => x.admin)) admin_(p);
+    const seen = {};
+    const list = (p.list || []).map(x => ({
+      name: String(x.name || '').trim(), place: String(x.place || '').trim(),
+      pw: String(x.pw || '').trim(), admin: !!x.admin
+    })).filter(x => x.name && !seen[x.name] && (seen[x.name] = 1));
+    if (!list.some(x => x.admin)) throw new Error('관리자를 한 명 이상 지정해 주세요.');
+    const bad = list.find(x => !x.pw);
+    if (bad) throw new Error(bad.name + ' 님의 비밀번호가 비어 있습니다.');
+    const s = sh_(SH.STAFF);
+    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 4).clearContent();
+    s.getRange(2, 1, list.length, 4).setNumberFormat('@')
+      .setValues(list.map(x => [x.name, x.place, x.pw, x.admin ? 'Y' : '']));
+    return list.length;
+  },
+
+  savePlaces(p) {
+    admin_(p);
     const seen = {};
     const list = (p.list || []).map(x => String(x).trim()).filter(x => x && !seen[x] && (seen[x] = 1));
-    const s = sh_(SH.STAFF);
-    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 1).clearContent();
-    if (list.length) s.getRange(2, 1, list.length, 1).setNumberFormat('@').setValues(list.map(x => [x]));
+    if (!list.length) throw new Error('장소를 한 곳 이상 넣어 주세요.');
+    setCfg_('장소', JSON.stringify(list));
     return list;
   },
-
-  saveRecommended(p) { checkPin_(p); setCfg_('추천메뉴', JSON.stringify(p.list || [])); return true; },
-  saveCatOrder(p) { checkPin_(p); setCfg_('분류순서', JSON.stringify(p.list || [])); return true; },
-
-  saveCollectors(p) {
-    checkPin_(p);
-    const staff = staff_();
-    const list = (p.list || []).map(x => String(x).trim()).filter(x => staff.indexOf(x) >= 0);
-    setCfg_('취합담당', JSON.stringify(list));
-    return list;
-  },
-
-  changeCollectPin(p) {
-    checkPin_(p);
-    const n = String(p.newPin || '').trim();
-    if (!/^\d{4,8}$/.test(n)) throw new Error('비밀번호는 숫자 4~8자리로 정해 주세요.');
-    if (n === String(cfg_()['관리자PIN'])) throw new Error('관리자 비밀번호와 다르게 정해 주세요.');
-    setCfg_('취합PIN', n);
-    return true;
-  },
-
-  changePin(p) {
-    checkPin_(p);
-    const n = String(p.newPin || '').trim();
-    if (!/^\d{4,8}$/.test(n)) throw new Error('비밀번호는 숫자 4~8자리로 정해 주세요.');
-    setCfg_('관리자PIN', n);
-    return true;
-  }
+  saveRecommended(p) { admin_(p); setCfg_('추천메뉴', JSON.stringify(p.list || [])); return true; },
+  saveCatOrder(p) { admin_(p); setCfg_('분류순서', JSON.stringify(p.list || [])); return true; }
 };
