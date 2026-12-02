@@ -1,6 +1,6 @@
 {
  "name": "아나운서 읽어주기 (병원)",
- "short_name": "읽어주기(병원)",
+ "short_name": "아나운서 읽어주기 병원",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
