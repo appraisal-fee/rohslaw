@@ -6,7 +6,7 @@
  * 시트 구성 (처음 실행 때 자동으로 만들어집니다)
  *  - 메뉴 : 분류·세부·메뉴명·가격·ICE가격·온도·신메뉴·사용(N이면 숨김)
  *  - 옵션 : 옵션명·추가금액·적용(음료/전체)
- *  - 설정 : 장소·추천메뉴·분류순서
+ *  - 설정 : 장소·추천메뉴·분류순서·가격표시(Y/N)
  *  - 직원 : 이름·장소·비밀번호·관리자(Y)
  *  - 회차 : 장소별 주문 회차 — 열기·마감 시각을 미리 예약할 수 있음.
  *           새 회차를 만들면 장소마다 '지금 회차 + 직전 회차'만 남고 나머지는 자동 삭제
@@ -417,7 +417,7 @@ const API = {
     return {
       menu: menu_(), options: opts_(), places: places_(),
       catOrder: json_(c['분류순서'], CAT_ORDER_SEED), recommended: json_(c['추천메뉴'], []),
-      popular: popular_(), now: now_()
+      popular: popular_(), now: now_(), showPrice: c['가격표시'] !== 'N'
     };
   },
 
@@ -591,6 +591,7 @@ const API = {
     setCfg_('장소', JSON.stringify(list));
     return list;
   },
+  saveShowPrice(p) { admin_(p); setCfg_('가격표시', p.show ? 'Y' : 'N'); return !!p.show; },
   saveRecommended(p) { admin_(p); setCfg_('추천메뉴', JSON.stringify(p.list || [])); return true; },
   saveCatOrder(p) { admin_(p); setCfg_('분류순서', JSON.stringify(p.list || [])); return true; }
 };

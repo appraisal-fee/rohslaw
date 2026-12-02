@@ -192,7 +192,9 @@ var $layer = document.getElementById('layer');
 var tick = null;
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-function won(n){ return (Number(n)||0).toLocaleString('ko-KR') + '원'; }
+function showP(){ return !S.boot || S.boot.showPrice!==false; }
+function won(n){ return showP() ? (Number(n)||0).toLocaleString('ko-KR') + '원' : ''; }
+function sep(x){ return x ? ' · '+x : ''; }
 function toast(msg){ var d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(function(){d.remove();},2400); }
 var busyN=0;
 function busy(on){ busyN += on?1:-1; var el=document.getElementById('busy');
@@ -338,7 +340,7 @@ function viewOrder(){
     var tot = me.mine.reduce(function(a,o){return a+o.amount;},0);
     h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 주문 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
       me.mine.map(function(o){ return '<div class="ol"><div><div class="t">'+esc(itemLabel(o))+' × '+o.qty+'</div>'+(o.memo?'<div class="d">요청: '+esc(o.memo)+'</div>':'')+'</div><div class="a">'+won(o.amount)+'</div></div>'; }).join('')+
-      '<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>'+
+      (showP()?'<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>':'')+
       (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">주문 취소</button><span class="muted">고치려면 아래 장바구니에서 수정하세요</span></div>':'')+
       '</div>';
   }
@@ -413,7 +415,7 @@ function renderMenu(){
 }
 function mRow(m){
   return '<button class="mi" data-m="'+esc(m.name)+'"><span class="nm">'+esc(m.name)+(m.isNew?'<span class="new">NEW</span>':'')+'</span>'+
-    '<span class="tp">'+tempHtml(m.temp)+'</span><span class="pr">'+won(m.price)+(m.temp==='ICE/HOT'&&m.icePrice==null?'~':'')+'</span></button>';
+    '<span class="tp">'+tempHtml(m.temp)+'</span><span class="pr">'+won(m.price)+(showP()&&m.temp==='ICE/HOT'&&m.icePrice==null?'~':'')+'</span></button>';
 }
 function bindRows(box){ box.querySelectorAll('.mi').forEach(function(b){ b.onclick=function(){ openItem(b.getAttribute('data-m')); }; }); }
 
@@ -434,7 +436,7 @@ function openItem(name, editIdx){
           return '<label class="opt'+(on?' on':'')+'"><input type="checkbox" data-o="'+esc(o.name)+'"'+(on?' checked':'')+'><span>'+esc(o.name)+'</span><span class="add">'+(o.price?'+'+won(o.price):'')+'</span></label>'; }).join('')+'</div></div>' : '')+
       '<div class="sec"><div class="lab">요청사항 (선택)</div><input class="field" id="memo" maxlength="60" placeholder="예: 시럽 반만, 빨대 2개" value="'+esc(st.memo)+'"></div>'+
       '<div class="sec row"><div class="grow"><div class="lab" style="margin:0">수량</div></div><div class="qty"><button data-q="-1">−</button><span>'+st.qty+'</span><button data-q="1">+</button></div></div>'+
-      '<div class="sec row"><button class="btn" id="x">닫기</button><button class="btn pri grow" id="ok">'+(ed?'수정하기':'담기')+' · '+won(u*st.qty)+'</button></div>'+
+      '<div class="sec row"><button class="btn" id="x">닫기</button><button class="btn pri grow" id="ok">'+(ed?'수정하기':'담기')+sep(won(u*st.qty))+'</button></div>'+
       '</div></div>';
     var L=$layer;
     L.querySelector('#dim').onclick=function(e){ if(e.target.id==='dim') closeLayer(); };
@@ -462,7 +464,7 @@ function renderCartBar(){
   if (!S.user || !S.me) return;
   var n=S.cart.reduce(function(a,i){return a+i.qty;},0);
   var d=document.createElement('div'); d.className='cartbar'; d.id='cartbar';
-  d.innerHTML='<div class="in"><div class="sum">장바구니 <b>'+n+'개</b> · '+won(cartTotal())+'</div><button class="btn pri" id="cb">'+(S.me.mine&&S.me.mine.length?'주문 수정':'주문하기')+'</button></div>';
+  d.innerHTML='<div class="in"><div class="sum">장바구니 <b>'+n+'개</b>'+sep(won(cartTotal()))+'</div><button class="btn pri" id="cb">'+(S.me.mine&&S.me.mine.length?'주문 수정':'주문하기')+'</button></div>';
   document.body.appendChild(d);
   document.getElementById('cb').onclick=openCart;
 }
@@ -477,7 +479,7 @@ function openCart(){
        '<span class="grow"></span><button class="btn sm" data-e="'+i+'">옵션 변경</button><button class="btn sm" data-x="'+i+'">빼기</button></div></div>';
   });
   var label = st==='주문중' ? '주문 확정' : st==='예약' ? shortTime(ses.openAt)+'부터 주문 가능' : '주문 마감됨';
-  h+='</div>'+(S.cart.length?'<div class="total"><span>합계</span><span>'+won(cartTotal())+'</span></div>':'')+
+  h+='</div>'+(S.cart.length&&showP()?'<div class="total"><span>합계</span><span>'+won(cartTotal())+'</span></div>':'')+
     '<div class="sec row"><button class="btn" id="x">계속 고르기</button><button class="btn pri grow" id="sub"'+(st==='주문중'&&S.cart.length?'':' disabled')+'>'+label+'</button></div></div></div>';
   $layer.innerHTML=h;
   var L=$layer;
@@ -539,6 +541,7 @@ function bindSesActions(box, after){
     run(call('openNow',auth({sid:b.getAttribute('data-open')}))).then(function(d){ S.adm.data=d; toast('주문을 열었습니다.'); after(); }); }; });
 }
 function admSummary(){
+  var P=showP();
   var d=S.adm.data, box=document.getElementById('abox'), ses=d.session;
   if (!ses){ box.innerHTML='<div class="card"><div class="empty">아직 주문 회차가 없습니다.<br>[회차·예약]에서 주문을 열거나 예약해 주세요.</div></div>'; return; }
   var s=summarize(d), st=liveStatus(ses);
@@ -546,17 +549,17 @@ function admSummary(){
     d.sessions.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===ses.id?' selected':'')+'>'+esc(sesLabel(x))+'</option>'; }).join('')+'</select></div>';
   h+='<div class="status '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'"><span class="dot"></span><span>'+esc(ses.place)+' · '+esc(ses.title)+' · '+
     (st==='주문중'?'주문 받는 중'+(ses.closeAt?' ('+shortTime(ses.closeAt)+' 마감)':''):st==='예약'?shortTime(ses.openAt)+' 열림 예정':'마감'+(ses.closeAt?' ('+shortTime(ses.closeAt)+')':''))+'</span></div>';
-  h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>주문 / '+esc(ses.place)+'</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div><div><b>'+won(s.amount)+'</b><span>전체 금액</span></div></div>'+
+  h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>주문 / '+esc(ses.place)+'</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div>'+(showP()?'<div><b>'+won(s.amount)+'</b><span>전체 금액</span></div>':'<div><b>'+s.missing.length+'명</b><span>미주문</span></div>')+'</div>'+
     '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button><button class="btn sm" id="cp">카톡용 복사</button><button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+sesActions(ses)+'</div></div>';
   h+='<div class="card"><h2>☕ 메뉴별 합계<span class="r">매장 주문용</span></h2>';
-  h+= s.groups.length ? '<table class="t"><colgroup><col><col style="width:52px"><col style="width:86px"></colgroup><thead><tr><th>메뉴 · 온도 · 옵션</th><th class="c">수량</th><th class="n">금액</th></tr></thead><tbody>'+
-    s.groups.map(function(g){ return '<tr><td><b>'+esc(g.menu)+'</b>'+(g.temp?' <span class="'+(g.temp==='ICE'?'ice':'hot')+'">'+g.temp+'</span>':'')+(g.opts?'<div class="muted">'+esc(g.opts)+'</div>':'')+'<div class="muted">'+esc(g.who.join(', '))+'</div></td><td class="c"><b>'+g.qty+'</b></td><td class="n">'+won(g.amount)+'</td></tr>'; }).join('')+
-    '</tbody><tfoot><tr><td>합계</td><td class="c">'+s.qty+'</td><td class="n">'+won(s.amount)+'</td></tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
+  h+= s.groups.length ? '<table class="t"><colgroup><col><col style="width:52px">'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>메뉴 · 온도 · 옵션</th><th class="c">수량</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
+    s.groups.map(function(g){ return '<tr><td><b>'+esc(g.menu)+'</b>'+(g.temp?' <span class="'+(g.temp==='ICE'?'ice':'hot')+'">'+g.temp+'</span>':'')+(g.opts?'<div class="muted">'+esc(g.opts)+'</div>':'')+'<div class="muted">'+esc(g.who.join(', '))+'</div></td><td class="c"><b>'+g.qty+'</b></td>'+(P?'<td class="n">'+won(g.amount)+'</td>':'')+'</tr>'; }).join('')+
+    '</tbody><tfoot><tr><td>합계</td><td class="c">'+s.qty+'</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
   if (s.memos.length) h+='<div class="sec"><div class="lab">요청사항</div>'+s.memos.map(function(m){return '<div class="ol" style="grid-template-columns:90px 1fr"><div class="t">'+esc(m.name)+'</div><div>'+esc(m.menu)+' — '+esc(m.memo)+'</div></div>';}).join('')+'</div>';
   h+='</div><div class="card"><h2>👤 사람별 주문</h2>';
-  h+= s.order.length ? '<table class="t"><colgroup><col style="width:84px"><col><col style="width:86px"></colgroup><thead><tr><th>이름</th><th>주문 내용</th><th class="n">금액</th></tr></thead><tbody>'+
-    s.order.map(function(n){ var p=s.people[n]; return '<tr><td><b>'+esc(n)+'</b></td><td>'+p.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty+(o.memo?' <span class="muted">('+esc(o.memo)+')</span>':'');}).join('<br>')+'</td><td class="n">'+won(p.amount)+'</td></tr>'; }).join('')+
-    '</tbody><tfoot><tr><td>합계</td><td>'+s.order.length+'명</td><td class="n">'+won(s.amount)+'</td></tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
+  h+= s.order.length ? '<table class="t"><colgroup><col style="width:84px"><col>'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>이름</th><th>주문 내용</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
+    s.order.map(function(n){ var p=s.people[n]; return '<tr><td><b>'+esc(n)+'</b></td><td>'+p.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty+(o.memo?' <span class="muted">('+esc(o.memo)+')</span>':'');}).join('<br>')+'</td>'+(P?'<td class="n">'+won(p.amount)+'</td>':'')+'</tr>'; }).join('')+
+    '</tbody><tfoot><tr><td>합계</td><td>'+s.order.length+'명</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
   h+='<div class="sec"><div class="lab">미주문 · '+esc(ses.place)+' ('+s.missing.length+'명)</div><div class="chips">'+(s.missing.length? s.missing.map(function(n){return '<span class="chip warn">'+esc(n)+'</span>';}).join('') : '<span class="muted">모두 주문했습니다.</span>')+'</div></div></div>';
   box.innerHTML=h;
   document.getElementById('pick').onchange=function(){ loadAdmin(this.value); };
@@ -568,12 +571,12 @@ function admSummary(){
 function summaryText(ses,s){
   var L=[];
   L.push('['+ses.place+' · '+ses.title+'] 커피 주문 취합');
-  L.push('주문 '+s.order.length+'명 · '+s.qty+'개 · '+won(s.amount));
+  L.push('주문 '+s.order.length+'명 · '+s.qty+'개'+sep(won(s.amount)));
   L.push(''); L.push('■ 메뉴별');
   s.groups.forEach(function(g){ L.push('- '+g.menu+(g.temp?' '+g.temp:'')+(g.opts?' ('+g.opts+')':'')+' × '+g.qty); });
   if (s.memos.length){ L.push(''); L.push('■ 요청사항'); s.memos.forEach(function(m){ L.push('- '+m.name+': '+m.menu+' — '+m.memo); }); }
   L.push(''); L.push('■ 사람별');
-  s.order.forEach(function(n){ var p=s.people[n]; L.push('- '+n+': '+p.items.map(function(o){return itemLabel(o)+' × '+o.qty;}).join(' / ')+' ('+won(p.amount)+')'); });
+  s.order.forEach(function(n){ var p=s.people[n]; L.push('- '+n+': '+p.items.map(function(o){return itemLabel(o)+' × '+o.qty;}).join(' / ')+(showP()?' ('+won(p.amount)+')':'')); });
   if (s.missing.length){ L.push(''); L.push('■ 미주문: '+s.missing.join(', ')); }
   return L.join('\n');
 }
@@ -671,6 +674,8 @@ function admSettings(){
   }
   function draw(){
     box.innerHTML=
+      '<div class="card"><h2>💰 가격 표시</h2><div class="radio" id="sp"><label class="'+(showP()?'on':'')+'"><input type="radio" name="sp" value="1"'+(showP()?' checked':'')+'>가격 보이기</label><label class="'+(showP()?'':'on')+'"><input type="radio" name="sp" value="0"'+(showP()?'':' checked')+'>가격 숨기기</label></div>'+
+      '<p class="muted">숨기면 직원 화면·장바구니·취합 화면·카톡용 복사에서 금액이 모두 빠집니다. 매장 가격이 바뀌었거나 할인이 있을 때 쓰세요.</p></div>'+
       '<div class="card"><h2>📍 장소</h2>'+orderList(places,'pl',true)+
       '<div class="row" style="margin-top:10px"><input class="field grow" id="pa" placeholder="새 장소 이름"><button class="btn sm" id="padd" style="height:46px">추가</button></div>'+
       '<p class="muted">장소마다 주문 회차를 따로 열고 마감합니다. 직원은 명단에 적힌 장소의 주문으로 들어갑니다.</p>'+
@@ -694,6 +699,10 @@ function admSettings(){
       else if (b.hasAttribute('data-dn')){ i=+b.getAttribute('data-dn'); arr.splice(i+1,0,arr.splice(i,1)[0]); }
       else { arr.splice(+b.getAttribute('data-rm'),1); }
       draw(); }; });
+    box.querySelectorAll('input[name=sp]').forEach(function(r){ r.onchange=function(){
+      var v=r.value==='1';
+      run(call('saveShowPrice',auth({show:v}))).then(function(){ S.boot.showPrice=v; toast(v?'가격을 보이게 했습니다.':'가격을 숨겼습니다.'); draw(); });
+    }; });
     document.getElementById('padd').onclick=function(){ var v=document.getElementById('pa').value.trim(); if(!v) return; if(places.indexOf(v)>=0) return toast('이미 있습니다.'); places.push(v); draw(); };
     document.getElementById('psave').onclick=function(){ run(call('savePlaces',auth({list:places}))).then(function(l){ places=l; S.adm.data.places=l; S.boot.places=l; toast('장소를 저장했습니다.'); draw(); }); };
     document.getElementById('radd').onclick=function(){
