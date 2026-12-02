@@ -270,6 +270,7 @@ function setCfg_(k, val) {
   if (hit) s.getRange(hit._row, 2).setNumberFormat('@').setValue(val);
   else { s.appendRow([k, val]); }
 }
+function fmt_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v); }
 function json_(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
 function staff_() { return rows_(SH.STAFF).map(r => String(r['이름']).trim()).filter(Boolean); }
 function menu_() {
@@ -288,8 +289,8 @@ function opts_() {
 }
 function sessions_() {
   return rows_(SH.SES).filter(r => r['회차ID']).map(r => ({
-    id: String(r['회차ID']), title: String(r['제목']), status: String(r['상태']),
-    openedAt: String(r['열린시각']), closedAt: String(r['마감시각']), _row: r._row
+    id: fmt_(r['회차ID']), title: String(r['제목']), status: String(r['상태']),
+    openedAt: fmt_(r['열린시각']), closedAt: fmt_(r['마감시각']), _row: r._row
   }));
 }
 function currentSession_() {
@@ -299,9 +300,9 @@ function currentSession_() {
 }
 function orders_(sid) {
   return rows_(SH.ORD).filter(r => !sid || String(r['회차ID']) === sid).map(r => ({
-    sid: String(r['회차ID']), name: String(r['이름']), menu: String(r['메뉴명']), temp: String(r['온도']),
+    sid: fmt_(r['회차ID']), name: String(r['이름']), menu: String(r['메뉴명']), temp: String(r['온도']),
     opts: String(r['옵션'] || ''), qty: Number(r['수량']) || 0, unit: Number(r['단가']) || 0,
-    amount: Number(r['금액']) || 0, memo: String(r['요청사항'] || ''), time: String(r['주문시각']), _row: r._row
+    amount: Number(r['금액']) || 0, memo: String(r['요청사항'] || ''), time: fmt_(r['주문시각']), _row: r._row
   }));
 }
 function popular_() {
@@ -451,7 +452,7 @@ const API = {
       sessions_().filter(x => x.status === '주문중').forEach(x => s.getRange(x._row, 3, 1, 3).setValues([['마감', x.openedAt, t]]));
       const id = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss');
       const title = String(p.title || '').trim() || Utilities.formatDate(new Date(), TZ, 'M/d') + ' 커피';
-      s.appendRow([id, title, '주문중', t, '']);
+      s.getRange(s.getLastRow() + 1, 1, 1, 5).setNumberFormat('@').setValues([[id, title, '주문중', t, '']]);
       prune_();
       return API.adminData({ pin: p.pin, name: p.name, sid: id });
     });
