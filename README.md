@@ -20,4 +20,5 @@
 - 수술실 CCTV 검토앱(촬영·녹음 요청 판정·열람·제공 점검·안내문·서식·내규 13.19 전문, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/cctv/ (`cctv/` 폴더, 홈 화면 설치 가능) — 접속 비밀번호로 암호화(AES-GCM·PBKDF2)되어 비밀번호 없이는 내용을 볼 수 없음. 병원 설정·의료진 명단·내규가 암호화된 상태로 들어 있음. 앱이 바뀌면 암호화한 `cctv/index.html`로 교체하고 `sw.js`의 CACHE 번호를 올림
 - 연명의료 현장 길라잡이(전공의·인턴용 연명의료결정 절차 안내·케이스 기록·서식·가족 범위, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/lst-guide/ (`lst-guide/` 폴더, 홈 화면 설치 가능) — 내용은 `lst-guide/content.js`만 고치고 `sw.js`의 VERSION을 바꿈. 특정 병원 명칭·로고·연락처와 병원별 내규는 넣지 않음
 - 의료분쟁 대응 및 교육앱(유형별 체크리스트·사건 대응·교육자료, 판례 DB 제외, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/dispute/ (`dispute/` 폴더, 홈 화면 설치 가능) — 이용 코드(1일~영구)를 넣어야 열림. 코드는 별도 발생기에서 만듦. 앱이 바뀌면 `dispute/` 파일을 교체하고 `dispute/sw.js`의 캐시 이름을 올림
+- 업무팀 커피 주문(직원 주문·취합 담당 취합, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/coffee/ (`coffee/` 폴더, 홈 화면 설치 가능) — 주문 저장은 관리자 구글 시트(앱스스크립트 서버 `coffee/server-Code.gs`), 서버 주소는 `coffee/config.json`의 apiUrl. 화면이 바뀌면 `coffee/index.html`을 교체하고 `coffee/sw.js`의 CACHE 번호를 올림. 설치는 `coffee/설치안내.md`
 - 개발자: 노상엽
