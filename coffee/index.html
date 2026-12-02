@@ -208,14 +208,17 @@ function header(title, who, btn, fn){
   if (btn){ b.style.display=''; b.textContent=btn; b.onclick=fn; } else b.style.display='none';
 }
 function auth(p){ p = p || {}; p.name = S.user.name; p.pw = S.pw; return p; }
-function menuBy(name){ return S.boot.menu.filter(function(m){return m.name===name;})[0]; }
+function curStore(){ var n=S.me&&S.me.session&&S.me.session.store; return S.boot.stores.filter(function(x){return x.name===n;})[0] || S.boot.stores[0] || {name:'',menu:[]}; }
+function curMenu(){ return curStore().menu; }
+function allMenu(){ var seen={}, out=[]; S.boot.stores.forEach(function(st){ st.menu.forEach(function(m){ if(!seen[m.name]){ seen[m.name]=1; out.push(m); } }); }); return out; }
+function menuBy(name){ return curMenu().filter(function(m){return m.name===name;})[0]; }
 function tempHtml(t){
   if (t==='ICE/HOT') return '<span class="ice">ICE</span> <span class="hot">HOT</span>';
   if (t==='ICE') return '<span class="ice">ICE</span>';
   if (t==='HOT') return '<span class="hot">HOT</span>';
   return '';
 }
-function optList(m){ return S.boot.options.filter(function(o){ return o.scope==='전체' || (o.scope==='음료' && m.cat!=='푸드'); }); }
+function optList(m){ return S.boot.options.filter(function(o){ return o.scope==='전체' || (o.scope==='음료' && !/푸드|디저트|베이커리|케이크|빵|쿠키|샌드위치|와플|아이스크림/.test(m.cat)); }); }
 function unitPrice(m, temp, opts){
   var u = (temp==='ICE' && m.icePrice!=null) ? m.icePrice : m.price;
   (opts||[]).forEach(function(n){ var o=S.boot.options.filter(function(x){return x.name===n;})[0]; if(o) u+=o.price; });
@@ -328,10 +331,11 @@ function statusBar(x){
 function viewOrder(){
   var me=S.me, ses=me.session, h='';
   header(ses ? ses.place+' · '+ses.title : '원무팀 커피 주문', S.user.name+' 님', '나가기', logout);
+  if (ses && S.boot.stores.length>1) h += '<div class="status" style="background:#F1F1F1;color:var(--ink)"><span>☕ 이번 주문 가게: <b>'+esc(ses.store)+'</b></span></div>';
   h += '<div id="sbar">'+statusBar(ses)+'</div>';
   var others=(me.live||[]).filter(function(x){ return !ses || x.id!==ses.id; });
   if (others.length || (ses && (me.live||[]).length>1)){
-    h += '<div class="switch">'+(me.live||[]).map(function(x){ return '<button data-sid="'+esc(x.id)+'" class="'+(ses&&x.id===ses.id?'on':'')+'">'+esc(x.place)+' · '+esc(x.title)+' '+(liveStatus(x)==='예약'?'(예약)':'')+'</button>'; }).join('')+'</div>';
+    h += '<div class="switch">'+(me.live||[]).map(function(x){ return '<button data-sid="'+esc(x.id)+'" class="'+(ses&&x.id===ses.id?'on':'')+'">'+esc(x.place)+' · '+esc(x.title)+(S.boot.stores.length>1?' · '+esc(x.store):'')+' '+(liveStatus(x)==='예약'?'(예약)':'')+'</button>'; }).join('')+'</div>';
   }
   if (S.user.admin){
     h += '<div class="card"><h2>🛠 관리자<span class="r">회차·예약·취합·설정</span></h2><button class="btn dark block" id="adm">관리자 화면</button></div>';
@@ -392,7 +396,8 @@ function stopTick(){ if(tick){ clearInterval(tick); tick=null; } }
 
 function renderMenu(){
   var box=document.getElementById('mbox'); if(!box) return;
-  var menu=S.boot.menu, h='';
+  var menu=curMenu(), h='';
+  if (!menu.length){ box.innerHTML='<div class="empty">'+esc(curStore().name)+' 메뉴가 아직 없습니다. 관리자가 구글 시트에 메뉴를 넣어 주세요.</div>'; return; }
   if (S.q.trim()){
     var q=S.q.trim().replace(/\s/g,'');
     var list=menu.filter(function(m){ return m.name.replace(/\s/g,'').indexOf(q)>=0; });
@@ -508,7 +513,7 @@ function viewAdmin(){
   $app.querySelectorAll('.admtabs button').forEach(function(b){ b.onclick=function(){ S.adm.tab=b.getAttribute('data-t'); viewAdmin(); }; });
   if (t==='sum') admSummary(); else if (t==='ses') admSessions(); else admSettings();
 }
-function sesLabel(x){ return '['+x.place+'] '+x.title+' · '+liveStatus(x); }
+function sesLabel(x){ return '['+x.place+'] '+x.title+(S.boot.stores.length>1?' · '+x.store:'')+' · '+liveStatus(x); }
 function summarize(d){
   var orders=d.orders, staff=d.staff.filter(function(s){ return d.session && s.place===d.session.place; }).map(function(s){return s.name;});
   var groups={}, people={}, memos=[];
@@ -547,7 +552,7 @@ function admSummary(){
   var s=summarize(d), st=liveStatus(ses);
   var h='<div class="card noprint"><div class="lab2" style="margin-top:0">회차 고르기</div><select class="field" id="pick">'+
     d.sessions.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===ses.id?' selected':'')+'>'+esc(sesLabel(x))+'</option>'; }).join('')+'</select></div>';
-  h+='<div class="status '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'"><span class="dot"></span><span>'+esc(ses.place)+' · '+esc(ses.title)+' · '+
+  h+='<div class="status '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'"><span class="dot"></span><span>'+esc(ses.place)+' · '+esc(ses.title)+(S.boot.stores.length>1?' · '+esc(ses.store):'')+' · '+
     (st==='주문중'?'주문 받는 중'+(ses.closeAt?' ('+shortTime(ses.closeAt)+' 마감)':''):st==='예약'?shortTime(ses.openAt)+' 열림 예정':'마감'+(ses.closeAt?' ('+shortTime(ses.closeAt)+')':''))+'</span></div>';
   h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>주문 / '+esc(ses.place)+'</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div>'+(showP()?'<div><b>'+won(s.amount)+'</b><span>전체 금액</span></div>':'<div><b>'+s.missing.length+'명</b><span>미주문</span></div>')+'</div>'+
     '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button><button class="btn sm" id="cp">카톡용 복사</button><button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+sesActions(ses)+'</div></div>';
@@ -570,7 +575,7 @@ function admSummary(){
 }
 function summaryText(ses,s){
   var L=[];
-  L.push('['+ses.place+' · '+ses.title+'] 커피 주문 취합');
+  L.push('['+ses.place+' · '+ses.title+'] '+ses.store+' 주문 취합');
   L.push('주문 '+s.order.length+'명 · '+s.qty+'개'+sep(won(s.amount)));
   L.push(''); L.push('■ 메뉴별');
   s.groups.forEach(function(g){ L.push('- '+g.menu+(g.temp?' '+g.temp:'')+(g.opts?' ('+g.opts+')':'')+' × '+g.qty); });
@@ -595,6 +600,7 @@ function admSessions(){
   var h='<div class="card"><h2>➕ 새 주문 만들기</h2>'+
     '<div class="grid2"><div><div class="lab2" style="margin-top:0">장소</div><select class="field" id="np">'+d.places.map(function(p){return '<option>'+esc(p)+'</option>';}).join('')+'</select></div>'+
     '<div><div class="lab2" style="margin-top:0">제목</div><input class="field" id="nt" value="'+esc(defTitle)+'"></div></div>'+
+    '<div class="lab2">가게</div><select class="field" id="ns">'+d.stores.map(function(p){return '<option>'+esc(p)+'</option>';}).join('')+'</select>'+
     '<div class="lab2">여는 시각</div><div class="radio" id="ro"><label class="on"><input type="radio" name="ro" value="now" checked>지금 바로</label><label><input type="radio" name="ro" value="at">예약</label></div>'+
     '<div class="grid2" id="oat" style="display:none;margin-top:8px"><input class="field" id="od" inputmode="numeric" value="'+today+'" placeholder="20261205"><input class="field" id="ot" inputmode="numeric" placeholder="1330"></div>'+
     '<div class="lab2">마감 시각</div><div class="radio" id="rc"><label><input type="radio" name="rc" value="none">직접 마감</label><label class="on"><input type="radio" name="rc" value="at" checked>예약</label></div>'+
@@ -613,6 +619,7 @@ function admSessions(){
     arr.forEach(function(x){
       var st=liveStatus(x);
       h+='<div class="ses"><div class="top"><b>'+esc(x.title)+'</b>'+pill(st)+'</div>'+
+        (S.boot.stores.length>1?'<div class="tm">가게 '+esc(x.store)+'</div>':'')+
         '<div class="tm">열기 '+esc(shortTime(x.openAt))+' · 마감 '+(x.closeAt?esc(shortTime(x.closeAt)):'직접')+'</div>'+
         '<div class="act"><button class="btn sm" data-view="'+esc(x.id)+'">취합 보기</button>'+sesActions(x)+
         (st!=='마감'?'<button class="btn sm" data-edit="'+esc(x.id)+'">시각 변경</button>':'')+
@@ -634,7 +641,7 @@ function admSessions(){
     document.getElementById('ct').value=pad(t.getHours())+':'+pad(t.getMinutes());
   }; });
   document.getElementById('mk').onclick=function(){
-    var p={ place:document.getElementById('np').value, title:document.getElementById('nt').value, openAt:'', closeAt:'' };
+    var p={ place:document.getElementById('np').value, store:document.getElementById('ns').value, title:document.getElementById('nt').value, openAt:'', closeAt:'' };
     try{
       if (document.querySelector('input[name=ro]:checked').value==='at') p.openAt=readDT(document.getElementById('od'),document.getElementById('ot'));
       if (document.querySelector('input[name=rc]:checked').value==='at') p.closeAt=readDT(document.getElementById('cd'),document.getElementById('ct'));
@@ -666,8 +673,8 @@ function admSessions(){
 
 function admSettings(){
   var box=document.getElementById('abox');
-  var rec=S.boot.recommended.slice(), cats=S.boot.catOrder.slice(), places=S.adm.data.places.slice();
-  S.boot.menu.forEach(function(m){ if(cats.indexOf(m.cat)<0) cats.push(m.cat); });
+  var rec=S.boot.recommended.slice(), cats=S.boot.catOrder.slice(), places=S.adm.data.places.slice(), stores=S.boot.stores.map(function(x){return x.name;});
+  allMenu().forEach(function(m){ if(cats.indexOf(m.cat)<0) cats.push(m.cat); });
   var staffText=null;
   function orderList(arr,id,canRemove){
     return '<div class="ordlist">'+arr.map(function(n,i){ return '<div class="it"><span class="no">'+(i+1)+'</span><span>'+esc(n)+'</span><button data-l="'+id+'" data-up="'+i+'"'+(i===0?' disabled':'')+'>▲</button><button data-l="'+id+'" data-dn="'+i+'"'+(i===arr.length-1?' disabled':'')+'>▼</button><button data-l="'+id+'" data-rm="'+i+'"'+(canRemove?'':' disabled')+'>✕</button></div>'; }).join('')+'</div>';
@@ -676,6 +683,10 @@ function admSettings(){
     box.innerHTML=
       '<div class="card"><h2>💰 가격 표시</h2><div class="radio" id="sp"><label class="'+(showP()?'on':'')+'"><input type="radio" name="sp" value="1"'+(showP()?' checked':'')+'>가격 보이기</label><label class="'+(showP()?'':'on')+'"><input type="radio" name="sp" value="0"'+(showP()?'':' checked')+'>가격 숨기기</label></div>'+
       '<p class="muted">숨기면 직원 화면·장바구니·취합 화면·카톡용 복사에서 금액이 모두 빠집니다. 매장 가격이 바뀌었거나 할인이 있을 때 쓰세요.</p></div>'+
+      '<div class="card"><h2>☕ 가게</h2>'+orderList(stores,'st2',true)+
+      '<div class="row" style="margin-top:10px"><input class="field grow" id="sa" placeholder="새 가게 이름 (예: 동네커피)"><button class="btn sm" id="sadd" style="height:46px">추가</button></div>'+
+      '<p class="muted">회차를 만들 때 가게를 고릅니다. 첫 가게 메뉴는 구글 시트 [메뉴] 탭, 새로 넣은 가게는 [메뉴_가게이름] 탭에 적습니다.</p>'+
+      '<button class="btn pri block" id="stsave">가게 저장</button></div>'+
       '<div class="card"><h2>📍 장소</h2>'+orderList(places,'pl',true)+
       '<div class="row" style="margin-top:10px"><input class="field grow" id="pa" placeholder="새 장소 이름"><button class="btn sm" id="padd" style="height:46px">추가</button></div>'+
       '<p class="muted">장소마다 주문 회차를 따로 열고 마감합니다. 직원은 명단에 적힌 장소의 주문으로 들어갑니다.</p>'+
@@ -686,15 +697,15 @@ function admSettings(){
       '<button class="btn pri block" id="ssave" style="margin-top:10px">직원 명단 저장</button></div>'+
       '<div class="card"><h2>⭐ 추천 메뉴 (맨 위에 이 순서로 보입니다)</h2>'+orderList(rec,'rec',true)+
       '<div class="row" style="margin-top:10px"><input class="field grow" id="ra" list="mlist" placeholder="메뉴 이름 입력 후 추가"><button class="btn sm" id="radd" style="height:46px">추가</button></div>'+
-      '<datalist id="mlist">'+S.boot.menu.map(function(m){return '<option value="'+esc(m.name)+'">';}).join('')+'</datalist>'+
+      '<datalist id="mlist">'+allMenu().map(function(m){return '<option value="'+esc(m.name)+'">';}).join('')+'</datalist>'+
       '<button class="btn pri block" id="rsave" style="margin-top:10px">추천 메뉴 저장</button></div>'+
       '<div class="card"><h2>📋 분류 순서 (전체 메뉴 탭 순서)</h2>'+orderList(cats,'cat',false)+'<button class="btn pri block" id="csave" style="margin-top:10px">분류 순서 저장</button></div>'+
-      '<div class="card"><h2>💡 메뉴·가격 고치기</h2><p class="muted" style="margin:0">메뉴 추가·가격 변경·숨기기는 구글 시트 「원무팀 커피 주문」의 [메뉴] 탭에서 합니다. "사용" 칸에 N을 쓰면 숨겨지고, ICE가 더 비싼 메뉴는 "ICE가격" 칸에 적습니다. 옵션 추가금은 [옵션] 탭에서 고칩니다.</p></div>';
+      '<div class="card"><h2>💡 메뉴·가격 고치기</h2><p class="muted" style="margin:0">메뉴 추가·가격 변경·숨기기는 구글 시트의 [메뉴](첫 가게)·[메뉴_가게이름] 탭에서 합니다. "사용" 칸에 N을 쓰면 숨겨지고, ICE가 더 비싼 메뉴는 "ICE가격" 칸에 적습니다. 옵션 추가금은 [옵션] 탭에서 고칩니다.</p></div>';
     var st=document.getElementById('st'), sc=document.getElementById('sc');
     function cnt(){ sc.textContent=st.value.split('\n').filter(function(x){return x.trim();}).length+'명'; }
     st.oninput=function(){ staffText=st.value; cnt(); }; cnt();
     box.querySelectorAll('[data-l]').forEach(function(b){ b.onclick=function(){
-      var id=b.getAttribute('data-l'), arr=id==='rec'?rec:id==='pl'?places:cats, i;
+      var id=b.getAttribute('data-l'), arr=id==='rec'?rec:id==='pl'?places:id==='st2'?stores:cats, i;
       if (b.hasAttribute('data-up')){ i=+b.getAttribute('data-up'); arr.splice(i-1,0,arr.splice(i,1)[0]); }
       else if (b.hasAttribute('data-dn')){ i=+b.getAttribute('data-dn'); arr.splice(i+1,0,arr.splice(i,1)[0]); }
       else { arr.splice(+b.getAttribute('data-rm'),1); }
@@ -703,6 +714,8 @@ function admSettings(){
       var v=r.value==='1';
       run(call('saveShowPrice',auth({show:v}))).then(function(){ S.boot.showPrice=v; toast(v?'가격을 보이게 했습니다.':'가격을 숨겼습니다.'); draw(); });
     }; });
+    document.getElementById('sadd').onclick=function(){ var v=document.getElementById('sa').value.trim(); if(!v) return; if(stores.indexOf(v)>=0) return toast('이미 있습니다.'); stores.push(v); draw(); };
+    document.getElementById('stsave').onclick=function(){ run(call('saveStores',auth({list:stores}))).then(function(l){ stores=l; return call('boot'); }).then(function(b){ S.boot=b; S.adm.data.stores=stores; toast('가게를 저장했습니다.'); draw(); }); };
     document.getElementById('padd').onclick=function(){ var v=document.getElementById('pa').value.trim(); if(!v) return; if(places.indexOf(v)>=0) return toast('이미 있습니다.'); places.push(v); draw(); };
     document.getElementById('psave').onclick=function(){ run(call('savePlaces',auth({list:places}))).then(function(l){ places=l; S.adm.data.places=l; S.boot.places=l; toast('장소를 저장했습니다.'); draw(); }); };
     document.getElementById('radd').onclick=function(){
