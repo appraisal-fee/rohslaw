@@ -103,6 +103,54 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:.93}
 #printArea{display:none}
+.tip{background:#fff8e6;border:1px solid #f0d89c;border-radius:10px;padding:10px 14px;font-size:.94em;color:#6b4d00}
+/* ===== v2: 현대적 테마 ===== */
+:root{--soft:#f8f9fb;--main3:#4f9a78;--r:14px;--shadow:0 2px 14px rgba(30,40,60,.06)}
+body{transition:background .2s}
+header{background:linear-gradient(120deg,var(--hdr1,var(--main)),var(--hdr2,var(--main3)));box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.card{border-color:var(--line);box-shadow:var(--shadow);background:var(--card)}
+select,input[type=text],input[type=number],input[type=password],textarea{background:var(--card);color:var(--text);border-radius:10px;border-color:var(--line)}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--main3);outline-offset:0;border-color:var(--main)}
+button{background:var(--card);color:var(--text);border-color:var(--line);border-radius:10px;transition:filter .15s,transform .05s}
+button:hover{background:var(--card);filter:brightness(.96)}
+button:active{transform:translateY(1px)}
+.tabs{border-bottom-color:var(--main)}
+.tabs button{border-radius:12px 12px 0 0}
+.preview,.reader{background:var(--soft)}
+.pron .w{background:var(--card)}
+.drop{background:var(--soft)}
+.list .it{border-top-color:var(--line)}
+th,td{border-color:var(--line)}
+.ovl{position:fixed;inset:0;background:rgba(20,24,32,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.ovl[hidden]{display:none}
+.dlg{background:var(--card);color:var(--text);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px}
+.dlg h2{margin:0 0 10px;color:var(--main);font-size:1.25em}
+.dlg .steps{display:flex;gap:6px;margin:0 0 14px}.dlg .steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dlg .steps i.on{background:var(--main)}
+.dlg .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.themes button{height:auto;padding:10px;display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;text-align:left;font-weight:bold}
+.themes button i{width:28px;height:28px;border-radius:50%;display:block;box-shadow:inset 0 0 0 3px rgba(255,255,255,.6)}
+.themes button.on{outline:3px solid var(--main);outline-offset:1px}
+.lay{position:fixed;top:0;right:0;bottom:0;width:min(360px,92vw);background:var(--card);color:var(--text);z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.15);padding:16px;overflow:auto}
+.lay[hidden]{display:none}
+.lay h3{margin:14px 0 8px;color:var(--main);font-size:1em}
+.lay ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lay li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);background:var(--card)}
+.lay li:first-child{border-top:none}
+.lay li.drag{opacity:.4}
+.lay li .h{cursor:grab;color:var(--sub);text-align:center}
+.lay li .b{display:flex;gap:4px;align-items:center}
+.lay li button{height:28px;padding:0 8px;font-size:13px}
+.lhide{display:none!important}
+.lic{font-size:12px;opacity:.95;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.18);white-space:nowrap}
+.notice{font-family:"Malgun Gothic",sans-serif;color:#000}
+.notice h1{font-size:40px;text-align:center;letter-spacing:24px;margin:30px 0 8px}
+.notice h2{font-size:22px;text-align:center;margin:0 0 36px;font-weight:normal}
+.notice .body{font-size:20px;line-height:2;white-space:pre-wrap;min-height:420px}
+.notice .fl{font-size:13px;line-height:1.7;color:#333;margin-top:16px;white-space:pre-wrap}
+.notice .date{text-align:center;font-size:18px;margin-top:40px}
+.notice .sign{text-align:center;font-size:24px;font-weight:bold;margin-top:18px;letter-spacing:2px}
+@media print{ #printArea.isNotice{padding:20mm 18mm} }
 @media print{
   body>*{display:none!important}
   #printArea{display:block!important;padding:0}
@@ -124,6 +172,9 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
 <header>
   <div><h1>🎙️ 아나운서 읽어주기 <span style="font-weight:normal;font-size:15px">· 병원</span></h1><div class="org">가톨릭대학교 부천성모병원</div></div>
   <div class="hb">
+    <span class="lic" id="licBadge" style="display:none"></span>
+    <button id="themeBtn">🎨 테마</button>
+    <button id="layBtn">▦ 배치 편집</button>
     <button id="bigBtn">큰 글씨</button>
     <button id="simpleBtn">간단 모드</button>
     <span class="status" id="status">준비 중…</span>
@@ -161,6 +212,23 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
         <button class="adv" id="annDict">🎤 말로 입력</button>
         <button class="d" id="annStop">■ 정지</button>
       </div>
+      <div class="row adv" style="margin-top:8px">
+        <button id="noticePrint">🖨 게시용 공고문 인쇄</button>
+        <button id="smsCopy">💬 문자·카톡용 복사</button>
+        <span class="note" style="margin:0">방송한 문구를 그대로 게시판·단체 문자로도 알릴 수 있습니다.</span>
+      </div>
+    </div>
+
+    <div class="card adv" id="clipCard">
+      <h2>🎙 직접 녹음 방송 <span class="badge">내 목소리로 녹음해 두었다가 방송·예약</span></h2>
+      <div class="row nw">
+        <input type="text" id="clipName" placeholder="녹음 이름 (예: 관리소장 새해 인사)">
+        <button class="p" id="clipRec">● 녹음 시작</button>
+        <button id="clipFileBtn">🎵 소리 파일로 넣기</button>
+        <input type="file" id="clipFile" accept="audio/*" style="display:none">
+      </div>
+      <div class="list" id="clipList" style="margin-top:10px"></div>
+      <p class="note">녹음은 이 PC에만 저장됩니다. 방송할 때 차임·반복·배경음 설정이 그대로 적용됩니다.</p>
     </div>
 
     <div class="card adv">
@@ -219,7 +287,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
     </div>
 
     <div class="card adv">
-      <h2>저장한 문구 <button class="s" id="tplSave">＋ 지금 문구 저장</button></h2>
+      <h2>저장한 문구 <button class="s" id="tplSave">＋ 지금 문구 저장</button><span style="flex:1"></span><button class="s" id="packOut">📤 문구 묶음 내보내기</button><button class="s" id="packIn">📥 문구 묶음 가져오기</button><input type="file" id="packFile" accept=".json,application/json" style="display:none"></h2>
       <div id="saveBox"></div>
       <div class="list" id="myTpl"></div>
     </div>
@@ -251,7 +319,11 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
         <input type="text" id="schDate" placeholder="숫자 8자리 (예: 20261108)" inputmode="numeric" maxlength="10" style="max-width:240px">
         <label id="schDaysL" style="display:none">요일</label>
         <div class="row" id="schDays" style="display:none"></div>
-        <label>예약할 문구</label>
+        <label>예약할 내용</label>
+        <select id="schSrc" style="max-width:420px"></select>
+        <label>쉬는 날</label>
+        <label class="chk"><input type="checkbox" id="schHoli" checked> 공휴일에는 건너뛰기 (매일·요일 예약)</label>
+        <label>미리 보기</label>
         <div class="preview" id="schPrev"></div>
       </div>
       <div class="ctrl"><button class="p" id="schAdd">＋ 예약 추가</button></div>
@@ -381,6 +453,35 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
 
   <!-- ===== 설정 ===== -->
   <section class="panel" id="p-set">
+    <div class="card" id="licCard" style="display:none">
+      <h2>🔑 사용 코드</h2>
+      <div class="form">
+        <label>사용 단지</label><div id="licName">-</div>
+        <label>사용 기한</label><div id="licExp">-</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="licChange">사용 코드 바꾸기</button></div>
+    </div>
+
+    <div class="card" id="siteCard" style="display:none">
+      <h2>🏢 단지 정보 <span class="badge">한 번 넣어 두면 문구·공고문에 자동으로 들어갑니다</span></h2>
+      <div class="form">
+        <label>단지 이름</label><input type="text" id="siteName" placeholder="예: 행복마을 푸른아파트">
+        <label>관리소 전화</label><input type="text" id="siteTel" placeholder="예: 032-000-0000" inputmode="tel">
+        <label>동 목록</label><input type="text" id="siteDongs" placeholder="예: 101~115, 201, 상가">
+        <label>공고문 서명</label><input type="text" id="siteSign" placeholder="예: 관리사무소장">
+        <label>끝인사</label><label class="chk"><input type="checkbox" id="siteClosing" checked> 기본 문구 끝에 "문의는 관리사무소(전화번호)로" 붙이기</label>
+      </div>
+    </div>
+
+    <div class="card" id="themeCard">
+      <h2>🎨 화면 테마</h2>
+      <div class="themes" id="themes"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="layBtn2">▦ 탭·칸 배치 바꾸기</button>
+        <button id="tourAgain">처음 사용 안내 다시 보기</button>
+      </div>
+    </div>
+
     <div class="card">
       <h2>음성 설정</h2>
       <div class="form" style="margin-bottom:12px">
@@ -422,6 +523,17 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
     </div>
 
     <div class="card">
+      <h2>📅 쉬는 날 (공휴일)</h2>
+      <p class="note" style="margin:0 0 10px" id="holiNote"></p>
+      <div class="row nw">
+        <input type="text" id="holiIn" placeholder="추가할 쉬는 날 숫자 8자리 (예: 20261231)" inputmode="numeric" maxlength="10" style="max-width:300px">
+        <input type="text" id="holiName" placeholder="이름 (예: 단지 휴무)" style="max-width:220px">
+        <button class="p" id="holiAdd">추가</button>
+      </div>
+      <div class="list" id="holiList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
       <h2>설정 백업·복원</h2>
       <div class="row">
         <button class="p" id="bkOut">💾 백업 파일로 내보내기</button>
@@ -433,6 +545,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
 
     <div class="card">
       <h2>유료 AI 음성·번역 (Google Cloud)</h2>
+      <div class="row" style="margin-bottom:12px"><button class="p" id="gwOpen">🔌 Google 키 연결 도우미</button><span id="gkState"></span></div>
       <div class="form">
         <label>API 키</label>
         <div class="row nw"><input type="password" id="gKey" placeholder="AIza…"><button id="gKeySave">저장</button><button class="d" id="gKeyDel">삭제</button></div>
@@ -468,15 +581,33 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
     </div>
   </section>
 
-  <footer>아나운서 읽어주기 (병원) · 개발자 노상엽</footer>
+  <footer>아나운서 읽어주기 (병원) <span id="verTxt"></span> · 개발자 노상엽</footer>
+  <datalist id="dongList"></datalist>
 </div>
 <div class="toast" id="toast"></div>
+<aside class="lay" id="lay" hidden>
+  <div class="row nw" style="justify-content:space-between"><b style="font-size:1.1em;color:var(--main)">▦ 배치 편집</b><button class="s" id="layClose">닫기</button></div>
+  <p class="note">▲▼로 순서를 바꾸고, 체크를 끄면 숨깁니다. 마우스로 끌어서 옮겨도 됩니다.</p>
+  <h3>탭 순서</h3><ul id="layTabs"></ul>
+  <h3 id="layCardsT">이 탭의 칸 순서</h3><ul id="layCards"></ul>
+  <div class="row" style="margin-top:14px"><button class="d" id="layReset">기본 배치로 되돌리기</button></div>
+</aside>
+<div class="ovl" id="gw" hidden><div class="dlg" id="gwDlg" style="width:min(720px,100%)"></div></div>
+<div class="ovl" id="tour" hidden><div class="dlg" id="tourDlg"></div></div>
+<div class="ovl" id="lock" hidden><div class="dlg">
+  <h2>🔑 사용 코드 등록</h2>
+  <p id="lockMsg" style="margin:0 0 10px">이 프로그램은 사용 코드를 등록해야 쓸 수 있습니다. 받으신 사용 코드(ANN1.로 시작)를 아래 칸에 붙여 넣으세요.</p>
+  <textarea id="licIn" style="min-height:110px;font-family:Consolas,monospace;font-size:13px" placeholder="ANN1.로 시작하는 사용 코드"></textarea>
+  <div class="note" id="licErr" style="color:var(--accent);min-height:20px"></div>
+  <div class="foot"><button id="licCancel" style="display:none">취소</button><button class="p" id="licOk">등록하기</button></div>
+  <p class="note">사용 코드 문의: 개발자 노상엽</p>
+</div></div>
 <div id="printArea"></div>
 
 <script>
 (()=>{
 "use strict";
-const ED={"id": "h", "title": "아나운서 읽어주기", "sub": "병원", "org": "가톨릭대학교 부천성모병원", "color": "#1f4e8c", "greet": "안녕하십니까. 가톨릭대학교 부천성모병원입니다.", "sample": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 17:00에 마감됩니다.\n문의 사항은 원무팀 032-340-2349로 연락해 주시기 바랍니다. 감사합니다.", "hints": {"차량번호": "예: 12가 3456", "장소": "예: 1층 원무팀 창구", "환자 이름": "예: 홍길동", "물건": "예: 검은색 지갑", "진료과": "예: 정형외과", "분": "예: 30", "층": "예: 5층", "인상착의": "예: 노란 옷을 입은 5살 남자"}, "dict": [{"f": "CMC", "t": "씨엠씨"}, {"f": "CT", "t": "씨티"}, {"f": "MRI", "t": "엠알아이"}, {"f": "ICU", "t": "아이씨유"}, {"f": "ER", "t": "이알"}], "templates": [{"id": "h1", "name": "차량 이동 요청", "ko": "안내 말씀 드리겠습니다. / 차량번호 [차량번호] 차주께서는 지금 바로 [장소]로 오셔서 차량을 이동해 주시기 바랍니다.", "en": "Attention, please. The owner of the vehicle with license plate [차량번호], please come to [장소] and move your vehicle right away.", "zh": "各位请注意。车牌号为[차량번호]的车主，请立即到[장소]挪车。"}, {"id": "h2", "name": "보호자 호출", "ko": "안내 말씀 드리겠습니다. / [환자 이름] 환자 보호자께서는 [장소]로 와 주시기 바랍니다.", "en": "Attention, please. The guardian of patient [환자 이름], please come to [장소].", "zh": "各位请注意。[환자 이름]患者的家属，请到[장소]。"}, {"id": "h3", "name": "외래 접수 마감", "ko": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 [마감 시간]에 마감됩니다. / 아직 접수하지 않으신 분께서는 서둘러 접수해 주시기 바랍니다.", "en": "Attention, please. Outpatient registration closes today at [마감 시간]. If you have not registered yet, please do so as soon as possible.", "zh": "各位请注意。今天门诊挂号将于[마감 시간]截止，尚未挂号的患者请尽快办理。"}, {"id": "h4", "name": "진료 지연 안내", "ko": "안내 말씀 드리겠습니다. / [진료과] 진료가 [분]분가량 늦어지고 있습니다. 기다려 주셔서 감사합니다.", "en": "Attention, please. Consultations at [진료과] are running about [분] minutes behind schedule. Thank you for your patience.", "zh": "各位请注意。[진료과]的门诊大约延迟[분]分钟，感谢您的耐心等待。"}, {"id": "h5", "name": "분실물 안내", "ko": "안내 말씀 드리겠습니다. / [장소]에서 [물건]을 보관하고 있습니다. 잃어버리신 분께서는 1층 안내데스크로 와 주시기 바랍니다.", "en": "Attention, please. A lost item, [물건], was found at [장소]. If it belongs to you, please come to the information desk on the first floor.", "zh": "各位请注意。在[장소]拾到[물건]，失主请到一楼咨询台领取。"}, {"id": "h6", "name": "면회 시간 안내", "ko": "안내 말씀 드리겠습니다. / 병동 면회 시간은 [시작 시간]부터 [끝 시간]까지입니다. 환자분들의 안정을 위해 면회 시간을 지켜 주시기 바랍니다.", "en": "Attention, please. Ward visiting hours are from [시작 시간] to [끝 시간]. Please observe visiting hours so that patients can rest.", "zh": "各位请注意。病房探视时间为[시작 시간]至[끝 시간]，为了患者的休息，请遵守探视时间。"}, {"id": "h7", "name": "시설 점검 안내", "ko": "안내 말씀 드리겠습니다. / [날짜] [시작 시간]부터 [끝 시간]까지 [장소] 시설 점검이 있습니다. 이용에 참고해 주시기 바랍니다.", "en": "Attention, please. There will be a facility inspection at [장소] on [날짜] from [시작 시간] to [끝 시간]. Please keep this in mind.", "zh": "各位请注意。[날짜][시작 시간]至[끝 시간]，[장소]将进行设施检修，请留意。"}, {"id": "h8", "name": "소방 훈련", "ko": "안내 말씀 드리겠습니다. / 지금부터 소방 훈련을 시작하겠습니다. // 이것은 실제 상황이 아닌 훈련입니다. / 직원의 안내에 따라 침착하게 행동해 주시기 바랍니다.", "en": "Attention, please. A fire drill is about to begin. This is only a drill, not a real emergency. Please follow the instructions of our staff.", "zh": "各位请注意。现在开始消防演习。这只是演习，不是真实情况。请按照工作人员的指引行动。"}, {"id": "h9", "name": "금연 안내", "ko": "안내 말씀 드리겠습니다. / 병원 건물과 부지 안 모든 곳은 법으로 정한 금연 구역입니다. 환자분들의 건강을 위해 금연에 협조해 주시기 바랍니다.", "en": "Attention, please. All hospital buildings and grounds are non-smoking areas by law. Please refrain from smoking for the health of our patients.", "zh": "各位请注意。根据法律规定，医院所有建筑及院区均为禁烟区域。为了患者的健康，请勿吸烟。"}, {"id": "h10", "name": "감염 예방", "ko": "안내 말씀 드리겠습니다. / 감염 예방을 위해 병원 안에서는 마스크를 써 주시고, 손 소독제로 손을 자주 소독해 주시기 바랍니다.", "en": "Attention, please. To prevent infection, please wear a mask inside the hospital and sanitize your hands frequently.", "zh": "各位请注意。为预防感染，请在医院内佩戴口罩，并经常使用洗手液消毒双手。"}], "emergencies": [{"id": "he1", "name": "화재 발생 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에서 화재가 발생했습니다. / 직원의 안내에 따라 엘리베이터를 이용하지 마시고 계단으로 침착하게 대피해 주시기 바랍니다.", "en": "Emergency announcement. A fire has broken out at [장소]. Do not use the elevators. Please follow our staff and evacuate calmly by the stairs.", "zh": "紧急广播。[장소]发生火灾。请不要乘坐电梯，按照工作人员的指引从楼梯冷静疏散。"}, {"id": "he2", "name": "화재경보 오작동", "ko": "안내 말씀 드리겠습니다. / 조금 전 울린 화재경보는 오작동으로 확인되었습니다. // 실제 화재가 아니니 안심하시기 바랍니다. 불편을 드려 죄송합니다.", "en": "Attention, please. The fire alarm that just sounded was a false alarm. There is no fire. We apologize for the inconvenience.", "zh": "各位请注意。刚才的火灾警报为误报，并没有发生火灾，请大家放心。给您带来不便，敬请谅解。"}, {"id": "he3", "name": "지진 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // 지진이 발생했습니다. / 흔들림이 멈출 때까지 탁자 아래로 몸을 피하시고, 흔들림이 멈추면 직원의 안내에 따라 계단으로 대피해 주시기 바랍니다.", "en": "Emergency announcement. An earthquake has occurred. Take cover under a table until the shaking stops, then follow our staff and evacuate by the stairs.", "zh": "紧急广播。发生地震。请躲在桌子下面，等摇晃停止后，按照工作人员的指引从楼梯疏散。"}, {"id": "he4", "name": "정전 안내", "ko": "안내 말씀 드리겠습니다. / 현재 일시적인 정전이 발생했습니다. // 비상 전력이 공급되고 있으니 그 자리에서 잠시 기다려 주시기 바랍니다.", "en": "Attention, please. There is a temporary power outage. Emergency power is being supplied, so please stay where you are and wait a moment.", "zh": "各位请注意。目前发生临时停电，应急电源正在供电，请原地稍候。"}, {"id": "he5", "name": "긴급 상황 — 진입 통제", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에 긴급 상황이 발생했습니다. / 해당 구역에 들어가지 마시고 직원의 안내를 따라 주시기 바랍니다.", "en": "Emergency announcement. There is an emergency at [장소]. Please do not enter the area and follow the instructions of our staff.", "zh": "紧急广播。[장소]发生紧急情况。请不要进入该区域，并听从工作人员的指引。"}, {"id": "he6", "name": "미아 찾기", "ko": "안내 말씀 드리겠습니다. / [인상착의] 어린이를 찾고 있습니다. 보신 분께서는 가까운 직원에게 알려 주시기 바랍니다.", "en": "Attention, please. We are looking for a child: [인상착의]. If you see the child, please tell any staff member nearby.", "zh": "各位请注意。我们正在寻找一名儿童：[인상착의]。如有看到，请告知附近的工作人员。"}], "practice": [["기본", "안녕하십니까. 오늘의 안내 말씀을 전해 드리겠습니다."], ["된소리", "국가 발전을 위한 협력 방안을 논의했습니다."], ["콧소리되기", "국민 여러분의 협력이 필요합니다."], ["흐름소리되기", "신라 시대의 문화와 전통을 소개합니다."], ["연음·구개음화", "같이 굳이 밭이랑 닭이 앉아 있습니다."], ["거센소리", "축하합니다. 입학식은 좋고 넓게 준비했습니다."], ["겹받침", "맑은 하늘 아래 값진 땀을 흘렸습니다."], ["잰말놀이 1", "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 공 공장장이다."], ["잰말놀이 2", "내가 그린 기린 그림은 잘 그린 기린 그림이고 네가 그린 기린 그림은 잘 못 그린 기린 그림이다."], ["잰말놀이 3", "경찰청 철창살은 외철창살이냐 쌍철창살이냐."], ["뉴스 문장", "오늘 서울의 낮 기온은 15도로 어제보다 3도가량 높겠습니다."], ["병원 안내", "진료를 마치신 분께서는 1층 수납 창구에서 진료비를 계산해 주시기 바랍니다."]], "port": 8765};
+const ED={"id": "h", "title": "아나운서 읽어주기", "sub": "병원", "org": "가톨릭대학교 부천성모병원", "color": "#1f4e8c", "greet": "안녕하십니까. 가톨릭대학교 부천성모병원입니다.", "sample": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 17:00에 마감됩니다.\n문의 사항은 원무팀 032-340-2349로 연락해 주시기 바랍니다. 감사합니다.", "hints": {"차량번호": "예: 12가 3456", "장소": "예: 1층 원무팀 창구", "환자 이름": "예: 홍길동", "물건": "예: 검은색 지갑", "진료과": "예: 정형외과", "분": "예: 30", "층": "예: 5층", "인상착의": "예: 노란 옷을 입은 5살 남자"}, "dict": [{"f": "CMC", "t": "씨엠씨"}, {"f": "CT", "t": "씨티"}, {"f": "MRI", "t": "엠알아이"}, {"f": "ICU", "t": "아이씨유"}, {"f": "ER", "t": "이알"}], "templates": [{"id": "h1", "name": "차량 이동 요청", "ko": "안내 말씀 드리겠습니다. / 차량번호 [차량번호] 차주께서는 지금 바로 [장소]로 오셔서 차량을 이동해 주시기 바랍니다.", "en": "Attention, please. The owner of the vehicle with license plate [차량번호], please come to [장소] and move your vehicle right away.", "zh": "各位请注意。车牌号为[차량번호]的车主，请立即到[장소]挪车。"}, {"id": "h2", "name": "보호자 호출", "ko": "안내 말씀 드리겠습니다. / [환자 이름] 환자 보호자께서는 [장소]로 와 주시기 바랍니다.", "en": "Attention, please. The guardian of patient [환자 이름], please come to [장소].", "zh": "各位请注意。[환자 이름]患者的家属，请到[장소]。"}, {"id": "h3", "name": "외래 접수 마감", "ko": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 [마감 시간]에 마감됩니다. / 아직 접수하지 않으신 분께서는 서둘러 접수해 주시기 바랍니다.", "en": "Attention, please. Outpatient registration closes today at [마감 시간]. If you have not registered yet, please do so as soon as possible.", "zh": "各位请注意。今天门诊挂号将于[마감 시간]截止，尚未挂号的患者请尽快办理。"}, {"id": "h4", "name": "진료 지연 안내", "ko": "안내 말씀 드리겠습니다. / [진료과] 진료가 [분]분가량 늦어지고 있습니다. 기다려 주셔서 감사합니다.", "en": "Attention, please. Consultations at [진료과] are running about [분] minutes behind schedule. Thank you for your patience.", "zh": "各位请注意。[진료과]的门诊大约延迟[분]分钟，感谢您的耐心等待。"}, {"id": "h5", "name": "분실물 안내", "ko": "안내 말씀 드리겠습니다. / [장소]에서 [물건]을 보관하고 있습니다. 잃어버리신 분께서는 1층 안내데스크로 와 주시기 바랍니다.", "en": "Attention, please. A lost item, [물건], was found at [장소]. If it belongs to you, please come to the information desk on the first floor.", "zh": "各位请注意。在[장소]拾到[물건]，失主请到一楼咨询台领取。"}, {"id": "h6", "name": "면회 시간 안내", "ko": "안내 말씀 드리겠습니다. / 병동 면회 시간은 [시작 시간]부터 [끝 시간]까지입니다. 환자분들의 안정을 위해 면회 시간을 지켜 주시기 바랍니다.", "en": "Attention, please. Ward visiting hours are from [시작 시간] to [끝 시간]. Please observe visiting hours so that patients can rest.", "zh": "各位请注意。病房探视时间为[시작 시간]至[끝 시간]，为了患者的休息，请遵守探视时间。"}, {"id": "h7", "name": "시설 점검 안내", "ko": "안내 말씀 드리겠습니다. / [날짜] [시작 시간]부터 [끝 시간]까지 [장소] 시설 점검이 있습니다. 이용에 참고해 주시기 바랍니다.", "en": "Attention, please. There will be a facility inspection at [장소] on [날짜] from [시작 시간] to [끝 시간]. Please keep this in mind.", "zh": "各位请注意。[날짜][시작 시간]至[끝 시간]，[장소]将进行设施检修，请留意。"}, {"id": "h8", "name": "소방 훈련", "ko": "안내 말씀 드리겠습니다. / 지금부터 소방 훈련을 시작하겠습니다. // 이것은 실제 상황이 아닌 훈련입니다. / 직원의 안내에 따라 침착하게 행동해 주시기 바랍니다.", "en": "Attention, please. A fire drill is about to begin. This is only a drill, not a real emergency. Please follow the instructions of our staff.", "zh": "各位请注意。现在开始消防演习。这只是演习，不是真实情况。请按照工作人员的指引行动。"}, {"id": "h9", "name": "금연 안내", "ko": "안내 말씀 드리겠습니다. / 병원 건물과 부지 안 모든 곳은 법으로 정한 금연 구역입니다. 환자분들의 건강을 위해 금연에 협조해 주시기 바랍니다.", "en": "Attention, please. All hospital buildings and grounds are non-smoking areas by law. Please refrain from smoking for the health of our patients.", "zh": "各位请注意。根据法律规定，医院所有建筑及院区均为禁烟区域。为了患者的健康，请勿吸烟。"}, {"id": "h10", "name": "감염 예방", "ko": "안내 말씀 드리겠습니다. / 감염 예방을 위해 병원 안에서는 마스크를 써 주시고, 손 소독제로 손을 자주 소독해 주시기 바랍니다.", "en": "Attention, please. To prevent infection, please wear a mask inside the hospital and sanitize your hands frequently.", "zh": "各位请注意。为预防感染，请在医院内佩戴口罩，并经常使用洗手液消毒双手。"}], "emergencies": [{"id": "he1", "name": "화재 발생 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에서 화재가 발생했습니다. / 직원의 안내에 따라 엘리베이터를 이용하지 마시고 계단으로 침착하게 대피해 주시기 바랍니다.", "en": "Emergency announcement. A fire has broken out at [장소]. Do not use the elevators. Please follow our staff and evacuate calmly by the stairs.", "zh": "紧急广播。[장소]发生火灾。请不要乘坐电梯，按照工作人员的指引从楼梯冷静疏散。"}, {"id": "he2", "name": "화재경보 오작동", "ko": "안내 말씀 드리겠습니다. / 조금 전 울린 화재경보는 오작동으로 확인되었습니다. // 실제 화재가 아니니 안심하시기 바랍니다. 불편을 드려 죄송합니다.", "en": "Attention, please. The fire alarm that just sounded was a false alarm. There is no fire. We apologize for the inconvenience.", "zh": "各位请注意。刚才的火灾警报为误报，并没有发生火灾，请大家放心。给您带来不便，敬请谅解。"}, {"id": "he3", "name": "지진 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // 지진이 발생했습니다. / 흔들림이 멈출 때까지 탁자 아래로 몸을 피하시고, 흔들림이 멈추면 직원의 안내에 따라 계단으로 대피해 주시기 바랍니다.", "en": "Emergency announcement. An earthquake has occurred. Take cover under a table until the shaking stops, then follow our staff and evacuate by the stairs.", "zh": "紧急广播。发生地震。请躲在桌子下面，等摇晃停止后，按照工作人员的指引从楼梯疏散。"}, {"id": "he4", "name": "정전 안내", "ko": "안내 말씀 드리겠습니다. / 현재 일시적인 정전이 발생했습니다. // 비상 전력이 공급되고 있으니 그 자리에서 잠시 기다려 주시기 바랍니다.", "en": "Attention, please. There is a temporary power outage. Emergency power is being supplied, so please stay where you are and wait a moment.", "zh": "各位请注意。目前发生临时停电，应急电源正在供电，请原地稍候。"}, {"id": "he5", "name": "긴급 상황 — 진입 통제", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에 긴급 상황이 발생했습니다. / 해당 구역에 들어가지 마시고 직원의 안내를 따라 주시기 바랍니다.", "en": "Emergency announcement. There is an emergency at [장소]. Please do not enter the area and follow the instructions of our staff.", "zh": "紧急广播。[장소]发生紧急情况。请不要进入该区域，并听从工作人员的指引。"}, {"id": "he6", "name": "미아 찾기", "ko": "안내 말씀 드리겠습니다. / [인상착의] 어린이를 찾고 있습니다. 보신 분께서는 가까운 직원에게 알려 주시기 바랍니다.", "en": "Attention, please. We are looking for a child: [인상착의]. If you see the child, please tell any staff member nearby.", "zh": "各位请注意。我们正在寻找一名儿童：[인상착의]。如有看到，请告知附近的工作人员。"}], "practice": [["기본", "안녕하십니까. 오늘의 안내 말씀을 전해 드리겠습니다."], ["된소리", "국가 발전을 위한 협력 방안을 논의했습니다."], ["콧소리되기", "국민 여러분의 협력이 필요합니다."], ["흐름소리되기", "신라 시대의 문화와 전통을 소개합니다."], ["연음·구개음화", "같이 굳이 밭이랑 닭이 앉아 있습니다."], ["거센소리", "축하합니다. 입학식은 좋고 넓게 준비했습니다."], ["겹받침", "맑은 하늘 아래 값진 땀을 흘렸습니다."], ["잰말놀이 1", "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 공 공장장이다."], ["잰말놀이 2", "내가 그린 기린 그림은 잘 그린 기린 그림이고 네가 그린 기린 그림은 잘 못 그린 기린 그림이다."], ["잰말놀이 3", "경찰청 철창살은 외철창살이냐 쌍철창살이냐."], ["뉴스 문장", "오늘 서울의 낮 기온은 15도로 어제보다 3도가량 높겠습니다."], ["병원 안내", "진료를 마치신 분께서는 1층 수납 창구에서 진료비를 계산해 주시기 바랍니다."]], "port": 8765, "version": "2.1.0", "theme": "navy", "exe": "아나운서읽어주기_병원", "short": "아나운서 읽어주기 병원"};
 const P='annc_'+ED.id+'_';
 const $=id=>document.getElementById(id);
 const synth=window.speechSynthesis;
@@ -818,6 +949,7 @@ function wordsTr(v,lang){const W=lang==='en'?EN_W:ZH_W;Object.keys(W).sort((a,b)
 function compose(t,vals,lang){const src=t[lang];if(!src)return '';
   let out=src.replace(/\[([^\]]+)\](으로|로|을|를|이|가|은|는|과|와)?(?![가-힣])/g,(m,n,j)=>{const v=fmtVal(n,vals[n],lang);if(!v)return m;return v+(j?(lang==='ko'?josa(v,j):j):'')});
   out=out.replace(/\[([^\]]+)\]/g,(m,n)=>fmtVal(n,vals[n],lang)||m);
+  out=siteDecorate(t,out,lang);
   return out.replace(/\.\./g,'.')}
 let vals=store.get('vals',{});
 function renderTplSelect(){
@@ -827,7 +959,7 @@ function renderTplSelect(){
   $('tpl').value=findTpl(cur)?cur:'';
 }
 function fieldHTML(n,prefix){const tp=ftype(n);const ph=tp==='date'?'숫자 8자리 (예: 20261108)':tp==='time'?'숫자 4자리 (예: 1430)':(ED.hints[n]||'');
-  return `<label>${esc(n)}</label><input type="text" data-f="${esc(n)}" data-ft="${tp}" ${tp!=='text'?'inputmode="numeric" maxlength="'+(tp==='date'?10:5)+'"':''} placeholder="${esc(ph)}" value="${esc(vals[n]||'')}">`}
+  return `<label>${esc(n)}</label><input type="text" data-f="${esc(n)}" data-ft="${tp}" ${n==='동'?'list="dongList" autocomplete="off"':''} ${tp!=='text'?'inputmode="numeric" maxlength="'+(tp==='date'?10:5)+'"':''} placeholder="${esc(ph)}" value="${esc(vals[n]||'')}">`}
 function bindFields(box,onChange){
   box.querySelectorAll('input[data-f]').forEach(inp=>{
     if(inp.dataset.ft==='date')bindDate(inp);if(inp.dataset.ft==='time')bindTime(inp);
@@ -863,18 +995,23 @@ let logs=store.get('logs',[]);
 function addLog(job){logs.unshift({at:new Date().toISOString(),kind:job.kind||'수동',name:job.name||'',text:job.ko,langs:[job.en?'영어':'',job.zh?'중국어':''].filter(Boolean).join('·')});
   if(logs.length>3000)logs.length=3000;store.set('logs',logs);renderLogs()}
 async function broadcast(job){
+  if(ED.license&&!LIC.ok){showLock();return}
+  let clip=null;
+  if(job.clipId){const c=await IDB.get(job.clipId);if(!c)return toast('녹음을 찾을 수 없습니다');clip=c.blob;job.ko=job.ko||('🎙 녹음: '+c.name);job.name=job.name||('녹음: '+c.name);job.en=job.zh='';job.force=true}
   if(!job.ko)return toast('방송 내용을 입력하세요');
   const miss=missing(job.ko);if(miss&&!job.force){toast('빈칸을 채워 주세요: '+miss);return}
   const sid=newSession();
   const em=!!job.emergency;
   const n=em?3:+(job.repeat||$('rep').value),gap=em?1500:+$('repGap').value*1000,vol=em?1:undefined;
-  const parts=[['ko',job.ko],['en',job.en],['zh',job.zh]].filter(p=>p[1]).map(([lg,t])=>({lg,segs:segsFor(t,lg)}));
+  const parts=clip?[{clip}]:[['ko',job.ko],['en',job.en],['zh',job.zh]].filter(p=>p[1]).map(([lg,t])=>({lg,segs:segsFor(t,lg)}));
   if(!job.preview)addLog(job);
   const label=(em?'🚨 긴급 방송 중':job.kind==='예약'?'⏰ 예약 방송 중':job.kind==='원격'?'📱 원격 방송 중':'📢 방송 중');setStatus(label);
   if(!em&&!job.preview)bgmStart();
   await chime(em?'siren':job.preview?'none':$('chimeS').value,vol);if(sid!==session)return;
   for(let r=0;r<n;r++){
-    for(const p of parts){if(!(await speakSegs(p.segs,{lang:p.lg,vol,keepStatus:true,label},sid)))return;await wait(400)}
+    for(const p of parts){
+      if(p.clip){await playBlob(p.clip,vol,sid);if(sid!==session)return;await wait(400);continue}
+      if(!(await speakSegs(p.segs,{lang:p.lg,vol,keepStatus:true,label},sid)))return;await wait(400)}
     if(r<n-1){await wait(gap);if(sid!==session)return}
   }
   if(!job.preview)await chime(em?'none':$('chimeE').value,vol);
@@ -935,8 +1072,10 @@ $('schDays').innerHTML=[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="c
 const schMode=()=>document.querySelector('input[name=schMode]:checked').value;
 document.querySelectorAll('input[name=schMode]').forEach(r=>r.onchange=()=>{const m=schMode();
   $('schDate').style.display=$('schDateL').style.display=m==='once'?'':'none';$('schDays').style.display=$('schDaysL').style.display=m==='weekly'?'':'none'});
-function renderSchPrev(){const j=currentJob('예약');$('schPrev').textContent=(j.ko||'(안내방송 탭에서 문구를 먼저 정하세요)')+(j.en?'\n[영어] '+j.en:'')+(j.zh?'\n[중국어] '+j.zh:'')}
-function schDesc(s){if(s.mode==='once')return s.date+' 한 번';if(s.mode==='daily')return '매일';return '매주 '+[1,2,3,4,5,6,0].filter(d=>s.days.includes(d)).map(d=>DOW_K[d]).join('·')}
+function renderSchPrev(){const src=$('schSrc')&&$('schSrc').value;
+  if(src&&src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);$('schPrev').textContent=c?'🎙 녹음 방송: '+c.name+' ('+fmtDur(c.dur)+')':'';return}
+  const j=currentJob('예약');$('schPrev').textContent=(j.ko||'(안내방송 탭에서 문구를 먼저 정하세요)')+(j.en?'\n[영어] '+j.en:'')+(j.zh?'\n[중국어] '+j.zh:'')}
+function schDesc(s){if(s.mode==='once')return s.date+' 한 번';const h=s.skipHoli?' (공휴일 쉼)':'';if(s.mode==='daily')return '매일'+h;return '매주 '+[1,2,3,4,5,6,0].filter(d=>s.days.includes(d)).map(d=>DOW_K[d]).join('·')+h}
 function renderSch(){
   $('schList').innerHTML=sch.length?sch.map((s,i)=>`<tr><td class="nw"><b>${s.time}</b></td><td>${esc(schDesc(s))}</td><td>${esc(s.name)}</td><td class="l">${esc(s.ko.slice(0,80))}${s.ko.length>80?'…':''}${s.en||s.zh?' <span class="badge">'+[s.en?'영':'',s.zh?'중':''].filter(Boolean).join('·')+'</span>':''}</td><td><input type="checkbox" data-on="${i}" ${s.off?'':'checked'}></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')
     :'<tr><td colspan="6">예약된 방송이 없습니다.</td></tr>';
@@ -948,18 +1087,26 @@ $('schList').onclick=e=>{const d=e.target.closest('[data-del]');if(d){sch.splice
   const o=e.target.closest('[data-on]');if(o){sch[+o.dataset.on].off=!o.checked;store.set('sch',sch)}};
 $('schAdd').onclick=()=>{
   fixTime(schTime);if(!validTime(schTime.value))return toast('시각을 숫자 4자리로 입력하세요 (예: 0900)');
-  const j=currentJob('예약');if(!j.ko)return toast('안내방송 탭에서 문구를 먼저 정하세요');
-  const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
-  const m=schMode();const s={id:Date.now(),time:schTime.value,mode:m,days:[],date:'',name:j.name,ko:j.ko,en:j.en,zh:j.zh,last:''};
+  const src=$('schSrc').value;let j;
+  if(src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);if(!c)return toast('녹음을 고르세요');j={ko:'🎙 녹음: '+c.name,en:'',zh:'',name:'녹음: '+c.name,clipId:c.id}}
+  else{j=currentJob('예약');if(!j.ko)return toast('안내방송 탭에서 문구를 먼저 정하세요');
+    const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss)}
+  const m=schMode();const s={id:Date.now(),time:schTime.value,mode:m,days:[],date:'',name:j.name,ko:j.ko,en:j.en,zh:j.zh,clipId:j.clipId||'',skipHoli:$('schHoli').checked,last:''};
   if(m==='once'){if(!validDate(schDate.value))return toast('날짜를 숫자 8자리로 입력하세요');s.date=schDate.value;
     if(new Date(s.date+'T'+s.time)<new Date())return toast('이미 지난 시각입니다')}
   if(m==='weekly'){s.days=[...$('schDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!s.days.length)return toast('요일을 하나 이상 고르세요')}
   sch.push(s);sch.sort((a,b)=>a.time.localeCompare(b.time));store.set('sch',sch);renderSch();schTime.value='';toast(s.time+' ('+schDesc(s)+') 예약했습니다')};
 renderSch();
+function schHit(s,d,day){if(s.mode==='once')return s.date===day;
+  if(s.skipHoli&&isHoliday(day))return false;
+  return s.mode==='daily'||(s.mode==='weekly'&&s.days.includes(d.getDay()))}
 setInterval(()=>{if(!LEADER)return;const d=new Date(),hm=pad2(d.getHours())+':'+pad2(d.getMinutes()),day=todayStr(d);let changed=false;
+  const d1=new Date(d.getTime()+60000),hm1=pad2(d1.getHours())+':'+pad2(d1.getMinutes()),day1=todayStr(d1);
+  sch.forEach(s=>{if(s.off||s.time!==hm1||s.warned===day1||!schHit(s,d1,day1))return;s.warned=day1;changed=true;
+    toast('⏰ 1분 뒤 예약 방송: '+s.time+' '+s.name);setStatus('⏰ 1분 뒤 예약 방송');flashTitle('⏰ 1분 뒤 방송: '+s.name)});
   sch.forEach(s=>{if(s.off||s.time!==hm||s.last===day)return;
-    const hit=s.mode==='daily'||(s.mode==='weekly'&&s.days.includes(d.getDay()))||(s.mode==='once'&&s.date===day);
-    if(!hit)return;s.last=day;changed=true;toast('⏰ 예약 방송: '+s.time+' '+s.name);broadcast({ko:s.ko,en:s.en,zh:s.zh,name:s.name,kind:'예약',force:true})});
+    if(!schHit(s,d,day)){if(s.mode!=='once'&&s.skipHoli&&isHoliday(day)&&(s.mode==='daily'||s.days.includes(d.getDay()))){s.last=day;changed=true}return}
+    s.last=day;changed=true;toast('⏰ 예약 방송: '+s.time+' '+s.name);broadcast({ko:s.ko,en:s.en,zh:s.zh,name:s.name,kind:'예약',force:true,clipId:s.clipId||''})});
   const before=sch.length;sch=sch.filter(s=>!(s.mode==='once'&&(s.last===s.date||s.date<day)));
   if(changed||sch.length!==before){store.set('sch',sch);renderSch()}},5000);
 
@@ -975,7 +1122,7 @@ function renderLogs(){const L=filtered();
 $('logToday').onclick=()=>{$('logFrom').value=$('logTo').value=todayStr();renderLogs()};
 $('logMonth').onclick=()=>{const d=new Date();$('logFrom').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}-01`;$('logTo').value=todayStr(new Date(d.getFullYear(),d.getMonth()+1,0));renderLogs()};
 $('logPrint').onclick=()=>{const L=filtered().slice().reverse();const f=$('logFrom').value||'처음',t=$('logTo').value||'오늘';
-  $('printArea').innerHTML=`<h1>${esc(ED.org)} 방송 기록 대장</h1><p>기간: ${esc(f)} ~ ${esc(t)} · ${L.length}건 · 출력일 ${todayStr()}</p><table><thead><tr><th>번호</th><th>일시</th><th>구분</th><th>문구 이름</th><th>방송 내용</th><th>외국어</th></tr></thead><tbody>${L.map((l,i)=>`<tr><td>${i+1}</td><td class="nw">${fmtAt(l.at)}</td><td>${esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td></tr>`).join('')}</tbody></table><table style="margin-top:16px;width:300px;margin-left:auto"><tr><th>담당</th><th>확인</th></tr><tr><td style="height:50px"></td><td></td></tr></table>`;
+  $('printArea').className='';$('printArea').innerHTML=`<h1>${esc(siteOrg())} 방송 기록 대장</h1><p>기간: ${esc(f)} ~ ${esc(t)} · ${L.length}건 · 출력일 ${todayStr()}</p><table><thead><tr><th>번호</th><th>일시</th><th>구분</th><th>문구 이름</th><th>방송 내용</th><th>외국어</th></tr></thead><tbody>${L.map((l,i)=>`<tr><td>${i+1}</td><td class="nw">${fmtAt(l.at)}</td><td>${esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td></tr>`).join('')}</tbody></table><table style="margin-top:16px;width:300px;margin-left:auto"><tr><th>담당</th><th>확인</th></tr><tr><td style="height:50px"></td><td></td></tr></table>`;
   try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다. 파일을 직접 열어 주세요')}};
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('logCsv').onclick=()=>{const L=filtered().slice().reverse();const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
@@ -1094,7 +1241,7 @@ function remoteOff(){$('remoteBody').innerHTML='<p class="note" style="margin:0"
 function publishState(){if(!SERVER)return;
   const strip=t=>({id:t.id,name:t.name,ko:t.ko,fields:fieldsOf(t).map(n=>({n,t:ftype(n),h:ED.hints[n]||''}))});
   fetch('api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:ED.title,sub:ED.sub,org:ED.org,color:ED.color,
-    templates:allTpls().map(strip),emergencies:ED.emergencies.map(strip)})}).catch(()=>{})}
+    templates:[...allTpls().map(strip),...clipMeta.map(c=>({id:'clip:'+c.id,name:'🎙 녹음: '+c.name,ko:'(녹음 방송 · '+fmtDur(c.dur)+')',fields:[]}))],emergencies:ED.emergencies.map(strip)})}).catch(()=>{})}
 async function initServer(){
   if(!(await leaderReady)){$('banner').style.display='block';$('banner').textContent='⚠ 이 프로그램이 다른 창(탭)에서 이미 열려 있습니다. 예약·원격 방송은 먼저 연 창에서만 울립니다.';$('banner').onclick=null;return remoteOff()}
   if(!/^https?:$/.test(location.protocol))return remoteOff();
@@ -1111,6 +1258,7 @@ async function initServer(){
   es.onmessage=e=>{let c;try{c=JSON.parse(e.data)}catch(x){return}
     if(c.type==='stop'){stopAll();addLog({kind:'원격',name:'정지',ko:'(휴대폰에서 방송 정지)'});return}
     if(c.type==='emer')return runEmer(c.id,c.values,'원격');
+    if(c.type==='tpl'&&String(c.id).startsWith('clip:'))return broadcast({clipId:c.id.slice(5),kind:'원격'});
     if(c.type==='tpl'){const t=findTpl(c.id);if(!t)return;const V={...vals,...(c.values||{})};
       return broadcast({ko:compose(t,V,'ko'),en:c.foreign&&$('fEn').checked?compose(t,V,'en'):'',zh:c.foreign&&$('fZh').checked?compose(t,V,'zh'):'',name:t.name,kind:'원격'})}
     if(c.type==='text')return broadcast({ko:String(c.text||'').trim(),name:'휴대폰 직접 입력',kind:'원격'});
@@ -1121,7 +1269,367 @@ async function initServer(){
   es.onopen=()=>{const s=$('remoteSt');if(s)s.textContent='PC 앱 연결됨';publishState()};
 }
 function goRemote(){showTab('set');setTimeout(()=>$('remoteCard').scrollIntoView({behavior:'smooth'}),50)}
-initServer();
+initServer().catch(()=>{}).finally(()=>startV2());
+
+/* =====================================================================
+   v2 기능: 단지 정보·공고문·녹음 방송·문구 묶음·공휴일·테마·배치 편집·처음 안내·사용 코드
+   ===================================================================== */
+var clipMeta=[],LIC={ok:!ED.license,info:null},V2READY=false;
+
+/* ---------- 단지 정보 ---------- */
+function siteGet(){return store.get('site',{name:'',tel:'',dongs:'',sign:'관리사무소장',closing:true})}
+function siteOrg(){const st=siteGet();return ED.id==='a'&&st.name?st.name+' 관리사무소':ED.org}
+function siteDecorate(t,out,lang){
+  if(ED.id!=='a')return out;const st=siteGet();
+  if(lang==='ko'&&st.name)out=out.replace(/^관리사무소에서/,st.name+' 관리사무소에서').replace(/^긴급 안내 말씀/,st.name+' 관리사무소에서 긴급 안내 말씀');
+  const builtIn=ED.templates.some(x=>x.id===t.id);
+  if(builtIn&&st.closing&&st.tel){
+    if(lang==='ko')out+=` / 문의 사항은 관리사무소(${st.tel})로 연락해 주시기 바랍니다.`;
+    if(lang==='en')out+=` For inquiries, please call the management office at ${st.tel}.`;
+    if(lang==='zh')out+=`如有疑问，请致电管理处 ${st.tel}。`;
+  }
+  return out;
+}
+function dongItems(str){const out=[];String(str||'').split(/[,，\s]+/).filter(Boolean).forEach(tok=>{
+  const m=tok.match(/^(\d+)\s*[~\-]\s*(\d+)$/);
+  if(m){let a=+m[1],b=+m[2];if(b-a>300)b=a+300;for(let i=a;i<=b;i++)out.push(i+'동')}
+  else out.push(/^\d+$/.test(tok)?tok+'동':tok)});return [...new Set(out)]}
+function renderSite(){
+  const st=siteGet();$('dongList').innerHTML=['전체 동',...dongItems(st.dongs)].map(d=>`<option value="${esc(d)}">`).join('');
+}
+function bindSite(){
+  if(ED.id!=='a'){$('siteCard').remove();return}
+  $('siteCard').style.display='';const st=siteGet();
+  $('siteName').value=st.name||'';$('siteTel').value=st.tel||'';$('siteDongs').value=st.dongs||'';$('siteSign').value=st.sign||'관리사무소장';$('siteClosing').checked=st.closing!==false;
+  const save=()=>{store.set('site',{name:$('siteName').value.trim(),tel:$('siteTel').value.trim(),dongs:$('siteDongs').value.trim(),sign:$('siteSign').value.trim()||'관리사무소장',closing:$('siteClosing').checked});
+    renderSite();if($('tpl').value)fillFromTpl();$('licName')&&LIC.info&&($('licName').textContent=LIC.info.n)};
+  ['siteName','siteTel','siteDongs','siteSign'].forEach(id=>$(id).addEventListener('input',save));$('siteClosing').onchange=save;
+  renderSite();
+}
+
+/* ---------- 공고문 인쇄·문자 복사 ---------- */
+function plainBody(t){return String(t||'').replace(/\s*\/\/?\s*/g,' ').replace(/^.*?(관리사무소에서 )?(긴급 )?안내 말씀 드리겠습니다\.\s*/,'').replace(/\s{2,}/g,' ').trim()}
+$('noticePrint').onclick=()=>{
+  const j=currentJob('수동');if(!j.ko)return toast('방송 내용을 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+  const st=siteGet(),d=new Date();const title=($('tpl').value&&findTpl($('tpl').value))?findTpl($('tpl').value).name.replace(/\s*\(.*?\)\s*/g,''):'안내';
+  const body=plainBody(j.ko).replace(/(습니다|바랍니다|주십시오|주세요)\.\s*/g,'$1.\n');
+  const foreign=[j.en?'[English] '+plainBody(j.en):'',j.zh?'[中文] '+plainBody(j.zh):''].filter(Boolean).join('\n\n');
+  const pa=$('printArea');pa.className='isNotice';
+  pa.innerHTML=`<div class="notice"><h1>안 내</h1><h2>${esc(title)}</h2><div class="body">${esc(body)}</div>${foreign?`<div class="fl">${esc(foreign)}</div>`:''}
+    <div class="date">${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일</div><div class="sign">${esc(ED.id==='a'&&st.name?st.name:ED.org)} ${esc(ED.id==='a'?(st.sign||'관리사무소장'):'')}</div></div>`;
+  try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다')}
+};
+$('smsCopy').onclick=async()=>{
+  const j=currentJob('수동');if(!j.ko)return toast('방송 내용을 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+  const st=siteGet();const txt=`[${siteOrg()} 안내]\n${plainBody(j.ko)}${st.tel&&!plainBody(j.ko).includes(st.tel)?'\n문의: '+st.tel:''}`;
+  try{await navigator.clipboard.writeText(txt);toast('복사했습니다. 문자·카톡 창에 붙여 넣으세요')}
+  catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('복사했습니다')}catch(x){toast('복사하지 못했습니다')}ta.remove()}
+};
+
+/* ---------- 녹음 방송 (IndexedDB) ---------- */
+var IDB={db:null,
+  open(){return new Promise((res,rej)=>{if(this.db)return res(this.db);if(!window.indexedDB)return rej(new Error('no idb'));
+    const r=indexedDB.open(P+'db',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('clips',mode);const st=t.objectStore('clips');const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  all(){return this.tx('readonly',s=>s.getAll()).catch(()=>[])},get(id){return this.tx('readonly',s=>s.get(id)).catch(()=>null)},
+  put(o){return this.tx('readwrite',s=>s.put(o))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+function fmtDur(s){s=Math.round(s||0);return (s>=60?Math.floor(s/60)+'분 ':'')+(s%60)+'초'}
+function playBlob(blob,vol,sid){return new Promise(res=>{const u=URL.createObjectURL(blob);const a=new Audio(u);curAudio=a;a.volume=vol??+$('volume').value;
+  let done=false;const fin=()=>{if(done)return;done=true;URL.revokeObjectURL(u);if(curAudio===a)curAudio=null;clearInterval(w);res()};
+  const w=setInterval(()=>{if(sid!=null&&sid!==session){a.pause();fin()}},200);a.onended=fin;a.onerror=fin;a.play().catch(fin)})}
+function blobDur(blob){return new Promise(res=>{const u=URL.createObjectURL(blob);const a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>{
+  if(a.duration===Infinity){a.currentTime=1e7;a.ontimeupdate=()=>{a.ontimeupdate=null;res(a.duration);URL.revokeObjectURL(u)}}else{res(a.duration);URL.revokeObjectURL(u)}};a.onerror=()=>res(0);a.src=u})}
+async function loadClips(){const all=await IDB.all();clipMeta=(all||[]).map(c=>({id:c.id,name:c.name,dur:c.dur,at:c.at})).sort((a,b)=>b.at-a.at);renderClips();renderSchSrc();publishState()}
+function renderClips(){
+  $('clipList').innerHTML=clipMeta.length?clipMeta.map(c=>`<div class="it"><div class="t">🎙 <b>${esc(c.name)}</b> <span class="note" style="margin:0">· ${fmtDur(c.dur)} · ${todayStr(new Date(c.at))}</span></div><div class="b"><button class="s" data-a="hear" data-id="${c.id}">듣기</button><button class="s p" data-a="play" data-id="${c.id}">📢 방송</button><button class="s d" data-a="del" data-id="${c.id}">삭제</button></div></div>`).join('')
+    :'<div class="it"><div class="t" style="color:var(--sub)">녹음한 방송이 없습니다. 이름을 쓰고 [● 녹음 시작]을 누르세요.</div></div>';
+}
+$('clipList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;
+  if(b.dataset.a==='hear'){const c=await IDB.get(id);if(c){stopAll();playBlob(c.blob,undefined,session)}}
+  if(b.dataset.a==='play')broadcast({clipId:id,kind:'수동'});
+  if(b.dataset.a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 삭제';return}await IDB.del(id);loadClips();toast('삭제했습니다')}};
+var clipRec=null;
+async function saveClip(blob,name){const dur=await blobDur(blob);const id='c'+Date.now();
+  await IDB.put({id,name:name||('녹음 '+todayStr()),blob,dur,at:Date.now()});$('clipName').value='';loadClips();toast('저장했습니다 ('+fmtDur(dur)+')')}
+$('clipRec').onclick=async()=>{
+  if(clipRec&&clipRec.state==='recording'){clipRec.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder)return toast('이 화면에서는 녹음을 할 수 없습니다. 프로그램이나 Edge로 열어 주세요');
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});const ch=[];
+    clipRec=new MediaRecorder(st);clipRec.ondataavailable=e=>ch.push(e.data);
+    clipRec.onstop=()=>{st.getTracks().forEach(t=>t.stop());$('clipRec').textContent='● 녹음 시작';$('clipRec').classList.add('p');$('clipRec').classList.remove('d');
+      saveClip(new Blob(ch,{type:clipRec.mimeType}),$('clipName').value.trim());setStatus('녹음 완료')};
+    clipRec.start();$('clipRec').textContent='■ 녹음 끝내기';$('clipRec').classList.remove('p');$('clipRec').classList.add('d');setStatus('● 녹음 중')}
+  catch(e){toast('마이크를 쓸 수 없습니다. 마이크 사용을 허용해 주세요')}};
+$('clipFileBtn').onclick=()=>$('clipFile').click();
+$('clipFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>30*1024*1024)return toast('30MB 이하 소리 파일만 넣을 수 있습니다');saveClip(f,$('clipName').value.trim()||f.name.replace(/\.[^.]+$/,''));e.target.value=''};
+function renderSchSrc(){const sel=$('schSrc');if(!sel)return;const cur=sel.value;
+  sel.innerHTML='<option value="txt">안내방송 탭의 지금 문구</option>'+(clipMeta.length?'<optgroup label="녹음 방송">'+clipMeta.map(c=>`<option value="clip:${c.id}">🎙 ${esc(c.name)}</option>`).join('')+'</optgroup>':'');
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'txt';renderSchPrev()}
+$('schSrc').onchange=renderSchPrev;
+
+/* ---------- 문구 묶음 공유 ---------- */
+$('packOut').onclick=()=>{if(!mine.length)return toast('저장한 문구가 없습니다');
+  download(`문구묶음_${ED.sub}_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify({app:'announcer-pack',edition:ED.id,at:new Date().toISOString(),from:siteOrg(),items:mine.map(({name,ko,en,zh})=>({name,ko,en,zh}))},null,1)],{type:'application/json'}));toast(mine.length+'개 문구를 내보냈습니다')};
+$('packIn').onclick=()=>$('packFile').click();
+$('packFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{
+  try{const o=JSON.parse(rd.result);if(o.app!=='announcer-pack'||!Array.isArray(o.items))throw 0;let n=0;
+    o.items.forEach((it,i)=>{if(!it||!it.ko)return;if(mine.some(m=>m.name===it.name&&m.ko===it.ko))return;mine.push({id:'m'+Date.now()+'_'+i,name:String(it.name||'가져온 문구').slice(0,60),ko:String(it.ko),en:String(it.en||''),zh:String(it.zh||'')});n++});
+    store.set('mine',mine);renderMine();renderTplSelect();publishState();toast(n?`${n}개 문구를 가져왔습니다${o.from?' ('+o.from+')':''}`:'새로 가져올 문구가 없습니다 (이미 있음)')}
+  catch(err){toast('문구 묶음 파일이 아닙니다')}e.target.value=''};rd.readAsText(f)};
+
+/* ---------- 공휴일 ---------- */
+var HOLI_BASE={'2026-01-01':'신정','2026-02-16':'설날 연휴','2026-02-17':'설날','2026-02-18':'설날 연휴','2026-03-01':'삼일절','2026-03-02':'대체공휴일','2026-05-01':'노동절','2026-05-05':'어린이날','2026-05-24':'부처님오신날','2026-05-25':'대체공휴일','2026-06-03':'지방선거','2026-06-06':'현충일','2026-08-15':'광복절','2026-08-17':'대체공휴일','2026-09-24':'추석 연휴','2026-09-25':'추석','2026-09-26':'추석 연휴','2026-10-03':'개천절','2026-10-05':'대체공휴일','2026-10-09':'한글날','2026-12-25':'성탄절',
+  '2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일','2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체공휴일','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-07-17':'제헌절','2027-07-19':'대체공휴일','2027-08-15':'광복절','2027-08-16':'대체공휴일','2027-09-14':'추석 연휴','2027-09-15':'추석','2027-09-16':'추석 연휴','2027-10-03':'개천절','2027-10-04':'대체공휴일','2027-10-09':'한글날','2027-10-11':'대체공휴일','2027-12-25':'성탄절','2027-12-27':'대체공휴일',
+  '2028-01-01':'신정','2028-01-26':'설날 연휴','2028-01-27':'설날','2028-01-28':'설날 연휴','2028-03-01':'삼일절','2028-04-12':'국회의원 선거','2028-05-01':'노동절','2028-05-02':'부처님오신날','2028-05-05':'어린이날','2028-06-06':'현충일','2028-07-17':'제헌절','2028-08-15':'광복절','2028-10-02':'추석 연휴','2028-10-03':'추석·개천절','2028-10-04':'추석 연휴','2028-10-05':'대체공휴일','2028-10-09':'한글날','2028-12-25':'성탄절'};
+function holiExtra(){return store.get('holi',[])}
+function isHoliday(day){return !!HOLI_BASE[day]||holiExtra().some(h=>h.d===day)}
+function renderHoli(){const ex=holiExtra().slice().sort((a,b)=>a.d.localeCompare(b.d));const today=todayStr();
+  const next=Object.keys(HOLI_BASE).filter(d=>d>=today).slice(0,3).map(d=>`${d}(${HOLI_BASE[d]})`).join(', ');
+  $('holiNote').textContent=`2026~2028년 공휴일·대체공휴일이 들어 있습니다. 다가오는 공휴일: ${next||'-'} · 임시공휴일이나 단지 휴무일은 아래에 직접 추가하세요.`;
+  $('holiList').innerHTML=ex.length?ex.map(h=>`<div class="it"><div class="t"><b>${h.d}</b> ${esc(h.n||'')}</div><div class="b"><button class="s d" data-d="${h.d}">삭제</button></div></div>`).join(''):'<div class="it"><div class="t" style="color:var(--sub)">직접 추가한 쉬는 날이 없습니다.</div></div>'}
+bindDate($('holiIn'));
+$('holiAdd').onclick=()=>{const d=$('holiIn').value;if(!validDate(d))return toast('날짜를 숫자 8자리로 입력하세요');const ex=holiExtra().filter(h=>h.d!==d);ex.push({d,n:$('holiName').value.trim()});store.set('holi',ex);$('holiIn').value=$('holiName').value='';renderHoli();toast(d+' 쉬는 날로 추가했습니다')};
+$('holiList').onclick=e=>{const b=e.target.closest('button[data-d]');if(!b)return;store.set('holi',holiExtra().filter(h=>h.d!==b.dataset.d));renderHoli()};
+var _ft=null;function flashTitle(msg){const o=document.title;let k=0;clearInterval(_ft);_ft=setInterval(()=>{document.title=k++%2?o:msg;if(k>16){clearInterval(_ft);document.title=o}},700)}
+
+/* ---------- 테마 ---------- */
+var THEMES={
+  green:{n:'숲 초록',main:'#2e6e52',main3:'#56a382',main2:'#e3f1ea',bg:'#f2f7f4'},
+  navy:{n:'바다 파랑',main:'#1f4e8c',main3:'#4a7fc4',main2:'#e6eef9',bg:'#f3f6fa'},
+  lavender:{n:'라벤더',main:'#7462c9',main3:'#a497ea',main2:'#eeeafb',bg:'#f7f5fd'},
+  mint:{n:'민트',main:'#1f9384',main3:'#5ccab8',main2:'#dcf3ee',bg:'#f1faf8'},
+  peach:{n:'피치',main:'#d26a47',main3:'#f2a283',main2:'#fde6dc',bg:'#fff6f2'},
+  sky:{n:'하늘',main:'#3b82d0',main3:'#83b8f0',main2:'#e0edfb',bg:'#f3f8fe'},
+  blossom:{n:'벚꽃',main:'#c4587f',main3:'#ec9dbb',main2:'#fae2ec',bg:'#fdf5f9'},
+  lemon:{n:'레몬',main:'#a07c0c',main3:'#dcbd4a',main2:'#faf0c8',bg:'#fffbea'},
+  gray:{n:'차분한 회색',main:'#4b5563',main3:'#8b95a5',main2:'#eceff3',bg:'#f5f6f8'},
+  dark:{n:'다크',main:'#4f86d0',main3:'#2c4a75',hdr1:'#202a3a',hdr2:'#2f4a73',main2:'#26344a',bg:'#15181e',card:'#1f232b',line:'#353b47',text:'#e6e8ec',sub:'#a3aab6',soft:'#191d24',hl:'#4a4220'}};
+var BASEV={hdr1:'',hdr2:'',card:'#ffffff',line:'#dde2ea',text:'#1d2430',sub:'#5b6678',soft:'#f8f9fb',hl:'#fff3b0'};
+function applyTheme(k){const t=THEMES[k]||THEMES[ED.theme]||THEMES.green;const r=document.documentElement.style;
+  const v={...BASEV,...t};['main','main3','main2','bg','card','line','text','sub','soft','hl'].forEach(x=>r.setProperty('--'+x,v[x]));r.setProperty('--hdr1',v.hdr1||v.main);r.setProperty('--hdr2',v.hdr2||v.main3);
+  document.querySelector('meta[name=theme-color]').setAttribute('content',v.main);
+  document.querySelectorAll('#themes button,.tourThemes button').forEach(b=>b.classList.toggle('on',b.dataset.k===k))}
+function themeButtons(cls){return Object.entries(THEMES).map(([k,t])=>`<button data-k="${k}"><i style="background:linear-gradient(135deg,${t.main},${t.main3})"></i>${esc(t.n)}</button>`).join('')}
+$('themes').innerHTML=themeButtons();
+$('themes').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;store.set('theme',b.dataset.k);applyTheme(b.dataset.k)};
+$('themeBtn').onclick=()=>{showTab('set');setTimeout(()=>$('themeCard').scrollIntoView({behavior:'smooth'}),50)};
+applyTheme(store.get('theme',ED.theme||'green'));
+
+/* ---------- 배치 편집 ---------- */
+var LAYDEF=null;
+function cardTitle(el){const h=el.querySelector('h2');if(h){const c=h.cloneNode(true);c.querySelectorAll('.badge,button,input,span[style]').forEach(x=>x.remove());return c.textContent.trim()||'칸'}
+  if(el.classList.contains('emgrid'))return '긴급 방송 버튼들';if(el.querySelector('#emStop'))return '모두 정지 버튼';return '칸'}
+function layInit(){
+  document.querySelectorAll('.panel').forEach(p=>{[...p.children].forEach((c,i)=>{if(c.classList.contains('card')||c.classList.contains('emgrid'))c.dataset.cid=p.id+':'+i})});
+  LAYDEF={tabs:[...document.querySelectorAll('#tabs button')].map(b=>b.dataset.t)};
+  layApply();
+}
+function layGet(){return store.get('layout',{tabs:[],hideTabs:[],cards:{},hideCards:[]})}
+function layApply(){
+  const L=layGet(),tabs=$('tabs');
+  const order=[...(L.tabs||[]).filter(t=>LAYDEF.tabs.includes(t)),...LAYDEF.tabs.filter(t=>!(L.tabs||[]).includes(t))];
+  order.forEach(t=>{const b=tabs.querySelector(`button[data-t="${t}"]`);if(b){tabs.appendChild(b);b.classList.toggle('lhide',(L.hideTabs||[]).includes(t)&&t!=='set'&&t!=='ann')}});
+  document.querySelectorAll('.panel').forEach(p=>{const cs=[...p.querySelectorAll(':scope>[data-cid]')];const ord=(L.cards||{})[p.id]||[];
+    const sorted=[...ord.map(id=>cs.find(c=>c.dataset.cid===id)).filter(Boolean),...cs.filter(c=>!ord.includes(c.dataset.cid))];
+    sorted.forEach(c=>{p.appendChild(c);c.classList.toggle('lhide',(L.hideCards||[]).includes(c.dataset.cid))})});
+  const cur=store.get('tab','ann');const cb=tabs.querySelector(`button[data-t="${cur}"]`);if(cb&&cb.classList.contains('lhide'))showTab('ann');
+}
+function laySave(L){store.set('layout',L);layApply();layRender()}
+function liHTML(id,name,hidden,lock){return `<li draggable="true" data-id="${esc(id)}"><span class="h">⠿</span><span>${esc(name)}</span><span class="b"><button data-m="-1">▲</button><button data-m="1">▼</button><label class="chk" title="보이기"><input type="checkbox" ${hidden?'':'checked'} ${lock?'disabled':''}></label></span></li>`}
+function layRender(){
+  const L=layGet();
+  $('layTabs').innerHTML=[...document.querySelectorAll('#tabs button')].map(b=>liHTML(b.dataset.t,b.textContent.trim(),b.classList.contains('lhide'),b.dataset.t==='set'||b.dataset.t==='ann')).join('');
+  const cur=store.get('tab','ann');const p=$('p-'+cur);
+  $('layCardsT').textContent=`'${(document.querySelector(`#tabs button[data-t="${cur}"]`)||{}).textContent||''}' 탭의 칸 순서`;
+  $('layCards').innerHTML=p?[...p.querySelectorAll(':scope>[data-cid]')].map(c=>liHTML(c.dataset.cid,cardTitle(c),c.classList.contains('lhide'),false)).join(''):'';
+}
+function layMove(listId,id,dir){const ul=$(listId);const ids=[...ul.children].map(li=>li.dataset.id);const i=ids.indexOf(id),j=i+dir;if(i<0||j<0||j>=ids.length)return null;[ids[i],ids[j]]=[ids[j],ids[i]];return ids}
+function layCommit(listId,ids){const L=layGet();if(listId==='layTabs')L.tabs=ids;else{L.cards=L.cards||{};L.cards['p-'+store.get('tab','ann')]=ids}laySave(L)}
+['layTabs','layCards'].forEach(lid=>{
+  const ul=$(lid);
+  ul.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;const b=e.target.closest('button[data-m]');
+    if(b){const ids=layMove(lid,li.dataset.id,+b.dataset.m);if(ids)layCommit(lid,ids)}});
+  ul.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const L=layGet();const key=lid==='layTabs'?'hideTabs':'hideCards';
+    const set=new Set(L[key]||[]);if(e.target.checked)set.delete(li.dataset.id);else set.add(li.dataset.id);L[key]=[...set];laySave(L)});
+  let dragId=null;
+  ul.addEventListener('dragstart',e=>{const li=e.target.closest('li');dragId=li&&li.dataset.id;li&&li.classList.add('drag')});
+  ul.addEventListener('dragend',e=>{const li=e.target.closest('li');li&&li.classList.remove('drag')});
+  ul.addEventListener('dragover',e=>{e.preventDefault();const over=e.target.closest('li');const drag=ul.querySelector(`li[data-id="${CSS.escape(dragId||'')}"]`);
+    if(!over||!drag||over===drag)return;const r=over.getBoundingClientRect();ul.insertBefore(drag,e.clientY<r.top+r.height/2?over:over.nextSibling)});
+  ul.addEventListener('drop',e=>{e.preventDefault();layCommit(lid,[...ul.children].map(li=>li.dataset.id))});
+});
+function layOpen(){$('lay').hidden=false;layRender()}
+$('layBtn').onclick=()=>{if($('lay').hidden)layOpen();else $('lay').hidden=true};
+$('layBtn2').onclick=layOpen;$('layClose').onclick=()=>$('lay').hidden=true;
+$('layReset').onclick=()=>{store.set('layout',{tabs:[],hideTabs:[],cards:{},hideCards:[]});
+  document.querySelectorAll('.panel').forEach(p=>{[...p.querySelectorAll(':scope>[data-cid]')].sort((a,b)=>+a.dataset.cid.split(':')[1]-+b.dataset.cid.split(':')[1]).forEach(c=>p.appendChild(c))});
+  layApply();layRender();toast('기본 배치로 되돌렸습니다')};
+$('tabs').addEventListener('click',()=>{if(!$('lay').hidden)setTimeout(layRender,0)});
+
+/* ---------- 처음 사용 안내 ---------- */
+var tourStep=0;
+function tourSteps(){const s=[];
+  s.push({t:'👋 처음 오셨군요!',h:`<p>안내방송을 또렷한 목소리로 읽어 주는 프로그램입니다. 세 단계만 정하면 바로 쓸 수 있어요.</p>`});
+  if(ED.id==='a'){const st=siteGet();s.push({t:'🏢 단지 정보',h:`<div class="form"><label>단지 이름</label><input type="text" id="tS1" value="${esc(st.name||(LIC.info&&LIC.info.n)||'')}" placeholder="예: 행복마을 푸른아파트">
+    <label>관리소 전화</label><input type="text" id="tS2" value="${esc(st.tel||'')}" placeholder="예: 032-000-0000">
+    <label>동 목록</label><input type="text" id="tS3" value="${esc(st.dongs||'')}" placeholder="예: 101~115, 상가"></div>
+    <p class="note">방송 문구 첫머리에 "○○아파트 관리사무소에서…"가 붙고, 동은 목록에서 고를 수 있습니다. 나중에 [설정]에서 바꿀 수 있어요.</p>`,save(){const st=siteGet();store.set('site',{...st,name:$('tS1').value.trim(),tel:$('tS2').value.trim(),dongs:$('tS3').value.trim()});bindSite()}})}
+  s.push({t:'🎨 화면 색',h:`<p>마음에 드는 색을 고르세요.</p><div class="themes tourThemes">${themeButtons()}</div>`,after(){document.querySelector('.tourThemes').onclick=e=>{const b=e.target.closest('button[data-k]');if(b){store.set('theme',b.dataset.k);applyTheme(b.dataset.k)}};applyTheme(store.get('theme',ED.theme))}});
+  s.push({t:'📢 이렇게 쓰세요',h:`<ol style="line-height:2;padding-left:20px;margin:0">
+    <li><b>안내방송</b> 탭에서 문구를 고르고 빈칸(날짜·시간·동)을 채운 뒤 <b>[📢 방송하기]</b></li>
+    <li>불이 나거나 급할 때는 <b>🚨 긴급 방송</b> 탭의 빨간 버튼</li>
+    <li>정해진 시각에 자동으로 하려면 <b>⏰ 예약·기록</b> 탭</li>
+    <li>휴대폰으로 방송하려면 <b>⚙ 설정 → 휴대폰 원격 방송</b>의 QR 코드</li>
+    <li>탭·칸 순서는 위쪽 <b>[▦ 배치 편집]</b>으로 바꿀 수 있어요</li></ol>`});
+  return s}
+function tourShow(){const S=tourSteps();tourStep=Math.min(tourStep,S.length-1);const st=S[tourStep];
+  $('tourDlg').innerHTML=`<div class="steps">${S.map((x,i)=>`<i class="${i<=tourStep?'on':''}"></i>`).join('')}</div><h2>${st.t}</h2>${st.h}
+    <div class="foot"><button id="tSkip">건너뛰기</button>${tourStep?'<button id="tPrev">이전</button>':''}<button class="p" id="tNext">${tourStep===S.length-1?'시작하기':'다음'}</button></div>`;
+  $('tour').hidden=false;st.after&&st.after();
+  $('tSkip').onclick=tourEnd;if($('tPrev'))$('tPrev').onclick=()=>{st.save&&st.save();tourStep--;tourShow()};
+  $('tNext').onclick=()=>{st.save&&st.save();if(tourStep===S.length-1)return tourEnd();tourStep++;tourShow()}}
+function tourEnd(){$('tour').hidden=true;store.set('tourDone',true);if($('tpl').value)fillFromTpl()}
+$('tourAgain').onclick=()=>{tourStep=0;tourShow()};
+
+/* ---------- 사용 코드 ---------- */
+function b64uDec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+const ymd=(d=new Date())=>`${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}`;
+const ymdFmt=e=>e?`${e.slice(0,4)}.${e.slice(4,6)}.${e.slice(6,8)}`:'기한 없음';
+async function verifyCode(code){
+  try{code=String(code||'').replace(/\s/g,'');if(!/^ANN1\./.test(code))return null;
+    const b=b64uDec(code.slice(5));const n=(b[0]<<8)|b[1];const payload=b.slice(2,2+n),sig=b.slice(2+n);if(sig.length!==64)return null;
+    const key=await crypto.subtle.importKey('jwk',ED.license.pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,payload))return null;
+    const p=JSON.parse(new TextDecoder().decode(payload));p.expired=!!(p.e&&p.e<ymd());return p}catch(e){return null}}
+async function licLoad(){if(SERVER){try{const r=await fetch('api/license',{cache:'no-store'});return (await r.json()).code||''}catch(e){return ''}}return store.get('lic','')}
+async function licSave(code){if(SERVER){const r=await fetch('api/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});return r.ok}store.set('lic',code);return true}
+function licShow(p){LIC.ok=true;LIC.info=p;const left=p.e?Math.ceil((new Date(p.e.slice(0,4)+'-'+p.e.slice(4,6)+'-'+p.e.slice(6,8)+'T23:59:59')-new Date())/864e5):null;
+  $('licBadge').style.display='';$('licBadge').textContent=`🔑 ${p.n} · ${p.e?'~'+ymdFmt(p.e):'기한 없음'}`;
+  $('licCard').style.display='';$('licName').textContent=p.n;$('licExp').textContent=p.e?`${ymdFmt(p.e)} 까지 (${left}일 남음)`:'기한 없음';
+  if(left!=null&&left<=30){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';w.textContent=`🔑 사용 기한이 ${left}일 남았습니다 (${ymdFmt(p.e)}). 새 사용 코드를 개발자 노상엽에게 받아 [설정 → 사용 코드 바꾸기]로 등록하세요.`;document.querySelector('.wrap').prepend(w)}
+  const st=siteGet();if(ED.id==='a'&&!st.name){store.set('site',{...st,name:p.n});bindSite()}}
+function showLock(msg,cancel){$('lockMsg').textContent=msg||'이 프로그램은 사용 코드를 등록해야 쓸 수 있습니다. 받으신 사용 코드(ANN1.로 시작)를 아래 칸에 붙여 넣으세요.';
+  $('licErr').textContent='';$('licCancel').style.display=cancel?'':'none';$('lock').hidden=false;setTimeout(()=>$('licIn').focus(),50)}
+$('licCancel').onclick=()=>$('lock').hidden=true;
+$('licChange').onclick=()=>showLock('새로 받은 사용 코드를 붙여 넣으세요.',true);
+$('licOk').onclick=async()=>{const code=$('licIn').value.trim();const p=await verifyCode(code);
+  if(!p){$('licErr').textContent='사용 코드가 맞지 않습니다. 받으신 코드 전체를 빠짐없이 붙여 넣었는지 확인하세요.';return}
+  if(p.expired){$('licErr').textContent=`이 코드는 사용 기한(${ymdFmt(p.e)})이 지났습니다.`;return}
+  if(!await licSave(code)){$('licErr').textContent='저장하지 못했습니다. 프로그램을 다시 실행해 주세요.';return}
+  $('lock').hidden=true;$('licIn').value='';licShow(p);toast(`🔑 ${p.n} 사용이 허가되었습니다`);publishState();if(!store.get('tourDone',false)){tourStep=0;tourShow()}};
+async function checkLicense(){
+  if(!ED.license)return true;
+  $('licCard').style.display='';const code=await licLoad();const p=await verifyCode(code);
+  if(p&&!p.expired){licShow(p);return true}
+  LIC.ok=false;showLock(p&&p.expired?`사용 기한(${ymdFmt(p.e)})이 지났습니다. 새 사용 코드를 등록하세요.`:'');return false}
+
+/* ---------- 새 버전 알림 ---------- */
+function verGt(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)>(y[i]||0))return true;if((x[i]||0)<(y[i]||0))return false}return false}
+async function checkUpdate(){if(!SERVER)return;try{const r=await fetch('api/update',{cache:'no-store'});const u=await r.json();
+  if(u&&u.version&&verGt(u.version,ED.version)){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';
+    w.innerHTML=`🆕 새 버전 <b>${esc(u.version)}</b>이 나왔습니다. ${esc(u.notes||'')} ${u.url?`<a href="${esc(u.url)}" target="_blank" rel="noopener">받으러 가기</a>`:''}`;document.querySelector('.wrap').prepend(w)}}catch(e){}}
+
+/* ---------- 시작 ---------- */
+async function startV2(){
+  if(V2READY)return;V2READY=true;
+  $('verTxt').textContent='v'+(ED.version||'1.0.0');
+  bindSite();renderHoli();layInit();loadClips();
+  const ok=await checkLicense();
+  if(ok&&!store.get('tourDone',false)){tourStep=0;tourShow()}
+  checkUpdate();
+}
+
+/* =====================================================================
+   v2.1: Google 키 연결 도우미
+   ===================================================================== */
+var GW={step:0,key:'',ok:{tts:null,tr:null}};
+var GC='https://console.cloud.google.com/';
+function openExt(url){
+  if(SERVER){fetch('api/open?u='+encodeURIComponent(url)).then(r=>{if(!r.ok)throw 0}).catch(()=>window.open(url,'_blank'));return}
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+function gkStatus(){const el=$('gkState');if(!el)return;const k=getKey();
+  el.innerHTML=k?'<b style="color:var(--ok)">● 연결됨</b> <span class="note" style="margin:0">(키 끝자리 …'+esc(k.slice(-4))+')</span>':'<b style="color:var(--sub)">○ 연결 안 됨</b> <span class="note" style="margin:0">— 키가 없어도 무료 음성으로 방송할 수 있습니다</span>'}
+function gErr(e){
+  const m=String(e&&e.message||e||'');const s=m.toLowerCase();
+  if(/failed to fetch|networkerror|load failed/.test(s))return '인터넷에 연결되지 않았거나 회사·단지 방화벽이 Google 주소를 막고 있습니다.';
+  if(/api key not valid|api_key_invalid|invalid api key/.test(s))return '키가 올바르지 않습니다. 복사할 때 앞뒤가 잘리지 않았는지 확인하세요.';
+  if(/referer|referrer/.test(s))return '키의 [웹사이트 제한]에 이 프로그램 주소가 없습니다. 5단계의 주소 두 개를 그대로 넣었는지 확인하세요.';
+  if(/billing/.test(s))return '프로젝트에 결제 계정이 연결되지 않았습니다. 2단계를 다시 확인하세요. (연결 직후에는 몇 분 걸릴 수 있습니다)';
+  if(/blocked/.test(s))return '키의 [API 제한]에 이 API가 체크되어 있지 않습니다. 5단계에서 두 API를 모두 체크하세요.';
+  if(/has not been used|disabled|service_disabled|not enabled/.test(s))return '이 API가 꺼져 있습니다. 3단계에서 [사용]을 누르세요. (켠 직후에는 1~2분 걸릴 수 있습니다)';
+  if(/quota|rate/.test(s))return '사용량 한도에 걸렸습니다. 잠시 후 다시 시도하거나 할당량을 확인하세요.';
+  return '알 수 없는 오류: '+m;
+}
+async function gwTestTTS(key){
+  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({input:{text:'연결 시험입니다. 구글 AI 음성이 잘 연결되었습니다.'},voice:{languageCode:'ko-KR',name:$('gVoice').value},audioConfig:{audioEncoding:'MP3'}})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&(j.error.message+' '+JSON.stringify(j.error.details||'')))||r.status);
+  return j.audioContent}
+async function gwTestTR(key){
+  const r=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'안내 말씀 드리겠습니다.',source:'ko',target:'en',format:'text'})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&(j.error.message+' '+JSON.stringify(j.error.details||'')))||r.status);
+  return j.data.translations[0].translatedText}
+const GW_REF=['http://localhost:'+(ED.port||8766)+'/*','https://appraisal-fee.github.io/*'];
+function gwCopyBtn(t){return `<span class="row nw" style="gap:6px;margin:4px 0"><code style="background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px">${esc(t)}</code><button class="s" data-copy="${esc(t)}">복사</button></span>`}
+function gwSteps(){return [
+  {t:'🔌 Google 키 연결 도우미',h:`<p>Google 키를 연결하면 <b>Google AI 음성</b>, <b>MP3 저장</b>, <b>영어·중국어 AI 번역</b>을 쓸 수 있습니다.</p>
+    <div class="tip" style="margin:0 0 10px">💡 키가 없어도 무료 음성(★ 추천 음성)으로 방송은 그대로 됩니다. 꼭 필요할 때만 연결하세요.</div>
+    <p style="margin:0">아래 순서대로 <b>[이 화면 열기]</b>를 누르며 따라 하면 됩니다. 10분 정도 걸리고, 구글 계정과 결제 카드가 필요합니다.</p>
+    <ol style="line-height:1.9;margin:10px 0 0;padding-left:20px"><li>프로젝트 만들기</li><li>결제 연결</li><li>API 두 개 켜기</li><li>키 만들기·제한 걸기</li><li>키 붙여 넣고 연결 시험</li></ol>`},
+  {t:'1단계 · 프로젝트 만들기',h:`<ol style="line-height:1.9;padding-left:20px;margin:0"><li>아래 버튼을 눌러 Google Cloud에 로그인합니다.</li><li>프로젝트 이름에 <b>아파트온에어</b>처럼 쓰고 <b>[만들기]</b>를 누릅니다.</li><li>화면 위쪽 프로젝트 이름이 방금 만든 것으로 바뀌었는지 확인합니다.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}projectcreate">🌐 프로젝트 만들기 화면 열기</button></div>`},
+  {t:'2단계 · 결제 연결',h:`<p style="margin:0 0 8px">Google AI 음성은 결제를 연결해야 쓸 수 있습니다. <b>매달 무료로 쓰는 양이 있어</b> 단지 안내방송 정도로는 요금이 거의 나오지 않습니다.</p>
+    <ol style="line-height:1.9;padding-left:20px;margin:0"><li>[결제 화면 열기] → 결제 계정이 없으면 카드를 등록합니다.</li><li>방금 만든 프로젝트에 결제 계정을 <b>연결</b>합니다.</li><li><b>[예산 및 알림]</b>에서 월 예산(예: 1,000원)과 알림을 걸어 두세요.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}billing/linkedaccount">🌐 결제 화면 열기</button><button data-open="${GC}billing/budgets">🌐 예산 및 알림 열기</button></div>`},
+  {t:'3단계 · API 두 개 켜기',h:`<p style="margin:0 0 8px">버튼을 하나씩 눌러 열리는 화면에서 파란 <b>[사용]</b> 버튼을 누릅니다.</p>
+    <div class="form" style="grid-template-columns:150px 1fr"><label>AI 음성</label><button class="p" data-open="${GC}apis/library/texttospeech.googleapis.com">🌐 Cloud Text-to-Speech API 열기</button>
+    <label>AI 번역</label><button data-open="${GC}apis/library/translate.googleapis.com">🌐 Cloud Translation API 열기</button></div>
+    <p class="note">번역을 쓰지 않을 거면 Text-to-Speech만 켜도 됩니다.</p>`},
+  {t:'4단계 · 키 만들기와 제한 걸기',h:`<ol style="line-height:1.9;padding-left:20px;margin:0"><li>[사용자 인증 정보 화면 열기] → <b>[+ 사용자 인증 정보 만들기] → [API 키]</b></li>
+    <li>만들어진 키의 <b>[키 수정]</b>(연필 아이콘)을 누릅니다.</li>
+    <li><b>애플리케이션 제한사항</b> → <b>웹사이트</b> → [항목 추가]로 아래 두 줄을 넣습니다.${gwCopyBtn(GW_REF[0])}${gwCopyBtn(GW_REF[1])}</li>
+    <li><b>API 제한사항</b> → <b>키 제한</b> → <b>Cloud Text-to-Speech API</b>, <b>Cloud Translation API</b> 체크 → [저장]</li>
+    <li><b>AIza</b>로 시작하는 키를 <b>[키 표시] → 복사</b>합니다.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}apis/credentials">🌐 사용자 인증 정보 화면 열기</button></div>
+    <p class="note">제한을 걸어 두면 키가 새도 다른 곳에서는 쓸 수 없습니다.</p>`},
+  {t:'5단계 · 키 붙여 넣고 연결 시험',h:`<div class="form" style="grid-template-columns:90px 1fr"><label>API 키</label><div class="row nw"><input type="text" id="gwKey" placeholder="AIza로 시작하는 키를 붙여 넣으세요" autocomplete="off" spellcheck="false" value="${esc(GW.key)}"><button id="gwPaste">붙여 넣기</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="p" id="gwTest">🔊 연결 시험</button><span class="note" id="gwKeyMsg" style="margin:0"></span></div>
+    <div class="form" style="grid-template-columns:150px 1fr;margin-top:14px"><label>AI 음성</label><div id="gwR1">-</div><label>AI 번역</label><div id="gwR2">-</div></div>`,after:gwBind5}
+]}
+function gwBind5(){
+  const inp=$('gwKey');const chk=()=>{GW.key=inp.value.replace(/\s/g,'');const ok=/^AIza[0-9A-Za-z_\-]{30,}$/.test(GW.key);$('gwKeyMsg').textContent=GW.key?(ok?'✔ 키 모양이 맞습니다':'키 모양이 다릅니다 (AIza로 시작하는 39자)'):'';return ok};
+  inp.addEventListener('input',chk);inp.addEventListener('paste',()=>setTimeout(chk,0));chk();
+  $('gwPaste').onclick=async()=>{try{inp.value=(await navigator.clipboard.readText()).trim();chk()}catch(e){inp.focus();toast('키 칸을 누르고 Ctrl+V로 붙여 넣으세요')}};
+  $('gwTest').onclick=async()=>{
+    if(!chk())return toast('키를 먼저 붙여 넣으세요');
+    $('gwR1').textContent=$('gwR2').textContent='시험 중…';GW.ok={tts:null,tr:null};
+    try{const b64=await gwTestTTS(GW.key);GW.ok.tts=true;$('gwR1').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — 시험 문장을 읽습니다';
+      const a=new Audio('data:audio/mp3;base64,'+b64);a.volume=+$('volume').value;a.play().catch(()=>{})}
+    catch(e){GW.ok.tts=false;$('gwR1').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))}
+    try{const t=await gwTestTR(GW.key);GW.ok.tr=true;$('gwR2').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — "'+esc(t)+'"'}
+    catch(e){GW.ok.tr=false;$('gwR2').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))+'<div class="note" style="margin:2px 0 0">번역을 쓰지 않으면 이대로 두어도 됩니다.</div>'}
+    gwFoot();
+  };
+}
+function gwFoot(){const S=gwSteps();const last=GW.step===S.length-1;const f=$('gwFoot');if(!f)return;
+  f.innerHTML=`<button id="gwClose">닫기</button>${GW.step?'<button id="gwPrev">이전</button>':''}${last?`<button class="p" id="gwSave" ${GW.ok.tts?'':'disabled'}>저장하고 AI 음성 켜기</button>`:'<button class="p" id="gwNext">다음</button>'}`;
+  $('gwClose').onclick=()=>$('gw').hidden=true;
+  if($('gwPrev'))$('gwPrev').onclick=()=>{GW.step--;gwShow()};
+  if($('gwNext'))$('gwNext').onclick=()=>{GW.step++;gwShow()};
+  if($('gwSave'))$('gwSave').onclick=()=>{store.set('gkey',GW.key);$('gKey').value='••••••••';$('engine').value='google';store.set('engine','google');gkStatus();$('gw').hidden=true;
+    toast('✔ Google 키를 저장하고 AI 음성으로 바꿨습니다'+(GW.ok.tr?'':' (번역은 연결 안 됨)'))};
+}
+function gwShow(){const S=gwSteps();GW.step=Math.max(0,Math.min(GW.step,S.length-1));const st=S[GW.step];
+  $('gwDlg').innerHTML=`<div class="steps">${S.map((x,i)=>`<i class="${i<=GW.step?'on':''}"></i>`).join('')}</div><h2>${st.t}</h2><div>${st.h}</div><div class="foot" id="gwFoot"></div>`;
+  $('gw').hidden=false;st.after&&st.after();gwFoot();
+  $('gwDlg').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{openExt(b.dataset.open);toast('새 창에서 열었습니다. 끝나면 이 창으로 돌아오세요')});
+  $('gwDlg').querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('복사했습니다')}catch(e){toast('복사하지 못했습니다. 직접 입력하세요')}});
+}
+$('gwOpen').onclick=()=>{GW.step=getKey()?5:0;GW.key='';GW.ok={tts:null,tr:null};gwShow()};
+$('gKeySave').addEventListener('click',()=>setTimeout(gkStatus,0));$('gKeyDel').addEventListener('click',()=>setTimeout(gkStatus,0));
+$('mp3Btn').addEventListener('click',()=>{if(!getKey())setTimeout(()=>{toast('MP3 저장은 Google 키가 필요합니다. [설정 → Google 키 연결 도우미]를 이용하세요')},50)});
+gkStatus();
 
 /* ---------- 소리 켜기 안내 ---------- */
 function banner(){if(!LEADER)return;const need=(sch.length>0||SERVER)&&!(navigator.userActivation&&navigator.userActivation.hasBeenActive);$('banner').style.display=need?'block':'none'}
