@@ -19,6 +19,9 @@
 
 const SH = { MENU: '메뉴', OPT: '옵션', CFG: '설정', STAFF: '직원', SES: '회차', ORD: '주문', POP: '인기' };
 const TZ = 'Asia/Seoul';
+// 주문을 저장할 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이). 비워 두면 이 스크립트가 붙어 있는 시트를 씁니다.
+const SHEET_ID = '';
+function book_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
 
 // SEED-START
 // [분류, 세부, 메뉴명, 가격, 온도(I=ICE만, H=HOT만, IH=둘 다, ''=해당 없음), 신메뉴]
@@ -225,7 +228,7 @@ function doPost(e) {
 
 /* ───────── 시트 준비 ───────── */
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   const make = (name, header, rows, textCols) => {
     let s = ss.getSheetByName(name);
     if (s) return s;
@@ -253,7 +256,7 @@ function setup() {
 }
 
 /* ───────── 공통 ───────── */
-function sh_(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n); }
+function sh_(n) { return book_().getSheetByName(n); }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 function rows_(n) {
   const v = sh_(n).getDataRange().getValues();
