@@ -228,10 +228,18 @@ function doPost(e) {
 /* ───────── 시트 준비 ───────── */
 const HEAD = {
   STAFF: ['이름','장소','비밀번호','관리자'],
-  SES: ['회차ID','장소','제목','열기','마감','수동','만든사람','만든시각'],
+  SES: ['회차ID','장소','가게','제목','열기','마감','수동','만든사람','만든시각'],
+  MENU: ['분류','세부','메뉴명','가격','ICE가격','온도','신메뉴','사용'],
   ORD: ['회차ID','이름','메뉴명','온도','옵션','수량','단가','금액','요청사항','주문시각']
 };
 const PLACE_SEED = ['입원원무','응급원무','외래원무','법무'];
+const STORE_SEED = [{ name: '메가커피', sheet: '메뉴' }];
+// 가게 목록 — 가게마다 메뉴 시트가 따로 있음 (첫 가게: '메뉴', 그 밖: '메뉴_가게이름')
+function stores_() {
+  const v = json_(cfg_()['가게'], STORE_SEED);
+  return (v && v.length ? v : STORE_SEED).map(x => typeof x === 'string' ? { name: x, sheet: '메뉴_' + x } : x);
+}
+function storeOf_(name) { const l = stores_(); return l.find(x => x.name === name) || l[0]; }
 
 function setup() {
   const ss = book_();
@@ -248,7 +256,7 @@ function setup() {
     s.setFrozenRows(1);
     return s;
   };
-  make(SH.MENU, ['분류','세부','메뉴명','가격','ICE가격','온도','신메뉴','사용'],
+  make(SH.MENU, HEAD.MENU,
     MENU_SEED.map(r => [r[0], r[1], r[2], r[3], '', ({I:'ICE',H:'HOT',IH:'ICE/HOT'})[r[4]] || '', r[5] ? 'Y' : '', 'Y']));
   make(SH.OPT, ['옵션명','추가금액','적용'], OPT_SEED);
   make(SH.CFG, ['항목','값'], [
@@ -257,10 +265,12 @@ function setup() {
     ['분류순서', JSON.stringify(CAT_ORDER_SEED)]
   ], ['B']);
   make(SH.STAFF, HEAD.STAFF, [], ['A','B','C','D']);
-  make(SH.SES, HEAD.SES, [], ['A','B','C','D','E','F','G','H']);
+  make(SH.SES, HEAD.SES, [], ['A','B','C','D','E','F','G','H','I']);
+  stores_().forEach(st => { if (!ss.getSheetByName(st.sheet)) make(st.sheet, HEAD.MENU, []); });
   make(SH.POP, ['메뉴명','누적수량'], []);
   make(SH.ORD, HEAD.ORD, [], ['A','J']);
   if (!cfg_()['장소']) setCfg_('장소', JSON.stringify(PLACE_SEED));
+  if (!cfg_()['가게']) setCfg_('가게', JSON.stringify(STORE_SEED));
 }
 
 /* ───────── 공통 ───────── */
@@ -287,8 +297,10 @@ function staffAll_() {
     admin: String(r['관리자']).toUpperCase() === 'Y'
   }));
 }
-function menu_() {
-  return rows_(SH.MENU).filter(r => r['메뉴명'] && String(r['사용']).toUpperCase() !== 'N').map(r => ({
+function menu_(store) {
+  const st = storeOf_(store);
+  if (!sh_(st.sheet)) return [];
+  return rows_(st.sheet).filter(r => r['메뉴명'] && String(r['사용']).toUpperCase() !== 'N').map(r => ({
     cat: String(r['분류']), sub: String(r['세부']), name: String(r['메뉴명']).trim(),
     price: Number(r['가격']) || 0,
     icePrice: r['ICE가격'] === '' ? null : Number(r['ICE가격']),
@@ -311,7 +323,7 @@ function status_(x, now) {
 function sessions_() {
   const now = now_();
   return rows_(SH.SES).filter(r => r['회차ID']).map(r => {
-    const x = { id: fmt_(r['회차ID']), place: String(r['장소']), title: String(r['제목']),
+    const x = { id: fmt_(r['회차ID']), place: String(r['장소']), store: String(r['가게'] || stores_()[0].name), title: String(r['제목']),
       openAt: fmt_(r['열기']), closeAt: fmt_(r['마감']), manual: String(r['수동'] || ''),
       by: String(r['만든사람'] || ''), _row: r._row };
     x.status = status_(x, now);
@@ -389,7 +401,7 @@ function prune_() {
 }
 function setSes_(x, fields) {
   const s = sh_(SH.SES);
-  const col = { title: 3, openAt: 4, closeAt: 5, manual: 6 };
+  const col = { title: 4, openAt: 5, closeAt: 6, manual: 7 };
   Object.keys(fields).forEach(k => s.getRange(x._row, col[k]).setNumberFormat('@').setValue(fields[k]));
 }
 function normTime_(v) {
@@ -415,7 +427,8 @@ const API = {
   boot() {
     const c = cfg_();
     return {
-      menu: menu_(), options: opts_(), places: places_(),
+      stores: stores_().map(st => ({ name: st.name, menu: menu_(st.name) })),
+      options: opts_(), places: places_(),
       catOrder: json_(c['분류순서'], CAT_ORDER_SEED), recommended: json_(c['추천메뉴'], []),
       popular: popular_(), now: now_(), showPrice: c['가격표시'] !== 'N'
     };
@@ -449,10 +462,10 @@ const API = {
       const items = p.items || [];
       if (!items.length) throw new Error('담은 메뉴가 없습니다.');
       if (items.length > 10) throw new Error('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
-      const menu = menu_(), opts = opts_(), t = now_();
+      const menu = menu_(ses.store), opts = opts_(), t = now_();
       const rows = items.map(it => {
         const m = menu.find(x => x.name === it.menu);
-        if (!m) throw new Error('메뉴를 찾을 수 없습니다: ' + it.menu);
+        if (!m) throw new Error(ses.store + ' 메뉴에 없는 메뉴입니다: ' + it.menu);
         let temp = '';
         if (m.temp === 'ICE/HOT') temp = it.temp === 'HOT' ? 'HOT' : 'ICE';
         else if (m.temp === 'ICE' || m.temp === 'HOT') temp = m.temp;
@@ -489,7 +502,8 @@ const API = {
     return {
       sessions: list.slice().reverse().map(pub_), session: pub_(ses),
       orders: ses ? orders_(ses.id).map(strip_) : [],
-      staff: staffAll_().map(x => ({ name: x.name, place: x.place })), places: places_(), now: now_()
+      staff: staffAll_().map(x => ({ name: x.name, place: x.place })), places: places_(),
+      stores: stores_().map(x => x.name), now: now_()
     };
   },
 
@@ -503,11 +517,12 @@ const API = {
       const closeAt = normTime_(p.closeAt);
       if (closeAt && closeAt <= openAt) throw new Error('마감 시각은 여는 시각보다 뒤여야 합니다.');
       if (closeAt && closeAt <= now) throw new Error('마감 시각이 이미 지났습니다.');
+      const store = storeOf_(p.store).name;
       const title = String(p.title || '').trim() || place + ' 커피';
       const id = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
       const s = sh_(SH.SES);
       s.getRange(s.getLastRow() + 1, 1, 1, HEAD.SES.length).setNumberFormat('@')
-        .setValues([[id, place, title, openAt, closeAt, '', u.name, now]]);
+        .setValues([[id, place, store, title, openAt, closeAt, '', u.name, now]]);
       prune_();
       return API.adminData({ name: p.name, pw: p.pw, sid: id });
     });
@@ -590,6 +605,17 @@ const API = {
     if (!list.length) throw new Error('장소를 한 곳 이상 넣어 주세요.');
     setCfg_('장소', JSON.stringify(list));
     return list;
+  },
+  // 가게 목록 저장. 새 가게는 '메뉴_가게이름' 시트를 만들어 둠 (메뉴는 그 시트에 적음)
+  saveStores(p) {
+    admin_(p);
+    const cur = stores_(), seen = {};
+    const list = (p.list || []).map(x => String(x).trim()).filter(x => x && !seen[x] && (seen[x] = 1));
+    if (!list.length) throw new Error('가게를 한 곳 이상 넣어 주세요.');
+    const out = list.map(n => cur.find(x => x.name === n) || { name: n, sheet: '메뉴_' + n });
+    setCfg_('가게', JSON.stringify(out));
+    setup();
+    return out.map(x => x.name);
   },
   saveShowPrice(p) { admin_(p); setCfg_('가격표시', p.show ? 'Y' : 'N'); return !!p.show; },
   saveRecommended(p) { admin_(p); setCfg_('추천메뉴', JSON.stringify(p.list || [])); return true; },
