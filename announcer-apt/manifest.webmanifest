@@ -1,6 +1,6 @@
 {
- "name": "아나운서 읽어주기 (아파트)",
- "short_name": "읽어주기(아파트)",
+ "name": "아파트 온 에어 (관리소 안내방송)",
+ "short_name": "아파트 온 에어",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
