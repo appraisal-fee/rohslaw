@@ -103,6 +103,27 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
 .toast.on{opacity:.93}
 #printArea{display:none}
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.qgrid .qb{height:74px;border-radius:14px;font-size:1.05em;font-weight:bold;color:#fff;border:none;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:normal;line-height:1.3;padding:6px 10px}
+.qgrid .qb small{display:block;font-weight:normal;font-size:.75em;opacity:.9}
+.qedit{display:grid;grid-template-columns:28px 1fr 120px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.qedit:first-child{border-top:none}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:360px}
+.keypad button{height:62px;font-size:1.5em;font-weight:bold}
+.callnum{font-size:64px;font-weight:800;color:var(--main);text-align:center;letter-spacing:4px;font-variant-numeric:tabular-nums;min-height:80px;border:2px solid var(--line);border-radius:14px;background:var(--soft)}
+.callwrap{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.codegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.codecard{border:2px solid #c9b8f0;border-radius:12px;padding:12px;background:var(--card);display:grid;gap:8px}
+.codecard h4{margin:0;font-size:1.07em}
+.codecard button.go{height:52px;font-weight:bold;color:#fff;border:none}
+.bars{display:grid;gap:6px}
+.bars .br{display:grid;grid-template-columns:120px 1fr 60px;gap:8px;align-items:center;font-size:.94em}
+.bars .br i{display:block;height:18px;border-radius:6px;background:linear-gradient(90deg,var(--main),var(--main3))}
+.bars .br b{text-align:right;font-variant-numeric:tabular-nums}
+.chk2{margin-top:8px;border-radius:10px;padding:8px 12px;font-size:.92em;line-height:1.7}
+.chk2.ok{background:#e8f6ee;border:1px solid #b9e2c9;color:#1e6b43}
+.chk2.ng{background:#fff6e6;border:1px solid #f0d199;color:#7a5300}
+@media (max-width:860px){.qgrid{grid-template-columns:1fr 1fr}.callwrap{grid-template-columns:1fr}.codegrid{grid-template-columns:1fr}}
 .tip{background:#fff8e6;border:1px solid #f0d89c;border-radius:10px;padding:10px 14px;font-size:.94em;color:#6b4d00}
 /* ===== v2: 현대적 테마 ===== */
 :root{--soft:#f8f9fb;--main3:#4f9a78;--r:14px;--shadow:0 2px 14px rgba(30,40,60,.06)}
@@ -186,6 +207,7 @@ th,td{border-color:var(--line)}
   <div class="tabs" id="tabs">
     <button data-t="ann" class="on">📢 안내방송</button>
     <button data-t="emer" class="em">🚨 긴급 방송</button>
+    <button data-t="call" id="tabCall">🔔 환자 호출</button>
     <button data-t="sch" class="adv">⏰ 예약·기록</button>
     <button data-t="read" class="adv">읽어주기</button>
     <button data-t="prac" class="adv">발음 연습</button>
@@ -195,6 +217,11 @@ th,td{border-color:var(--line)}
 
   <!-- ===== 안내방송 ===== -->
   <section class="panel on" id="p-ann">
+    <div class="card" id="quickCard">
+      <h2>⚡ 빠른 방송판 <span class="badge">누르면 바로 방송</span><span style="flex:1"></span><button class="s adv" id="qEditBtn">버튼 편집</button></h2>
+      <div class="qgrid" id="qGrid"></div>
+      <div id="qEdit" style="display:none;margin-top:12px"></div>
+    </div>
     <div class="card">
       <h2>방송 문구</h2>
       <div class="form">
@@ -212,7 +239,9 @@ th,td{border-color:var(--line)}
         <button class="adv" id="annDict">🎤 말로 입력</button>
         <button class="d" id="annStop">■ 정지</button>
       </div>
+      <div id="lintBox"></div>
       <div class="row adv" style="margin-top:8px">
+        <button id="lintBtn">✔ 문안 점검</button>
         <button id="noticePrint">🖨 게시용 공고문 인쇄</button>
         <button id="smsCopy">💬 문자·카톡용 복사</button>
         <span class="note" style="margin:0">방송한 문구를 그대로 게시판·단체 문자로도 알릴 수 있습니다.</span>
@@ -278,10 +307,18 @@ th,td{border-color:var(--line)}
         <textarea id="enTxt" style="min-height:70px" placeholder="English announcement"></textarea>
         <label><span class="chk"><input type="checkbox" id="fZh"> 중국어</span></label>
         <textarea id="zhTxt" style="min-height:70px" placeholder="中文广播"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fJa"> 일본어</span></label>
+        <textarea id="jaTxt" style="min-height:60px" placeholder="日本語の案内"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fVi"> 베트남어</span></label>
+        <textarea id="viTxt" style="min-height:60px" placeholder="Thông báo tiếng Việt"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fRu"> 러시아어</span></label>
+        <textarea id="ruTxt" style="min-height:60px" placeholder="Объявление на русском"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fMn"> 몽골어</span></label>
+        <textarea id="mnTxt" style="min-height:60px" placeholder="Монгол хэлээр мэдэгдэл"></textarea>
       </div>
       <div class="row" style="margin-top:10px">
         <button id="aiTr">🌐 AI로 번역 채우기 (Google 키 필요)</button>
-        <span class="note" style="margin:0">기본 문구는 번역이 미리 들어 있습니다. 직접 쓴 문구는 직접 입력하거나 AI 번역을 누르세요.</span>
+        <span class="note" style="margin:0">영어·중국어는 기본 문구에 번역이 들어 있습니다. 일본어·베트남어·러시아어·몽골어와 직접 쓴 문구는 체크한 뒤 AI 번역을 누르거나 직접 입력하세요.</span>
       </div>
       <div class="warn" id="hgWarn" style="display:none;margin:10px 0 0"></div>
     </div>
@@ -300,6 +337,37 @@ th,td{border-color:var(--line)}
       <p class="note">긴급 방송은 경보음 → 방송 3회 반복(외국어 설정 시 함께)으로 최대 음량으로 나갑니다. 배경음은 나오지 않습니다.</p>
     </div>
     <div class="emgrid" id="emGrid"></div>
+    <div class="card" id="codeCard" style="margin-top:14px">
+      <h2>🏥 원내 코드 방송 <span class="badge">장소를 고르고 누르면 3회 반복</span></h2>
+      <div class="codegrid" id="codeGrid"></div>
+      <p class="note">코드 이름과 방송 문장은 [⚙ 설정 → 원내 코드표]에서 병원 코드표에 맞게 고칠 수 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ===== 환자 호출 ===== -->
+  <section class="panel" id="p-call">
+    <div class="card">
+      <h2>🔔 환자 호출 <span class="badge">번호 누르고 Enter = 호출</span></h2>
+      <div class="callwrap">
+        <div>
+          <div class="callnum" id="callNum"></div>
+          <div class="keypad" style="margin-top:10px" id="keypad"></div>
+        </div>
+        <div>
+          <div class="form">
+            <label>오실 곳</label><select id="callRoom"></select>
+            <label>이름(선택)</label><input type="text" id="callName" placeholder="비워 두면 번호만 부릅니다 (예: 홍길동)">
+            <label>부르는 말</label><input type="text" id="callTpl">
+            <label>반복</label><select id="callRep" style="max-width:140px"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option></select>
+          </div>
+          <div class="ctrl"><button class="p" id="callGo">🔔 호출</button><button id="callNext">다음 번호 호출 (+1)</button><button id="callAgain">↺ 다시 호출</button><button class="d" id="callStop">■ 정지</button></div>
+          <div class="preview" id="callPrev" style="margin-top:10px"></div>
+          <h3>최근 호출</h3>
+          <div class="list" id="callList"></div>
+        </div>
+      </div>
+      <p class="note">이름은 개인정보이므로 꼭 필요할 때만 넣으세요. [⚙ 설정 → 장소·창구 목록]에서 진료실·창구 이름을 바꿀 수 있습니다.</p>
+    </div>
   </section>
 
   <!-- ===== 예약·기록 ===== -->
@@ -331,6 +399,10 @@ th,td{border-color:var(--line)}
       <table><thead><tr><th style="width:80px">시각</th><th style="width:170px">반복</th><th style="width:150px">문구 이름</th><th>내용</th><th style="width:60px">켜기</th><th style="width:70px">삭제</th></tr></thead><tbody id="schList"></tbody></table>
       <p class="note" id="schNote"></p>
     </div>
+    <div class="card" id="statCard">
+      <h2>📊 방송 통계 <span style="flex:1"></span><select id="statRange" style="width:140px;height:30px;font-size:13px;padding:0 8px"><option value="month">이번 달</option><option value="last">지난달</option><option value="year">올해</option><option value="all">전체</option></select><button class="s" id="statPrint">🖨 보고용 인쇄</button></h2>
+      <div id="statBody"></div>
+    </div>
     <div class="card">
       <h2>방송 기록 대장</h2>
       <div class="row">
@@ -344,7 +416,7 @@ th,td{border-color:var(--line)}
         <button id="logPrint">🖨 인쇄</button><button id="logCsv">엑셀(CSV) 저장</button><button class="d" id="logClear">기록 지우기</button>
       </div>
       <div style="margin-top:10px;max-height:460px;overflow:auto">
-        <table><thead><tr><th style="width:60px">번호</th><th style="width:170px">일시</th><th style="width:70px">구분</th><th style="width:150px">문구 이름</th><th>방송 내용</th><th style="width:80px">외국어</th></tr></thead><tbody id="logList"></tbody></table>
+        <table><thead><tr><th style="width:60px">번호</th><th style="width:170px">일시</th><th style="width:70px">구분</th><th style="width:150px">문구 이름</th><th>방송 내용</th><th style="width:80px">외국어</th><th style="width:100px">방송 PC</th></tr></thead><tbody id="logList"></tbody></table>
       </div>
       <p class="note" id="logCnt"></p>
     </div>
@@ -496,6 +568,14 @@ th,td{border-color:var(--line)}
         <div class="row nw"><select id="voiceEn"></select><button id="voiceTestEn">시험 듣기</button></div>
         <label>중국어 목소리</label>
         <div class="row nw"><select id="voiceZh"></select><button id="voiceTestZh">시험 듣기</button></div>
+        <label>일본어 목소리</label>
+        <div class="row nw"><select id="voiceJa"></select><button data-vt="ja">시험 듣기</button></div>
+        <label>베트남어 목소리</label>
+        <div class="row nw"><select id="voiceVi"></select><button data-vt="vi">시험 듣기</button></div>
+        <label>러시아어 목소리</label>
+        <div class="row nw"><select id="voiceRu"></select><button data-vt="ru">시험 듣기</button></div>
+        <label>몽골어 목소리</label>
+        <div class="row nw"><select id="voiceMn"></select><button data-vt="mn">시험 듣기</button></div>
       </div>
       <div class="grid4">
         <div class="f"><label>속도</label><input type="range" id="rate" min="0.5" max="2" step="0.05" value="0.95"><output id="rateV">0.95</output></div>
@@ -522,6 +602,20 @@ th,td{border-color:var(--line)}
       <table style="margin-top:10px"><thead><tr><th style="width:45%">글자</th><th style="width:45%">읽는 소리</th><th>삭제</th></tr></thead><tbody id="dList"></tbody></table>
     </div>
 
+    <div class="card" id="placeCard">
+      <h2>📍 장소·창구 목록 <span class="badge">빈칸 [장소]와 환자 호출에서 골라 씁니다</span></h2>
+      <textarea id="placeTxt" style="min-height:90px" placeholder="한 줄에 하나씩 (예: 1번 진료실)"></textarea>
+      <p class="note">환자 호출의 '오실 곳'과 빈칸 [장소]·[검사실]의 추천 목록으로 쓰입니다.</p>
+    </div>
+    <div class="card" id="codeSetCard">
+      <h2>🏥 원내 코드표 <button class="s" id="codeAdd">＋ 코드 추가</button><button class="s d" id="codeReset">기본값으로</button></h2>
+      <p class="note" style="margin:0 0 8px">기본값은 예시입니다. 우리 병원 코드 체계에 맞게 이름·뜻·방송 문장을 고치세요. 방송 문장의 [장소]는 방송할 때 고르는 장소로 바뀝니다.</p>
+      <table><thead><tr><th style="width:140px">코드 이름</th><th style="width:170px">뜻</th><th>방송 문장</th><th style="width:90px">색</th><th style="width:60px">삭제</th></tr></thead><tbody id="codeSet"></tbody></table>
+    </div>
+    <div class="card" id="shareCard">
+      <h2>🗂 공유 폴더로 여러 PC 함께 쓰기</h2>
+      <div id="shareBody"></div>
+    </div>
     <div class="card">
       <h2>📅 쉬는 날 (공휴일)</h2>
       <p class="note" style="margin:0 0 10px" id="holiNote"></p>
@@ -540,7 +634,8 @@ th,td{border-color:var(--line)}
         <button id="bkIn">📂 백업 파일 불러오기</button>
         <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
       </div>
-      <p class="note">저장한 문구·예약·발음 사전·방송 기록·설정을 파일 하나로 옮길 수 있습니다. (Google API 키는 보안상 백업에 넣지 않습니다)</p>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="bkClips" checked> 녹음 방송 파일도 함께 담기 (파일이 커질 수 있습니다)</label>
+      <p class="note">저장한 문구·예약·발음 사전·방송 기록·설정·녹음을 파일 하나로 옮길 수 있습니다. (Google API 키는 보안상 백업에 넣지 않습니다)</p>
     </div>
 
     <div class="card">
@@ -583,6 +678,7 @@ th,td{border-color:var(--line)}
 
   <footer>아나운서 읽어주기 (병원) <span id="verTxt"></span> · 개발자 노상엽</footer>
   <datalist id="dongList"></datalist>
+  <datalist id="placeList"></datalist>
 </div>
 <div class="toast" id="toast"></div>
 <aside class="lay" id="lay" hidden>
@@ -607,7 +703,7 @@ th,td{border-color:var(--line)}
 <script>
 (()=>{
 "use strict";
-const ED={"id": "h", "title": "아나운서 읽어주기", "sub": "병원", "org": "가톨릭대학교 부천성모병원", "color": "#1f4e8c", "greet": "안녕하십니까. 가톨릭대학교 부천성모병원입니다.", "sample": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 17:00에 마감됩니다.\n문의 사항은 원무팀 032-340-2349로 연락해 주시기 바랍니다. 감사합니다.", "hints": {"차량번호": "예: 12가 3456", "장소": "예: 1층 원무팀 창구", "환자 이름": "예: 홍길동", "물건": "예: 검은색 지갑", "진료과": "예: 정형외과", "분": "예: 30", "층": "예: 5층", "인상착의": "예: 노란 옷을 입은 5살 남자"}, "dict": [{"f": "CMC", "t": "씨엠씨"}, {"f": "CT", "t": "씨티"}, {"f": "MRI", "t": "엠알아이"}, {"f": "ICU", "t": "아이씨유"}, {"f": "ER", "t": "이알"}], "templates": [{"id": "h1", "name": "차량 이동 요청", "ko": "안내 말씀 드리겠습니다. / 차량번호 [차량번호] 차주께서는 지금 바로 [장소]로 오셔서 차량을 이동해 주시기 바랍니다.", "en": "Attention, please. The owner of the vehicle with license plate [차량번호], please come to [장소] and move your vehicle right away.", "zh": "各位请注意。车牌号为[차량번호]的车主，请立即到[장소]挪车。"}, {"id": "h2", "name": "보호자 호출", "ko": "안내 말씀 드리겠습니다. / [환자 이름] 환자 보호자께서는 [장소]로 와 주시기 바랍니다.", "en": "Attention, please. The guardian of patient [환자 이름], please come to [장소].", "zh": "各位请注意。[환자 이름]患者的家属，请到[장소]。"}, {"id": "h3", "name": "외래 접수 마감", "ko": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 [마감 시간]에 마감됩니다. / 아직 접수하지 않으신 분께서는 서둘러 접수해 주시기 바랍니다.", "en": "Attention, please. Outpatient registration closes today at [마감 시간]. If you have not registered yet, please do so as soon as possible.", "zh": "各位请注意。今天门诊挂号将于[마감 시간]截止，尚未挂号的患者请尽快办理。"}, {"id": "h4", "name": "진료 지연 안내", "ko": "안내 말씀 드리겠습니다. / [진료과] 진료가 [분]분가량 늦어지고 있습니다. 기다려 주셔서 감사합니다.", "en": "Attention, please. Consultations at [진료과] are running about [분] minutes behind schedule. Thank you for your patience.", "zh": "各位请注意。[진료과]的门诊大约延迟[분]分钟，感谢您的耐心等待。"}, {"id": "h5", "name": "분실물 안내", "ko": "안내 말씀 드리겠습니다. / [장소]에서 [물건]을 보관하고 있습니다. 잃어버리신 분께서는 1층 안내데스크로 와 주시기 바랍니다.", "en": "Attention, please. A lost item, [물건], was found at [장소]. If it belongs to you, please come to the information desk on the first floor.", "zh": "各位请注意。在[장소]拾到[물건]，失主请到一楼咨询台领取。"}, {"id": "h6", "name": "면회 시간 안내", "ko": "안내 말씀 드리겠습니다. / 병동 면회 시간은 [시작 시간]부터 [끝 시간]까지입니다. 환자분들의 안정을 위해 면회 시간을 지켜 주시기 바랍니다.", "en": "Attention, please. Ward visiting hours are from [시작 시간] to [끝 시간]. Please observe visiting hours so that patients can rest.", "zh": "各位请注意。病房探视时间为[시작 시간]至[끝 시간]，为了患者的休息，请遵守探视时间。"}, {"id": "h7", "name": "시설 점검 안내", "ko": "안내 말씀 드리겠습니다. / [날짜] [시작 시간]부터 [끝 시간]까지 [장소] 시설 점검이 있습니다. 이용에 참고해 주시기 바랍니다.", "en": "Attention, please. There will be a facility inspection at [장소] on [날짜] from [시작 시간] to [끝 시간]. Please keep this in mind.", "zh": "各位请注意。[날짜][시작 시간]至[끝 시간]，[장소]将进行设施检修，请留意。"}, {"id": "h8", "name": "소방 훈련", "ko": "안내 말씀 드리겠습니다. / 지금부터 소방 훈련을 시작하겠습니다. // 이것은 실제 상황이 아닌 훈련입니다. / 직원의 안내에 따라 침착하게 행동해 주시기 바랍니다.", "en": "Attention, please. A fire drill is about to begin. This is only a drill, not a real emergency. Please follow the instructions of our staff.", "zh": "各位请注意。现在开始消防演习。这只是演习，不是真实情况。请按照工作人员的指引行动。"}, {"id": "h9", "name": "금연 안내", "ko": "안내 말씀 드리겠습니다. / 병원 건물과 부지 안 모든 곳은 법으로 정한 금연 구역입니다. 환자분들의 건강을 위해 금연에 협조해 주시기 바랍니다.", "en": "Attention, please. All hospital buildings and grounds are non-smoking areas by law. Please refrain from smoking for the health of our patients.", "zh": "各位请注意。根据法律规定，医院所有建筑及院区均为禁烟区域。为了患者的健康，请勿吸烟。"}, {"id": "h10", "name": "감염 예방", "ko": "안내 말씀 드리겠습니다. / 감염 예방을 위해 병원 안에서는 마스크를 써 주시고, 손 소독제로 손을 자주 소독해 주시기 바랍니다.", "en": "Attention, please. To prevent infection, please wear a mask inside the hospital and sanitize your hands frequently.", "zh": "各位请注意。为预防感染，请在医院内佩戴口罩，并经常使用洗手液消毒双手。"}], "emergencies": [{"id": "he1", "name": "화재 발생 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에서 화재가 발생했습니다. / 직원의 안내에 따라 엘리베이터를 이용하지 마시고 계단으로 침착하게 대피해 주시기 바랍니다.", "en": "Emergency announcement. A fire has broken out at [장소]. Do not use the elevators. Please follow our staff and evacuate calmly by the stairs.", "zh": "紧急广播。[장소]发生火灾。请不要乘坐电梯，按照工作人员的指引从楼梯冷静疏散。"}, {"id": "he2", "name": "화재경보 오작동", "ko": "안내 말씀 드리겠습니다. / 조금 전 울린 화재경보는 오작동으로 확인되었습니다. // 실제 화재가 아니니 안심하시기 바랍니다. 불편을 드려 죄송합니다.", "en": "Attention, please. The fire alarm that just sounded was a false alarm. There is no fire. We apologize for the inconvenience.", "zh": "各位请注意。刚才的火灾警报为误报，并没有发生火灾，请大家放心。给您带来不便，敬请谅解。"}, {"id": "he3", "name": "지진 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // 지진이 발생했습니다. / 흔들림이 멈출 때까지 탁자 아래로 몸을 피하시고, 흔들림이 멈추면 직원의 안내에 따라 계단으로 대피해 주시기 바랍니다.", "en": "Emergency announcement. An earthquake has occurred. Take cover under a table until the shaking stops, then follow our staff and evacuate by the stairs.", "zh": "紧急广播。发生地震。请躲在桌子下面，等摇晃停止后，按照工作人员的指引从楼梯疏散。"}, {"id": "he4", "name": "정전 안내", "ko": "안내 말씀 드리겠습니다. / 현재 일시적인 정전이 발생했습니다. // 비상 전력이 공급되고 있으니 그 자리에서 잠시 기다려 주시기 바랍니다.", "en": "Attention, please. There is a temporary power outage. Emergency power is being supplied, so please stay where you are and wait a moment.", "zh": "各位请注意。目前发生临时停电，应急电源正在供电，请原地稍候。"}, {"id": "he5", "name": "긴급 상황 — 진입 통제", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에 긴급 상황이 발생했습니다. / 해당 구역에 들어가지 마시고 직원의 안내를 따라 주시기 바랍니다.", "en": "Emergency announcement. There is an emergency at [장소]. Please do not enter the area and follow the instructions of our staff.", "zh": "紧急广播。[장소]发生紧急情况。请不要进入该区域，并听从工作人员的指引。"}, {"id": "he6", "name": "미아 찾기", "ko": "안내 말씀 드리겠습니다. / [인상착의] 어린이를 찾고 있습니다. 보신 분께서는 가까운 직원에게 알려 주시기 바랍니다.", "en": "Attention, please. We are looking for a child: [인상착의]. If you see the child, please tell any staff member nearby.", "zh": "各位请注意。我们正在寻找一名儿童：[인상착의]。如有看到，请告知附近的工作人员。"}], "practice": [["기본", "안녕하십니까. 오늘의 안내 말씀을 전해 드리겠습니다."], ["된소리", "국가 발전을 위한 협력 방안을 논의했습니다."], ["콧소리되기", "국민 여러분의 협력이 필요합니다."], ["흐름소리되기", "신라 시대의 문화와 전통을 소개합니다."], ["연음·구개음화", "같이 굳이 밭이랑 닭이 앉아 있습니다."], ["거센소리", "축하합니다. 입학식은 좋고 넓게 준비했습니다."], ["겹받침", "맑은 하늘 아래 값진 땀을 흘렸습니다."], ["잰말놀이 1", "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 공 공장장이다."], ["잰말놀이 2", "내가 그린 기린 그림은 잘 그린 기린 그림이고 네가 그린 기린 그림은 잘 못 그린 기린 그림이다."], ["잰말놀이 3", "경찰청 철창살은 외철창살이냐 쌍철창살이냐."], ["뉴스 문장", "오늘 서울의 낮 기온은 15도로 어제보다 3도가량 높겠습니다."], ["병원 안내", "진료를 마치신 분께서는 1층 수납 창구에서 진료비를 계산해 주시기 바랍니다."]], "port": 8765, "version": "2.1.0", "theme": "navy", "exe": "아나운서읽어주기_병원", "short": "아나운서 읽어주기 병원"};
+const ED={"id": "h", "title": "아나운서 읽어주기", "sub": "병원", "org": "가톨릭대학교 부천성모병원", "color": "#1f4e8c", "greet": "안녕하십니까. 가톨릭대학교 부천성모병원입니다.", "sample": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 17:00에 마감됩니다.\n문의 사항은 원무팀 032-340-2349로 연락해 주시기 바랍니다. 감사합니다.", "hints": {"차량번호": "예: 12가 3456", "장소": "예: 1층 원무팀 창구", "환자 이름": "예: 홍길동", "물건": "예: 검은색 지갑", "진료과": "예: 정형외과", "분": "예: 30", "층": "예: 5층", "인상착의": "예: 노란 옷을 입은 5살 남자", "검사실": "예: 채혈실"}, "dict": [{"f": "CMC", "t": "씨엠씨"}, {"f": "CT", "t": "씨티"}, {"f": "MRI", "t": "엠알아이"}, {"f": "ICU", "t": "아이씨유"}, {"f": "ER", "t": "이알"}], "templates": [{"id": "h1", "g": "시설·주차", "name": "차량 이동 요청", "ko": "안내 말씀 드리겠습니다. / 차량번호 [차량번호] 차주께서는 지금 바로 [장소]로 오셔서 차량을 이동해 주시기 바랍니다.", "en": "Attention, please. The owner of the vehicle with license plate [차량번호], please come to [장소] and move your vehicle right away.", "zh": "各位请注意。车牌号为[차량번호]的车主，请立即到[장소]挪车。"}, {"id": "h2", "g": "원무", "name": "보호자 호출", "ko": "안내 말씀 드리겠습니다. / [환자 이름] 환자 보호자께서는 [장소]로 와 주시기 바랍니다.", "en": "Attention, please. The guardian of patient [환자 이름], please come to [장소].", "zh": "各位请注意。[환자 이름]患者的家属，请到[장소]。"}, {"id": "h3", "g": "외래", "name": "외래 접수 마감", "ko": "안내 말씀 드리겠습니다. / 오늘 외래 진료 접수는 [마감 시간]에 마감됩니다. / 아직 접수하지 않으신 분께서는 서둘러 접수해 주시기 바랍니다.", "en": "Attention, please. Outpatient registration closes today at [마감 시간]. If you have not registered yet, please do so as soon as possible.", "zh": "各位请注意。今天门诊挂号将于[마감 시간]截止，尚未挂号的患者请尽快办理。"}, {"id": "h4", "g": "외래", "name": "진료 지연 안내", "ko": "안내 말씀 드리겠습니다. / [진료과] 진료가 [분]분가량 늦어지고 있습니다. 기다려 주셔서 감사합니다.", "en": "Attention, please. Consultations at [진료과] are running about [분] minutes behind schedule. Thank you for your patience.", "zh": "各位请注意。[진료과]的门诊大约延迟[분]分钟，感谢您的耐心等待。"}, {"id": "h5", "g": "공통", "name": "분실물 안내", "ko": "안내 말씀 드리겠습니다. / [장소]에서 [물건]을 보관하고 있습니다. 잃어버리신 분께서는 1층 안내데스크로 와 주시기 바랍니다.", "en": "Attention, please. A lost item, [물건], was found at [장소]. If it belongs to you, please come to the information desk on the first floor.", "zh": "各位请注意。在[장소]拾到[물건]，失主请到一楼咨询台领取。"}, {"id": "h6", "g": "병동", "name": "면회 시간 안내", "ko": "안내 말씀 드리겠습니다. / 병동 면회 시간은 [시작 시간]부터 [끝 시간]까지입니다. 환자분들의 안정을 위해 면회 시간을 지켜 주시기 바랍니다.", "en": "Attention, please. Ward visiting hours are from [시작 시간] to [끝 시간]. Please observe visiting hours so that patients can rest.", "zh": "各位请注意。病房探视时间为[시작 시간]至[끝 시간]，为了患者的休息，请遵守探视时间。"}, {"id": "h7", "g": "시설·주차", "name": "시설 점검 안내", "ko": "안내 말씀 드리겠습니다. / [날짜] [시작 시간]부터 [끝 시간]까지 [장소] 시설 점검이 있습니다. 이용에 참고해 주시기 바랍니다.", "en": "Attention, please. There will be a facility inspection at [장소] on [날짜] from [시작 시간] to [끝 시간]. Please keep this in mind.", "zh": "各位请注意。[날짜][시작 시간]至[끝 시간]，[장소]将进行设施检修，请留意。"}, {"id": "h8", "g": "공통", "name": "소방 훈련", "ko": "안내 말씀 드리겠습니다. / 지금부터 소방 훈련을 시작하겠습니다. // 이것은 실제 상황이 아닌 훈련입니다. / 직원의 안내에 따라 침착하게 행동해 주시기 바랍니다.", "en": "Attention, please. A fire drill is about to begin. This is only a drill, not a real emergency. Please follow the instructions of our staff.", "zh": "各位请注意。现在开始消防演习。这只是演习，不是真实情况。请按照工作人员的指引行动。"}, {"id": "h9", "g": "공통", "name": "금연 안내", "ko": "안내 말씀 드리겠습니다. / 병원 건물과 부지 안 모든 곳은 법으로 정한 금연 구역입니다. 환자분들의 건강을 위해 금연에 협조해 주시기 바랍니다.", "en": "Attention, please. All hospital buildings and grounds are non-smoking areas by law. Please refrain from smoking for the health of our patients.", "zh": "各位请注意。根据法律规定，医院所有建筑及院区均为禁烟区域。为了患者的健康，请勿吸烟。"}, {"id": "h10", "g": "공통", "name": "감염 예방", "ko": "안내 말씀 드리겠습니다. / 감염 예방을 위해 병원 안에서는 마스크를 써 주시고, 손 소독제로 손을 자주 소독해 주시기 바랍니다.", "en": "Attention, please. To prevent infection, please wear a mask inside the hospital and sanitize your hands frequently.", "zh": "各位请注意。为预防感染，请在医院内佩戴口罩，并经常使用洗手液消毒双手。"}, {"id": "h11", "g": "원무", "name": "수납 창구 마감", "ko": "안내 말씀 드리겠습니다. / 오늘 수납 업무는 [마감 시간]에 마감됩니다. / 진료비 수납이나 서류 발급이 필요하신 분께서는 서둘러 수납 창구를 이용해 주시기 바랍니다.", "en": "Attention, please. The payment counter closes today at [마감 시간]. If you need to pay or obtain documents, please visit the payment counter soon.", "zh": "各位请注意。今天的收费窗口将于[마감 시간]结束办理。需要缴费或开具证明的患者，请尽快前往收费窗口。"}, {"id": "h12", "g": "원무", "name": "제증명 발급 안내", "ko": "안내 말씀 드리겠습니다. / 진단서 등 제증명 서류는 [장소]에서 발급받으실 수 있습니다. / 무인 발급기도 함께 이용해 주시기 바랍니다.", "en": "Attention, please. Medical certificates and other documents are issued at [장소]. You can also use the self-service kiosks.", "zh": "各位请注意。诊断书等证明文件可在[장소]办理，也可以使用自助发证机。"}, {"id": "h13", "g": "원무", "name": "퇴원 수납 안내", "ko": "안내 말씀 드리겠습니다. / 오늘 퇴원하시는 환자분께서는 [장소]에서 퇴원 수납을 해 주시기 바랍니다. / 주말과 공휴일에는 응급실 원무 창구를 이용해 주십시오.", "en": "Attention, please. Patients being discharged today, please complete your discharge payment at [장소]. On weekends and holidays, please use the emergency room administration desk.", "zh": "各位请注意。今天出院的患者请到[장소]办理出院结算。周末及节假日请到急诊室窗口办理。"}, {"id": "h14", "g": "외래", "name": "점심시간 진료 안내", "ko": "안내 말씀 드리겠습니다. / [시작 시간]부터 [끝 시간]까지는 점심시간으로 외래 진료가 잠시 쉽니다. / 기다려 주셔서 감사합니다.", "en": "Attention, please. Outpatient clinics take a lunch break from [시작 시간] to [끝 시간]. Thank you for your patience.", "zh": "各位请注意。[시작 시간]至[끝 시간]为午休时间，门诊暂停。感谢您的耐心等待。"}, {"id": "h15", "g": "외래", "name": "검사실 대기 안내", "ko": "안내 말씀 드리겠습니다. / [검사실]에서 검사를 받으실 분께서는 접수 후 대기석에서 잠시 기다려 주시기 바랍니다. / 순서대로 불러 드리겠습니다.", "en": "Attention, please. If you are having a test at [검사실], please check in and wait in the waiting area. We will call you in order.", "zh": "各位请注意。在[검사실]做检查的患者，请登记后在候诊区稍候，我们会按顺序叫号。"}, {"id": "h16", "g": "병동", "name": "소등 안내", "ko": "안내 말씀 드리겠습니다. / [시작 시간]에 병동 조명을 끄겠습니다. / 환자분들의 편안한 휴식을 위해 큰 소리 통화와 TV 시청을 삼가 주시기 바랍니다.", "en": "Attention, please. Ward lights will be turned off at [시작 시간]. For the comfort of patients, please refrain from loud phone calls and watching TV.", "zh": "各位请注意。病房将于[시작 시간]熄灯。为了患者的休息，请勿大声通话和观看电视。"}, {"id": "h17", "g": "병동", "name": "회진 안내", "ko": "안내 말씀 드리겠습니다. / 잠시 후 [진료과] 교수님 회진이 있겠습니다. / 환자분들께서는 병실에서 기다려 주시기 바랍니다.", "en": "Attention, please. The [진료과] professor will begin ward rounds shortly. Patients, please wait in your rooms.", "zh": "各位请注意。[진료과]教授即将查房，请患者在病房内等候。"}, {"id": "h18", "g": "병동", "name": "보호자 1인 상주 안내", "ko": "안내 말씀 드리겠습니다. / 병동에는 환자 한 분당 보호자 한 분만 머무르실 수 있습니다. / 감염 예방을 위해 협조해 주시기 바랍니다.", "en": "Attention, please. Only one caregiver per patient may stay in the ward. Please cooperate to help prevent infection.", "zh": "各位请注意。病房内每位患者只允许一名陪护人员留守。为预防感染，请予以配合。"}, {"id": "h19", "g": "응급실", "name": "응급실 진료 대기 안내", "ko": "안내 말씀 드리겠습니다. / 현재 응급실에 환자가 많아 진료가 늦어지고 있습니다. / 응급실 진료는 도착 순서가 아니라 증상의 위급한 정도에 따라 진행되는 점 양해 부탁드립니다.", "en": "Attention, please. The emergency room is very busy and there may be delays. Patients are seen according to the severity of their condition, not the order of arrival.", "zh": "各位请注意。目前急诊室患者较多，就诊有所延迟。急诊按照病情的危急程度而不是到达顺序进行诊疗，敬请谅解。"}, {"id": "h20", "g": "응급실", "name": "응급실 보호자 안내", "ko": "안내 말씀 드리겠습니다. / 응급실 안에는 환자 한 분당 보호자 한 분만 들어오실 수 있습니다. / 다른 보호자분들께서는 대기실에서 기다려 주시기 바랍니다.", "en": "Attention, please. Only one caregiver per patient may enter the emergency room. Other family members, please wait in the waiting room.", "zh": "各位请注意。急诊室内每位患者只允许一名陪护人员进入，其他家属请在等候室等候。"}, {"id": "h21", "g": "시설·주차", "name": "엘리베이터 점검", "ko": "안내 말씀 드리겠습니다. / [날짜] [시작 시간]부터 [끝 시간]까지 [장소] 엘리베이터 점검이 있습니다. / 다른 엘리베이터를 이용해 주시기 바랍니다.", "en": "Attention, please. The elevator at [장소] will be under maintenance on [날짜] from [시작 시간] to [끝 시간]. Please use another elevator.", "zh": "各位请注意。[날짜][시작 시간]至[끝 시간]，[장소]电梯进行检修，请使用其他电梯。"}, {"id": "h22", "g": "시설·주차", "name": "주차장 만차 안내", "ko": "안내 말씀 드리겠습니다. / 현재 병원 주차장이 가득 찼습니다. / 가능하면 대중교통이나 가까운 공영주차장을 이용해 주시기 바랍니다.", "en": "Attention, please. The hospital parking lot is currently full. Please use public transportation or a nearby public parking lot if possible.", "zh": "各位请注意。医院停车场目前已满，请尽量乘坐公共交通或使用附近的公共停车场。"}], "emergencies": [{"id": "he1", "name": "화재 발생 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에서 화재가 발생했습니다. / 직원의 안내에 따라 엘리베이터를 이용하지 마시고 계단으로 침착하게 대피해 주시기 바랍니다.", "en": "Emergency announcement. A fire has broken out at [장소]. Do not use the elevators. Please follow our staff and evacuate calmly by the stairs.", "zh": "紧急广播。[장소]发生火灾。请不要乘坐电梯，按照工作人员的指引从楼梯冷静疏散。"}, {"id": "he2", "name": "화재경보 오작동", "ko": "안내 말씀 드리겠습니다. / 조금 전 울린 화재경보는 오작동으로 확인되었습니다. // 실제 화재가 아니니 안심하시기 바랍니다. 불편을 드려 죄송합니다.", "en": "Attention, please. The fire alarm that just sounded was a false alarm. There is no fire. We apologize for the inconvenience.", "zh": "各位请注意。刚才的火灾警报为误报，并没有发生火灾，请大家放心。给您带来不便，敬请谅解。"}, {"id": "he3", "name": "지진 — 대피", "ko": "긴급 안내 말씀 드리겠습니다. // 지진이 발생했습니다. / 흔들림이 멈출 때까지 탁자 아래로 몸을 피하시고, 흔들림이 멈추면 직원의 안내에 따라 계단으로 대피해 주시기 바랍니다.", "en": "Emergency announcement. An earthquake has occurred. Take cover under a table until the shaking stops, then follow our staff and evacuate by the stairs.", "zh": "紧急广播。发生地震。请躲在桌子下面，等摇晃停止后，按照工作人员的指引从楼梯疏散。"}, {"id": "he4", "name": "정전 안내", "ko": "안내 말씀 드리겠습니다. / 현재 일시적인 정전이 발생했습니다. // 비상 전력이 공급되고 있으니 그 자리에서 잠시 기다려 주시기 바랍니다.", "en": "Attention, please. There is a temporary power outage. Emergency power is being supplied, so please stay where you are and wait a moment.", "zh": "各位请注意。目前发生临时停电，应急电源正在供电，请原地稍候。"}, {"id": "he5", "name": "긴급 상황 — 진입 통제", "ko": "긴급 안내 말씀 드리겠습니다. // [장소]에 긴급 상황이 발생했습니다. / 해당 구역에 들어가지 마시고 직원의 안내를 따라 주시기 바랍니다.", "en": "Emergency announcement. There is an emergency at [장소]. Please do not enter the area and follow the instructions of our staff.", "zh": "紧急广播。[장소]发生紧急情况。请不要进入该区域，并听从工作人员的指引。"}, {"id": "he6", "name": "미아 찾기", "ko": "안내 말씀 드리겠습니다. / [인상착의] 어린이를 찾고 있습니다. 보신 분께서는 가까운 직원에게 알려 주시기 바랍니다.", "en": "Attention, please. We are looking for a child: [인상착의]. If you see the child, please tell any staff member nearby.", "zh": "各位请注意。我们正在寻找一名儿童：[인상착의]。如有看到，请告知附近的工作人员。"}], "practice": [["기본", "안녕하십니까. 오늘의 안내 말씀을 전해 드리겠습니다."], ["된소리", "국가 발전을 위한 협력 방안을 논의했습니다."], ["콧소리되기", "국민 여러분의 협력이 필요합니다."], ["흐름소리되기", "신라 시대의 문화와 전통을 소개합니다."], ["연음·구개음화", "같이 굳이 밭이랑 닭이 앉아 있습니다."], ["거센소리", "축하합니다. 입학식은 좋고 넓게 준비했습니다."], ["겹받침", "맑은 하늘 아래 값진 땀을 흘렸습니다."], ["잰말놀이 1", "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 공 공장장이다."], ["잰말놀이 2", "내가 그린 기린 그림은 잘 그린 기린 그림이고 네가 그린 기린 그림은 잘 못 그린 기린 그림이다."], ["잰말놀이 3", "경찰청 철창살은 외철창살이냐 쌍철창살이냐."], ["뉴스 문장", "오늘 서울의 낮 기온은 15도로 어제보다 3도가량 높겠습니다."], ["병원 안내", "진료를 마치신 분께서는 1층 수납 창구에서 진료비를 계산해 주시기 바랍니다."]], "port": 8765, "version": "2.2.0", "theme": "navy", "exe": "아나운서읽어주기_병원", "codes": [{"id": "c1", "name": "코드 블루", "mean": "심정지·심폐소생술", "ko": "코드 블루, 코드 블루, [장소]. // 코드 블루, [장소]."}, {"id": "c2", "name": "코드 레드", "mean": "화재", "ko": "코드 레드, 코드 레드, [장소]. // 코드 레드, [장소]."}, {"id": "c3", "name": "코드 핑크", "mean": "영아·소아 실종·유괴", "ko": "코드 핑크, 코드 핑크, [장소]. // 코드 핑크, [장소]."}, {"id": "c4", "name": "코드 그레이", "mean": "폭력·난동", "ko": "코드 그레이, 코드 그레이, [장소]. // 코드 그레이, [장소]."}, {"id": "c5", "name": "코드 오렌지", "mean": "재난·대량 환자 발생", "ko": "코드 오렌지, 코드 오렌지, [장소]. // 코드 오렌지, [장소]."}], "short": "아나운서 읽어주기 병원"};
 const P='annc_'+ED.id+'_';
 const $=id=>document.getElementById(id);
 const synth=window.speechSynthesis;
@@ -653,8 +749,13 @@ function showTab(t){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
 
 /* ---------- 음성 ---------- */
-const LANGS={ko:{re:/^ko/i,sel:'voice'},en:{re:/^en/i,sel:'voiceEn'},zh:{re:/^(zh|cmn)/i,sel:'voiceZh'}};
-let vlist={ko:[],en:[],zh:[]};
+const LANGS={ko:{re:/^ko/i,sel:'voice'},en:{re:/^en/i,sel:'voiceEn'},zh:{re:/^(zh|cmn)/i,sel:'voiceZh'},ja:{re:/^ja/i,sel:'voiceJa'},vi:{re:/^vi/i,sel:'voiceVi'},ru:{re:/^ru/i,sel:'voiceRu'},mn:{re:/^mn/i,sel:'voiceMn'}};
+let vlist={ko:[],en:[],zh:[],ja:[],vi:[],ru:[],mn:[]};
+/* 외국어 목록: [코드, 이름, 체크 id, 글 id, 번역 코드] */
+const FX=[['en','영어','fEn','enTxt','en'],['zh','중국어','fZh','zhTxt','zh-CN'],['ja','일본어','fJa','jaTxt','ja'],['vi','베트남어','fVi','viTxt','vi'],['ru','러시아어','fRu','ruTxt','ru'],['mn','몽골어','fMn','mnTxt','mn']];
+const FXK=FX.map(f=>f[0]);
+const VT={ja:'皆様にご案内いたします。これはテスト放送です。',vi:'Xin quý khách chú ý. Đây là thông báo thử.',ru:'Уважаемые посетители, это тестовое объявление.',mn:'Анхаарна уу. Энэ бол туршилтын мэдэгдэл юм.'};
+document.querySelectorAll('button[data-vt]').forEach(b=>b.onclick=()=>speakText(VT[b.dataset.vt],b.dataset.vt));
 const natural=v=>/natural|online|neural/i.test(v.name);
 function loadVoices(){
   if(!synth){$('voiceNote').textContent='이 브라우저는 음성 읽기를 지원하지 않습니다. Edge 또는 크롬을 사용하세요.';setStatus('음성 미지원');return}
@@ -790,7 +891,7 @@ function segment(text){
 /* ---------- 재생 엔진 ---------- */
 let session=0,paused=false,curAudio=null;
 function getKey(){return store.get('gkey','')}
-const GV={ko:()=>['ko-KR',$('gVoice').value],en:()=>['en-US','en-US-Neural2-F'],zh:()=>['cmn-CN','cmn-CN-Wavenet-A']};
+const GV={ko:()=>['ko-KR',$('gVoice').value],en:()=>['en-US','en-US-Neural2-F'],zh:()=>['cmn-CN','cmn-CN-Wavenet-A'],ja:()=>['ja-JP','ja-JP-Neural2-B'],vi:()=>['vi-VN','vi-VN-Neural2-A'],ru:()=>['ru-RU','ru-RU-Wavenet-A']};
 async function googleTTS(text,lang,rate,pitch){
   const key=getKey();if(!key)throw new Error('API 키 없음');const [lc,name]=GV[lang]();
   const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
@@ -801,7 +902,7 @@ async function googleTTS(text,lang,rate,pitch){
 function sayOne(text,opt,sid){
   return new Promise(async(res)=>{
     const lang=opt.lang||'ko',rate=opt.rate??+$('rate').value,pitch=+$('pitch').value,vol=opt.vol??+$('volume').value;
-    if($('engine').value==='google'&&!opt.forceBrowser){
+    if($('engine').value==='google'&&!opt.forceBrowser&&GV[lang]){
       try{const b64=await googleTTS(text,lang,rate,pitch);if(sid!==session)return res();
         curAudio=new Audio('data:audio/mp3;base64,'+b64);curAudio.volume=vol;curAudio.onended=curAudio.onerror=()=>{curAudio=null;res()};
         curAudio.play().catch(()=>res());}
@@ -810,7 +911,7 @@ function sayOne(text,opt,sid){
     }
     if(!synth)return res();
     const u=new SpeechSynthesisUtterance(text);const v=voiceOf(lang);
-    if(v){u.voice=v;u.lang=v.lang}else u.lang={ko:'ko-KR',en:'en-US',zh:'zh-CN'}[lang];
+    if(v){u.voice=v;u.lang=v.lang}else u.lang={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP',vi:'vi-VN',ru:'ru-RU',mn:'mn-MN'}[lang];
     u.rate=rate;u.pitch=pitch;u.volume=vol;
     let done=false;const keep=setInterval(()=>{if(sid!==session){clearInterval(keep);return}if(!paused&&synth.speaking){synth.pause();synth.resume()}},10000);
     const fin=()=>{if(done)return;done=true;clearInterval(keep);res()};
@@ -954,12 +1055,13 @@ function compose(t,vals,lang){const src=t[lang];if(!src)return '';
 let vals=store.get('vals',{});
 function renderTplSelect(){
   const cur=store.get('tplId',ED.templates[0].id);
-  $('tpl').innerHTML='<option value="">— 직접 쓰기 —</option><optgroup label="기본 문구">'+ED.templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')+'</optgroup>'+
+  const groups=[...new Set(ED.templates.map(t=>t.g||'기본 문구'))];
+  $('tpl').innerHTML='<option value="">— 직접 쓰기 —</option>'+groups.map(g=>`<optgroup label="${esc(g==='기본 문구'?g:'['+g+']')}">`+ED.templates.filter(t=>(t.g||'기본 문구')===g).map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')+'</optgroup>').join('')+
     (mine.length?'<optgroup label="저장한 문구">'+mine.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')+'</optgroup>':'');
   $('tpl').value=findTpl(cur)?cur:'';
 }
 function fieldHTML(n,prefix){const tp=ftype(n);const ph=tp==='date'?'숫자 8자리 (예: 20261108)':tp==='time'?'숫자 4자리 (예: 1430)':(ED.hints[n]||'');
-  return `<label>${esc(n)}</label><input type="text" data-f="${esc(n)}" data-ft="${tp}" ${n==='동'?'list="dongList" autocomplete="off"':''} ${tp!=='text'?'inputmode="numeric" maxlength="'+(tp==='date'?10:5)+'"':''} placeholder="${esc(ph)}" value="${esc(vals[n]||'')}">`}
+  return `<label>${esc(n)}</label><input type="text" data-f="${esc(n)}" data-ft="${tp}" ${n==='동'?'list="dongList" autocomplete="off"':(n==='장소'||n==='검사실')?'list="placeList" autocomplete="off"':''} ${tp!=='text'?'inputmode="numeric" maxlength="'+(tp==='date'?10:5)+'"':''} placeholder="${esc(ph)}" value="${esc(vals[n]||'')}">`}
 function bindFields(box,onChange){
   box.querySelectorAll('input[data-f]').forEach(inp=>{
     if(inp.dataset.ft==='date')bindDate(inp);if(inp.dataset.ft==='time')bindTime(inp);
@@ -973,51 +1075,50 @@ function renderFields(){
   bindFields(box,fillFromTpl);
 }
 function fillFromTpl(){const t=findTpl($('tpl').value);if(!t)return;
-  $('annTxt').value=compose(t,vals,'ko');$('enTxt').value=compose(t,vals,'en');$('zhTxt').value=compose(t,vals,'zh');saveAnn();renderSchPrev()}
-function saveAnn(){store.set('ann',{ko:$('annTxt').value,en:$('enTxt').value,zh:$('zhTxt').value});hgCheck()}
-function hgCheck(){const bad=[['영어','enTxt'],['중국어','zhTxt']].filter(([n,id])=>/[가-힣]/.test($(id).value)).map(x=>x[0]);
+  $('annTxt').value=compose(t,vals,'ko');FX.forEach(f=>$(f[3]).value=compose(t,vals,f[0]));saveAnn();renderSchPrev()}
+function saveAnn(){const o={ko:$('annTxt').value};FX.forEach(f=>o[f[0]]=$(f[3]).value);store.set('ann',o);hgCheck();if(typeof lintShow==='function')lintShow()}
+function hgCheck(){const bad=FX.filter(f=>$(f[2]).checked&&/[가-힣]/.test($(f[3]).value)).map(f=>f[1]);
   $('hgWarn').style.display=bad.length?'block':'none';$('hgWarn').textContent=bad.length?`⚠ ${bad.join('·')} 문장에 한글이 남아 있습니다. 외국어 음성은 한글을 제대로 읽지 못하니 그 부분을 직접 고치거나 [AI로 번역 채우기]를 누르세요.`:''}
 $('tpl').onchange=()=>{store.set('tplId',$('tpl').value);renderFields();if($('tpl').value)fillFromTpl()};
-['annTxt','enTxt','zhTxt'].forEach(id=>$(id).addEventListener('input',()=>{saveAnn();renderSchPrev()}));
-{const a=store.get('ann',null);renderTplSelect();renderFields();if(a){$('annTxt').value=a.ko;$('enTxt').value=a.en||'';$('zhTxt').value=a.zh||''}else fillFromTpl()}
-$('fEn').checked=store.get('fEn',false);$('fZh').checked=store.get('fZh',false);
-$('fEn').onchange=()=>store.set('fEn',$('fEn').checked);$('fZh').onchange=()=>store.set('fZh',$('fZh').checked);
+['annTxt',...FX.map(f=>f[3])].forEach(id=>$(id).addEventListener('input',()=>{saveAnn();renderSchPrev()}));
+{const a=store.get('ann',null);renderTplSelect();renderFields();if(a){$('annTxt').value=a.ko;FX.forEach(f=>$(f[3]).value=a[f[0]]||'')}else fillFromTpl()}
+FX.forEach(f=>{$(f[2]).checked=store.get(f[2],false);$(f[2]).onchange=()=>{store.set(f[2],$(f[2]).checked);hgCheck();renderSchPrev()}});
 ['chimeS','chimeE','rep','repGap'].forEach(id=>{const d={chimeS:'up4',chimeE:'down4',rep:'2',repGap:'2'}[id];$(id).value=store.get(id,d);$(id).onchange=()=>store.set(id,$(id).value)});
 
 function missing(text){const m=String(text).match(/\[[^\]]+\]/g);return m?[...new Set(m)].join(', '):''}
 function currentJob(kind){
   const t=findTpl($('tpl').value);
-  return {ko:$('annTxt').value.trim(),en:$('fEn').checked?$('enTxt').value.trim():'',zh:$('fZh').checked?$('zhTxt').value.trim():'',name:t?t.name:'직접 쓴 문구',kind};
+  const j={ko:$('annTxt').value.trim(),name:t?t.name:'직접 쓴 문구',kind};FX.forEach(f=>j[f[0]]=$(f[2]).checked?$(f[3]).value.trim():'');return j;
 }
 
 /* ---------- 방송 ---------- */
 let logs=store.get('logs',[]);
-function addLog(job){logs.unshift({at:new Date().toISOString(),kind:job.kind||'수동',name:job.name||'',text:job.ko,langs:[job.en?'영어':'',job.zh?'중국어':''].filter(Boolean).join('·')});
-  if(logs.length>3000)logs.length=3000;store.set('logs',logs);renderLogs()}
+function addLog(job){const at=new Date().toISOString();logs.unshift({id:at+'_'+Math.random().toString(36).slice(2,7),at,pc:(window.PCNAME||''),kind:job.kind||'수동',name:job.name||'',text:job.ko,langs:FX.filter(f=>job[f[0]]).map(f=>f[1]).join('·')});
+  if(logs.length>3000)logs.length=3000;store.set('logs',logs);renderLogs();if(typeof shareDirty==='function')shareDirty('logs')}
 async function broadcast(job){
   if(ED.license&&!LIC.ok){showLock();return}
   let clip=null;
-  if(job.clipId){const c=await IDB.get(job.clipId);if(!c)return toast('녹음을 찾을 수 없습니다');clip=c.blob;job.ko=job.ko||('🎙 녹음: '+c.name);job.name=job.name||('녹음: '+c.name);job.en=job.zh='';job.force=true}
+  if(job.clipId){const c=await IDB.get(job.clipId);if(!c)return toast('녹음을 찾을 수 없습니다');clip=c.blob;job.ko=job.ko||('🎙 녹음: '+c.name);job.name=job.name||('녹음: '+c.name);FXK.forEach(k=>job[k]='');job.force=true}
   if(!job.ko)return toast('방송 내용을 입력하세요');
   const miss=missing(job.ko);if(miss&&!job.force){toast('빈칸을 채워 주세요: '+miss);return}
   const sid=newSession();
   const em=!!job.emergency;
   const n=em?3:+(job.repeat||$('rep').value),gap=em?1500:+$('repGap').value*1000,vol=em?1:undefined;
-  const parts=clip?[{clip}]:[['ko',job.ko],['en',job.en],['zh',job.zh]].filter(p=>p[1]).map(([lg,t])=>({lg,segs:segsFor(t,lg)}));
+  const parts=clip?[{clip}]:[['ko',job.ko],...FXK.map(k=>[k,job[k]])].filter(p=>p[1]).map(([lg,t])=>({lg,segs:segsFor(t,lg)}));
   if(!job.preview)addLog(job);
-  const label=(em?'🚨 긴급 방송 중':job.kind==='예약'?'⏰ 예약 방송 중':job.kind==='원격'?'📱 원격 방송 중':'📢 방송 중');setStatus(label);
-  if(!em&&!job.preview)bgmStart();
-  await chime(em?'siren':job.preview?'none':$('chimeS').value,vol);if(sid!==session)return;
+  const label=(job.kind==='호출'?'🔔 환자 호출 중':job.kind==='코드'?'🏥 코드 방송 중':em?'🚨 긴급 방송 중':job.kind==='예약'?'⏰ 예약 방송 중':job.kind==='원격'?'📱 원격 방송 중':'📢 방송 중');setStatus(label);
+  if(!em&&!job.preview&&!job.noBgm)bgmStart();
+  await chime(em?'siren':job.preview?'none':(job.chimeS||$('chimeS').value),vol);if(sid!==session)return;
   for(let r=0;r<n;r++){
     for(const p of parts){
       if(p.clip){await playBlob(p.clip,vol,sid);if(sid!==session)return;await wait(400);continue}
       if(!(await speakSegs(p.segs,{lang:p.lg,vol,keepStatus:true,label},sid)))return;await wait(400)}
     if(r<n-1){await wait(gap);if(sid!==session)return}
   }
-  if(!job.preview)await chime(em?'none':$('chimeE').value,vol);
+  if(!job.preview)await chime(em?'none':(job.chimeE||$('chimeE').value),vol);
   if(sid===session){bgmStop();setStatus('방송 끝')}
 }
-$('annPlay').onclick=()=>broadcast(currentJob('수동'));
+$('annPlay').onclick=()=>{const j=currentJob('수동');if(typeof lintShow==='function')lintShow();broadcast(j)};
 $('annPreview').onclick=()=>broadcast({...currentJob('수동'),preview:true,repeat:1});
 $('annStop').onclick=stopAll;
 $('annDict').onclick=()=>{$('tpl').value='';store.set('tplId','');renderFields();dictate($('annTxt'),$('annDict'),'🎤 말로 입력')};
@@ -1031,7 +1132,8 @@ async function gTranslate(q,target){
 $('aiTr').onclick=async()=>{
   if(!getKey())return toast('설정 탭에서 Google API 키를 먼저 저장하세요');
   const q=$('annTxt').value.trim();if(!q)return;
-  try{setStatus('번역 중…');$('enTxt').value=await gTranslate(q,'en');$('zhTxt').value=await gTranslate(q,'zh-CN');saveAnn();setStatus('번역 완료');toast('번역을 채웠습니다. 내용을 한 번 확인하세요')}
+  let targets=FX.filter(f=>$(f[2]).checked);if(!targets.length)targets=FX.slice(0,2);
+  try{setStatus('번역 중…');for(const f of targets){$(f[3]).value=await gTranslate(q.replace(/\s*\/\/?\s*/g,' '),f[4])}saveAnn();setStatus('번역 완료');toast(targets.map(f=>f[1]).join('·')+' 번역을 채웠습니다. 내용을 한 번 확인하세요')}
   catch(e){toast(e.message);setStatus('번역 실패')}
 };
 
@@ -1060,7 +1162,7 @@ function renderEmer(){
   $('emGrid').querySelectorAll('.ef').forEach(b=>bindFields(b,()=>{}));
 }
 function runEmer(id,v,kind='긴급'){const t=ED.emergencies.find(x=>x.id===id);if(!t)return;const V={...vals,...(v||{})};
-  broadcast({ko:compose(t,V,'ko'),en:$('fEn').checked?compose(t,V,'en'):'',zh:$('fZh').checked?compose(t,V,'zh'):'',name:t.name,kind,emergency:true,force:true})}
+  const j={ko:compose(t,V,'ko'),name:t.name,kind,emergency:true,force:true};FX.forEach(f=>j[f[0]]=$(f[2]).checked?compose(t,V,f[0]):'');broadcast(j)}
 $('emGrid').onclick=e=>{const b=e.target.closest('button[data-go]');if(b)runEmer(b.dataset.go)};
 $('emStop').onclick=stopAll;
 renderEmer();
@@ -1072,12 +1174,12 @@ $('schDays').innerHTML=[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="c
 const schMode=()=>document.querySelector('input[name=schMode]:checked').value;
 document.querySelectorAll('input[name=schMode]').forEach(r=>r.onchange=()=>{const m=schMode();
   $('schDate').style.display=$('schDateL').style.display=m==='once'?'':'none';$('schDays').style.display=$('schDaysL').style.display=m==='weekly'?'':'none'});
-function renderSchPrev(){const src=$('schSrc')&&$('schSrc').value;
+function renderSchPrev(){if(!$('schSrc'))return;const src=$('schSrc')&&$('schSrc').value;
   if(src&&src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);$('schPrev').textContent=c?'🎙 녹음 방송: '+c.name+' ('+fmtDur(c.dur)+')':'';return}
-  const j=currentJob('예약');$('schPrev').textContent=(j.ko||'(안내방송 탭에서 문구를 먼저 정하세요)')+(j.en?'\n[영어] '+j.en:'')+(j.zh?'\n[중국어] '+j.zh:'')}
+  const j=currentJob('예약');$('schPrev').textContent=(j.ko||'(안내방송 탭에서 문구를 먼저 정하세요)')+FX.map(f=>j[f[0]]?'\n['+f[1]+'] '+j[f[0]]:'').join('')}
 function schDesc(s){if(s.mode==='once')return s.date+' 한 번';const h=s.skipHoli?' (공휴일 쉼)':'';if(s.mode==='daily')return '매일'+h;return '매주 '+[1,2,3,4,5,6,0].filter(d=>s.days.includes(d)).map(d=>DOW_K[d]).join('·')+h}
 function renderSch(){
-  $('schList').innerHTML=sch.length?sch.map((s,i)=>`<tr><td class="nw"><b>${s.time}</b></td><td>${esc(schDesc(s))}</td><td>${esc(s.name)}</td><td class="l">${esc(s.ko.slice(0,80))}${s.ko.length>80?'…':''}${s.en||s.zh?' <span class="badge">'+[s.en?'영':'',s.zh?'중':''].filter(Boolean).join('·')+'</span>':''}</td><td><input type="checkbox" data-on="${i}" ${s.off?'':'checked'}></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')
+  $('schList').innerHTML=sch.length?sch.map((s,i)=>`<tr><td class="nw"><b>${s.time}</b></td><td>${esc(schDesc(s))}</td><td>${esc(s.name)}</td><td class="l">${esc(s.ko.slice(0,80))}${s.ko.length>80?'…':''}${FXK.some(k=>s[k])?' <span class="badge">'+FX.filter(f=>s[f[0]]).map(f=>f[1].slice(0,1)).join('·')+'</span>':''}</td><td><input type="checkbox" data-on="${i}" ${s.off?'':'checked'}></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')
     :'<tr><td colspan="6">예약된 방송이 없습니다.</td></tr>';
   $('schNote').textContent=SERVER?'※ 윈도우 프로그램으로 실행 중입니다. 창을 닫아도 다시 열려 예약 방송이 울립니다(트레이 메뉴에서 설정).'
     :'※ 예약 방송은 이 창이 열려 있어야 울립니다. 창을 닫아도 울리게 하려면 윈도우 프로그램(exe)으로 실행하세요.';
@@ -1091,7 +1193,7 @@ $('schAdd').onclick=()=>{
   if(src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);if(!c)return toast('녹음을 고르세요');j={ko:'🎙 녹음: '+c.name,en:'',zh:'',name:'녹음: '+c.name,clipId:c.id}}
   else{j=currentJob('예약');if(!j.ko)return toast('안내방송 탭에서 문구를 먼저 정하세요');
     const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss)}
-  const m=schMode();const s={id:Date.now(),time:schTime.value,mode:m,days:[],date:'',name:j.name,ko:j.ko,en:j.en,zh:j.zh,clipId:j.clipId||'',skipHoli:$('schHoli').checked,last:''};
+  const m=schMode();const s={id:Date.now(),time:schTime.value,mode:m,days:[],date:'',name:j.name,ko:j.ko,clipId:j.clipId||'',skipHoli:$('schHoli').checked,last:''};FXK.forEach(k=>s[k]=j[k]||'');
   if(m==='once'){if(!validDate(schDate.value))return toast('날짜를 숫자 8자리로 입력하세요');s.date=schDate.value;
     if(new Date(s.date+'T'+s.time)<new Date())return toast('이미 지난 시각입니다')}
   if(m==='weekly'){s.days=[...$('schDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!s.days.length)return toast('요일을 하나 이상 고르세요')}
@@ -1106,7 +1208,7 @@ setInterval(()=>{if(!LEADER)return;const d=new Date(),hm=pad2(d.getHours())+':'+
     toast('⏰ 1분 뒤 예약 방송: '+s.time+' '+s.name);setStatus('⏰ 1분 뒤 예약 방송');flashTitle('⏰ 1분 뒤 방송: '+s.name)});
   sch.forEach(s=>{if(s.off||s.time!==hm||s.last===day)return;
     if(!schHit(s,d,day)){if(s.mode!=='once'&&s.skipHoli&&isHoliday(day)&&(s.mode==='daily'||s.days.includes(d.getDay()))){s.last=day;changed=true}return}
-    s.last=day;changed=true;toast('⏰ 예약 방송: '+s.time+' '+s.name);broadcast({ko:s.ko,en:s.en,zh:s.zh,name:s.name,kind:'예약',force:true,clipId:s.clipId||''})});
+    s.last=day;changed=true;toast('⏰ 예약 방송: '+s.time+' '+s.name);broadcast({...Object.fromEntries(FXK.map(k=>[k,s[k]||''])),ko:s.ko,name:s.name,kind:'예약',force:true,clipId:s.clipId||''})});
   const before=sch.length;sch=sch.filter(s=>!(s.mode==='once'&&(s.last===s.date||s.date<day)));
   if(changed||sch.length!==before){store.set('sch',sch);renderSch()}},5000);
 
@@ -1116,8 +1218,8 @@ function fmtAt(iso){const d=new Date(iso);return `${todayStr(d)} ${pad2(d.getHou
 function filtered(){const f=$('logFrom').value,t=$('logTo').value,k=$('logKind').value;
   return logs.filter(l=>{const d=todayStr(new Date(l.at));return(!validDate(f)||d>=f)&&(!validDate(t)||d<=t)&&(!k||l.kind===k)})}
 function renderLogs(){const L=filtered();
-  $('logList').innerHTML=L.length?L.slice(0,500).map((l,i)=>`<tr><td class="nw">${L.length-i}</td><td class="nw">${fmtAt(l.at)}</td><td>${l.kind==='긴급'?'<b style="color:var(--accent)">긴급</b>':esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td></tr>`).join('')
-    :'<tr><td colspan="6">기록이 없습니다.</td></tr>';
+  $('logList').innerHTML=L.length?L.slice(0,500).map((l,i)=>`<tr><td class="nw">${L.length-i}</td><td class="nw">${fmtAt(l.at)}</td><td>${l.kind==='긴급'?'<b style="color:var(--accent)">긴급</b>':esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td><td>${esc(l.pc||'-')}</td></tr>`).join('')
+    :'<tr><td colspan="7">기록이 없습니다.</td></tr>';
   $('logCnt').textContent=`조회 ${L.length.toLocaleString()}건 / 전체 ${logs.length.toLocaleString()}건 (최근 3,000건까지 보관, 화면에는 500건까지 표시)`}
 $('logToday').onclick=()=>{$('logFrom').value=$('logTo').value=todayStr();renderLogs()};
 $('logMonth').onclick=()=>{const d=new Date();$('logFrom').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}-01`;$('logTo').value=todayStr(new Date(d.getFullYear(),d.getMonth()+1,0));renderLogs()};
@@ -1126,7 +1228,7 @@ $('logPrint').onclick=()=>{const L=filtered().slice().reverse();const f=$('logFr
   try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다. 파일을 직접 열어 주세요')}};
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('logCsv').onclick=()=>{const L=filtered().slice().reverse();const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
-  const csv='﻿'+['번호,일시,구분,문구 이름,방송 내용,외국어',...L.map((l,i)=>[i+1,fmtAt(l.at),l.kind,l.name,l.text,l.langs].map(q).join(','))].join('\r\n');
+  const csv='﻿'+['번호,일시,구분,문구 이름,방송 내용,외국어,방송 PC',...L.map((l,i)=>[i+1,fmtAt(l.at),l.kind,l.name,l.text,l.langs,l.pc||''].map(q).join(','))].join('\r\n');
   download(`방송기록_${todayStr().replace(/-/g,'')}.csv`,new Blob([csv],{type:'text/csv'}))};
 $('logClear').onclick=()=>{const b=$('logClear');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 모두 지울까요? (한 번 더 누르기)';setTimeout(()=>{b.dataset.c='';b.textContent='기록 지우기'},4000);return}
   logs=[];store.set('logs',logs);renderLogs();b.dataset.c='';b.textContent='기록 지우기';toast('기록을 지웠습니다')};
@@ -1218,13 +1320,15 @@ $('gKeyDel').onclick=()=>{store.set('gkey','');$('gKey').value='';if($('engine')
 $('gVoice').value=store.get('gvoice','ko-KR-Neural2-C');$('gVoice').onchange=()=>store.set('gvoice',$('gVoice').value);
 
 /* ---------- 백업·복원 ---------- */
-$('bkOut').onclick=()=>{const o={app:'announcer',edition:ED.id,at:new Date().toISOString(),data:{}};
+$('bkOut').onclick=()=>bkOutV4();const bkOutV1=()=>{const o={app:'announcer',edition:ED.id,at:new Date().toISOString(),data:{}};
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P)&&k!==P+'gkey')o.data[k.slice(P.length)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
   download(`아나운서읽어주기_${ED.sub}_백업_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));toast('백업 파일을 저장했습니다')};
 $('bkIn').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{
   try{const o=JSON.parse(rd.result);if(o.app!=='announcer')throw 0;if(o.edition!==ED.id)return toast('다른 판('+(o.edition==='h'?'병원':'아파트')+')의 백업 파일입니다');
-    Object.entries(o.data).forEach(([k,v])=>{if(k!=='gkey')store.set(k,v)});toast('불러왔습니다. 화면을 새로 고칩니다');setTimeout(()=>location.reload(),900)}
+    Object.entries(o.data).forEach(([k,v])=>{if(k!=='gkey')store.set(k,v)});
+    const fin=()=>{toast('불러왔습니다. 화면을 새로 고칩니다');setTimeout(()=>location.reload(),900)};
+    if(Array.isArray(o.clips)&&o.clips.length&&typeof clipsRestore==='function')clipsRestore(o.clips).then(fin);else fin()}
   catch(err){toast('백업 파일이 아닙니다')}};rd.readAsText(f)};
 
 /* ---------- 앱 설치(PWA) ---------- */
@@ -1260,7 +1364,10 @@ async function initServer(){
     if(c.type==='emer')return runEmer(c.id,c.values,'원격');
     if(c.type==='tpl'&&String(c.id).startsWith('clip:'))return broadcast({clipId:c.id.slice(5),kind:'원격'});
     if(c.type==='tpl'){const t=findTpl(c.id);if(!t)return;const V={...vals,...(c.values||{})};
-      return broadcast({ko:compose(t,V,'ko'),en:c.foreign&&$('fEn').checked?compose(t,V,'en'):'',zh:c.foreign&&$('fZh').checked?compose(t,V,'zh'):'',name:t.name,kind:'원격'})}
+      const j={ko:compose(t,V,'ko'),name:t.name,kind:'원격'};FX.forEach(f=>j[f[0]]=c.foreign&&$(f[2]).checked?compose(t,V,f[0]):'');return broadcast(j)}
+    if(c.type==='quick'&&typeof quickRun==='function')return quickRun(c.id,'원격');
+    if(c.type==='call'&&typeof callRun==='function')return callRun(c.num,c.room,'원격');
+    if(c.type==='code'&&typeof codeRun==='function')return codeRun(c.id,c.place,'원격');
     if(c.type==='text')return broadcast({ko:String(c.text||'').trim(),name:'휴대폰 직접 입력',kind:'원격'});
     if(c.type==='hash'&&c.hash==='remote'){window.focus();goRemote()}
     if(c.type==='focus')window.focus();
@@ -1533,7 +1640,7 @@ async function checkUpdate(){if(!SERVER)return;try{const r=await fetch('api/upda
 async function startV2(){
   if(V2READY)return;V2READY=true;
   $('verTxt').textContent='v'+(ED.version||'1.0.0');
-  bindSite();renderHoli();layInit();loadClips();
+  bindSite();renderHoli();startV4();layInit();loadClips();
   const ok=await checkLicense();
   if(ok&&!store.get('tourDone',false)){tourStep=0;tourShow()}
   checkUpdate();
@@ -1631,6 +1738,207 @@ $('gKeySave').addEventListener('click',()=>setTimeout(gkStatus,0));$('gKeyDel').
 $('mp3Btn').addEventListener('click',()=>{if(!getKey())setTimeout(()=>{toast('MP3 저장은 Google 키가 필요합니다. [설정 → Google 키 연결 도우미]를 이용하세요')},50)});
 gkStatus();
 
+/* =====================================================================
+   v2.2: 빠른 방송판·환자 호출·코드 방송·통계·문안 점검·녹음 백업·공유 폴더
+   ===================================================================== */
+var QCOL=['','#c0392b','#d97706','#2563eb','#059669','#7c3aed','#475569'];
+var QCOLN=['기본','빨강','주황','파랑','초록','보라','회색'];
+
+/* ---------- 장소·창구 목록 ---------- */
+var PLACE_DEF=ED.id==='h'?['1층 원무팀 창구','1층 수납 창구','응급실 원무 창구','1번 진료실','2번 진료실','3번 진료실','4번 진료실','5번 진료실','채혈실','영상의학과 접수','지하 2층 주차장']:['관리사무소','경비실','지하 주차장','놀이터','분리수거장'];
+function placesGet(){return store.get('places',PLACE_DEF)}
+function placesRender(){const L=placesGet();$('placeList').innerHTML=L.map(x=>`<option value="${esc(x)}">`).join('');
+  if(document.activeElement!==$('placeTxt'))$('placeTxt').value=L.join('\n');
+  const cur=store.get('callRoom',L[0]||'');$('callRoom').innerHTML=L.map(x=>`<option>${esc(x)}</option>`).join('');$('callRoom').value=L.includes(cur)?cur:(L[0]||'');callPrev()}
+$('placeTxt').addEventListener('input',()=>{store.set('places',$('placeTxt').value.split('\n').map(x=>x.trim()).filter(Boolean));placesRender();publishState()});
+
+/* ---------- 빠른 방송판 ---------- */
+function quickDefault(){return ED.templates.filter(t=>!fieldsOf(t).length).slice(0,8).map((t,i)=>({id:'q'+i,label:t.name.replace(/\s*\(.*?\)/g,''),tplId:t.id,color:''}))}
+function quickGet(){return store.get('quick',null)||quickDefault()}
+function quickJob(q){
+  if(q.clipId)return {clipId:q.clipId,name:'⚡ '+q.label};
+  const t=q.tplId&&findTpl(q.tplId);const j={name:'⚡ '+q.label};
+  if(t){j.ko=compose(t,vals,'ko');FX.forEach(f=>j[f[0]]=$(f[2]).checked?compose(t,vals,f[0]):'')}
+  else{j.ko=q.ko||'';FX.forEach(f=>j[f[0]]=$(f[2]).checked?((q.fx||{})[f[0]]||''):'')}
+  return j}
+function quickRun(id,kind='수동'){const q=quickGet().find(x=>x.id===id);if(!q)return;broadcast({...quickJob(q),kind})}
+function quickRender(){const Q=quickGet();
+  $('qGrid').innerHTML=Q.length?Q.map(q=>`<button class="qb" data-q="${q.id}" style="background:${q.color||'var(--main)'}">${esc(q.label)}${q.clipId?'<small>🎙 녹음</small>':''}</button>`).join('')
+    :'<div class="note" style="grid-column:1/-1;margin:0">버튼이 없습니다. [버튼 편집]에서 자주 쓰는 방송을 추가하세요.</div>';
+  if($('qEdit').style.display!=='none')quickEditRender()}
+$('qGrid').onclick=e=>{const b=e.target.closest('[data-q]');if(b)quickRun(b.dataset.q)};
+function quickEditRender(){const Q=quickGet();
+  $('qEdit').innerHTML=`<div class="list" style="padding:4px 10px">${Q.map((q,i)=>`<div class="qedit" data-i="${i}"><span class="note" style="margin:0;text-align:center">${i+1}</span>
+    <input type="text" data-k="label" value="${esc(q.label)}" maxlength="24">
+    <select data-k="color">${QCOL.map((c,k)=>`<option value="${c}" ${c===(q.color||'')?'selected':''}>${QCOLN[k]}</option>`).join('')}</select>
+    <span class="row nw" style="gap:4px"><button class="s" data-m="-1">▲</button><button class="s" data-m="1">▼</button><button class="s d" data-del="1">삭제</button></span></div>`).join('')||'<div class="note">버튼이 없습니다.</div>'}</div>
+    <div class="row" style="margin-top:10px"><button class="p s" id="qAddTxt">＋ 지금 안내방송 문구를 버튼으로</button>
+    <select id="qClipSel" style="width:220px;height:30px">${clipMeta.map(c=>`<option value="${c.id}">🎙 ${esc(c.name)}</option>`).join('')||'<option value="">(녹음 없음)</option>'}</select><button class="s" id="qAddClip">＋ 녹음을 버튼으로</button>
+    <span style="flex:1"></span><button class="s d" id="qReset">기본 버튼으로</button><button class="s" id="qDone">편집 끝</button></div>`;
+  const save=Q2=>{store.set('quick',Q2);quickRender();publishState()};
+  $('qEdit').querySelectorAll('.qedit').forEach(row=>{const i=+row.dataset.i;
+    row.querySelectorAll('[data-k]').forEach(inp=>inp.addEventListener('change',()=>{const Q2=quickGet();Q2[i][inp.dataset.k]=inp.value;save(Q2)}));
+    row.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const Q2=quickGet();const j=i+(+b.dataset.m);if(j<0||j>=Q2.length)return;[Q2[i],Q2[j]]=[Q2[j],Q2[i]];save(Q2)});
+    row.querySelector('[data-del]').onclick=()=>{const Q2=quickGet();Q2.splice(i,1);save(Q2)}});
+  $('qAddTxt').onclick=()=>{const j=currentJob('수동');if(!j.ko)return toast('안내방송 문구를 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+    const Q2=quickGet();if(Q2.length>=16)return toast('버튼은 16개까지 만들 수 있습니다');const fx={};FX.forEach(f=>fx[f[0]]=$(f[3]).value.trim());
+    Q2.push({id:'q'+Date.now(),label:(j.name==='직접 쓴 문구'?j.ko.replace(/^.*?드리겠습니다\.\s*\/?\s*/,'').slice(0,12):j.name).replace(/\s*\(.*?\)/g,''),ko:j.ko,fx,color:''});save(Q2);toast('버튼을 추가했습니다. 이름을 알맞게 고치세요')};
+  $('qAddClip').onclick=()=>{const id=$('qClipSel').value;const c=clipMeta.find(x=>x.id===id);if(!c)return toast('녹음이 없습니다');const Q2=quickGet();if(Q2.length>=16)return toast('버튼은 16개까지 만들 수 있습니다');
+    Q2.push({id:'q'+Date.now(),label:c.name.slice(0,16),clipId:c.id,color:'#7c3aed'});save(Q2)};
+  $('qReset').onclick=()=>{store.set('quick',null);quickRender();publishState()};
+  $('qDone').onclick=()=>{$('qEdit').style.display='none'};
+}
+$('qEditBtn').onclick=()=>{const ed=$('qEdit');ed.style.display=ed.style.display==='none'?'block':'none';if(ed.style.display==='block')quickEditRender()};
+
+/* ---------- 환자 호출 ---------- */
+var callNum='';
+const CALL_TPL_DEF='[번호]번 [이름] 님, [장소]로 오시기 바랍니다.';
+function callText(num,room,name){
+  let tpl=$('callTpl').value.trim()||CALL_TPL_DEF;
+  if(!name)tpl=tpl.replace(/\s*\[이름\]\s*님?/g,'').replace(/\[번호\]번\s*,/,'[번호]번 환자분,').replace(/\[번호\]번\s+(?=\[장소\])/,'[번호]번 환자분, ');
+  return compose({id:'call',ko:tpl},{'번호':String(num),'이름':name||'','장소':room},'ko')}
+function callPrev(){if(!$('callPrev'))return;const n=callNum||'123';$('callPrev').textContent='미리 보기: '+callText(n,$('callRoom').value||'1번 진료실',$('callName').value.trim())}
+function callShow(){$('callNum').textContent=callNum||'—';callPrev()}
+function callRun(num,room,kind='호출',name=''){
+  num=String(num||'').replace(/\D/g,'');if(!num)return toast('번호를 누르세요');room=room||$('callRoom').value;
+  const ko=callText(num,room,name);const calls=store.get('calls',[]);calls.unshift({num,room,at:new Date().toISOString()});if(calls.length>30)calls.length=30;store.set('calls',calls);callList();
+  broadcast({ko,name:'환자 호출 '+num+'번',kind,repeat:+$('callRep').value,chimeS:'up2',chimeE:'none',noBgm:true,force:true})}
+function callList(){const C=store.get('calls',[]);
+  $('callList').innerHTML=C.length?C.slice(0,12).map((c,i)=>`<div class="it"><div class="t"><b>${esc(c.num)}번</b> → ${esc(c.room)} <span class="note" style="margin:0">${fmtAt(c.at).slice(11,16)}</span></div><div class="b"><button class="s" data-r="${i}">다시 호출</button></div></div>`).join('')
+    :'<div class="it"><div class="t" style="color:var(--sub)">아직 호출한 번호가 없습니다.</div></div>'}
+$('callList').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const c=store.get('calls',[])[+b.dataset.r];if(c)callRun(c.num,c.room)};
+$('keypad').innerHTML=['1','2','3','4','5','6','7','8','9','지움','0','←'].map(k=>`<button data-k="${k}"${k==='지움'?' class="d"':''}>${k}</button>`).join('');
+$('keypad').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+  if(k==='지움')callNum='';else if(k==='←')callNum=callNum.slice(0,-1);else if(callNum.length<4)callNum+=k;callShow()};
+$('callGo').onclick=()=>callRun(callNum,$('callRoom').value,'호출',$('callName').value.trim());
+$('callNext').onclick=()=>{callNum=String((+callNum||0)+1);callShow();callRun(callNum,$('callRoom').value,'호출',$('callName').value.trim())};
+$('callAgain').onclick=()=>{const c=store.get('calls',[])[0];if(!c)return toast('다시 부를 번호가 없습니다');callNum=c.num;callShow();callRun(c.num,c.room)};
+$('callStop').onclick=stopAll;
+$('callTpl').value=store.get('callTpl',CALL_TPL_DEF);$('callTpl').addEventListener('input',()=>{store.set('callTpl',$('callTpl').value);callPrev()});
+$('callRep').value=store.get('callRep','2');$('callRep').onchange=()=>store.set('callRep',$('callRep').value);
+$('callRoom').onchange=()=>{store.set('callRoom',$('callRoom').value);callPrev()};$('callName').addEventListener('input',callPrev);
+document.addEventListener('keydown',e=>{
+  if(store.get('tab','ann')!=='call'||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
+  if(/^\d$/.test(e.key)){if(callNum.length<4)callNum+=e.key;callShow();e.preventDefault()}
+  else if(e.key==='Backspace'){callNum=callNum.slice(0,-1);callShow();e.preventDefault()}
+  else if(e.key==='Enter'&&!e.ctrlKey){$('callGo').click();e.preventDefault()}
+  else if(e.key==='+'){$('callNext').click();e.preventDefault()}
+});
+
+/* ---------- 원내 코드 방송 ---------- */
+var CODE_COL={c1:'#2563eb',c2:'#c0392b',c3:'#db2777',c4:'#6b7280',c5:'#ea580c'};
+function codesGet(){return store.get('codes',null)||(ED.codes||[]).map(c=>({...c,color:CODE_COL[c.id]||'#7c3aed'}))}
+function codeRun(id,place,kind='코드'){const c=codesGet().find(x=>x.id===id);if(!c)return;
+  place=String(place||'').trim();if(/\[장소\]/.test(c.ko)&&!place)return toast(c.name+': 장소를 먼저 고르세요');
+  broadcast({ko:c.ko.replace(/\[장소\]/g,place),name:c.name+(place?' · '+place:''),kind,emergency:true,force:true})}
+function codesRender(){const C=codesGet();
+  $('codeGrid').innerHTML=C.length?C.map(c=>`<div class="codecard" style="border-color:${esc(c.color)}"><h4 style="color:${esc(c.color)}">${esc(c.name)} <span class="note" style="margin:0;font-weight:normal">${esc(c.mean||'')}</span></h4>
+    ${/\[장소\]/.test(c.ko)?`<input type="text" data-place="${c.id}" list="placeList" placeholder="장소 (예: 5층 서병동)">`:''}
+    <button class="go" data-code="${c.id}" style="background:${esc(c.color)}">📢 ${esc(c.name)} 방송</button></div>`).join(''):'<div class="note">등록된 코드가 없습니다. [설정 → 원내 코드표]에서 추가하세요.</div>';
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#codeSet'))return;
+  $('codeSet').innerHTML=C.map((c,i)=>`<tr data-i="${i}"><td><input type="text" data-k="name" value="${esc(c.name)}"></td><td><input type="text" data-k="mean" value="${esc(c.mean||'')}"></td><td><input type="text" data-k="ko" value="${esc(c.ko)}"></td><td><input type="color" data-k="color" value="${esc(c.color||'#7c3aed')}" style="width:60px;height:34px;border:none;background:none"></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5">코드가 없습니다.</td></tr>'}
+$('codeGrid').onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;const inp=$('codeGrid').querySelector(`[data-place="${b.dataset.code}"]`);codeRun(b.dataset.code,inp?inp.value:'')};
+$('codeSet').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!e.target.dataset.k)return;const C=codesGet();C[+tr.dataset.i][e.target.dataset.k]=e.target.value;store.set('codes',C);codesRender();publishState()});
+$('codeSet').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const C=codesGet();C.splice(+b.dataset.del,1);store.set('codes',C);codesRender();publishState()});
+$('codeAdd').onclick=()=>{const C=codesGet();C.push({id:'c'+Date.now(),name:'코드 ○○',mean:'',ko:'코드 ○○, 코드 ○○, [장소]. // 코드 ○○, [장소].',color:'#7c3aed'});store.set('codes',C);codesRender();publishState()};
+$('codeReset').onclick=()=>{store.set('codes',null);codesRender();publishState();toast('기본 코드표로 되돌렸습니다')};
+
+/* ---------- 방송 통계 ---------- */
+function statRange(){const v=$('statRange').value,d=new Date();
+  if(v==='month')return [`${d.getFullYear()}-${pad2(d.getMonth()+1)}-01`,todayStr(),`${d.getFullYear()}년 ${d.getMonth()+1}월`];
+  if(v==='last'){const s=new Date(d.getFullYear(),d.getMonth()-1,1),e=new Date(d.getFullYear(),d.getMonth(),0);return [todayStr(s),todayStr(e),`${s.getFullYear()}년 ${s.getMonth()+1}월`]}
+  if(v==='year')return [`${d.getFullYear()}-01-01`,todayStr(),`${d.getFullYear()}년`];return ['0000','9999','전체 기간']}
+function bars(rows,max){max=max||Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(([k,n])=>`<div class="br"><span>${esc(k)}</span><i style="width:${Math.max(2,n/max*100)}%"></i><b>${n}</b></div>`).join('')||'<div class="note">기록이 없습니다.</div>'}</div>`}
+function statHTML(){const [a,b,lab]=statRange();const L=logs.filter(l=>{const d=todayStr(new Date(l.at));return d>=a&&d<=b});
+  const cnt=f=>{const m={};L.forEach(l=>{const k=f(l);m[k]=(m[k]||0)+1});return Object.entries(m)};
+  const byKind=cnt(l=>l.kind).sort((x,y)=>y[1]-x[1]);
+  const byName=cnt(l=>l.name||'-').sort((x,y)=>y[1]-x[1]).slice(0,10);
+  const byTime=$('statRange').value==='month'||$('statRange').value==='last'?cnt(l=>todayStr(new Date(l.at)).slice(5)).sort():cnt(l=>todayStr(new Date(l.at)).slice(0,7)).sort();
+  const pcs=cnt(l=>l.pc||'-');
+  return `<div class="form" style="grid-template-columns:140px 1fr;margin-bottom:12px"><label>기간</label><div><b>${esc(lab)}</b> · 모두 <b>${L.length.toLocaleString()}</b>건${pcs.length>1?' · 방송 PC '+pcs.length+'대':''}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div><h3>구분별</h3>${bars(byKind)}</div><div><h3>많이 한 방송 TOP 10</h3>${bars(byName)}</div></div>
+    <h3>${byTime.length&&byTime[0][0].length===5?'날짜별':'월별'}</h3>${bars(byTime)}`}
+function statRender(){$('statBody').innerHTML=statHTML()}
+$('statRange').onchange=statRender;
+$('statPrint').onclick=()=>{const pa=$('printArea');pa.className='';pa.innerHTML=`<h1>${esc(siteOrg())} 방송 통계</h1><p>출력일 ${todayStr()}</p>${statHTML()}`;try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다')}};
+
+/* ---------- 문안 점검 ---------- */
+var TYPO=[['되요','돼요'],['되서','돼서'],['할께','할게'],['몇일','며칠'],['금새','금세'],['어떻해','어떡해'],['바래요','바라요'],['바램','바람'],['오랫만','오랜만'],['왠만','웬만'],['웬지','왠지'],['역활','역할'],['희안','희한'],['일일히','일일이'],['깨끗히','깨끗이'],['틈틈히','틈틈이'],['가르키','가리키'],['읍니다','습니다'],['않되','안 되'],['설겆이','설거지'],['내노라','내로라'],['문안하','무난하'],['어의없','어이없'],['됬','됐'],['겠읍','겠습']];
+function lint(text){const out=[];const t=String(text||'');if(!t.trim())return {out,sec:0};
+  const miss=missing(t);if(miss)out.push('빈칸이 남아 있습니다: '+miss);
+  TYPO.forEach(([w,r])=>{if(t.includes(w))out.push(`맞춤법: '${w}' → '${r}'`)});
+  t.split(/[.!?。]|\s\/\/?\s/).map(x=>x.replace(/\//g,'').trim()).filter(Boolean).forEach(x=>{if(x.length>70)out.push(`문장이 깁니다(${x.length}자): "${x.slice(0,24)}…" — 듣는 사람을 위해 나누어 보세요`)});
+  if(/ {2,}/.test(t.replace(/\n/g,'')))out.push('띄어쓰기가 두 칸 들어간 곳이 있습니다');
+  const dup=t.match(/(^|\s)(\S{2,})\s+\2(?=\s|$)/);if(dup)out.push(`같은 말이 두 번 이어집니다: "${dup[2]} ${dup[2]}"`);
+  FX.forEach(f=>{if($(f[2]).checked&&!$(f[3]).value.trim())out.push(`${f[1]}에 체크했지만 ${f[1]} 문장이 비어 있습니다`)});
+  const sec=Math.round(prep(t).replace(/\s|\//g,'').length/(5.2*+$('rate').value))*(+$('rep').value||1);
+  if(sec>90)out.push(`한 번 방송에 약 ${sec}초 걸립니다(반복 포함). 너무 길면 끝까지 듣지 않습니다`);
+  return {out,sec}}
+var _lt=null;
+function lintShow(force){clearTimeout(_lt);_lt=setTimeout(()=>{const {out,sec}=lint($('annTxt').value);const box=$('lintBox');if(!box)return;
+  if(!$('annTxt').value.trim()){box.innerHTML='';return}
+  box.innerHTML=out.length?`<div class="chk2 ng">⚠ 문안 점검 ${out.length}건<br>${out.map(x=>'· '+esc(x)).join('<br>')}</div>`:(force?`<div class="chk2 ok">✔ 문안 점검: 문제 없음 · 예상 시간 약 ${sec}초 (반복 포함)</div>`:'')},force?0:400)}
+$('lintBtn').onclick=()=>lintShow(true);
+
+/* ---------- 백업에 녹음 담기 ---------- */
+function blobToB64(b){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.readAsDataURL(b)})}
+async function bkOutV4(){const o={app:'announcer',edition:ED.id,at:new Date().toISOString(),data:{}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P)&&k!==P+'gkey')o.data[k.slice(P.length)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  if($('bkClips').checked){const all=await IDB.all();o.clips=[];for(const c of all)o.clips.push({id:c.id,name:c.name,dur:c.dur,at:c.at,type:c.blob.type,data:await blobToB64(c.blob)})}
+  download(`${ED.title.replace(/\s/g,'')}_${ED.sub.replace(/\s/g,'')}_백업_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify(o)],{type:'application/json'}));
+  toast('백업 파일을 저장했습니다'+(o.clips?` (녹음 ${o.clips.length}개 포함)`:''))}
+async function clipsRestore(list){for(const c of list){try{const r=await fetch(c.data);const blob=await r.blob();await IDB.put({id:c.id,name:c.name,dur:c.dur,at:c.at,blob})}catch(e){}}}
+
+/* ---------- 공유 폴더 (윈도우 프로그램) ---------- */
+var SHARE_KEYS=['mine','quick','dict','codes','places','logs'],SH={on:false,applying:false,timer:null,busy:false};
+(function(){const _set=store.set;store.set=function(k,v){_set.call(store,k,v);if(SH.on&&!SH.applying&&SHARE_KEYS.includes(k))shareDirty(k)}})();
+function shareDirty(k){if(!SH.on||SH.applying)return;const ts=store.get('share_ts',{});ts[k]=Date.now();localStorage.setItem(P+'share_ts',JSON.stringify(ts));clearTimeout(SH.timer);SH.timer=setTimeout(shareSync,1500)}
+async function shareSync(){if(!SH.on||SH.busy)return;SH.busy=true;
+  try{const ts=store.get('share_ts',{});const data={mine:store.get('mine',[]),quick:quickGet(),dict:store.get('dict',ED.dict),codes:ED.codes?codesGet():null,places:placesGet(),logs:store.get('logs',[])};
+    const r=await fetch('api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,ts})});const m=await r.json();
+    if(!r.ok||!m.ok){shareState('⚠ '+(m.error||'공유 폴더에 쓸 수 없습니다'));return}
+    SH.applying=true;let changed=false;
+    SHARE_KEYS.forEach(k=>{if(m.data[k]==null)return;if(k==='logs'||(m.ts[k]||0)>(ts[k]||0)){if(JSON.stringify(store.get(k,null))!==JSON.stringify(m.data[k])){store.set(k,m.data[k]);changed=true}ts[k]=Math.max(ts[k]||0,m.ts[k]||0)}});
+    localStorage.setItem(P+'share_ts',JSON.stringify(ts));SH.applying=false;
+    if(changed){mine=store.get('mine',[]);dict=store.get('dict',ED.dict);logs=store.get('logs',[]);renderMine();renderTplSelect();renderDict();renderLogs();quickRender();codesRender();placesRender();statRender();publishState()}
+    shareState('● 연결됨 · 마지막 맞춤 '+new Date().toTimeString().slice(0,8)+(m.pcs?` · 함께 쓰는 PC ${m.pcs}대`:''))}
+  catch(e){shareState('⚠ 연결 오류')}finally{SH.applying=false;SH.busy=false}}
+function shareState(t){const el=$('shareSt');if(el)el.textContent=t}
+async function shareInit(){
+  if(!SERVER){$('shareBody').innerHTML='<p class="note" style="margin:0">윈도우 프로그램(exe)에서 쓸 수 있습니다. 여러 PC가 같은 공유 폴더를 정해 두면 저장한 문구·빠른 방송 버튼·발음 사전·코드표·장소 목록·방송 기록이 함께 맞춰집니다.</p>';return}
+  let info={};try{info=await (await fetch('api/share',{cache:'no-store'})).json()}catch(e){}
+  $('shareBody').innerHTML=`<div class="form"><label>이 PC 이름</label><div class="row nw"><input type="text" id="pcName" value="${esc(window.PCNAME||'')}" placeholder="예: 본관 원무팀"><button id="pcNameSave">저장</button></div>
+    <label>공유 폴더</label><div class="row nw"><input type="text" id="shareDir" value="${esc(info.dir||'')}" placeholder="예: \\\\server\\공유\\안내방송 또는 Z:\\안내방송"><button class="p" id="shareSave">연결</button><button class="d" id="shareOff">끊기</button></div>
+    <label>상태</label><div id="shareSt">${info.dir?'연결 중…':'○ 사용 안 함'}</div></div>
+    <p class="note">함께 맞춰지는 것: 저장한 문구, 빠른 방송 버튼, 발음 사전, 원내 코드표, 장소 목록, 방송 기록. <b>예약 방송은 PC마다 따로</b> 둡니다 (같은 방송이 여러 PC에서 겹쳐 나가지 않도록). 녹음 파일도 PC마다 따로입니다.</p>`;
+  $('pcNameSave').onclick=async()=>{const n=$('pcName').value.trim();try{const r=await fetch('api/pcname',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});const j=await r.json();window.PCNAME=j.name;toast('PC 이름을 저장했습니다');publishState()}catch(e){}};
+  $('shareSave').onclick=async()=>{const dir=$('shareDir').value.trim();if(!dir)return toast('공유 폴더 경로를 입력하세요');
+    const r=await fetch('api/share-dir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dir})});const j=await r.json();
+    if(!j.ok)return shareState('⚠ '+(j.error||'폴더에 쓸 수 없습니다'));SH.on=true;const ts=store.get('share_ts',{});SHARE_KEYS.forEach(k=>{if(!ts[k])ts[k]=1});localStorage.setItem(P+'share_ts',JSON.stringify(ts));shareState('연결 중…');shareSync();toast('공유 폴더에 연결했습니다')};
+  $('shareOff').onclick=async()=>{await fetch('api/share-dir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dir:''})});SH.on=false;shareState('○ 사용 안 함');toast('공유를 껐습니다')};
+  if(info.dir&&info.ok){SH.on=true;shareSync()}else if(info.dir)shareState('⚠ '+(info.error||'공유 폴더를 찾을 수 없습니다'));
+  setInterval(()=>{if(SH.on)shareSync()},20000);
+}
+
+/* ---------- 원격 목록에 빠른 버튼·코드·장소 더하기 ---------- */
+var _pub=publishState;
+publishState=function(){if(!SERVER)return;
+  const strip=t=>({id:t.id,name:t.name,ko:t.ko,fields:fieldsOf(t).map(n=>({n,t:ftype(n),h:ED.hints[n]||''}))});
+  fetch('api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:ED.title,sub:ED.sub,org:siteOrg(),color:ED.color,pc:window.PCNAME||'',
+    templates:[...allTpls().map(strip),...clipMeta.map(c=>({id:'clip:'+c.id,name:'🎙 녹음: '+c.name,ko:'(녹음 방송 · '+fmtDur(c.dur)+')',fields:[]}))],emergencies:ED.emergencies.map(strip),
+    quick:quickGet().map(q=>({id:q.id,label:q.label,color:q.color})),codes:(ED.codes?codesGet():[]).map(c=>({id:c.id,name:c.name,mean:c.mean,color:c.color,place:/\[장소\]/.test(c.ko)})),
+    places:placesGet(),call:ED.id==='h'})}).catch(()=>{})};
+
+/* ---------- 시작 ---------- */
+function startV4(){
+  if(ED.id!=='h'){['tabCall','p-call','codeSetCard'].forEach(id=>$(id)&&$(id).remove());$('codeCard').remove()}
+  if(ED.id!=='h'&&!ED.codes){}
+  ['호출','코드'].forEach(k=>{if(![...$('logKind').options].some(o=>o.value===k))$('logKind').insertAdjacentHTML('beforeend',`<option>${k}</option>`)});
+  placesRender();quickRender();if($('codeGrid'))codesRender();if($('callList')){callList();callShow()}statRender();
+  if(SERVER)fetch('api/info').then(r=>r.json()).then(i=>{window.PCNAME=i.pcName||'';shareInit();publishState()}).catch(()=>shareInit());else shareInit();
+  $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t==='sch')statRender()});
+}
+
 /* ---------- 소리 켜기 안내 ---------- */
 function banner(){if(!LEADER)return;const need=(sch.length>0||SERVER)&&!(navigator.userActivation&&navigator.userActivation.hasBeenActive);$('banner').style.display=need?'block':'none'}
 function unlockAudio(){ac();
@@ -1651,7 +1959,7 @@ banner();
 /* ---------- 단축키·시작 ---------- */
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();const t=store.get('tab','ann');
-    if(t==='ann'||t==='emer'||t==='sch')broadcast(currentJob('수동'));else if(t==='doc')$('docResume').click();else if(t==='prac')$('pracListen').click();else readFrom(0)}
+    if(t==='call')$('callGo').click();else if(t==='ann'||t==='emer'||t==='sch')broadcast(currentJob('수동'));else if(t==='doc')$('docResume').click();else if(t==='prac')$('pracListen').click();else readFrom(0)}
   else if(e.key==='Escape')stopAll();
   else if(e.ctrlKey&&e.code==='Space'){e.preventDefault();togglePause()}
 });
