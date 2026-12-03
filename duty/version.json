@@ -1,10 +1,10 @@
 {
- "version": "2.59",
+ "version": "2.60",
  "date": "2026-12-03",
  "notes": [
-  "휴대폰 근무 신청 ‘병원 밖에서 미리 쓰기’: 인터넷 없이 적어 두었다가 병원 와이파이에서 한 번에 보내기",
-  "휴대폰 신청 ‘보내기 대기’: 와이파이가 끊겨도 휴대폰에 보관했다가 다시 연결되면 자동으로 보냄",
-  "미리 쓴 신청도 직원 신청 화면과 같은 규칙으로 점검"
+  "병원 밖 근무 신청(클라우드, PC 프로그램): 무료 Firebase를 중간 저장소로, 인터넷만 되면 어디서나 휴대폰으로 신청·결과 확인",
+  "클라우드에 올라가는 자료는 모두 암호화(직원 본인 비밀번호와 근무표 PC로만 풀림)",
+  "새 QR 만들기·연결 해제로 클라우드 자료 관리"
  ],
  "download": "https://appraisal-fee.github.io/rohslaw/duty/duty_pc.html",
  "manual": "https://appraisal-fee.github.io/rohslaw/duty/manual.pdf"

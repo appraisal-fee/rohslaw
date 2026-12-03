@@ -1,0 +1,123 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d6676"><title>근무 신청</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="근무 신청">
+<style>
+:root{--ink:#16232a;--muted:#5b6a72;--line:#dbe2e6;--line2:#edf1f3;--accent:#1d6676;--accentS:#e6f1f2;--err:#b42318;--errS:#fdecea;--ok:#1f7a48;--okS:#e6f4ec;--warn:#9a5b06;--warnS:#fdf1e3;--bg:#f1f4f6;--panel:#fff;
+ --D:#dbe8fb;--E:#fdf0d5;--N:#e5e1fb;--O:#fbe1e4;--Q:#fbf3c4;--P:#d9f1e1;--C:#f6dcef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.top{background:var(--accent);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}.top small{opacity:.85;font-size:12.5px}.top h1{margin:2px 0 0;font-size:18px;display:flex;align-items:center;gap:8px}.top h1 span{flex:1}
+.top button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px}
+.wrap{max-width:520px;margin:0 auto;padding:12px 12px 120px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--line2);color:var(--muted);white-space:nowrap}.chip.ok{background:var(--okS);color:var(--ok)}.chip.err{background:var(--errS);color:var(--err)}.chip.warn{background:var(--warnS);color:var(--warn)}
+.note{font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:12px}.note.warn{background:var(--warnS);color:var(--warn)}.note.err{background:var(--errS);color:var(--err)}.note.ok{background:var(--okS);color:var(--ok)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 0;font:inherit;font-weight:600;color:var(--muted)}.tabs button.on{border-color:var(--accent);background:var(--accentS);color:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dh{text-align:center;font-size:12px;color:var(--muted);font-weight:600;padding:2px 0}.dh.sun{color:#c0362c}.dh.sat{color:#2457b5}
+.dc{background:#fff;border:1px solid var(--line);border-radius:9px;min-height:64px;padding:4px 3px 3px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit}
+.dc .d{font-size:13px;font-weight:700}.dc .d.sun{color:#c0362c}.dc .d.sat{color:#2457b5}.dc .ld{font-size:10px;color:var(--muted);line-height:1.1}.dc .ld.full{color:var(--err);font-weight:700}
+.dc .my{font-size:12px;font-weight:800;border-radius:5px;padding:0 5px;min-width:26px;text-align:center}.dc .my.pend{outline:1.5px dashed var(--accent)}.dc .my.can{text-decoration:line-through;opacity:.6}
+.dc.sel{border:2px solid var(--accent)}.dc.fix{background:#fff7ed}.dc[disabled]{opacity:.45}
+.tD{background:var(--D)}.tE{background:var(--E)}.tN{background:var(--N)}.tO{background:var(--O)}.tQ{background:var(--Q)}.tP{background:var(--P)}.tC{background:var(--C)}
+.lst .it{display:grid;grid-template-columns:64px 46px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:13.5px}.lst .it:first-child{border-top:0}
+.pill{font-weight:800;border-radius:6px;text-align:center;padding:2px 0;font-size:13px}.mut{color:var(--muted)}.rs{font-size:12px;color:var(--err);grid-column:2/5}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:20;max-width:520px;margin:0 auto;transform:translateY(110%);transition:transform .2s,visibility .2s;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}.dim{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15;display:none}.dim.on{display:block}
+.codes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.codes button{border:1.5px solid transparent;border-radius:10px;padding:10px 4px;font:inherit;text-align:center;line-height:1.25}.codes button b{display:block;font-size:17px}.codes button small{font-size:11px;color:var(--muted)}.codes button.on{border-color:var(--ink)}
+input{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.btn{display:block;width:100%;border:0;border-radius:11px;padding:13px;font:inherit;font-weight:700;background:var(--accent);color:#fff;margin-top:10px}.btn.sub{background:var(--line2);color:var(--ink)}.btn.dng{background:var(--errS);color:var(--err)}.btn:disabled{opacity:.45}
+.login{max-width:420px;margin:40px auto 0;padding:0 16px}.login h2{margin:0 0 4px;font-size:22px}.login label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+.ft{text-align:center;color:var(--muted);font-size:11.5px;margin-top:16px}
+.ob{display:flex;align-items:center;gap:8px}.ob span{flex:1}.ob button{border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;font-weight:700;background:#fff;color:var(--warn)}
+details.card summary{font-weight:700;cursor:pointer;list-style:none}details.card summary::-webkit-details-marker{display:none}details.card summary:before{content:'▸ ';color:var(--muted)}details.card[open] summary:before{content:'▾ '}
+textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:90px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16232a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90%;display:none}
+</style></head><body>
+<div id="app"></div><div class="dim" id="dim"></div><div class="sheet" id="sheet"></div><div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ME=null,MK=0,SEL=null,PICK=null,busy=false;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+// ── 병원 밖 신청(클라우드): 내 자료는 내 비밀번호로만 풀리고, 신청은 근무표 PC만 풀 수 있게 암호화해서 주고받음
+const CK='dutyCloud.v1';const ls={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let CFG=ls.get(CK,{}).cfg||null,SESS=null,NET=true,flushing=false,HB=0;
+(()=>{const h=location.hash;if(!h.startsWith('#c='))return;try{const j=JSON.parse(dec.decode(ub64(h.slice(3).replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((h.length-3+3)%4))));const u=new URL(j.db);
+ if(u.protocol==='https:'&&/(\.firebaseio\.com|\.firebasedatabase\.app)$/.test(u.hostname)&&/^[0-9a-f]{32}$/.test(j.dept)&&ub64(j.k).length===32){const old=ls.get(CK,{});if(!old.cfg||old.cfg.dept!==j.dept)old.keep=null;old.cfg={db:u.origin,dept:j.dept,k:j.k,dn:String(j.dn||'').slice(0,60)};ls.set(CK,old);CFG=old.cfg}}catch(e){}history.replaceState(null,'',location.pathname)})();
+async function uidOf(user){const k=await crypto.subtle.importKey('raw',ub64(CFG.k),{name:'HMAC',hash:'SHA-256'},false,['sign']);const s=new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode('u:'+user.trim().toLowerCase())));return [...s].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32)}
+async function keys(H){const k=await crypto.subtle.importKey('raw',H,'HKDF',false,['deriveKey']);const d=info=>crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode('duty-cloud-v1'),info:enc.encode(info)},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);return {box:await d('box'),req:await d('req')}}
+async function unseal(key,s,aad){const r=ub64(s);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.slice(0,12),additionalData:enc.encode(aad)},key,r.slice(12));return JSON.parse(dec.decode(p))}
+async function seal(key,obj,aad){const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(aad)},key,enc.encode(JSON.stringify(obj))));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return b64(o)}
+async function cget(path){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),15000);try{const r=await fetch(CFG.db+path+'.json',{cache:'no-store',signal:ac.signal});if(!r.ok)throw Object.assign(new Error('http'),{status:r.status});return await r.json()}finally{clearTimeout(tm)}}
+const aad=()=>CFG.dept+'|'+SESS.uid;
+// 보내기 대기·처리 대기 목록 (이 휴대폰에만)
+const PK=()=>'dutyCloudPend.'+(SESS?SESS.uid:'');const obGet=()=>ls.get(PK(),[]).filter(x=>x&&x.date&&x.id);const obMine=obGet;
+function obAdd(it){const a=obGet().filter(x=>!(x.date===it.date&&!x.sent));a.push({id:crypto.getRandomValues(new Uint32Array(4)).join('').slice(0,24),at:Date.now(),sent:false,...it});ls.set(PK(),a)}
+const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`;
+async function flush(){if(flushing||!SESS||!NET)return;const a=obGet().filter(x=>!x.sent);if(!a.length)return;flushing=true;let n=0;
+ for(const it of a){let ok=false;try{const c=await seal(SESS.req,{id:it.id,at:it.at,type:it.type,date:it.date,code:it.code||'',note:it.note||''},aad());const r=await fetch(`${CFG.db}/d/${CFG.dept}/in.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({u:SESS.uid,c})});ok=r.ok;if(!r.ok){toast('클라우드가 신청을 받지 않았습니다('+r.status+'). 관리자에게 알려 주세요.');break}}catch(e){NET=false;break}
+  if(ok){ls.set(PK(),obGet().map(x=>x.id===it.id?{...x,sent:true,sentAt:Date.now()}:x));n++}}
+ flushing=false;if(n){toast(`신청 ${n}건을 보냈습니다. 근무표 PC가 처리하면 결과가 보입니다.`);if(!SEL&&ME)draw()}}
+function reconcile(){if(!ME)return;const ids=new Set(ME.ops.map(o=>o.id));const cut=Date.now()-7*864e5;ls.set(PK(),obGet().filter(x=>!(x.sent&&(ids.has(x.id)||x.sentAt<cut))))}
+const draftCard=()=>'';const offView=()=>{$('app').innerHTML=`<div class="top"><small>병원 밖 근무 신청</small><h1><span>근무 신청</span></h1></div><div class="wrap"><div class="note warn">인터넷에 연결되지 않습니다. 연결을 확인한 뒤 다시 시도하세요.${obGet().filter(x=>!x.sent).length?` 보내지 못한 신청은 휴대폰에 보관했다가 연결되면 보냅니다.`:''}</div><button class="btn sub" onclick="load()">다시 시도</button></div>`};
+function noCfgView(){$('app').innerHTML=`<div class="top"><small>병원 밖 근무 신청</small><h1><span>근무 신청</span></h1></div><div class="login"><div class="note warn">아직 부서 정보가 없습니다.</div><p style="font-size:14px">병동에 붙은 <b>병원 밖 근무 신청 QR</b>을 휴대폰 카메라로 찍어 주세요. 한 번 찍은 뒤에는 이 화면을 <b>홈 화면에 추가</b>해 두면 바로 열 수 있습니다.</p><div class="ft">가톨릭대학교 부천성모병원 근무표 작성 보조 도구</div></div>`}
+const T=code=>{const c=(ME?.allCodes||[]).find(x=>x.code===code);return c?c.t:'O'};
+const nm=code=>{const c=(ME?.allCodes||[]).find(x=>x.code===code);return c?c.name.replace(/\(.*?\)/g,'').trim():''};
+function loginView(msg){if(!CFG){noCfgView();return}SESS=null;ME=null;$('app').innerHTML=`<div class="top"><small>${esc(CFG.dn||'병원 밖 근무 신청')}</small><h1><span>근무 신청</span></h1></div><div class="login"><h2>로그인</h2><p class="mut" style="margin:0 0 8px;font-size:13.5px">근무표 프로그램 직원 계정(보통 사번)과 비밀번호로 로그인합니다. 병원 밖 어디서나 쓸 수 있습니다.</p>${msg?`<div class="note err">${esc(msg)}</div>`:''}
+ <label>사용자명</label><input id="u" autocomplete="username" autocapitalize="off" inputmode="text" placeholder="사번"><label>비밀번호</label><input id="p" type="password" autocomplete="current-password"><label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input id="keep" type="checkbox" style="width:auto" checked>이 휴대폰에서 로그인 유지</label><button class="btn" id="go">로그인</button>
+ <p class="mut" style="font-size:12.5px;margin-top:14px">임시 비밀번호를 받았으면 먼저 병원 와이파이의 근무 신청 화면이나 근무표 PC에서 새 비밀번호로 바꿔야 병원 밖에서 쓸 수 있습니다. 비밀번호를 잊었으면 부서 관리자에게 요청하세요.</p><div class="ft">가톨릭대학교 부천성모병원 근무표 작성 보조 도구 · v2.60</div></div>`;
+ const go=async()=>{const u=$('u').value.trim(),pw=$('p').value;if(!u||!pw)return;$('go').disabled=true;$('go').textContent='확인 중…';
+  try{const uid=await uidOf(u);let doc;try{doc=await cget(`/d/${CFG.dept}/u/${uid}`)}catch(e){loginView('인터넷에 연결되지 않습니다. 연결을 확인하세요.');return}
+   if(!doc||!doc.s){loginView('계정을 찾을 수 없거나 아직 병원 밖에서 쓸 수 없는 계정입니다(임시 비밀번호이면 병원에서 먼저 바꿔 주세요).');return}
+   const pk=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);const H=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:ub64(doc.s),iterations:doc.i||150000},pk,256));
+   const k=await keys(H);try{await unseal(k.box,doc.b,CFG.dept+'|'+uid)}catch(e){loginView('비밀번호가 맞지 않습니다.');return}
+   SESS={user:u,uid,salt:doc.s,...k};const st=ls.get(CK,{});st.keep=$('keep').checked?{user:u,uid,salt:doc.s,H:b64(H)}:null;ls.set(CK,st);load()}catch(e){loginView('이 휴대폰 브라우저에서는 로그인할 수 없습니다. 최신 크롬·사파리·삼성 인터넷을 써 주세요.')}};
+ $('go').onclick=go;$('p').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function resume(){const st=ls.get(CK,{});if(!CFG){noCfgView();return}if(st.keep&&st.keep.H){try{SESS={user:st.keep.user,uid:st.keep.uid,salt:st.keep.salt,...await keys(ub64(st.keep.H))};load();return}catch(e){}}loginView()}
+async function load(){if(!SESS){loginView();return}let doc,hb;try{[doc,hb]=await Promise.all([cget(`/d/${CFG.dept}/u/${SESS.uid}`),cget(`/d/${CFG.dept}/hb`).catch(()=>0)])}catch(e){NET=false;if(ME){if(!SEL&&!typing())draw()}else offView();return}NET=true;
+ const out=m=>{const st=ls.get(CK,{});st.keep=null;ls.set(CK,st);loginView(m)};
+ if(!doc||!doc.b){if(!hb){const st=ls.get(CK,{});st.cfg=null;st.keep=null;ls.set(CK,st);CFG=null;ME=null;SESS=null;$('app').innerHTML='';noCfgView();$('app').querySelector('.note').textContent='이 QR은 더 이상 쓸 수 없습니다. 병동에 새로 붙은 QR을 찍어 주세요.';return}out('병원 밖 신청을 쓸 수 없는 계정이 되었습니다. 관리자에게 문의하세요.');return}if(doc.s!==SESS.salt){out('비밀번호가 바뀌었습니다. 새 비밀번호로 다시 로그인해 주세요.');return}
+ let r;try{r=await unseal(SESS.box,doc.b,aad())}catch(e){out('다시 로그인해 주세요.');return}HB=+hb||0;
+ r.ops=r.ops||[];r.mine=r.mine||{};r.fixed=r.fixed||{};r.months=r.months||[];r.codes=r.codes||[];r.allCodes=r.allCodes||[];r.pcOnline=HB&&Date.now()-HB<120000;ME=r;reconcile();if(MK>=r.months.length)MK=0;if(!SEL&&!typing())draw();flush()}
+const typing=()=>/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName||'');let DOPEN=false;
+function pend(date){let p=null;for(const o of ME.ops)if(!o.done&&o.date===date)p=o;return p}
+function cellState(date){const ob=obMine().filter(x=>x.date===date).pop();const p=pend(date);if(ob&&!(p&&p.at>new Date(ob.at).toISOString()))return ob.type==='cancel'?{code:ME.mine[date]?.code,cls:'can',lab:ob.sent?'처리 대기':'보내기 대기'}:{code:ob.code,cls:'pend',lab:ob.sent?'처리 대기':'보내기 대기'};const m=ME.mine[date];if(p&&p.type==='req')return {code:p.code,cls:'pend',lab:'반영 대기'};if(p&&p.type==='cancel')return {code:m?.code,cls:'can',lab:'취소 대기'};if(m)return {code:m.code,cls:'',lab:m.status||'접수',reason:m.reason,self:m.self};return null}
+function counts(k){const pre=k.slice(0,4)+'-'+k.slice(4);let o=0,n=0;const ds=new Set([...Object.keys(ME.mine),...ME.ops.filter(x=>!x.done&&x.type==='req').map(x=>x.date),...obMine().map(x=>x.date)]);for(const d of ds){if(!d.startsWith(pre))continue;const s=cellState(d);if(!s||s.cls==='can')continue;const t=T(s.code);if(t==='P')continue;if(ME.nightOnly&&t==='N')n++;else o++}return {o,n}}
+function draw(){const M=ME.months[MK];if(!M){$('app').innerHTML='<div class="wrap"><div class="note warn">신청할 수 있는 달이 없습니다.</div></div>';return}const c=counts(M.k);
+ const fails=ME.ops.filter(o=>o.done&&!o.ok&&o.type==='req').slice(-5);
+ let h=`<div class="top"><small>${esc(ME.dept)}</small><h1><span>${esc(ME.name)} 님 근무 신청</span><button id="out">로그아웃</button></h1></div><div class="wrap">
+ ${!ME.open?'<div class="note err">지금은 근무 신청 기간이 아닙니다. 신청 내역만 볼 수 있습니다.</div>':''}${!ME.pcOnline?'<div class="note warn">근무표 PC가 꺼져 있거나 인터넷에 연결되어 있지 않습니다. 보낸 신청은 PC가 켜지면 처리됩니다.</div>':''}
+ ${!NET?'<div class="note warn">인터넷 연결이 끊겼습니다. 지금 하는 신청은 휴대폰에 보관했다가 다시 연결되면 자동으로 보냅니다.</div>':''}${obMine().filter(x=>!x.sent).length?`<div class="note warn ob"><span>보내기 대기 ${obMine().filter(x=>!x.sent).length}건 — 연결되면 자동으로 보냅니다.</span><button id="obGo">지금 보내기</button></div>`:''}${obMine().filter(x=>x.sent).length?`<div class="note ok">보낸 신청 ${obMine().filter(x=>x.sent).length}건을 근무표 PC가 처리하기를 기다리는 중입니다.</div>`:''}
+ ${draftCard()}
+ ${fails.map(o=>`<div class="note err">${+o.date.slice(5,7)}/${+o.date.slice(8)} ${esc(o.code)} 신청이 반영되지 않았습니다: ${esc(o.msg)}</div>`).join('')}
+ <div class="chips" style="margin-bottom:10px"><span class="chip ${ME.open?'ok':'err'}">${ME.open?'신청 접수 중':'신청 마감'}</span><span class="chip">${esc(ME.closing)}</span>${ME.reqDue?`<span class="chip">마감 ${esc(ME.reqDue.slice(5).replace('-','/'))}</span>`:''}<span class="chip">신청 ${c.o} / ${ME.exclLimit?'제한 없음':ME.limit+'건'}</span>${ME.nightOnly?`<span class="chip">Night 지정 ${c.n} / ${ME.nightMax}일</span>`:''}${M.conf?'<span class="chip ok">근무표 확정됨</span>':''}</div>
+ ${ME.months.length>1?`<div class="tabs">${ME.months.map((x,i)=>`<button data-mk="${i}" class="${i===MK?'on':''}">${esc(x.label)}</button>`).join('')}</div>`:`<div style="font-weight:700;margin:0 0 8px">${esc(M.label)}</div>`}
+ <div class="card" style="padding:10px"><div class="cal">${['월','화','수','목','금','토','일'].map((d,i)=>`<div class="dh ${i===6?'sun':i===5?'sat':''}">${d}</div>`).join('')}`;
+ const off=(M.days[0].dow+6)%7;for(let i=0;i<off;i++)h+='<div></div>';
+ for(const d of M.days){const st=cellState(d.date);const fx=ME.fixed[d.date];const full=d.room>0&&d.off>=d.room;const lfull=d.lm>0&&d.lc>=d.lm;
+  h+=`<button class="dc ${SEL===d.date?'sel':''} ${fx?'fix':''}" data-d="${d.date}"><span class="d ${d.dow===0||d.hol?'sun':d.dow===6?'sat':''}">${+d.date.slice(8)}</span>${fx?`<span class="my t${T(fx)}" style="outline:1.5px solid #c2410c">${esc(fx)}</span>`:st&&st.code?`<span class="my t${T(st.code)} ${st.cls}">${esc(st.code)}${st.lab==='반영'?'✓':st.lab==='반려'?'✕':''}</span>`:''}<span class="ld ${full||lfull?'full':''}">${d.room?`쉼 ${d.off}/${d.room}`:''}${d.lm?`<br>휴가 ${d.lc}/${d.lm}`:''}</span></button>`}
+ h+=`</div><div class="mut" style="font-size:11.5px;margin-top:8px">‘쉼 2/3’은 그날 쉬겠다고 신청한 사람/근무 인원을 채우고 쉴 수 있는 여유입니다. 빨간 날은 더 신청하면 반려될 수 있습니다. 점선 칸은 관리자 PC에 반영되기를 기다리는 신청입니다.</div></div>`;
+ const pre=M.k.slice(0,4)+'-'+M.k.slice(4);const ds=[...new Set([...Object.keys(ME.mine),...ME.ops.filter(o=>!o.done).map(o=>o.date),...obMine().map(o=>o.date)])].filter(x=>x.startsWith(pre)).sort();
+ h+=`<div class="card lst"><div style="font-weight:700;margin-bottom:6px">${esc(M.label)} 내 신청</div>${ds.length?ds.map(d=>{const s=cellState(d);if(!s||!s.code)return '';const dw='일월화수목금토'[new Date(d+'T00:00').getDay()];return `<div class="it"><span class="mut">${+d.slice(5,7)}/${+d.slice(8)} (${dw})</span><span class="pill t${T(s.code)}">${esc(s.code)}</span><span>${esc(nm(s.code))}</span><span class="chip ${s.lab==='반영'?'ok':s.lab==='반려'?'err':s.cls?'warn':''}">${esc(s.lab)}</span>${s.reason?`<div class="rs">반려 사유: ${esc(s.reason)}</div>`:''}</div>`}).join(''):'<div class="mut" style="font-size:13.5px">아직 신청이 없습니다. 위 달력에서 날짜를 누르세요.</div>'}</div>
+ <div class="ft">근무표 PC와 맞춘 시각 ${ME.syncedAt?esc(ME.syncedAt.slice(5,16).replace('T',' ')):'-'} · 가톨릭대학교 부천성모병원 근무표 작성 보조 도구 v2.60</div></div>`;
+ $('app').innerHTML=h;$('out').onclick=()=>{const st=ls.get(CK,{});st.keep=null;ls.set(CK,st);loginView()};
+ document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{MK=+b.dataset.mk;SEL=null;draw()});
+ if($('dt'))$('dt').ontoggle=()=>{DOPEN=$('dt').open};if($('obGo'))$('obGo').onclick=()=>{NET=true;load()};
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openSheet(b.dataset.d))}
+function closeSheet(){$('sheet').classList.remove('on');$('dim').classList.remove('on');SEL=null;PICK=null;draw()}
+$('dim').onclick=closeSheet;
+function openSheet(date){SEL=date;const st=cellState(date);const fx=ME.fixed[date];PICK=st&&st.cls!=='can'?st.code:null;const dd=new Date(date+'T00:00');const M=ME.months[MK];const d=M.days.find(x=>x.date===date);
+ let h=`<div style="display:flex;align-items:center;gap:8px"><b style="font-size:17px;flex:1">${dd.getMonth()+1}월 ${dd.getDate()}일 (${'일월화수목금토'[dd.getDay()]})${d&&d.hol?` <span class="chip err">${esc(d.hol)}</span>`:''}</b><button class="btn sub" style="width:auto;margin:0;padding:7px 12px" id="x">닫기</button></div>`;
+ if(st&&st.code)h+=`<div class="mut" style="font-size:13.5px;margin-top:6px">지금: <b>${esc(st.code)}</b> ${esc(nm(st.code))} · ${esc(st.lab)}${st.reason?` · 반려 사유: ${esc(st.reason)}`:''}</div>`;
+ if(fx)h+=`<div class="note warn" style="margin-top:10px">관리자가 지정한 일정(${esc(fx)})이 있는 날이라 신청할 수 없습니다.</div>`;
+ else if(!ME.open)h+=`<div class="note err" style="margin-top:10px">신청 기간이 아니어서 바꿀 수 없습니다.</div>`;
+ else if(st&&st.self===false)h+=`<div class="note warn" style="margin-top:10px">관리자가 입력한 신청입니다. 바꾸려면 관리자에게 요청하세요.</div>`;
+ else{h+=`<div class="codes">${ME.codes.map(c=>`<button class="t${c.t} ${PICK===c.code?'on':''}" data-c="${esc(c.code)}"><b>${esc(c.code)}</b><small>${esc(c.name.replace(/\(.*?\)/g,'').trim())}</small></button>`).join('')}</div>
+  <input id="memo" maxlength="60" placeholder="메모 (선택 · 신청 사유는 적지 않아도 됩니다)" value="${esc(ME.mine[date]?.note||'')}">
+  <button class="btn" id="send" ${PICK?'':'disabled'}>신청하기</button>${st&&st.code&&st.cls!=='can'?'<button class="btn dng" id="cancel">신청 취소</button>':''}`}
+ $('sheet').innerHTML=h;$('sheet').classList.add('on');$('dim').classList.add('on');$('x').onclick=closeSheet;
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{PICK=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b));$('send').disabled=false});
+ if($('send'))$('send').onclick=()=>{if(!PICK)return;const c=counts(M.k),t=T(PICK),cur=ME.mine[date];if(!cur&&t!=='P'&&!ME.exclLimit&&!(ME.nightOnly&&t==='N')&&c.o>=ME.limit){toast(`이번 달 신청 한도(${ME.limit}건)를 모두 썼습니다.`);return}
+  obAdd({type:'req',date,code:PICK,note:$('memo').value});toast(`${dd.getMonth()+1}/${dd.getDate()} ${PICK} 신청을 보냅니다.`);closeSheet();flush()};
+ if($('cancel'))$('cancel').onclick=()=>{const ob0=obMine().find(x=>x.date===date&&x.type==='req'&&!x.sent);if(ob0&&!ME.mine[date]){ls.set(PK(),obGet().filter(x=>x.id!==ob0.id));toast('보내지 않은 신청을 지웠습니다.');closeSheet();return}obAdd({type:'cancel',date});toast('취소를 보냅니다.');closeSheet();flush()};draw()}
+resume();setInterval(()=>{if(document.visibilityState==='visible'&&ME&&!SEL)load()},20000);setInterval(()=>{if(ME&&!SEL&&obMine().length&&document.visibilityState==='visible')load()},8000);
+addEventListener('online',()=>{if(ME)load()});if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&!SEL)load()});
+</script></body></html>
