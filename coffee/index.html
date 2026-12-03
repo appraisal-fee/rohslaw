@@ -207,13 +207,36 @@
  * 서버 주소(구글 앱스스크립트 웹 앱 URL)는 config.json 의 apiUrl 에 넣습니다.
  */
 var API_URL = '';
-function call(action, payload){
-  if (!API_URL) return Promise.reject(new Error('서버 주소가 설정되지 않았습니다.'));
+function call1(action, payload){
   return fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify({action:action, payload:payload||{}}) })
     .then(function(r){ if(!r.ok) throw new Error('서버 응답 오류('+r.status+')'); return r.json(); },
           function(){ throw new Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); })
     .then(function(r){ if(!r.ok) throw new Error(r.error); return r.data; });
+}
+/* 구글 서버가 가끔 한 요청을 20~30초 붙잡는 일이 있어, 같은 결과가 나오는 요청은
+   4초·10초가 지나도 답이 없으면 한 번씩 더 보내고 먼저 온 답을 씁니다. */
+var HEDGE = {boot:1, bootFresh:1, start:1, me:1, adminData:1, getStaff:1, submit:1, saveFav:1};
+function call(action, payload){
+  if (!API_URL) return Promise.reject(new Error('서버 주소가 설정되지 않았습니다.'));
+  if (!HEDGE[action]) return call1(action, payload);
+  return new Promise(function(resolve, reject){
+    var done = false, left = 0, lastErr = null, timers = [];
+    function fire(){
+      left++;
+      call1(action, payload).then(function(d){
+        if (done) return; done = true; timers.forEach(clearTimeout); resolve(d);
+      }, function(e){
+        left--; lastErr = e;
+        if (done) return;
+        if (/서버에 연결하지|응답 오류/.test(e.message) && timers.length < 3) { timers.push(setTimeout(fire, 800)); return; }
+        if (left <= 0) { done = true; timers.forEach(clearTimeout); reject(lastErr); }
+      });
+    }
+    fire();
+    timers.push(setTimeout(function(){ if(!done) fire(); }, 4000));
+    timers.push(setTimeout(function(){ if(!done) fire(); }, 10000));
+  });
 }
 
 /* ───────── 상태 ───────── */
