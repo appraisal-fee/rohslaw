@@ -549,7 +549,8 @@ const API = {
     }
     const live = list.filter(x => x.status !== '마감').map(pub_);
     return { user: { name: u.name, place: u.place, admin: u.admin }, session: pub_(ses), live: live,
-      mine: mine.map(strip_), last: last, fav: favs_(u.name), now: now_() };
+      mine: mine.map(strip_), last: last, fav: favs_(u.name), now: now_(),
+      resetAt: Number(props_().getProperty('resetAt') || 0), nowMs: Date.now() };
   },
 
   // 요청 저장: 전체 잠금 없이 확인 → 짧게 잠그고 덧붙이기 (30명 이상 동시에 눌러도 빠름)
@@ -729,6 +730,7 @@ const API = {
     return withLock_(() => {
       const list = sessions_();
       clearOrders_(null);
+      props_().setProperty('resetAt', String(Date.now()));   // 이보다 먼저 담긴 직원 장바구니는 앱에서 비움
       if (list.length) deleteRows_(SH.SES, list.map(x => x._row));
       return API.adminData({ name: p.name, pw: p.pw });
     });
