@@ -1,10 +1,10 @@
 {
- "version": "2.57",
+ "version": "2.58",
  "date": "2026-12-03",
  "notes": [
-  "처리 속도 개선: 근무표 작성·확정·직원관리 화면을 다시 그리는 시간 단축(60명 기준 확정 화면 약 65%)",
-  "정밀 검토 반영: 신청 QR 주소가 저장 전 설정 변경에 덮어써질 수 있던 문제 수정",
-  "PC 프로그램(exe)과 사용 코드 지원"
+  "휴대폰 근무 신청(병원 와이파이, PC 프로그램): QR 포스터를 찍어 직원 계정으로 로그인해 근무 신청",
+  "휴대폰에서 날짜별 쉼·휴가 여유, 내 신청 상태와 반려 사유, 신청 취소",
+  "휴대폰 신청도 직원 신청 화면과 같은 규칙으로 점검해 맞지 않으면 사유를 휴대폰에 알림"
  ],
  "download": "https://appraisal-fee.github.io/rohslaw/duty/duty_pc.html",
  "manual": "https://appraisal-fee.github.io/rohslaw/duty/manual.pdf"
