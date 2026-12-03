@@ -12,11 +12,12 @@
  *           새 회차를 만들면 장소마다 '지금 회차 + 직전 회차'만 남고 나머지는 자동 삭제
  *  - 주문 : 주문 내역
  *  - 인기 : 지워진 회차의 메뉴별 잔 수 누적 (우리 팀 인기 순위용)
+ *  - 즐겨찾기 : 직원별·가게별 즐겨찾는 메뉴(온도·옵션·수량 포함)
  *
  * 로그인 : 이름 + 비밀번호. '관리자' 칸이 Y인 직원은 설정·회차·취합을 모두 할 수 있음
  */
 
-const SH = { MENU: '메뉴', OPT: '옵션', CFG: '설정', STAFF: '직원', SES: '회차', ORD: '주문', POP: '인기' };
+const SH = { MENU: '메뉴', OPT: '옵션', CFG: '설정', STAFF: '직원', SES: '회차', ORD: '주문', POP: '인기', FAV: '즐겨찾기' };
 const TZ = 'Asia/Seoul';
 // 주문을 저장할 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이). 비워 두면 이 스크립트가 붙어 있는 시트를 씁니다.
 const SHEET_ID = '';
@@ -269,6 +270,7 @@ function setup() {
   stores_().forEach(st => { if (!ss.getSheetByName(st.sheet)) make(st.sheet, HEAD.MENU, []); });
   make(SH.POP, ['메뉴명','누적수량'], []);
   make(SH.ORD, HEAD.ORD, [], ['A','J']);
+  make(SH.FAV, ['이름','가게','항목'], [], ['A','B','C']);
   if (!cfg_()['장소']) setCfg_('장소', JSON.stringify(PLACE_SEED));
   if (!cfg_()['가게']) setCfg_('가게', JSON.stringify(STORE_SEED));
   dirty_();
@@ -276,9 +278,9 @@ function setup() {
 // 시트 점검은 6시간에 한 번만 (속도)
 function setupOnce_() {
   const c = CacheService.getScriptCache();
-  if (c.get('setup_v3')) return;
+  if (c.get('setup_v4')) return;
   setup();
-  c.put('setup_v3', '1', 21600);
+  c.put('setup_v4', '1', 21600);
 }
 
 /* ───────── 공통 ───────── */
@@ -388,6 +390,12 @@ function withLock_(fn) {
   lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
+function favs_(name) {
+  const out = {};
+  if (!sh_(SH.FAV)) return out;
+  rows_(SH.FAV).filter(r => String(r['이름']) === name).forEach(r => { out[String(r['가게'])] = json_(String(r['항목']), []); });
+  return out;
+}
 function strip_(o) { const c = Object.assign({}, o); delete c._row; return c; }
 
 /* ── 로그인 ── */
@@ -494,7 +502,7 @@ const API = {
     }
     const live = list.filter(x => x.status !== '마감').map(pub_);
     return { user: { name: u.name, place: u.place, admin: u.admin }, session: pub_(ses), live: live,
-      mine: mine.map(strip_), last: last, now: now_() };
+      mine: mine.map(strip_), last: last, fav: favs_(u.name), now: now_() };
   },
 
   submit(p) {
@@ -534,6 +542,40 @@ const API = {
       if (!ses || ses.status !== '주문중') throw new Error('마감된 요청은 취소할 수 없습니다.');
       deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
       return API.me({ name: p.name, pw: p.pw, sid: ses.id });
+    });
+  },
+
+  // 즐겨찾기 저장 (가게별, 최대 12개)
+  saveFav(p) {
+    const u = user_(p);
+    const store = storeOf_(p.store).name;
+    const items = (p.items || []).slice(0, 12).map(it => ({
+      menu: String(it.menu || '').slice(0, 60), temp: String(it.temp || ''), opts: (it.opts || []).map(String).slice(0, 8),
+      qty: Math.max(1, Math.min(20, Number(it.qty) || 1)), memo: String(it.memo || '').slice(0, 60)
+    })).filter(it => it.menu);
+    return withLock_(() => {
+      setupOnce_();
+      const s = sh_(SH.FAV);
+      const hit = rows_(SH.FAV).find(r => String(r['이름']) === u.name && String(r['가게']) === store);
+      const val = JSON.stringify(items);
+      if (hit) s.getRange(hit._row, 3).setNumberFormat('@').setValue(val);
+      else s.getRange(s.getLastRow() + 1, 1, 1, 3).setNumberFormat('@').setValues([[u.name, store, val]]);
+      dirty_();
+      return favs_(u.name);
+    });
+  },
+
+  // 본인 비밀번호 바꾸기
+  changePw(p) {
+    const u = user_(p);
+    const n = String(p.newPw || '').trim();
+    if (n.length < 4) throw new Error('새 비밀번호는 4자 이상으로 정해 주세요.');
+    if (n === u.pw) throw new Error('지금 비밀번호와 같습니다.');
+    return withLock_(() => {
+      const r = rows_(SH.STAFF).find(x => String(x['이름']).trim() === u.name);
+      sh_(SH.STAFF).getRange(r._row, 3).setNumberFormat('@').setValue(n);
+      dirty_();
+      return true;
     });
   },
 
