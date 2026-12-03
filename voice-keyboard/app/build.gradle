@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 서명 키: keystore/release.jks 가 있으면 그 키로, 없으면 임시(디버그) 키로 서명한다.
+// 같은 키로 서명해야 기존 앱 위에 덮어 설치(업데이트)할 수 있다.
+def keystoreFile = rootProject.file('keystore/release.jks')
+def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+
+android {
+    namespace 'com.rohslaw.voicekeyboard'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.rohslaw.voicekeyboard'
+        minSdk 26
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile keystoreFile
+                storePassword 'voicekeyboard'
+                keyAlias 'voicekeyboard'
+                keyPassword 'voicekeyboard'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
