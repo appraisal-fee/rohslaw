@@ -471,6 +471,16 @@ function prune_() {
   MEMO.ordP = null;
   deleteRows_(SH.SES, drop.map(x => x._row));
 }
+// 요청 지우기 (ids 가 null 이면 전부). [주문] 시트 기록도 바로 다시 씀
+function clearOrders_(ids) {
+  const pr = props_();
+  Object.keys(pr.getProperties()).forEach(k => {
+    if (k.indexOf('o|') !== 0) return;
+    if (!ids || ids.some(id => k.indexOf('o|' + id + '|') === 0)) pr.deleteProperty(k);
+  });
+  MEMO.ordP = null;
+  CacheService.getScriptCache().remove('mirror');
+}
 function setSes_(x, fields) {
   const s = sh_(SH.SES);
   const col = { title: 4, openAt: 5, closeAt: 6, manual: 7 };
@@ -697,8 +707,29 @@ const API = {
     return withLock_(() => {
       const x = sessions_().find(s => s.id === p.sid);
       if (!x) throw new Error('회차를 찾을 수 없습니다.');
-      if (orders_(x.id).length) throw new Error('요청이 들어온 회차는 지울 수 없습니다. 마감해 주세요.');
+      if (orders_(x.id).length && !p.force) throw new Error('요청이 들어온 회차는 지울 수 없습니다. 마감해 주세요.');
+      clearOrders_([x.id]);
       deleteRows_(SH.SES, [x._row]);
+      return API.adminData({ name: p.name, pw: p.pw });
+    });
+  },
+
+  // 회차는 그대로 두고 들어온 요청만 모두 비움
+  clearSession(p) {
+    admin_(p);
+    const x = sessions_().find(s => s.id === p.sid);
+    if (!x) throw new Error('회차를 찾을 수 없습니다.');
+    clearOrders_([x.id]);
+    return API.adminData({ name: p.name, pw: p.pw, sid: p.sid });
+  },
+
+  // 모든 회차와 요청을 지우고 처음 상태로 (메뉴·직원·설정·인기·즐겨찾기는 그대로)
+  resetAll(p) {
+    admin_(p);
+    return withLock_(() => {
+      const list = sessions_();
+      clearOrders_(null);
+      if (list.length) deleteRows_(SH.SES, list.map(x => x._row));
       return API.adminData({ name: p.name, pw: p.pw });
     });
   },
