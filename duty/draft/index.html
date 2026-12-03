@@ -1,0 +1,79 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d6676">
+<title>근무 신청 미리 쓰기</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="근무 미리 쓰기">
+<style>
+:root{--ink:#16232a;--muted:#5b6a72;--line:#dbe2e6;--line2:#edf1f3;--accent:#1d6676;--accentS:#e6f1f2;--err:#b42318;--errS:#fdecea;--ok:#1f7a48;--okS:#e6f4ec;--warn:#9a5b06;--warnS:#fdf1e3;--bg:#f1f4f6;
+ --D:#dbe8fb;--E:#fdf0d5;--N:#e5e1fb;--O:#fbe1e4;--Q:#fbf3c4;--P:#d9f1e1;--C:#f6dcef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.top{background:var(--accent);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}.top small{opacity:.85;font-size:12.5px}.top h1{margin:2px 0 0;font-size:18px}
+.wrap{max-width:520px;margin:0 auto;padding:12px 12px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.note{font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:12px}.note.warn{background:var(--warnS);color:var(--warn)}.note.err{background:var(--errS);color:var(--err)}.note.ok{background:var(--okS);color:var(--ok)}.note.inf{background:var(--accentS);color:#174a52}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 0;font:inherit;font-weight:600;color:var(--muted)}.tabs button.on{border-color:var(--accent);background:var(--accentS);color:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dh{text-align:center;font-size:12px;color:var(--muted);font-weight:600;padding:2px 0}.dh.sun{color:#c0362c}.dh.sat{color:#2457b5}
+.dc{background:#fff;border:1px solid var(--line);border-radius:9px;min-height:54px;padding:4px 3px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
+.dc .d{font-size:13px;font-weight:700}.dc .d.sun{color:#c0362c}.dc .d.sat{color:#2457b5}.dc.sel{border:2px solid var(--accent)}.dc[disabled]{opacity:.35}
+.my{font-size:12px;font-weight:800;border-radius:5px;padding:0 5px;min-width:26px;text-align:center}.my.sent{outline:1.5px solid var(--ok)}
+.tD{background:var(--D)}.tE{background:var(--E)}.tN{background:var(--N)}.tO{background:var(--O)}.tQ{background:var(--Q)}.tP{background:var(--P)}.tC{background:var(--C)}
+.lst .it{display:grid;grid-template-columns:64px 46px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:13.5px}.lst .it:first-child{border-top:0}
+.pill{font-weight:800;border-radius:6px;text-align:center;padding:2px 0;font-size:13px}.mut{color:var(--muted)}
+.chip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--line2);color:var(--muted);white-space:nowrap}.chip.ok{background:var(--okS);color:var(--ok)}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:20;max-width:520px;margin:0 auto;transform:translateY(110%);transition:transform .2s,visibility .2s;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}.dim{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15;display:none}.dim.on{display:block}
+.codes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.codes button{border:1.5px solid transparent;border-radius:10px;padding:10px 4px;font:inherit;text-align:center;line-height:1.25;color:var(--ink)}.codes button b{display:block;font-size:17px}.codes button small{font-size:11px;color:var(--muted)}.codes button.on{border-color:var(--ink)}
+input{font:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.btn{display:block;width:100%;border:0;border-radius:11px;padding:13px;font:inherit;font-weight:700;background:var(--accent);color:#fff;margin-top:10px;text-align:center;text-decoration:none}.btn.sub{background:var(--line2);color:var(--ink)}.btn.dng{background:var(--errS);color:var(--err)}.btn:disabled{opacity:.45}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row2 .btn{margin-top:8px}
+details summary{font-weight:700;cursor:pointer}ol{margin:8px 0 0;padding-left:20px;font-size:13.5px}li{margin:3px 0}
+.ft{text-align:center;color:var(--muted);font-size:11.5px;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16232a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90%;display:none}
+</style></head><body>
+<div id="app"></div><div class="dim" id="dim"></div><div class="sheet" id="sheet"></div><div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const K='dutyDraft.v1';const ls={get(){try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}},set(v){try{localStorage.setItem(K,JSON.stringify(v))}catch(e){toast('이 브라우저에서는 저장할 수 없습니다.')}}};
+let S=ls.get();S.items=S.items||{};let MK=0,SEL=null,PICK=null;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
+const b64d=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))));const b64e=t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+// 병원 근무표 PC 주소는 병원 안 사설 주소만 받음
+function okHost(h){const m=String(h||'').match(/^http:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{2,5})$/);if(!m)return false;const a=+m[1],b=+m[2];if([m[1],m[2],m[3],m[4]].some(x=>+x>255))return false;return a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)}
+(()=>{const h=location.hash;if(!h.startsWith('#cfg='))return;try{const c=JSON.parse(b64d(h.slice(5)));if(okHost(c.h)){S.cfg={h:c.h,dept:String(c.dept||'').slice(0,60),codes:(c.codes||[]).slice(0,30).map(x=>({c:String(x.c||'').slice(0,8),n:String(x.n||'').slice(0,20),t:/^[DENOQPC]$/.test(x.t)?x.t:'O'})).filter(x=>/^[A-Za-z0-9가-힣_]{1,8}$/.test(x.c)),at:new Date().toISOString()};ls.set(S);setTimeout(()=>toast('병원 근무표 정보를 받았습니다. 이제 인터넷 없이도 쓸 수 있습니다.'),300)}}catch(e){}history.replaceState(null,'',location.pathname)})();
+const pad=n=>String(n).padStart(2,'0');const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;const TODAY=ymd(new Date());
+const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`;const dw=d=>'일월화수목금토'[new Date(d+'T00:00').getDay()];
+function months(){const n=new Date();const out=[];for(let i=1;i<=2;i++){const d=new Date(n.getFullYear(),n.getMonth()+i,1);out.push({y:d.getFullYear(),m:d.getMonth()+1})}return out}
+const codes=()=>S.cfg?.codes||[];const T=c=>(codes().find(x=>x.c===c)||{}).t||'O';const NM=c=>(codes().find(x=>x.c===c)||{}).n||'';
+function prune(){for(const d of Object.keys(S.items))if(d<TODAY)delete S.items[d]}
+function draw(){prune();const C=S.cfg;let h=`<div class="top"><small>${C?esc(C.dept):'근무표 작성 보조 도구'}</small><h1>근무 신청 미리 쓰기</h1></div><div class="wrap">`;
+ if(!C){h+=`<div class="note warn">아직 병원 근무표 정보가 없습니다.</div><div class="card"><b>처음 한 번만 준비</b><ol><li>병원 와이파이에서 근무 신청 QR을 찍고 로그인합니다.</li><li>화면 아래 <b>📝 병원 밖에서 미리 쓰기</b> › <b>미리 쓰기 화면 열기</b>를 누릅니다.</li><li>열린 이 화면을 <b>홈 화면에 추가</b>합니다.</li></ol></div>${install()}</div>`;$('app').innerHTML=h;return}
+ const M=months();if(MK>=M.length)MK=0;const cur=M[MK];
+ h+=`<div class="note inf">여기 적은 신청은 <b>이 휴대폰에만</b> 저장됩니다. 병원 와이파이에 연결한 뒤 <b>병원에서 보내기</b>를 눌러야 신청이 접수됩니다. 휴가 인원·한 달 한도는 보낼 때 점검합니다.</div>
+ <div class="tabs">${M.map((x,i)=>`<button data-mk="${i}" class="${i===MK?'on':''}">${x.y}년 ${x.m}월</button>`).join('')}</div>
+ <div class="card" style="padding:10px"><div class="cal">${['월','화','수','목','금','토','일'].map((d,i)=>`<div class="dh ${i===6?'sun':i===5?'sat':''}">${d}</div>`).join('')}`;
+ const first=new Date(cur.y,cur.m-1,1);const off=(first.getDay()+6)%7;for(let i=0;i<off;i++)h+='<div></div>';const nd=new Date(cur.y,cur.m,0).getDate();
+ for(let i=1;i<=nd;i++){const d=`${cur.y}-${pad(cur.m)}-${pad(i)}`;const w=new Date(cur.y,cur.m-1,i).getDay();const it=S.items[d];
+  h+=`<button class="dc ${SEL===d?'sel':''}" data-d="${d}" ${d<TODAY?'disabled':''}><span class="d ${w===0?'sun':w===6?'sat':''}">${i}</span>${it?`<span class="my t${T(it.c)} ${it.sent?'sent':''}">${esc(it.c)}</span>`:''}</button>`}
+ h+=`</div></div>`;
+ const all=Object.keys(S.items).sort();const unsent=all.filter(d=>!S.items[d].sent);
+ h+=`<div class="card lst"><div style="font-weight:700;margin-bottom:6px">미리 쓴 신청 ${all.length}건</div>${all.length?all.map(d=>{const x=S.items[d];return `<div class="it"><span class="mut">${md(d)} (${dw(d)})</span><span class="pill t${T(x.c)}">${esc(x.c)}</span><span>${esc(NM(x.c))}${x.n?` <span class="mut">· ${esc(x.n)}</span>`:''}</span><span class="chip ${x.sent?'ok':''}">${x.sent?'보내기 누름':'보내기 전'}</span></div>`}).join(''):'<div class="mut" style="font-size:13.5px">달력에서 날짜를 눌러 신청할 근무를 고르세요.</div>'}
+ ${all.length?`<button class="btn" id="send">병원에서 보내기${unsent.length&&unsent.length<all.length?` (새로 쓴 ${unsent.length}건 포함)`:''}</button><div class="mut" style="font-size:12px;margin-top:6px">병원 와이파이에 연결한 상태에서 누르세요. 병원 신청 화면이 열리면 로그인하고 <b>모두 보내기</b>까지 눌러야 접수됩니다.</div>
+ <div class="row2"><button class="btn sub" id="copy">글로 복사</button><button class="btn sub" id="clr">${all.some(d=>S.items[d].sent)?'보낸 것 지우기':'모두 지우기'}</button></div>`:''}</div>
+ ${install()}<div class="ft">병원 근무표 PC ${esc(C.h.replace('http://',''))} · 받은 날 ${esc((C.at||'').slice(0,10))}<br>가톨릭대학교 부천성모병원 근무표 작성 보조 도구</div></div>`;
+ $('app').innerHTML=h;
+ document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{MK=+b.dataset.mk;draw()});document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openSheet(b.dataset.d));
+ if($('send'))$('send').onclick=send;if($('copy'))$('copy').onclick=copyText;if($('clr'))$('clr').onclick=()=>{const sent=Object.keys(S.items).filter(d=>S.items[d].sent);const del=sent.length?sent:Object.keys(S.items);if(!confirm(sent.length?`보낸 신청 ${del.length}건을 이 휴대폰에서 지울까요?`:`미리 쓴 신청 ${del.length}건을 모두 지울까요?`))return;del.forEach(d=>delete S.items[d]);ls.set(S);draw()}}
+function install(){return `<details class="card"><summary>홈 화면에 추가하는 법</summary><ol><li><b>아이폰(사파리)</b>: 아래 공유 단추 › <b>홈 화면에 추가</b></li><li><b>갤럭시·안드로이드(크롬)</b>: 오른쪽 위 ⋮ › <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></li><li>삼성 인터넷: 아래 ≡ › <b>현재 페이지 추가</b> › 홈 화면</li></ol><div class="mut" style="font-size:12.5px;margin-top:6px">한 번 연 뒤에는 인터넷이 없어도 열립니다.</div></details>`}
+function closeSheet(){$('sheet').classList.remove('on');$('dim').classList.remove('on');SEL=null;draw()}$('dim').onclick=closeSheet;
+function openSheet(d){SEL=d;const it=S.items[d];PICK=it?it.c:null;
+ let h=`<div style="display:flex;align-items:center;gap:8px"><b style="font-size:17px;flex:1">${+d.slice(5,7)}월 ${+d.slice(8)}일 (${dw(d)})</b><button class="btn sub" style="width:auto;margin:0;padding:7px 12px" id="x">닫기</button></div>
+ <div class="codes">${codes().map(c=>`<button class="t${c.t} ${PICK===c.c?'on':''}" data-c="${esc(c.c)}"><b>${esc(c.c)}</b><small>${esc(c.n)}</small></button>`).join('')}</div>
+ <input id="memo" maxlength="60" placeholder="메모 (선택)" value="${esc(it?.n||'')}"><button class="btn" id="ok" ${PICK?'':'disabled'}>저장</button>${it?'<button class="btn dng" id="del">지우기</button>':''}`;
+ $('sheet').innerHTML=h;$('sheet').classList.add('on');$('dim').classList.add('on');$('x').onclick=closeSheet;
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{PICK=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b));$('ok').disabled=false});
+ $('ok').onclick=()=>{S.items[d]={c:PICK,n:$('memo').value.trim().slice(0,60)};ls.set(S);toast(`${md(d)} ${PICK} — 이 휴대폰에 저장했습니다.`);closeSheet()};
+ if($('del'))$('del').onclick=()=>{delete S.items[d];ls.set(S);closeSheet()};draw()}
+function send(){prune();const items=Object.keys(S.items).sort().map(d=>({d,c:S.items[d].c,n:S.items[d].n||''}));if(!items.length)return;
+ const url=S.cfg.h+'/m#draft='+b64e(JSON.stringify({v:1,items}));for(const d of Object.keys(S.items))S.items[d].sent=true;ls.set(S);location.href=url}
+async function copyText(){const t=Object.keys(S.items).sort().map(d=>`${md(d)}(${dw(d)}) ${S.items[d].c}${S.items[d].n?' '+S.items[d].n:''}`).join('\n');try{await navigator.clipboard.writeText(t);toast('복사했습니다. 병원 신청 화면의 ‘붙여 넣은 신청 불러오기’에 붙여 넣으세요.')}catch(e){prompt('아래 글을 복사하세요.',t)}}
+draw();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script></body></html>
