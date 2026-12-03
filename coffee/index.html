@@ -64,11 +64,33 @@
   .tab.subt{height:30px;font-size:13px;padding:0 12px}
   .tab.subt.on{background:var(--y);color:var(--ink);border-color:var(--y)}
   .mlist{border-top:1px solid var(--line);margin-top:4px}
-  .mi{display:grid;grid-template-columns:1fr 92px 92px;align-items:center;gap:8px;min-height:56px;padding:8px 2px;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
-  .mi:hover{background:#FAFAF6}
-  .mi .nm{font-weight:500}
-  .mi .tp{font-size:12px;text-align:center;white-space:nowrap}
-  .mi .pr{text-align:right;font-weight:600;white-space:nowrap}
+  .mi{display:grid;grid-template-columns:1fr 70px 108px;align-items:center;gap:6px;min-height:58px;padding:6px 2px;border-bottom:1px solid var(--line)}
+  .mi.has{background:#FFFBE6}
+  .mi .mname{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;padding:4px 0;text-align:left;min-width:0}
+  .mi .nm{font-weight:500;word-break:keep-all}
+  .mi .tp{font-size:11px}
+  .mi .pr{text-align:right;font-weight:600;white-space:nowrap;font-size:14px}
+  .step{display:grid;grid-template-columns:34px 32px 34px;align-items:center;justify-items:center}
+  .step button{width:34px;height:34px;border-radius:50%;border:1px solid var(--ink);background:#fff;font-size:18px;line-height:1;padding:0}
+  .step button[data-add]{background:var(--y);border-color:var(--y);font-weight:700}
+  .step .cnt{font-size:15px}
+  .cartp{border:2px solid var(--y)}
+  .cartp.glow{animation:glow 1.2s}
+  @keyframes glow{0%{box-shadow:0 0 0 0 rgba(255,214,0,.9)}100%{box-shadow:0 0 0 14px rgba(255,214,0,0)}}
+  .ci{display:grid;grid-template-columns:1fr 84px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .ci .t{font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .ci .d{font-size:13px;color:var(--sub)}
+  .ci .a{text-align:right;font-weight:600}
+  .ci .cc{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+  .tsw{height:24px;padding:0 8px;border-radius:12px;border:0;color:#fff;font-size:12px;font-weight:700}
+  .tsw.i{background:var(--ice)} .tsw.h{background:var(--hot)}
+  .tsw0{font-size:12px;font-weight:700}
+  .plusic{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--y);align-items:center;justify-content:center;color:var(--ink)}
+  .badge{display:inline-flex;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:var(--y);color:var(--ink);font-weight:800;align-items:center;justify-content:center;margin-right:4px}
+  .badge.bump{animation:bump .5s}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.5)}100%{transform:scale(1)}}
+  .cartbar.flash{animation:flash .7s}
+  @keyframes flash{0%{background:#1F1F1F}30%{background:#5A4A00}100%{background:#1F1F1F}}
   .ice{color:var(--ice)} .hot{color:var(--hot)}
   .new{display:inline-block;font-size:10px;font-weight:700;background:var(--y);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px}
   /* 장바구니 바 */
@@ -127,7 +149,7 @@
   .foot{text-align:center;color:#AAA;font-size:12px;margin-top:28px}
   .empty{padding:24px 0;text-align:center;color:var(--sub)}
   @media (max-width:420px){
-    .mi{grid-template-columns:1fr 70px 78px}
+    .mi{grid-template-columns:1fr 62px 104px}
     .quick{grid-template-columns:1fr}
     .sugg{grid-template-columns:repeat(2,1fr)}
     .opts{grid-template-columns:1fr}
@@ -195,7 +217,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 function showP(){ return !S.boot || S.boot.showPrice!==false; }
 function won(n){ return showP() ? (Number(n)||0).toLocaleString('ko-KR') + '원' : ''; }
 function sep(x){ return x ? ' · '+x : ''; }
-function toast(msg){ var d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(function(){d.remove();},2400); }
+function toast(msg){ document.querySelectorAll('.toast').forEach(function(t){t.remove();}); var d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(function(){d.remove();},2400); }
 var busyN=0;
 function busy(on){ busyN += on?1:-1; var el=document.getElementById('busy');
   if(busyN>0 && !el){ el=document.createElement('div'); el.id='busy'; el.className='loading'; el.textContent='처리 중…'; document.body.appendChild(el); }
@@ -345,9 +367,10 @@ function viewOrder(){
     h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 주문 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
       me.mine.map(function(o){ return '<div class="ol"><div><div class="t">'+esc(itemLabel(o))+' × '+o.qty+'</div>'+(o.memo?'<div class="d">요청: '+esc(o.memo)+'</div>':'')+'</div><div class="a">'+won(o.amount)+'</div></div>'; }).join('')+
       (showP()?'<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>':'')+
-      (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">주문 취소</button><span class="muted">고치려면 아래 장바구니에서 수정하세요</span></div>':'')+
+      (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">주문 취소</button><span class="muted">고치려면 아래 장바구니에서 바꾼 뒤 [주문 수정]을 누르세요</span></div>':'')+
       '</div>';
   }
+  h += '<div class="card cartp" id="cartPanel"></div>';
   if (me.last && me.last.items.length){
     h += '<div class="card"><h2>🔁 지난번 주문<span class="r">'+esc(me.last.title)+'</span></h2>'+
       '<div class="muted" style="margin-bottom:10px">'+me.last.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty;}).join('<br>')+'</div>'+
@@ -366,14 +389,14 @@ function viewOrder(){
   h += '<div class="card"><h2>📋 전체 메뉴</h2><input class="field" id="q" placeholder="메뉴 이름으로 찾기" value="'+esc(S.q)+'" style="margin-bottom:10px"><div id="mbox"></div></div>';
   h += '<div class="foot">개발: 노상엽</div>';
   $app.innerHTML = h;
-  renderMenu(); renderCartBar(); startTick();
+  renderMenu(); cartChanged(); startTick();
 
   $app.querySelectorAll('[data-sid]').forEach(function(b){ b.onclick=function(){ reloadMe(b.getAttribute('data-sid')); }; });
   $app.querySelectorAll('.qitem').forEach(function(b){ b.onclick=function(){ openItem(b.getAttribute('data-m')); }; });
   var ad=document.getElementById('adm'); if(ad) ad.onclick=function(){ S.adm.tab='sum'; loadAdmin(); };
   var ag=document.getElementById('again'); if(ag) ag.onclick=function(){
     S.cart = me.last.items.filter(function(o){return menuBy(o.menu);}).map(function(o){ return {menu:o.menu,temp:o.temp,opts:o.opts?o.opts.split(', '):[],qty:o.qty,memo:o.memo}; });
-    renderCartBar(); openCart();
+    cartChanged(true); openCart();
   };
   var cx=document.getElementById('cxl'); if(cx) cx.onclick=function(){
     if(!confirm('이번 주문을 취소할까요?')) return;
@@ -418,11 +441,45 @@ function renderMenu(){
   box.querySelectorAll('[data-s]').forEach(function(b){ b.onclick=function(){ S.sub=b.getAttribute('data-s'); renderMenu(); }; });
   bindRows(box);
 }
+function cartQty(name){ return S.cart.reduce(function(a,i){ return a+(i.menu===name?i.qty:0); },0); }
 function mRow(m){
-  return '<button class="mi" data-m="'+esc(m.name)+'"><span class="nm">'+esc(m.name)+(m.isNew?'<span class="new">NEW</span>':'')+'</span>'+
-    '<span class="tp">'+tempHtml(m.temp)+'</span><span class="pr">'+won(m.price)+(showP()&&m.temp==='ICE/HOT'&&m.icePrice==null?'~':'')+'</span></button>';
+  var n=cartQty(m.name);
+  return '<div class="mi'+(n?' has':'')+'" data-m="'+esc(m.name)+'"><button class="mname" data-open="'+esc(m.name)+'"><span class="nm">'+esc(m.name)+(m.isNew?'<span class="new">NEW</span>':'')+'</span>'+
+    (m.temp?'<span class="tp">'+tempHtml(m.temp)+'</span>':'')+'</button>'+
+    '<span class="pr">'+won(m.price)+(showP()&&m.temp==='ICE/HOT'&&m.icePrice==null?'~':'')+'</span>'+
+    '<div class="step"><button class="sm-" data-sub="'+esc(m.name)+'" aria-label="빼기"'+(n?'':' style="visibility:hidden"')+'>−</button><b class="cnt"'+(n?'':' style="visibility:hidden"')+'>'+n+'</b><button class="sm+" data-add="'+esc(m.name)+'" aria-label="담기">+</button></div></div>';
 }
-function bindRows(box){ box.querySelectorAll('.mi').forEach(function(b){ b.onclick=function(){ openItem(b.getAttribute('data-m')); }; }); }
+function bindRows(box){
+  box.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){ openItem(b.getAttribute('data-open')); }; });
+  box.querySelectorAll('[data-add]').forEach(function(b){ b.onclick=function(){ quickAdd(b.getAttribute('data-add')); }; });
+  box.querySelectorAll('[data-sub]').forEach(function(b){ b.onclick=function(){ quickSub(b.getAttribute('data-sub')); }; });
+}
+// [+] : 기본(ICE 우선·옵션 없음)으로 한 잔 담기. 같은 기본 품목이 있으면 수량만 늘림
+function quickAdd(name){
+  var m=menuBy(name); if(!m) return;
+  var temp = m.temp==='HOT' ? 'HOT' : (m.temp ? 'ICE' : '');
+  var hit = S.cart.filter(function(i){ return i.menu===name && i.temp===temp && !i.opts.length && !i.memo; })[0];
+  if (hit){ if (hit.qty>=20) return toast('한 메뉴는 20개까지 담을 수 있습니다.'); hit.qty++; }
+  else { if (S.cart.length>=10) return toast('한 사람이 담을 수 있는 메뉴는 10가지까지입니다.'); S.cart.push({menu:name,temp:temp,opts:[],qty:1,memo:''}); }
+  cartChanged(true, name);
+}
+function quickSub(name){
+  for (var i=S.cart.length-1;i>=0;i--){ if (S.cart[i].menu===name){ S.cart[i].qty--; if(S.cart[i].qty<=0) S.cart.splice(i,1); break; } }
+  cartChanged();
+}
+function updateCounts(){
+  document.querySelectorAll('.mi[data-m]').forEach(function(row){
+    var n=cartQty(row.getAttribute('data-m'));
+    row.classList.toggle('has', n>0);
+    var c=row.querySelector('.cnt'), sb=row.querySelector('[data-sub]');
+    if (c){ c.textContent=n; c.style.visibility=n?'':'hidden'; }
+    if (sb) sb.style.visibility=n?'':'hidden';
+  });
+}
+function cartChanged(anim, name){
+  renderCartBar(anim); renderCartPanel(); updateCounts();
+  if (anim && name){ var m=menuBy(name); toast('🛒 '+name+(m&&m.temp==='ICE/HOT'?' (ICE)':'')+' 담았습니다'); }
+}
 
 function openItem(name, editIdx){
   var m=menuBy(name); if(!m) return;
@@ -456,47 +513,57 @@ function openItem(name, editIdx){
         if (S.cart.length>=10) return toast('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
         S.cart.push(it);
       }
-      closeLayer(); renderCartBar(); toast(ed?'수정했습니다.':'담았습니다.');
-      if (ed) openCart();
+      closeLayer(); cartChanged(!ed); toast(ed?'수정했습니다.':'🛒 담았습니다.');
     };
   }
   draw();
 }
 function closeLayer(){ $layer.innerHTML=''; }
 function removeCartBar(){ var old=document.getElementById('cartbar'); if(old) old.remove(); }
-function renderCartBar(){
+function renderCartBar(anim){
   removeCartBar();
   if (!S.user || !S.me) return;
   var n=S.cart.reduce(function(a,i){return a+i.qty;},0);
-  var d=document.createElement('div'); d.className='cartbar'; d.id='cartbar';
-  d.innerHTML='<div class="in"><div class="sum">장바구니 <b>'+n+'개</b>'+sep(won(cartTotal()))+'</div><button class="btn pri" id="cb">'+(S.me.mine&&S.me.mine.length?'주문 수정':'주문하기')+'</button></div>';
+  var d=document.createElement('div'); d.className='cartbar'+(anim?' flash':''); d.id='cartbar';
+  d.innerHTML='<div class="in"><div class="sum"><span class="badge'+(anim?' bump':'')+'">'+n+'</span> 장바구니'+sep(won(cartTotal()))+'</div><button class="btn pri" id="cb">장바구니 보기</button></div>';
   document.body.appendChild(d);
   document.getElementById('cb').onclick=openCart;
 }
 function openCart(){
+  var p=document.getElementById('cartPanel'); if(!p) return;
+  p.scrollIntoView({behavior:'smooth', block:'start'});
+  p.classList.remove('glow'); void p.offsetWidth; p.classList.add('glow');
+}
+// 화면에 늘 보이는 장바구니
+function renderCartPanel(){
+  var p=document.getElementById('cartPanel'); if(!p) return;
   var ses=S.me.session, st=ses?liveStatus(ses):'';
-  var h='<div class="dim" id="dim"><div class="sheet"><h3>장바구니</h3><div class="muted">'+esc(S.user.name)+' 님'+(ses?' · '+esc(ses.place)+' · '+esc(ses.title):'')+'</div><div class="sec">';
-  if (!S.cart.length) h+='<div class="empty">담은 메뉴가 없습니다.</div>';
+  var n=S.cart.reduce(function(a,i){return a+i.qty;},0);
+  var h='<h2>🛒 장바구니<span class="r">'+(n?n+'개 담음':'비어 있음')+'</span></h2>';
+  if (!S.cart.length) h+='<div class="muted" style="padding:6px 0 2px">아래 메뉴 옆 <b class="plusic">+</b> 를 누르면 바로 담깁니다. 메뉴 이름을 누르면 온도·옵션을 골라 담을 수 있어요.</div>';
   S.cart.forEach(function(it,i){
     var m=menuBy(it.menu); var u=m?unitPrice(m,it.temp,it.opts):0;
-    h+='<div class="ol"><div><div class="t">'+esc(itemLabel(it))+'</div>'+(it.memo?'<div class="d">요청: '+esc(it.memo)+'</div>':'')+'</div><div class="a">'+won(u*it.qty)+'</div>'+
-       '<div class="ctl"><div class="qty"><button data-d="'+i+'">−</button><span>'+it.qty+'</span><button data-u="'+i+'">+</button></div>'+
-       '<span class="grow"></span><button class="btn sm" data-e="'+i+'">옵션 변경</button><button class="btn sm" data-x="'+i+'">빼기</button></div></div>';
+    var tsw = m && m.temp==='ICE/HOT' ? '<button class="tsw '+(it.temp==='HOT'?'h':'i')+'" data-tg="'+i+'">'+it.temp+'</button>' : (it.temp?'<span class="tsw0 '+(it.temp==='HOT'?'hot':'ice')+'">'+it.temp+'</span>':'');
+    h+='<div class="ci"><div class="ct"><div class="t">'+esc(it.menu)+' '+tsw+'</div>'+
+       ((it.opts&&it.opts.length)||it.memo?'<div class="d">'+esc((it.opts||[]).join(', '))+(it.memo?((it.opts&&it.opts.length)?' · ':'')+'요청: '+esc(it.memo):'')+'</div>':'')+
+       '</div><div class="a">'+won(u*it.qty)+'</div>'+
+       '<div class="cc"><div class="qty"><button data-d="'+i+'">−</button><span>'+it.qty+'</span><button data-u="'+i+'">+</button></div><span class="grow"></span><button class="btn sm" data-e="'+i+'">옵션</button><button class="btn sm" data-x="'+i+'">빼기</button></div></div>';
   });
-  var label = st==='주문중' ? '주문 확정' : st==='예약' ? shortTime(ses.openAt)+'부터 주문 가능' : '주문 마감됨';
-  h+='</div>'+(S.cart.length&&showP()?'<div class="total"><span>합계</span><span>'+won(cartTotal())+'</span></div>':'')+
-    '<div class="sec row"><button class="btn" id="x">계속 고르기</button><button class="btn pri grow" id="sub"'+(st==='주문중'&&S.cart.length?'':' disabled')+'>'+label+'</button></div></div></div>';
-  $layer.innerHTML=h;
-  var L=$layer;
-  L.querySelector('#dim').onclick=function(e){ if(e.target.id==='dim') closeLayer(); };
-  L.querySelector('#x').onclick=closeLayer;
-  L.querySelectorAll('[data-d]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-d'); S.cart[i].qty=Math.max(1,S.cart[i].qty-1); renderCartBar(); openCart(); }; });
-  L.querySelectorAll('[data-u]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-u'); S.cart[i].qty=Math.min(20,S.cart[i].qty+1); renderCartBar(); openCart(); }; });
-  L.querySelectorAll('[data-x]').forEach(function(b){ b.onclick=function(){ S.cart.splice(+b.getAttribute('data-x'),1); renderCartBar(); openCart(); }; });
-  L.querySelectorAll('[data-e]').forEach(function(b){ b.onclick=function(){ openItem(S.cart[+b.getAttribute('data-e')].menu,+b.getAttribute('data-e')); }; });
-  L.querySelector('#sub').onclick=function(){
+  if (S.cart.length){
+    var label = st==='주문중' ? ((S.me.mine&&S.me.mine.length)?'주문 수정하기':'주문하기') : st==='예약' ? shortTime(ses.openAt)+'부터 주문 가능' : '주문 마감됨';
+    h+=(showP()?'<div class="total"><span>합계</span><span>'+won(cartTotal())+'</span></div>':'')+
+      '<div class="row" style="margin-top:12px"><button class="btn" id="cclr">비우기</button><button class="btn pri grow" id="sub"'+(st==='주문중'?'':' disabled')+'>'+label+'</button></div>';
+  }
+  p.innerHTML=h;
+  p.querySelectorAll('[data-d]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-d'); S.cart[i].qty--; if(S.cart[i].qty<=0) S.cart.splice(i,1); cartChanged(); }; });
+  p.querySelectorAll('[data-u]').forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute('data-u'); S.cart[i].qty=Math.min(20,S.cart[i].qty+1); cartChanged(); }; });
+  p.querySelectorAll('[data-x]').forEach(function(b){ b.onclick=function(){ S.cart.splice(+b.getAttribute('data-x'),1); cartChanged(); }; });
+  p.querySelectorAll('[data-e]').forEach(function(b){ b.onclick=function(){ openItem(S.cart[+b.getAttribute('data-e')].menu,+b.getAttribute('data-e')); }; });
+  p.querySelectorAll('[data-tg]').forEach(function(b){ b.onclick=function(){ var it=S.cart[+b.getAttribute('data-tg')]; it.temp = it.temp==='HOT'?'ICE':'HOT'; cartChanged(); }; });
+  var cl=document.getElementById('cclr'); if(cl) cl.onclick=function(){ if(confirm('장바구니를 비울까요?')){ S.cart=[]; cartChanged(); } };
+  var sb=document.getElementById('sub'); if(sb) sb.onclick=function(){
     run(call('submit',auth({sid:ses.id,items:S.cart}))).then(function(me){
-      setMe(me); closeLayer(); toast('주문했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
+      setMe(me); toast('주문했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
     });
   };
 }
