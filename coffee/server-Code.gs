@@ -617,6 +617,19 @@ const API = {
     setup();
     return out.map(x => x.name);
   },
+  // 가게 메뉴 한꺼번에 넣기 (관리자). rows: [분류, 세부, 메뉴명, 가격, ICE가격, 온도, 신메뉴, 사용]
+  importMenu(p) {
+    admin_(p);
+    const st = storeOf_(p.store);
+    if (st.name !== p.store) throw new Error('가게를 찾을 수 없습니다: ' + p.store);
+    const rows = (p.rows || []).filter(r => r && r[2]).map(r => HEAD.MENU.map((_, i) => r[i] == null ? '' : r[i]));
+    if (!rows.length) throw new Error('넣을 메뉴가 없습니다.');
+    setup();
+    const s = sh_(st.sheet);
+    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, HEAD.MENU.length).clearContent();
+    s.getRange(2, 1, rows.length, HEAD.MENU.length).setValues(rows);
+    return rows.length;
+  },
   saveShowPrice(p) { admin_(p); setCfg_('가격표시', p.show ? 'Y' : 'N'); return !!p.show; },
   saveRecommended(p) { admin_(p); setCfg_('추천메뉴', JSON.stringify(p.list || [])); return true; },
   saveCatOrder(p) { admin_(p); setCfg_('분류순서', JSON.stringify(p.list || [])); return true; }
