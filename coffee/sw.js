@@ -1,5 +1,5 @@
 // 원무팀 커피 주문 - 서비스 워커: 화면은 최신 우선, 주문 자료는 늘 서버에서
-const CACHE = 'coffee-v11';
+const CACHE = 'coffee-v12';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

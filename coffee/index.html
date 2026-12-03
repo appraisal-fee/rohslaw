@@ -146,6 +146,7 @@
   .kpi b{display:block;font-size:18px}
   .kpi span{font-size:12px;color:var(--sub)}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:80;font-size:14px;max-width:90vw}
+  #soft{position:fixed;top:10px;right:10px;z-index:95;background:#111;color:#fff;font-size:12px;padding:5px 10px;border-radius:14px;opacity:.75;pointer-events:none}
   .loading{position:fixed;inset:0;background:rgba(255,255,255,.6);z-index:90;display:flex;align-items:center;justify-content:center;font-weight:600}
   .foot{text-align:center;color:#AAA;font-size:12px;margin-top:28px}
   .empty{padding:24px 0;text-align:center;color:var(--sub)}
@@ -256,6 +257,11 @@ var busyN=0;
 function busy(on){ busyN += on?1:-1; var el=document.getElementById('busy');
   if(busyN>0 && !el){ el=document.createElement('div'); el.id='busy'; el.className='loading'; el.textContent='처리 중…'; document.body.appendChild(el); }
   if(busyN<=0 && el){ busyN=0; el.remove(); } }
+var softN=0;
+function soft(on){ softN += on?1:-1; var el=document.getElementById('soft');
+  if(softN>0 && !el){ el=document.createElement('div'); el.id='soft'; el.textContent='저장 중…'; document.body.appendChild(el); }
+  if(softN<=0 && el){ softN=0; el.remove(); } }
+function bg(p){ soft(true); return p.then(function(r){soft(false);return r;}, function(e){soft(false); toast('저장하지 못했습니다: '+e.message); throw e;}); }
 function run(p){ busy(true); return p.then(function(r){busy(false);return r;}, function(e){busy(false); toast(e.message); throw e;}); }
 function header(title, who, btn, fn){
   document.getElementById('hTitle').textContent = title;
@@ -362,7 +368,7 @@ function login(name, pw, keep, quiet){
     S.user=me.user; S.pw=pw; setMe(me);
     try{ localStorage.setItem('coffee_name',name); if(keep) localStorage.setItem('coffee_auth',JSON.stringify({name:name,pw:pw})); }catch(e){}
     if(!S.cat) S.cat = (S.boot.catOrder[0]||'커피');
-    viewOrder(); return true;
+    viewOrder(); prefetchAdmin(); return true;
   }, function(e){ if(quiet){ try{localStorage.removeItem('coffee_auth');}catch(x){} } throw e; });
 }
 function cartKey(){ return 'coffee_cart_'+(S.user?S.user.name:''); }
@@ -376,7 +382,7 @@ function setMe(me){
 }
 function logout(){
   try{ localStorage.removeItem('coffee_auth'); }catch(e){}
-  S.user=null; S.pw=''; S.me=null; S.cart=[]; viewLogin();
+  S.user=null; S.pw=''; S.me=null; S.cart=[]; S.adm.data=null; viewLogin();
 }
 function reloadMe(sid){
   return run(call('me',auth({sid:sid||(S.me.session&&S.me.session.id)||''}))).then(function(me){ setMe(me); viewOrder(); });
@@ -421,7 +427,10 @@ function sameItem(a,b){ return a.menu===b.menu && (a.temp||'')===(b.temp||'') &&
 function curFav(){ var f=S.me&&S.me.fav||{}; return f[curStore().name]||[]; }
 function isFav(it){ return curFav().some(function(f){ return sameItem(f,it); }); }
 function saveFav(list, msg){
-  return run(call('saveFav',auth({store:curStore().name, items:list}))).then(function(f){ S.me.fav=f; renderFav(); renderCartPanel(); if(msg) toast(msg); });
+  var st=curStore().name, before=JSON.stringify(S.me.fav||{});
+  S.me.fav=S.me.fav||{}; S.me.fav[st]=list; cacheMe(); renderFav(); renderCartPanel(); if(msg) toast(msg);   // 바로 반영
+  return bg(call('saveFav',auth({store:st, items:list}))).then(function(f){ S.me.fav=f; cacheMe(); },
+    function(){ S.me.fav=JSON.parse(before); cacheMe(); renderFav(); renderCartPanel(); });
 }
 function toggleFav(it){
   var list=curFav().slice();
@@ -785,10 +794,40 @@ function renderCartPanel(){
 }
 
 /* ───────── 3. 관리자 화면 ───────── */
+/* 관리자 화면도 누르는 즉시 바뀌고, 서버 저장은 뒤에서 합니다. */
+function admKey(){ return 'coffee_adm_'+(S.user?S.user.name:''); }
+function admCache(d){ try{ localStorage.setItem(admKey(), JSON.stringify(d)); }catch(e){} }
+function admTyping(){ var a=document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && document.getElementById('abox') && document.getElementById('abox').contains(a); }
+function admRefresh(){ if (!S.adm.data || !document.getElementById('abox') || admTyping()) return; viewAdmin(); }
+function sesEach(d, id, fn){ if(!d) return; (d.sessions||[]).concat(d.selected||[], d.session?[d.session]:[]).forEach(function(x){ if(x&&x.id===id) fn(x); }); }
+function admDo(action, payload, local, msg, rerender){
+  if (local) { try{ local(S.adm.data); }catch(e){} }
+  if (msg) toast(msg);
+  (rerender||viewAdmin)();
+  soft(true);
+  return call(action, auth(payload)).then(function(d){
+    soft(false);
+    if (d && d.sessions){ S.adm.data=d; admCache(d); }
+    admRefresh();
+    return d;
+  }, function(e){
+    soft(false); toast(e.message+' — 다시 불러옵니다.'); loadAdmin(S.adm.data&&S.adm.data.session?S.adm.data.session.id:''); throw e;
+  });
+}
 function loadAdmin(sid, sids){
   stopTick(); removeCartBar();
-  return run(call('adminData',auth({sid:sid||'', sids:sids||[]}))).then(function(d){ S.adm.data=d; S.boot.places=d.places; viewAdmin(); });
+  var cur=S.adm.data;
+  if (!cur && !sid && !(sids&&sids.length)) { try{ cur=JSON.parse(localStorage.getItem(admKey())||'null'); }catch(e){} }
+  var same = cur && !(sids&&sids.length) && (!sid || (cur.session && cur.session.id===sid));
+  if (same){ S.adm.data=cur; viewAdmin(); }                 // 가진 자료로 바로 보여 주고
+  var p=call('adminData',auth({sid:sid||'', sids:sids||[]}));
+  if (!same) p=run(p);
+  else { soft(true); p=p.then(function(d){ soft(false); return d; }, function(e){ soft(false); throw e; }); }
+  return p.then(function(d){ S.adm.data=d; S.boot.places=d.places; if(!sid && !(sids&&sids.length)) admCache(d); if(same) admRefresh(); else viewAdmin(); })
+    .catch(function(e){ if(same) toast(e.message); });
 }
+function prefetchAdmin(){ if(!S.user||!S.user.admin||!API_URL) return;
+  call('adminData',auth({})).then(function(d){ admCache(d); }).catch(function(){}); }
 function viewAdmin(){
   header('관리자 화면', S.user.name+' 님', '요청 화면', function(){ reloadMe(); });
   var t=S.adm.tab;
@@ -838,9 +877,11 @@ function sesActions(x){
 }
 function bindSesActions(box, after){
   box.querySelectorAll('[data-close]').forEach(function(b){ b.onclick=function(){ if(!confirm('지금 마감할까요? 마감 후에는 직원이 고칠 수 없습니다.')) return;
-    run(call('closeNow',auth({sid:b.getAttribute('data-close')}))).then(function(d){ S.adm.data=d; toast('마감했습니다.'); after(); }); }; });
+    var id=b.getAttribute('data-close'), n=nowStr();
+    admDo('closeNow',{sid:id},function(d){ sesEach(d,id,function(x){ x.manual='마감'; x.status='마감'; if(!x.closeAt||x.closeAt>n) x.closeAt=n; }); },'마감했습니다.',after); }; });
   box.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){
-    run(call('openNow',auth({sid:b.getAttribute('data-open')}))).then(function(d){ S.adm.data=d; toast('요청을 받기 시작했습니다.'); after(); }); }; });
+    var id=b.getAttribute('data-open'), n=nowStr();
+    admDo('openNow',{sid:id},function(d){ sesEach(d,id,function(x){ x.manual=''; if(x.openAt>n) x.openAt=n; if(x.closeAt&&x.closeAt<=n) x.closeAt=''; x.status='주문중'; }); },'요청을 받기 시작했습니다.',after); }; });
 }
 function admSummary(){
   var P=showP();
@@ -985,11 +1026,13 @@ function admSessions(){
   document.getElementById('rstall').onclick=function(){
     if(!confirm('모든 요청 회차와 요청 내용을 지웁니다. 되돌릴 수 없습니다. 계속할까요?')) return;
     if(!confirm('정말 전부 비울까요?')) return;
-    run(call('resetAll',auth({}))).then(function(dd){ S.adm.data=dd; toast('전체 초기화했습니다.'); admSessions(); }); };
+    admDo('resetAll',{},function(d){ d.sessions=[]; d.session=null; d.selected=[]; d.orders=[]; },'전체 초기화했습니다.',admSessions); };
   box.querySelectorAll('[data-clr]').forEach(function(b){ b.onclick=function(){ if(!confirm('이 회차에 들어온 요청을 모두 지울까요? 회차는 그대로 남습니다.')) return;
-    run(call('clearSession',auth({sid:b.getAttribute('data-clr')}))).then(function(dd){ S.adm.data=dd; toast('요청을 모두 비웠습니다.'); admSessions(); }); }; });
+    var id=b.getAttribute('data-clr');
+    admDo('clearSession',{sid:id},function(d){ if(d.session&&d.session.id===id) d.orders=[]; },'요청을 모두 비웠습니다.',admSessions); }; });
   box.querySelectorAll('[data-rm]').forEach(function(b){ b.onclick=function(){ if(!confirm('이 회차와 들어온 요청을 모두 지울까요? 되돌릴 수 없습니다.')) return;
-    run(call('deleteSession',auth({sid:b.getAttribute('data-rm'),force:true}))).then(function(dd){ S.adm.data=dd; toast('회차를 지웠습니다.'); admSessions(); }); }; });
+    var id=b.getAttribute('data-rm');
+    admDo('deleteSession',{sid:id,force:true},function(d){ d.sessions=d.sessions.filter(function(x){return x.id!==id;}); if(d.session&&d.session.id===id){ d.session=null; d.orders=[]; } },'회차를 지웠습니다.',admSessions); }; });
   document.querySelectorAll('#np input').forEach(function(c){ c.onchange=function(){ c.closest('label').classList.toggle('on', c.checked); }; });
   document.getElementById('npall').onclick=function(){ document.querySelectorAll('#np input').forEach(function(c){ c.checked=true; c.closest('label').classList.add('on'); }); };
   ['od','cd'].forEach(function(i){ autoDate(document.getElementById(i)); });
@@ -1012,11 +1055,13 @@ function admSessions(){
       if (document.querySelector('input[name=ro]:checked').value==='at') p.openAt=readDT(document.getElementById('od'),document.getElementById('ot'));
       if (document.querySelector('input[name=rc]:checked').value==='at') p.closeAt=readDT(document.getElementById('cd'),document.getElementById('ct'));
     }catch(e){ return toast(e.message); }
-    run(call('createSession',auth(p))).then(function(dd){ S.adm.data=dd; toast(p.openAt?'예약했습니다.':'요청을 받기 시작했습니다. 직원들에게 알려 주세요.'); admSessions(); });
+    var n=nowStr(), tmp={ id:'tmp-'+Date.now(), places:pls, place:pls.join(' + '), store:p.store, title:p.title, openAt:p.openAt||n, closeAt:p.closeAt, manual:'' };
+    admDo('createSession',p,function(d){ d.sessions.push(tmp); },p.openAt?'예약했습니다.':'요청을 받기 시작했습니다. 직원들에게 알려 주세요.',admSessions);
   };
   box.querySelectorAll('[data-view]').forEach(function(b){ b.onclick=function(){ S.adm.tab='sum'; loadAdmin(b.getAttribute('data-view')); }; });
   box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ if(!confirm('이 예약을 취소할까요?')) return;
-    run(call('deleteSession',auth({sid:b.getAttribute('data-del')}))).then(function(dd){ S.adm.data=dd; toast('예약을 취소했습니다.'); admSessions(); }); }; });
+    var id=b.getAttribute('data-del');
+    admDo('deleteSession',{sid:id},function(d){ d.sessions=d.sessions.filter(function(x){return x.id!==id;}); },'예약을 취소했습니다.',admSessions); }; });
   box.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){
     var x=d.sessions.filter(function(s){return s.id===b.getAttribute('data-edit');})[0];
     var e=document.getElementById('ed-'+x.id);
@@ -1031,7 +1076,7 @@ function admSessions(){
         var cd=document.getElementById('ecd'), ct=document.getElementById('ect');
         p.closeAt = (cd.value.trim()||ct.value.trim()) ? readDT(cd,ct) : '';
       }catch(err){ return toast(err.message); }
-      run(call('updateSession',auth(p))).then(function(dd){ S.adm.data=dd; toast('시각을 바꿨습니다.'); admSessions(); });
+      admDo('updateSession',p,function(d){ sesEach(d,x.id,function(y){ y.openAt=p.openAt; y.closeAt=p.closeAt; }); },'시각을 바꿨습니다.',admSessions);
     };
   }; });
   bindSesActions(box, admSessions);
@@ -1078,7 +1123,8 @@ function admSettings(){
       draw(); }; });
     box.querySelectorAll('input[name=sp]').forEach(function(r){ r.onchange=function(){
       var v=r.value==='1';
-      run(call('saveShowPrice',auth({show:v}))).then(function(){ S.boot.showPrice=v; toast(v?'가격을 보이게 했습니다.':'가격을 숨겼습니다.'); draw(); });
+      S.boot.showPrice=v; saveBootCache(S.boot); toast(v?'가격을 보이게 했습니다.':'가격을 숨겼습니다.'); draw();
+      bg(call('saveShowPrice',auth({show:v}))).catch(function(){ S.boot.showPrice=!v; draw(); });
     }; });
     document.getElementById('sadd').onclick=function(){ var v=document.getElementById('sa').value.trim(); if(!v) return; if(stores.indexOf(v)>=0) return toast('이미 있습니다.'); stores.push(v); draw(); };
     document.getElementById('stsave').onclick=function(){ run(call('saveStores',auth({list:stores}))).then(function(l){ stores=l; return call('boot'); }).then(function(b){ S.boot=b; saveBootCache(b); S.adm.data.stores=stores; toast('가게를 저장했습니다.'); draw(); }); };
@@ -1090,8 +1136,8 @@ function admSettings(){
       if (rec.indexOf(v)>=0) return toast('이미 들어 있습니다.');
       rec.push(v); draw();
     };
-    document.getElementById('rsave').onclick=function(){ run(call('saveRecommended',auth({list:rec}))).then(function(){ S.boot.recommended=rec.slice(); toast('추천 메뉴를 저장했습니다.'); }); };
-    document.getElementById('csave').onclick=function(){ run(call('saveCatOrder',auth({list:cats}))).then(function(){ S.boot.catOrder=cats.slice(); toast('분류 순서를 저장했습니다.'); }); };
+    document.getElementById('rsave').onclick=function(){ S.boot.recommended=rec.slice(); saveBootCache(S.boot); toast('추천 메뉴를 저장했습니다.'); bg(call('saveRecommended',auth({list:rec}))).catch(function(){}); };
+    document.getElementById('csave').onclick=function(){ S.boot.catOrder=cats.slice(); saveBootCache(S.boot); toast('분류 순서를 저장했습니다.'); bg(call('saveCatOrder',auth({list:cats}))).catch(function(){}); };
     document.getElementById('ssave').onclick=function(){
       var list=[], err='';
       st.value.split('\n').forEach(function(line,i){
@@ -1122,10 +1168,14 @@ function start(){
   if (cached && saved && cachedMe && cachedMe.user){      // 자동 로그인: 지난 화면을 바로 보여 주고 뒤에서 새로 받음
     S.boot=cached; S.user=cachedMe.user; S.pw=saved.pw; setMe(cachedMe); S.cat=S.cat||(S.boot.catOrder[0]||'커피'); viewOrder();
   } else if (cached && !saved){ S.boot=cached; viewLogin(); }     // 저장된 메뉴로 바로 첫 화면
-  fetch('config.json', {cache:'no-cache'})
-    .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
+  var knownApi=''; try{ knownApi=localStorage.getItem('coffee_api')||''; }catch(e){}
+  var cfg = (knownApi && !q) ? Promise.resolve({apiUrl:knownApi}) : fetch('config.json', {cache:'no-cache'})
+    .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
+  if (knownApi && !q) fetch('config.json',{cache:'no-cache'}).then(function(r){ return r.json(); }).then(function(c){ if(c&&c.apiUrl&&c.apiUrl!==knownApi){ try{ localStorage.setItem('coffee_api',c.apiUrl); }catch(e){} API_URL=c.apiUrl; } }).catch(function(){});
+  cfg
     .then(function(c){
       API_URL = q || (c && c.apiUrl) || '';
+      if (!q && API_URL){ try{ localStorage.setItem('coffee_api',API_URL); }catch(e){} }
       // 자동 로그인이면 기본 정보 + 내 주문을 한 번에 받음
       var p = saved ? call('start',{name:saved.name,pw:saved.pw}) : call('boot').then(function(b){ return {boot:b}; });
       return (S.boot ? p : run(p));
@@ -1138,6 +1188,7 @@ function start(){
         if(!(r.me.mine&&r.me.mine.length) && keep.length) S.cart=keep;
         if(!S.cat) S.cat=(S.boot.catOrder[0]||'커피');
         if(!$layer.innerHTML) viewOrder();
+        prefetchAdmin();
       } else {
         if (saved){ try{ localStorage.removeItem('coffee_auth'); }catch(e){} }
         if (first || saved) viewLogin();
