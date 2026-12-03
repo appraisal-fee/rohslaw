@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>둘리 온 에어 (오빠가 연서에게)</title>
+<meta name="theme-color" content="#c4587f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --line:#d9dee6; --text:#1d2430; --sub:#5b6678;
+  --main:#c4587f; --main2:#fae2ec; --accent:#c0392b; --ok:#1e7d4f; --hl:#fff3b0;
+  --r:8px; --h:38px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;font-size:15px;line-height:1.55}
+body.big{font-size:19px;--h:48px}
+body.big .tabs button{height:52px;font-size:18px}
+body.big .ctrl button{height:58px;font-size:19px}
+body.simple .adv{display:none!important}
+header{background:var(--main);color:#fff;padding:12px 20px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 16px}
+header h1{margin:0;font-size:20px;letter-spacing:-.3px}
+header .org{font-size:13px;opacity:.85}
+header .hb{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+header .hb button{height:32px;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff;font-size:13px}
+header .hb button.on{background:#fff;color:var(--main);font-weight:bold}
+header .status{font-size:13px;opacity:.95;min-width:120px;text-align:right}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:1.07em;color:var(--main);border-left:4px solid var(--main);padding-left:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{margin:14px 0 8px;font-size:.94em;color:var(--sub)}
+.form{display:grid;grid-template-columns:120px 1fr;gap:10px 12px;align-items:center}
+.form>label{font-weight:bold;color:var(--sub);text-align:right}
+.fields{display:grid;grid-template-columns:repeat(2,120px 1fr);gap:10px 12px;align-items:center}
+.fields>label{font-weight:bold;color:var(--sub);text-align:right}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nw{flex-wrap:nowrap}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 16px}
+.grid4 .f{display:grid;grid-template-columns:62px 1fr 50px;gap:6px;align-items:center}
+.grid4 .f label{font-weight:bold;color:var(--sub)}
+.grid4 .f output{text-align:right;font-variant-numeric:tabular-nums;color:var(--main);font-weight:bold}
+select,input[type=text],input[type=number],input[type=password],textarea{
+  font:inherit;border:1px solid var(--line);border-radius:6px;padding:0 10px;height:var(--h);background:#fff;color:var(--text);width:100%}
+textarea{height:auto;min-height:120px;padding:10px;resize:vertical;line-height:1.7}
+input[type=range]{width:100%}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+.chk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+button{font:inherit;height:var(--h);padding:0 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;white-space:nowrap}
+button:hover{background:#f0f3f8}
+button.p{background:var(--main);border-color:var(--main);color:#fff;font-weight:bold}
+button.p:hover{filter:brightness(.9)}
+button.d{color:var(--accent);border-color:#e6b3ad}
+button.s{height:30px;padding:0 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--main);margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border-radius:6px 6px 0 0;border-bottom:none;height:42px;min-width:112px;font-weight:bold;color:var(--sub)}
+.tabs button.on{background:var(--main);color:#fff;border-color:var(--main)}
+.tabs button.em{color:var(--accent)}
+.tabs button.em.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{display:none}.panel.on{display:block}
+.ctrl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.ctrl button{height:46px;font-size:15px}
+.meta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-top:6px}
+.reader{border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-height:60px;background:#fbfcfe;line-height:1.9;font-size:1.13em;max-height:340px;overflow:auto}
+.reader .seg{border-radius:4px;padding:1px 2px;cursor:pointer}
+.reader .seg.now{background:var(--hl);box-shadow:0 0 0 2px #f1d56b}
+.reader .seg.done{color:#8a93a3}
+.preview{border:1px dashed var(--line);border-radius:6px;padding:10px 12px;background:#fafafa;font-size:.94em;color:#333;white-space:pre-wrap;min-height:44px}
+.pron{font-size:1.2em;line-height:2.1}
+.pron .w{display:inline-block;margin:0 6px 6px 0;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center;vertical-align:top}
+.pron .w small{display:block;font-size:.72em;color:var(--accent);line-height:1.3}
+.pron .w.same small{color:#9aa3b2}
+.list{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.list .it{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.list .it:first-child{border-top:none}
+.list .it .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .it .b{display:flex;gap:6px}
+table{width:100%;border-collapse:collapse;font-size:.94em}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center;vertical-align:middle}
+th{background:var(--main2);color:var(--main);white-space:nowrap}
+td.l{text-align:left}
+td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:.87em;color:var(--sub);margin:8px 0 0}
+.warn{background:#fff6e6;border:1px solid #f0d199;border-radius:6px;padding:8px 12px;font-size:.87em;color:#7a5300;margin-bottom:10px}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--main2);color:var(--main);font-weight:bold}
+.score{font-size:28px;font-weight:bold;color:var(--ok);font-variant-numeric:tabular-nums}
+.diff span.x{background:#fde2df;color:var(--accent);border-radius:3px;padding:0 2px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--sub);background:#fafcff}
+.drop.over{border-color:var(--main);background:var(--main2)}
+.progress{height:10px;background:#e7ebf1;border-radius:5px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--main);transition:width .2s}
+.emgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.emcard{border:2px solid #f0b8b1;border-radius:10px;padding:12px;background:#fff8f7;display:grid;grid-template-rows:auto 1fr auto;gap:8px}
+.emcard h4{margin:0;color:var(--accent);font-size:1.07em}
+.emcard .ef{display:grid;grid-template-columns:70px 1fr;gap:6px;align-items:center}
+.emcard .ef label{font-weight:bold;color:var(--sub);font-size:.9em;text-align:right}
+.emcard button{height:54px;font-size:1.07em;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:bold}
+.bigstop{width:100%;height:64px!important;font-size:1.25em!important;font-weight:bold;background:#222!important;color:#fff!important;border-color:#222!important}
+.qr{width:180px;height:180px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.banner{position:fixed;left:0;right:0;bottom:0;z-index:8;background:#fff3b0;border-top:1px solid #e6d27a;color:#5a4a00;text-align:center;padding:10px;font-size:14px;cursor:pointer;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 24px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:.93}
+#printArea{display:none}
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.qgrid .qb{height:74px;border-radius:14px;font-size:1.05em;font-weight:bold;color:#fff;border:none;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:normal;line-height:1.3;padding:6px 10px}
+.qgrid .qb small{display:block;font-weight:normal;font-size:.75em;opacity:.9}
+.qedit{display:grid;grid-template-columns:28px 1fr 120px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.qedit:first-child{border-top:none}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:360px}
+.keypad button{height:62px;font-size:1.5em;font-weight:bold}
+.callnum{font-size:64px;font-weight:800;color:var(--main);text-align:center;letter-spacing:4px;font-variant-numeric:tabular-nums;min-height:80px;border:2px solid var(--line);border-radius:14px;background:var(--soft)}
+.callwrap{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.codegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.codecard{border:2px solid #c9b8f0;border-radius:12px;padding:12px;background:var(--card);display:grid;gap:8px}
+.codecard h4{margin:0;font-size:1.07em}
+.codecard button.go{height:52px;font-weight:bold;color:#fff;border:none}
+.bars{display:grid;gap:6px}
+.bars .br{display:grid;grid-template-columns:120px 1fr 60px;gap:8px;align-items:center;font-size:.94em}
+.bars .br i{display:block;height:18px;border-radius:6px;background:linear-gradient(90deg,var(--main),var(--main3))}
+.bars .br b{text-align:right;font-variant-numeric:tabular-nums}
+.chk2{margin-top:8px;border-radius:10px;padding:8px 12px;font-size:.92em;line-height:1.7}
+.chk2.ok{background:#e8f6ee;border:1px solid #b9e2c9;color:#1e6b43}
+.chk2.ng{background:#fff6e6;border:1px solid #f0d199;color:#7a5300}
+@media (max-width:860px){.qgrid{grid-template-columns:1fr 1fr}.callwrap{grid-template-columns:1fr}.codegrid{grid-template-columns:1fr}}
+.tip{background:#fff8e6;border:1px solid #f0d89c;border-radius:10px;padding:10px 14px;font-size:.94em;color:#6b4d00}
+/* ===== v2: 현대적 테마 ===== */
+:root{--soft:#f8f9fb;--main3:#4f9a78;--r:14px;--shadow:0 2px 14px rgba(30,40,60,.06)}
+body{transition:background .2s}
+header{background:linear-gradient(120deg,var(--hdr1,var(--main)),var(--hdr2,var(--main3)));box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.card{border-color:var(--line);box-shadow:var(--shadow);background:var(--card)}
+select,input[type=text],input[type=number],input[type=password],textarea{background:var(--card);color:var(--text);border-radius:10px;border-color:var(--line)}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--main3);outline-offset:0;border-color:var(--main)}
+button{background:var(--card);color:var(--text);border-color:var(--line);border-radius:10px;transition:filter .15s,transform .05s}
+button:hover{background:var(--card);filter:brightness(.96)}
+button:active{transform:translateY(1px)}
+.tabs{border-bottom-color:var(--main)}
+.tabs button{border-radius:12px 12px 0 0}
+.preview,.reader{background:var(--soft)}
+.pron .w{background:var(--card)}
+.drop{background:var(--soft)}
+.list .it{border-top-color:var(--line)}
+th,td{border-color:var(--line)}
+.ovl{position:fixed;inset:0;background:rgba(20,24,32,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.ovl[hidden]{display:none}
+.dlg{background:var(--card);color:var(--text);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px}
+.dlg h2{margin:0 0 10px;color:var(--main);font-size:1.25em}
+.dlg .steps{display:flex;gap:6px;margin:0 0 14px}.dlg .steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dlg .steps i.on{background:var(--main)}
+.dlg .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.themes button{height:auto;padding:10px;display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;text-align:left;font-weight:bold}
+.themes button i{width:28px;height:28px;border-radius:50%;display:block;box-shadow:inset 0 0 0 3px rgba(255,255,255,.6)}
+.themes button.on{outline:3px solid var(--main);outline-offset:1px}
+.lay{position:fixed;top:0;right:0;bottom:0;width:min(360px,92vw);background:var(--card);color:var(--text);z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.15);padding:16px;overflow:auto}
+.lay[hidden]{display:none}
+.lay h3{margin:14px 0 8px;color:var(--main);font-size:1em}
+.lay ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lay li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);background:var(--card)}
+.lay li:first-child{border-top:none}
+.lay li.drag{opacity:.4}
+.lay li .h{cursor:grab;color:var(--sub);text-align:center}
+.lay li .b{display:flex;gap:4px;align-items:center}
+.lay li button{height:28px;padding:0 8px;font-size:13px}
+.lhide{display:none!important}
+.lic{font-size:12px;opacity:.95;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.18);white-space:nowrap}
+.notice{font-family:"Malgun Gothic",sans-serif;color:#000}
+.notice h1{font-size:40px;text-align:center;letter-spacing:24px;margin:30px 0 8px}
+.notice h2{font-size:22px;text-align:center;margin:0 0 36px;font-weight:normal}
+.notice .body{font-size:20px;line-height:2;white-space:pre-wrap;min-height:420px}
+.notice .fl{font-size:13px;line-height:1.7;color:#333;margin-top:16px;white-space:pre-wrap}
+.notice .date{text-align:center;font-size:18px;margin-top:40px}
+.notice .sign{text-align:center;font-size:24px;font-weight:bold;margin-top:18px;letter-spacing:2px}
+@media print{ #printArea.isNotice{padding:20mm 18mm} }
+@media print{
+  body>*{display:none!important}
+  #printArea{display:block!important;padding:0}
+  #printArea h1{font-size:18px;margin:0 0 4px}
+  #printArea p{margin:0 0 10px;font-size:12px}
+  #printArea table{font-size:11px}
+}
+@media (max-width:860px){
+  .grid4{grid-template-columns:1fr 1fr}
+  .form,.fields{grid-template-columns:1fr}.form>label,.fields>label{text-align:left}
+  .ctrl{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  .emgrid{grid-template-columns:1fr}
+  header{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="banner" id="banner" style="display:none">🔊 소리가 나오려면 화면을 아무 곳이나 한 번 눌러 주세요. (예약·원격 방송 준비)</div>
+<header>
+  <div><h1>🎙️ 둘리 온 에어 <span style="font-weight:normal;font-size:15px">· 오빠가 연서에게</span></h1><div class="org">연서네 집</div></div>
+  <div class="hb">
+    <span class="lic" id="licBadge" style="display:none"></span>
+    <button id="themeBtn">🎨 테마</button>
+    <button id="layBtn">▦ 배치 편집</button>
+    <button id="bigBtn">큰 글씨</button>
+    <button id="simpleBtn">간단 모드</button>
+    <span class="status" id="status">준비 중…</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tabs" id="tabs">
+    <button data-t="ann" class="on">📢 안내방송</button>
+    <button data-t="emer" class="em">🚨 긴급 방송</button>
+    <button data-t="call" id="tabCall">🔔 환자 호출</button>
+    <button data-t="sch" class="adv">⏰ 예약·기록</button>
+    <button data-t="read" class="adv">읽어주기</button>
+    <button data-t="prac" class="adv">발음 연습</button>
+    <button data-t="doc" class="adv">문서 읽기</button>
+    <button data-t="set" class="adv">⚙ 설정</button>
+  </div>
+
+  <!-- ===== 안내방송 ===== -->
+  <section class="panel on" id="p-ann">
+    <div class="card" id="quickCard">
+      <h2>⚡ 빠른 방송판 <span class="badge">누르면 바로 방송</span><span style="flex:1"></span><button class="s adv" id="qEditBtn">버튼 편집</button></h2>
+      <div class="qgrid" id="qGrid"></div>
+      <div id="qEdit" style="display:none;margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>방송 문구</h2>
+      <div class="form">
+        <label>문구 고르기</label>
+        <select id="tpl"></select>
+      </div>
+      <div class="fields" id="fields" style="margin-top:10px"></div>
+      <div class="form" style="margin-top:10px">
+        <label>방송 내용</label>
+        <textarea id="annTxt" placeholder="문구를 고르고 빈칸을 채우면 자동으로 완성됩니다. 직접 써도 됩니다."></textarea>
+      </div>
+      <div class="ctrl">
+        <button class="p" id="annPlay">📢 방송하기</button>
+        <button id="annPreview">🔈 차임 없이 미리 듣기</button>
+        <button class="adv" id="annDict">🎤 말로 입력</button>
+        <button class="d" id="annStop">■ 정지</button>
+      </div>
+      <div id="lintBox"></div>
+      <div class="row adv" style="margin-top:8px">
+        <button id="lintBtn">✔ 문안 점검</button>
+        <button id="noticePrint">🖨 게시용 공고문 인쇄</button>
+        <button id="smsCopy">💬 문자·카톡용 복사</button>
+        <span class="note" style="margin:0">방송한 문구를 그대로 게시판·단체 문자로도 알릴 수 있습니다.</span>
+      </div>
+    </div>
+
+    <div class="card adv" id="clipCard">
+      <h2>🎙 직접 녹음 방송 <span class="badge">내 목소리로 녹음해 두었다가 방송·예약</span></h2>
+      <div class="row nw">
+        <input type="text" id="clipName" placeholder="녹음 이름 (예: 관리소장 새해 인사)">
+        <button class="p" id="clipRec">● 녹음 시작</button>
+        <button id="clipFileBtn">🎵 소리 파일로 넣기</button>
+        <input type="file" id="clipFile" accept="audio/*" style="display:none">
+      </div>
+      <div class="list" id="clipList" style="margin-top:10px"></div>
+      <p class="note">녹음은 이 PC에만 저장됩니다. 방송할 때 차임·반복·배경음 설정이 그대로 적용됩니다.</p>
+    </div>
+
+    <div class="card adv">
+      <h2>방송 방법</h2>
+      <div class="form">
+        <label>시작 차임</label>
+        <div class="row nw">
+          <select id="chimeS" style="max-width:240px">
+            <option value="up4">딩동댕동 (올림, 4음)</option>
+            <option value="up2">딩동 (2음)</option>
+            <option value="none">없음</option>
+          </select>
+          <button id="chimeTest">차임 듣기</button>
+        </div>
+        <label>끝 차임</label>
+        <select id="chimeE" style="max-width:240px">
+          <option value="down4">동댕동딩 (내림, 4음)</option>
+          <option value="down2">동딩 (2음)</option>
+          <option value="none">없음</option>
+        </select>
+        <label>반복</label>
+        <div class="row nw">
+          <select id="rep" style="width:110px"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option><option value="4">4회</option><option value="5">5회</option></select>
+          <span>반복 사이</span>
+          <select id="repGap" style="width:110px"><option value="1">1초</option><option value="2">2초</option><option value="3">3초</option><option value="5">5초</option></select>
+        </div>
+        <label>배경음</label>
+        <div class="row nw">
+          <select id="bgm" style="max-width:240px">
+            <option value="none">없음</option>
+            <option value="pad">잔잔한 화음 (기본 제공)</option>
+            <option value="file">내 음악 파일</option>
+          </select>
+          <button id="bgmPick">음악 파일 고르기</button>
+          <input type="file" id="bgmFile" accept="audio/*" style="display:none">
+          <span id="bgmName" class="note" style="margin:0"></span>
+        </div>
+        <label>배경음 크기</label>
+        <div class="row nw"><input type="range" id="bgmVol" min="0" max="0.5" step="0.01" value="0.12" style="max-width:240px"><output id="bgmVolV" style="width:50px">12</output><button id="bgmTest">배경음 듣기</button></div>
+      </div>
+    </div>
+
+    <div class="card adv">
+      <h2>외국어 이어 방송 <span class="badge">한국어 다음에 이어서 읽습니다</span></h2>
+      <div class="form">
+        <label><span class="chk"><input type="checkbox" id="fEn"> 영어</span></label>
+        <textarea id="enTxt" style="min-height:70px" placeholder="English announcement"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fZh"> 중국어</span></label>
+        <textarea id="zhTxt" style="min-height:70px" placeholder="中文广播"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fJa"> 일본어</span></label>
+        <textarea id="jaTxt" style="min-height:60px" placeholder="日本語の案内"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fVi"> 베트남어</span></label>
+        <textarea id="viTxt" style="min-height:60px" placeholder="Thông báo tiếng Việt"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fRu"> 러시아어</span></label>
+        <textarea id="ruTxt" style="min-height:60px" placeholder="Объявление на русском"></textarea>
+        <label><span class="chk"><input type="checkbox" id="fMn"> 몽골어</span></label>
+        <textarea id="mnTxt" style="min-height:60px" placeholder="Монгол хэлээр мэдэгдэл"></textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="aiTr">🌐 AI로 번역 채우기 (Google 키 필요)</button>
+        <span class="note" style="margin:0">영어·중국어는 기본 문구에 번역이 들어 있습니다. 일본어·베트남어·러시아어·몽골어와 직접 쓴 문구는 체크한 뒤 AI 번역을 누르거나 직접 입력하세요.</span>
+      </div>
+      <div class="warn" id="hgWarn" style="display:none;margin:10px 0 0"></div>
+    </div>
+
+    <div class="card adv">
+      <h2>저장한 문구 <button class="s" id="tplSave">＋ 지금 문구 저장</button><span style="flex:1"></span><button class="s" id="packOut">📤 문구 묶음 내보내기</button><button class="s" id="packIn">📥 문구 묶음 가져오기</button><input type="file" id="packFile" accept=".json,application/json" style="display:none"></h2>
+      <div id="saveBox"></div>
+      <div class="list" id="myTpl"></div>
+    </div>
+  </section>
+
+  <!-- ===== 긴급 방송 ===== -->
+  <section class="panel" id="p-emer">
+    <div class="card">
+      <button class="bigstop" id="emStop">■ 모든 방송 즉시 정지 (Esc)</button>
+      <p class="note">긴급 방송은 경보음 → 방송 3회 반복(외국어 설정 시 함께)으로 최대 음량으로 나갑니다. 배경음은 나오지 않습니다.</p>
+    </div>
+    <div class="emgrid" id="emGrid"></div>
+    <div class="card" id="codeCard" style="margin-top:14px">
+      <h2>🏥 원내 코드 방송 <span class="badge">장소를 고르고 누르면 3회 반복</span></h2>
+      <div class="codegrid" id="codeGrid"></div>
+      <p class="note">코드 이름과 방송 문장은 [⚙ 설정 → 원내 코드표]에서 병원 코드표에 맞게 고칠 수 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ===== 환자 호출 ===== -->
+  <section class="panel" id="p-call">
+    <div class="card">
+      <h2>🔔 환자 호출 <span class="badge">번호 누르고 Enter = 호출</span></h2>
+      <div class="callwrap">
+        <div>
+          <div class="callnum" id="callNum"></div>
+          <div class="keypad" style="margin-top:10px" id="keypad"></div>
+        </div>
+        <div>
+          <div class="form">
+            <label>오실 곳</label><select id="callRoom"></select>
+            <label>이름(선택)</label><input type="text" id="callName" placeholder="비워 두면 번호만 부릅니다 (예: 홍길동)">
+            <label>부르는 말</label><input type="text" id="callTpl">
+            <label>반복</label><select id="callRep" style="max-width:140px"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option></select>
+          </div>
+          <div class="ctrl"><button class="p" id="callGo">🔔 호출</button><button id="callNext">다음 번호 호출 (+1)</button><button id="callAgain">↺ 다시 호출</button><button class="d" id="callStop">■ 정지</button></div>
+          <div class="preview" id="callPrev" style="margin-top:10px"></div>
+          <h3>최근 호출</h3>
+          <div class="list" id="callList"></div>
+        </div>
+      </div>
+      <p class="note">이름은 개인정보이므로 꼭 필요할 때만 넣으세요. [⚙ 설정 → 장소·창구 목록]에서 진료실·창구 이름을 바꿀 수 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ===== 예약·기록 ===== -->
+  <section class="panel" id="p-sch">
+    <div class="card">
+      <h2>예약 방송 <span class="badge">안내방송 탭의 지금 문구로 예약합니다</span></h2>
+      <div class="form">
+        <label>방송 시각</label>
+        <input type="text" id="schTime" placeholder="숫자 4자리 (예: 0900 → 09:00)" inputmode="numeric" maxlength="5" style="max-width:240px">
+        <label>반복</label>
+        <div class="row">
+          <label class="chk"><input type="radio" name="schMode" value="once" checked> 한 번</label>
+          <label class="chk"><input type="radio" name="schMode" value="daily"> 매일</label>
+          <label class="chk"><input type="radio" name="schMode" value="weekly"> 요일 선택</label>
+        </div>
+        <label id="schDateL">날짜</label>
+        <input type="text" id="schDate" placeholder="숫자 8자리 (예: 20261108)" inputmode="numeric" maxlength="10" style="max-width:240px">
+        <label id="schDaysL" style="display:none">요일</label>
+        <div class="row" id="schDays" style="display:none"></div>
+        <label>예약할 내용</label>
+        <select id="schSrc" style="max-width:420px"></select>
+        <label>쉬는 날</label>
+        <label class="chk"><input type="checkbox" id="schHoli" checked> 공휴일에는 건너뛰기 (매일·요일 예약)</label>
+        <label>미리 보기</label>
+        <div class="preview" id="schPrev"></div>
+      </div>
+      <div class="ctrl"><button class="p" id="schAdd">＋ 예약 추가</button></div>
+      <h3>예약 목록</h3>
+      <table><thead><tr><th style="width:80px">시각</th><th style="width:170px">반복</th><th style="width:150px">문구 이름</th><th>내용</th><th style="width:60px">켜기</th><th style="width:70px">삭제</th></tr></thead><tbody id="schList"></tbody></table>
+      <p class="note" id="schNote"></p>
+    </div>
+    <div class="card" id="statCard">
+      <h2>📊 방송 통계 <span style="flex:1"></span><select id="statRange" style="width:140px;height:30px;font-size:13px;padding:0 8px"><option value="month">이번 달</option><option value="last">지난달</option><option value="year">올해</option><option value="all">전체</option></select><button class="s" id="statPrint">🖨 보고용 인쇄</button></h2>
+      <div id="statBody"></div>
+    </div>
+    <div class="card">
+      <h2>방송 기록 대장</h2>
+      <div class="row">
+        <span style="font-weight:bold;color:var(--sub)">기간</span>
+        <input type="text" id="logFrom" placeholder="20261101" inputmode="numeric" maxlength="10" style="width:140px">
+        <span>~</span>
+        <input type="text" id="logTo" placeholder="20261130" inputmode="numeric" maxlength="10" style="width:140px">
+        <select id="logKind" style="width:120px"><option value="">전체</option><option>수동</option><option>예약</option><option>긴급</option><option>원격</option></select>
+        <button id="logToday">오늘</button><button id="logMonth">이번 달</button>
+        <span style="flex:1"></span>
+        <button id="logPrint">🖨 인쇄</button><button id="logCsv">엑셀(CSV) 저장</button><button class="d" id="logClear">기록 지우기</button>
+      </div>
+      <div style="margin-top:10px;max-height:460px;overflow:auto">
+        <table><thead><tr><th style="width:60px">번호</th><th style="width:170px">일시</th><th style="width:70px">구분</th><th style="width:150px">문구 이름</th><th>방송 내용</th><th style="width:80px">외국어</th><th style="width:100px">방송 PC</th></tr></thead><tbody id="logList"></tbody></table>
+      </div>
+      <p class="note" id="logCnt"></p>
+    </div>
+  </section>
+
+  <!-- ===== 읽어주기 ===== -->
+  <section class="panel" id="p-read">
+    <div class="card">
+      <h2>읽을 글</h2>
+      <textarea id="txt" style="min-height:150px" placeholder="여기에 읽을 글을 입력하세요.&#10;· 짧게 쉬기: /   · 길게 쉬기: //   · 줄바꿈도 쉼으로 읽습니다.&#10;· Ctrl+Enter = 읽기,  Esc = 정지"></textarea>
+      <div class="meta"><span id="cnt">0자</span><span id="eta">예상 시간 0초</span></div>
+      <div class="ctrl">
+        <button class="p" id="play">▶ 읽기</button>
+        <button id="pause">⏸ 일시정지</button>
+        <button id="prev">⏮ 이전 문장</button>
+        <button class="d" id="stop">■ 정지</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="chk"><input type="checkbox" id="normOn" checked> 숫자·날짜·전화번호 아나운서식으로 풀어 읽기</label>
+        <label class="chk" style="margin-left:10px"><input type="checkbox" id="dictOn" checked> 발음 사전 적용</label>
+        <span style="flex:1"></span>
+        <button class="s" id="readDict">🎤 말로 입력</button>
+        <button class="s" id="mp3Btn">🎵 MP3 저장 (AI 음성)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>읽는 중인 문장 <span class="badge">문장을 누르면 그 문장부터 읽습니다</span></h2>
+      <div class="reader" id="reader"><span style="color:#9aa3b2">읽기를 누르면 여기에 문장이 표시됩니다.</span></div>
+    </div>
+    <div class="card">
+      <h2>실제로 읽히는 문장 (변환 미리보기)</h2>
+      <div class="preview" id="normPrev"></div>
+    </div>
+    <div class="card">
+      <h2>표준 발음 표시 <span class="badge">빨간 글씨 = 소리 나는 대로</span></h2>
+      <div class="pron" id="pronView"></div>
+      <p class="note">※ 연음·된소리·콧소리되기·흐름소리되기·구개음화·거센소리되기 규칙으로 자동 표시한 참고용입니다. 일부 예외 발음은 실제와 다를 수 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ===== 발음 연습 ===== -->
+  <section class="panel" id="p-prac">
+    <div class="card">
+      <h2>연습 문장</h2>
+      <div class="form">
+        <label>연습 문장 고르기</label>
+        <div class="row nw"><select id="pracSel"></select><button id="pracRand">무작위</button></div>
+        <label>연습할 문장</label>
+        <textarea id="pracTxt" style="min-height:80px"></textarea>
+      </div>
+      <h3>표준 발음</h3>
+      <div class="pron" id="pracPron"></div>
+      <div class="ctrl">
+        <button class="p" id="pracListen">① 모범 발음 듣기</button>
+        <button id="pracSlow">천천히 듣기 (0.7배)</button>
+        <button id="pracRec">② 내 목소리 녹음</button>
+        <button id="pracCheck">③ 정확도 확인 (말하기)</button>
+      </div>
+      <div id="micWarn" class="warn" style="display:none;margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>내 녹음</h2>
+      <div class="row"><audio id="recAudio" controls style="width:100%;max-width:520px"></audio>
+        <button id="abPlay">모범 → 내 목소리 이어 듣기</button></div>
+      <p class="note">녹음은 이 PC 안에서만 재생되며 어디에도 저장·전송되지 않습니다.</p>
+    </div>
+    <div class="card">
+      <h2>정확도 결과</h2>
+      <div class="form">
+        <label>일치율</label><div class="score" id="score">-</div>
+        <label>알아들은 말</label><div id="heard" class="preview">-</div>
+        <label>틀린 부분</label><div id="diff" class="preview diff">-</div>
+      </div>
+      <p class="note">※ 음성 인식(Edge·크롬)은 인터넷 연결이 필요하며, 결과는 참고용입니다.</p>
+    </div>
+  </section>
+
+  <!-- ===== 문서 읽기 ===== -->
+  <section class="panel" id="p-doc">
+    <div class="card">
+      <h2>문서 불러오기</h2>
+      <div class="drop" id="drop">텍스트 파일(.txt)을 여기에 끌어다 놓거나 <button class="s" id="pick">파일 선택</button><input type="file" id="file" accept=".txt,.md,.csv,text/plain" style="display:none"><br>
+        <span class="note">한글(.hwp)·워드·PDF 문서는 내용을 복사해서 아래 칸에 붙여 넣으세요.</span></div>
+      <textarea id="docTxt" style="min-height:220px;margin-top:10px" placeholder="긴 문서를 붙여 넣으세요. 읽던 위치가 자동으로 기억됩니다."></textarea>
+      <div class="row nw" style="margin-top:10px">
+        <span style="width:60px;font-weight:bold;color:var(--sub)">진행</span>
+        <div class="progress" style="flex:1"><div id="docBar"></div></div>
+        <span id="docPos" style="width:120px;text-align:right;font-variant-numeric:tabular-nums">0 / 0 문장</span>
+      </div>
+      <div class="ctrl">
+        <button class="p" id="docPlay">▶ 처음부터 읽기</button>
+        <button id="docResume">⏯ 이어서 읽기</button>
+        <button id="docPause">⏸ 일시정지</button>
+        <button class="d" id="docStop">■ 정지</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <span style="font-weight:bold;color:var(--sub)">자동 종료</span>
+        <select id="sleepT" style="width:160px"><option value="0">사용 안 함</option><option value="10">10분 뒤</option><option value="20">20분 뒤</option><option value="30">30분 뒤</option><option value="60">60분 뒤</option></select>
+      </div>
+    </div>
+    <div class="card">
+      <h2>읽는 위치</h2>
+      <div class="reader" id="docReader" style="max-height:420px"></div>
+    </div>
+  </section>
+
+  <!-- ===== 설정 ===== -->
+  <section class="panel" id="p-set">
+    <div class="card" id="licCard" style="display:none">
+      <h2>🔑 사용 코드</h2>
+      <div class="form">
+        <label>사용 단지</label><div id="licName">-</div>
+        <label>사용 기한</label><div id="licExp">-</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="licChange">사용 코드 바꾸기</button></div>
+    </div>
+
+    <div class="card" id="siteCard" style="display:none">
+      <h2>🏢 단지 정보 <span class="badge">한 번 넣어 두면 문구·공고문에 자동으로 들어갑니다</span></h2>
+      <div class="form">
+        <label>단지 이름</label><input type="text" id="siteName" placeholder="예: 행복마을 푸른아파트">
+        <label>관리소 전화</label><input type="text" id="siteTel" placeholder="예: 032-000-0000" inputmode="tel">
+        <label>동 목록</label><input type="text" id="siteDongs" placeholder="예: 101~115, 201, 상가">
+        <label>공고문 서명</label><input type="text" id="siteSign" placeholder="예: 관리사무소장">
+        <label>끝인사</label><label class="chk"><input type="checkbox" id="siteClosing" checked> 기본 문구 끝에 "문의는 관리사무소(전화번호)로" 붙이기</label>
+      </div>
+    </div>
+
+    <div class="card" id="themeCard">
+      <h2>🎨 화면 테마</h2>
+      <div class="themes" id="themes"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="layBtn2">▦ 탭·칸 배치 바꾸기</button>
+        <button id="tourAgain">처음 사용 안내 다시 보기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>음성 설정</h2>
+      <div class="form" style="margin-bottom:12px">
+        <label>음성 엔진</label>
+        <select id="engine">
+          <option value="browser">무료 — 브라우저 내장 음성</option>
+          <option value="google">유료 — Google AI 음성 (API 키 필요)</option>
+        </select>
+        <label>한국어 목소리</label>
+        <div class="row nw"><select id="voice"></select><button id="voiceTest">시험 듣기</button></div>
+        <label>영어 목소리</label>
+        <div class="row nw"><select id="voiceEn"></select><button id="voiceTestEn">시험 듣기</button></div>
+        <label>중국어 목소리</label>
+        <div class="row nw"><select id="voiceZh"></select><button id="voiceTestZh">시험 듣기</button></div>
+        <label>일본어 목소리</label>
+        <div class="row nw"><select id="voiceJa"></select><button data-vt="ja">시험 듣기</button></div>
+        <label>베트남어 목소리</label>
+        <div class="row nw"><select id="voiceVi"></select><button data-vt="vi">시험 듣기</button></div>
+        <label>러시아어 목소리</label>
+        <div class="row nw"><select id="voiceRu"></select><button data-vt="ru">시험 듣기</button></div>
+        <label>몽골어 목소리</label>
+        <div class="row nw"><select id="voiceMn"></select><button data-vt="mn">시험 듣기</button></div>
+      </div>
+      <div class="grid4">
+        <div class="f"><label>속도</label><input type="range" id="rate" min="0.5" max="2" step="0.05" value="0.95"><output id="rateV">0.95</output></div>
+        <div class="f"><label>높이</label><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="1"><output id="pitchV">1.00</output></div>
+        <div class="f"><label>음량</label><input type="range" id="volume" min="0" max="1" step="0.05" value="1"><output id="volumeV">100</output></div>
+        <div class="f"><label>문장 쉼</label><input type="range" id="gap" min="0" max="1500" step="50" value="300"><output id="gapV">0.30초</output></div>
+      </div>
+      <p class="note" id="voiceNote"></p>
+    </div>
+
+    <div class="card" id="remoteCard">
+      <h2>📱 휴대폰으로 원격 방송</h2>
+      <div id="remoteBody"></div>
+    </div>
+
+    <div class="card">
+      <h2>발음 사전 <span class="badge">이렇게 쓰면 → 이렇게 읽기</span></h2>
+      <div class="row nw">
+        <input type="text" id="dFrom" placeholder="글자 (예: CMC)" style="flex:1">
+        <span>→</span>
+        <input type="text" id="dTo" placeholder="읽는 소리 (예: 씨엠씨)" style="flex:1">
+        <button class="p" id="dAdd">추가</button>
+      </div>
+      <table style="margin-top:10px"><thead><tr><th style="width:45%">글자</th><th style="width:45%">읽는 소리</th><th>삭제</th></tr></thead><tbody id="dList"></tbody></table>
+    </div>
+
+    <div class="card" id="placeCard">
+      <h2>📍 장소·창구 목록 <span class="badge">빈칸 [장소]와 환자 호출에서 골라 씁니다</span></h2>
+      <textarea id="placeTxt" style="min-height:90px" placeholder="한 줄에 하나씩 (예: 1번 진료실)"></textarea>
+      <p class="note">환자 호출의 '오실 곳'과 빈칸 [장소]·[검사실]의 추천 목록으로 쓰입니다.</p>
+    </div>
+    <div class="card" id="codeSetCard">
+      <h2>🏥 원내 코드표 <button class="s" id="codeAdd">＋ 코드 추가</button><button class="s d" id="codeReset">기본값으로</button></h2>
+      <p class="note" style="margin:0 0 8px">기본값은 예시입니다. 우리 병원 코드 체계에 맞게 이름·뜻·방송 문장을 고치세요. 방송 문장의 [장소]는 방송할 때 고르는 장소로 바뀝니다.</p>
+      <table><thead><tr><th style="width:140px">코드 이름</th><th style="width:170px">뜻</th><th>방송 문장</th><th style="width:90px">색</th><th style="width:60px">삭제</th></tr></thead><tbody id="codeSet"></tbody></table>
+    </div>
+    <div class="card" id="shareCard">
+      <h2>🗂 공유 폴더로 여러 PC 함께 쓰기</h2>
+      <div id="shareBody"></div>
+    </div>
+    <div class="card">
+      <h2>📅 쉬는 날 (공휴일)</h2>
+      <p class="note" style="margin:0 0 10px" id="holiNote"></p>
+      <div class="row nw">
+        <input type="text" id="holiIn" placeholder="추가할 쉬는 날 숫자 8자리 (예: 20261231)" inputmode="numeric" maxlength="10" style="max-width:300px">
+        <input type="text" id="holiName" placeholder="이름 (예: 단지 휴무)" style="max-width:220px">
+        <button class="p" id="holiAdd">추가</button>
+      </div>
+      <div class="list" id="holiList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>설정 백업·복원</h2>
+      <div class="row">
+        <button class="p" id="bkOut">💾 백업 파일로 내보내기</button>
+        <button id="bkIn">📂 백업 파일 불러오기</button>
+        <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+      </div>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="bkClips" checked> 녹음 방송 파일도 함께 담기 (파일이 커질 수 있습니다)</label>
+      <p class="note">저장한 문구·예약·발음 사전·방송 기록·설정·녹음을 파일 하나로 옮길 수 있습니다. (Google API 키는 보안상 백업에 넣지 않습니다)</p>
+    </div>
+
+    <div class="card">
+      <h2>유료 AI 음성·번역 (Google Cloud)</h2>
+      <div class="row" style="margin-bottom:12px"><button class="p" id="gwOpen">🔌 Google 키 연결 도우미</button><span id="gkState"></span></div>
+      <div class="form">
+        <label>API 키</label>
+        <div class="row nw"><input type="password" id="gKey" placeholder="AIza…"><button id="gKeySave">저장</button><button class="d" id="gKeyDel">삭제</button></div>
+        <label>AI 한국어 목소리</label>
+        <select id="gVoice">
+          <option value="ko-KR-Neural2-A">Neural2-A (여성, 차분한 아나운서풍)</option>
+          <option value="ko-KR-Neural2-B">Neural2-B (여성, 밝은 톤)</option>
+          <option value="ko-KR-Neural2-C">Neural2-C (남성, 아나운서풍)</option>
+          <option value="ko-KR-Wavenet-A">Wavenet-A (여성)</option>
+          <option value="ko-KR-Wavenet-C">Wavenet-C (남성)</option>
+          <option value="ko-KR-Wavenet-D">Wavenet-D (남성, 낮은 톤)</option>
+          <option value="ko-KR-Standard-A">Standard-A (여성, 저렴)</option>
+        </select>
+      </div>
+      <p class="note">※ Google Cloud 콘솔에서 Text-to-Speech API와 Cloud Translation API를 켠 키가 필요합니다. 키는 이 PC에만 저장되며, 사용량만큼 요금이 나가므로 사용 한도를 꼭 걸어 두세요.</p>
+    </div>
+
+    <div class="card">
+      <h2>앱으로 설치</h2>
+      <div class="row"><button class="p" id="pwaBtn" disabled>📲 이 PC·휴대폰에 앱으로 설치</button><span class="note" id="pwaNote" style="margin:0"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>도움말</h2>
+      <table>
+        <tr><th style="width:160px">기능</th><th>사용법</th></tr>
+        <tr><td>빈칸 문구</td><td class="l">문구를 고르면 [동]·[날짜] 같은 빈칸 입력칸이 나옵니다. 날짜는 숫자 8자리(20261108), 시간은 숫자 4자리(1430)만 누르면 됩니다.</td></tr>
+        <tr><td>쉼 넣기</td><td class="l"><b>/</b> 짧게 쉼, <b>//</b> 길게 쉼, 줄바꿈 = 문장 쉼</td></tr>
+        <tr><td>숫자 풀어 읽기</td><td class="l">2026-11-08 → 십일월 팔일 · 032-340-2349 → 공삼이, 삼사공, 이삼사구 · 14:30 → 오후 두 시 삼십 분 · 12가 3456 → 십이 가, 삼사오육 · 6월/10월 → 유월/시월</td></tr>
+        <tr><td>단축키</td><td class="l">Ctrl+Enter 방송·읽기 · Esc 정지 · Ctrl+Space 일시정지/다시</td></tr>
+        <tr><td>추천 환경</td><td class="l">Microsoft Edge (★ 표시 ‘자연스러운’ 음성이 아나운서에 가장 가까움)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>둘리 온 에어 (오빠가 연서에게) <span id="verTxt"></span> · 개발자 노상엽</footer>
+  <datalist id="dongList"></datalist>
+  <datalist id="placeList"></datalist>
+</div>
+<div class="toast" id="toast"></div>
+<aside class="lay" id="lay" hidden>
+  <div class="row nw" style="justify-content:space-between"><b style="font-size:1.1em;color:var(--main)">▦ 배치 편집</b><button class="s" id="layClose">닫기</button></div>
+  <p class="note">▲▼로 순서를 바꾸고, 체크를 끄면 숨깁니다. 마우스로 끌어서 옮겨도 됩니다.</p>
+  <h3>탭 순서</h3><ul id="layTabs"></ul>
+  <h3 id="layCardsT">이 탭의 칸 순서</h3><ul id="layCards"></ul>
+  <div class="row" style="margin-top:14px"><button class="d" id="layReset">기본 배치로 되돌리기</button></div>
+</aside>
+<div class="ovl" id="gw" hidden><div class="dlg" id="gwDlg" style="width:min(720px,100%)"></div></div>
+<div class="ovl" id="tour" hidden><div class="dlg" id="tourDlg"></div></div>
+<div class="ovl" id="lock" hidden><div class="dlg">
+  <h2>🔑 사용 코드 등록</h2>
+  <p id="lockMsg" style="margin:0 0 10px">이 프로그램은 사용 코드를 등록해야 쓸 수 있습니다. 받으신 사용 코드(ANN1.로 시작)를 아래 칸에 붙여 넣으세요.</p>
+  <textarea id="licIn" style="min-height:110px;font-family:Consolas,monospace;font-size:13px" placeholder="ANN1.로 시작하는 사용 코드"></textarea>
+  <div class="note" id="licErr" style="color:var(--accent);min-height:20px"></div>
+  <div class="foot"><button id="licCancel" style="display:none">취소</button><button class="p" id="licOk">등록하기</button></div>
+  <p class="note">사용 코드 문의: 개발자 노상엽</p>
+</div></div>
+<div id="printArea"></div>
+
+<script>
+(()=>{
+"use strict";
+const ED={"id": "d", "title": "둘리 온 에어", "sub": "오빠가 연서에게", "org": "연서네 집", "color": "#c4587f", "greet": "연서야, 오빠야!", "sample": "연서야, 오빠야! / 오늘도 즐겁게 지내자. 오빠가 연서 많이 많이 좋아해.", "hints": {"시간": "예: 오후 4시", "장소": "예: 놀이터", "음식": "예: 떡볶이", "숫자": "예: 10", "친구 이름": "예: 지우", "선물": "예: 스티커"}, "dict": [], "templates": [{"id": "d1", "g": "아침", "name": "좋은 아침", "ko": "연서야, 좋은 아침! / 오빠야. 잘 잤어? 오늘도 신나는 하루 보내자!"}, {"id": "d2", "g": "아침", "name": "일어날 시간", "ko": "연서야, 일어날 시간이야! / 해님이 벌써 일어났어. 기지개 쭉 펴고 일어나 볼까?"}, {"id": "d3", "g": "아침", "name": "세수하고 양치", "ko": "연서야, 세수하고 양치하자. / 깨끗하게 씻으면 기분도 반짝반짝해져."}, {"id": "d4", "g": "아침", "name": "옷 입기", "ko": "연서야, 옷 입을 시간이야. / 오늘은 어떤 옷 입을까? 연서가 골라 봐!"}, {"id": "d5", "g": "밥·생활", "name": "밥 먹자", "ko": "연서야, 밥 먹자! / 골고루 꼭꼭 씹어 먹으면 키가 쑥쑥 자란대."}, {"id": "d6", "g": "밥·생활", "name": "손 씻기", "ko": "연서야, 밖에 다녀왔으면 손부터 씻자. / 비누로 뽀득뽀득, 손가락 사이사이까지!"}, {"id": "d7", "g": "밥·생활", "name": "장난감 정리", "ko": "연서야, 이제 장난감 정리하자. / 오빠랑 누가 더 빨리 치우나 시합할까?"}, {"id": "d8", "g": "밥·생활", "name": "물 마시기", "ko": "연서야, 물 한 컵 마시자. / 물을 마시면 몸이 튼튼해져."}, {"id": "d9", "g": "칭찬·응원", "name": "최고야", "ko": "연서야, 정말 잘했어! / 역시 우리 연서가 최고야!"}, {"id": "d10", "g": "칭찬·응원", "name": "괜찮아", "ko": "연서야, 괜찮아. / 실수해도 괜찮아. 오빠도 처음엔 잘 못했어. 다시 해 보자!"}, {"id": "d11", "g": "칭찬·응원", "name": "사랑해", "ko": "연서야, 오빠가 연서 많이 많이 사랑해. / 연서는 오빠의 제일 소중한 동생이야."}, {"id": "d12", "g": "칭찬·응원", "name": "힘내", "ko": "연서야, 힘내! / 오빠가 늘 연서 편이야."}, {"id": "d13", "g": "칭찬·응원", "name": "고마워", "ko": "연서야, 고마워. / 연서 덕분에 오빠가 오늘 정말 행복해."}, {"id": "d14", "g": "잠자리", "name": "잘 자", "ko": "연서야, 이제 잘 시간이야. / 좋은 꿈 꾸고, 내일 아침에 또 만나자. 잘 자, 연서야."}, {"id": "d15", "g": "잠자리", "name": "이불 덮기", "ko": "연서야, 이불 꼭 덮고 자자. / 따뜻하게 자야 감기에 안 걸려."}, {"id": "d16", "g": "약속·일정", "name": "데리러 갈게", "ko": "연서야, [시간]에 오빠가 [장소]로 데리러 갈게. / 기다리고 있어!"}, {"id": "d17", "g": "약속·일정", "name": "같이 놀자", "ko": "연서야, [시간]에 [장소]에서 오빠랑 같이 놀자!"}, {"id": "d18", "g": "약속·일정", "name": "맛있는 것", "ko": "연서야, 오늘 저녁은 [음식]이야! / 맛있게 먹자."}, {"id": "d19", "g": "약속·일정", "name": "숫자 세기", "ko": "연서야, 오빠랑 [숫자]까지 세어 볼까? / 준비, 시작!"}, {"id": "d20", "g": "약속·일정", "name": "친구랑 사이좋게", "ko": "연서야, [친구 이름]랑 사이좋게 놀아. / 서로 양보하면 더 재미있어."}, {"id": "d21", "g": "약속·일정", "name": "선물", "ko": "연서야, 오빠가 [선물] 준비했어! / 짜잔, 깜짝 선물이야!"}, {"id": "s1", "g": "동요", "name": "반달 (윤극영, 1924)", "ko": "푸른 하늘 은하수 하얀 쪽배엔 / 계수나무 한 나무 토끼 한 마리 / 돛대도 아니 달고 삿대도 없이 / 가기도 잘도 간다 서쪽 나라로. // 은하수를 건너서 구름 나라로 / 구름 나라 지나선 어디로 가나 / 멀리서 반짝반짝 비치이는 건 / 샛별이 등대란다 길을 찾아라."}, {"id": "s2", "g": "동요", "name": "오빠 생각 (최순애, 1925)", "ko": "뜸북 뜸북 뜸북새 논에서 울고 / 뻐꾹 뻐꾹 뻐꾹새 숲에서 울 제 / 우리 오빠 말 타고 서울 가시면 / 비단 구두 사 가지고 오신다더니. // 기럭 기럭 기러기 북에서 오고 / 귀뚤 귀뚤 귀뚜라미 슬피 울건만 / 서울 가신 오빠는 소식도 없고 / 나뭇잎만 우수수 떨어집니다."}, {"id": "s3", "g": "동요", "name": "고향의 봄 (이원수, 1926)", "ko": "나의 살던 고향은 꽃 피는 산골 / 복숭아꽃 살구꽃 아기 진달래 / 울긋불긋 꽃대궐 차리인 동네 / 그 속에서 놀던 때가 그립습니다. // 꽃동네 새 동네 나의 옛 고향 / 파란 들 남쪽에서 바람이 불면 / 냇가에 수양버들 춤추는 동네 / 그 속에서 놀던 때가 그립습니다."}, {"id": "s4", "g": "동요", "name": "산토끼 (이일래, 1928)", "ko": "산토끼 토끼야 어디를 가느냐 / 깡충깡충 뛰면서 어디를 가느냐. // 산고개 고개를 나 혼자 넘어서 / 토실토실 알밤을 주워서 올 테야."}, {"id": "s5", "g": "동요", "name": "설날 (윤극영, 1924)", "ko": "까치 까치 설날은 어저께고요 / 우리 우리 설날은 오늘이래요 / 곱고 고운 댕기도 내가 드리고 / 새로 사 온 신발도 내가 신어요."}], "emergencies": [], "practice": [["인사", "안녕하세요. 저는 연서예요. 만나서 반가워요."], ["동물 이름", "토끼, 거북이, 다람쥐, 코끼리, 기린, 호랑이."], ["과일 이름", "사과, 바나나, 딸기, 포도, 수박, 귤."], ["숫자 세기", "하나, 둘, 셋, 넷, 다섯, 여섯, 일곱, 여덟, 아홉, 열."], ["잰말놀이 1", "간장 공장 공장장은 강 공장장이고 된장 공장 공장장은 공 공장장이다."], ["잰말놀이 2", "내가 그린 기린 그림은 잘 그린 기린 그림이고 네가 그린 기린 그림은 잘 못 그린 기린 그림이다."]], "port": 8767, "version": "1.0.0", "theme": "blossom", "exe": "둘리온에어", "quickIds": ["d1", "d5", "d9", "d11", "d10", "d14", "s1", "s4"], "short": "둘리 온 에어"};
+const P='annc_'+ED.id+'_';
+const $=id=>document.getElementById(id);
+const synth=window.speechSynthesis;
+const store={get(k,d){try{const v=localStorage.getItem(P+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(P+k,JSON.stringify(v))}catch(e){}}};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function setStatus(s){$('status').textContent=s}
+const pad2=n=>String(n).padStart(2,'0');
+const todayStr=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+let SERVER=false,LEADER=true;
+const leaderReady=new Promise(res=>{
+  if(!(navigator.locks&&navigator.locks.request))return res(true);
+  navigator.locks.request(P+'leader',{ifAvailable:true},lock=>{if(!lock){LEADER=false;res(false);return}res(true);return new Promise(()=>{})}).catch(()=>res(true));
+});
+
+/* ---------- 날짜·시간 자동 입력 ---------- */
+function fmtDateInput(el){let v=el.value.replace(/\D/g,'').slice(0,8);
+  if(v.length>6)v=v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6);else if(v.length>4)v=v.slice(0,4)+'-'+v.slice(4);el.value=v}
+function fmtTimeInput(el){let v=el.value.replace(/\D/g,'').slice(0,4);if(v.length>=3)v=v.slice(0,v.length-2)+':'+v.slice(-2);el.value=v}
+function fixTime(el){let v=el.value.replace(/\D/g,'');if(v.length===3)v='0'+v;if(v.length===1||v.length===2)v=pad2(v)+'00';if(v.length===4)el.value=v.slice(0,2)+':'+v.slice(2)}
+function bindDate(el){el.addEventListener('input',()=>fmtDateInput(el))}
+function bindTime(el){el.addEventListener('input',()=>fmtTimeInput(el));el.addEventListener('blur',()=>{fixTime(el);el.dispatchEvent(new Event('change'))})}
+const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(new Date(v+'T00:00'));
+const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/* ---------- 화면 모드 ---------- */
+function applyMode(){
+  const big=store.get('big',false),simple=store.get('simple',false);
+  document.body.classList.toggle('big',big);document.body.classList.toggle('simple',simple);
+  $('bigBtn').classList.toggle('on',big);$('simpleBtn').classList.toggle('on',simple);
+  if(simple){const cur=store.get('tab','ann');if(cur!=='ann'&&cur!=='emer')showTab('ann')}
+}
+$('bigBtn').onclick=()=>{store.set('big',!store.get('big',false));applyMode()};
+$('simpleBtn').onclick=()=>{store.set('simple',!store.get('simple',false));applyMode();toast(store.get('simple')?'간단 모드: 안내방송·긴급 방송만 보입니다':'모든 기능을 보여 줍니다')};
+
+/* ---------- 탭 ---------- */
+function showTab(t){
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
+  store.set('tab',t);if(t==='sch')renderSchPrev();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)});
+
+/* ---------- 음성 ---------- */
+const LANGS={ko:{re:/^ko/i,sel:'voice'},en:{re:/^en/i,sel:'voiceEn'},zh:{re:/^(zh|cmn)/i,sel:'voiceZh'},ja:{re:/^ja/i,sel:'voiceJa'},vi:{re:/^vi/i,sel:'voiceVi'},ru:{re:/^ru/i,sel:'voiceRu'},mn:{re:/^mn/i,sel:'voiceMn'}};
+let vlist={ko:[],en:[],zh:[],ja:[],vi:[],ru:[],mn:[]};
+/* 외국어 목록: [코드, 이름, 체크 id, 글 id, 번역 코드] */
+const FX=[['en','영어','fEn','enTxt','en'],['zh','중국어','fZh','zhTxt','zh-CN'],['ja','일본어','fJa','jaTxt','ja'],['vi','베트남어','fVi','viTxt','vi'],['ru','러시아어','fRu','ruTxt','ru'],['mn','몽골어','fMn','mnTxt','mn']];
+const FXK=FX.map(f=>f[0]);
+const VT={ja:'皆様にご案内いたします。これはテスト放送です。',vi:'Xin quý khách chú ý. Đây là thông báo thử.',ru:'Уважаемые посетители, это тестовое объявление.',mn:'Анхаарна уу. Энэ бол туршилтын мэдэгдэл юм.'};
+document.querySelectorAll('button[data-vt]').forEach(b=>b.onclick=()=>speakText(VT[b.dataset.vt],b.dataset.vt));
+const natural=v=>/natural|online|neural/i.test(v.name);
+function loadVoices(){
+  if(!synth){$('voiceNote').textContent='이 브라우저는 음성 읽기를 지원하지 않습니다. Edge 또는 크롬을 사용하세요.';setStatus('음성 미지원');return}
+  const all=synth.getVoices();
+  for(const [lg,cf] of Object.entries(LANGS)){
+    let vs=all.filter(v=>cf.re.test(v.lang));
+    if(lg==='en'){vs.sort((a,b)=>(natural(a)?0:1)-(natural(b)?0:1)||(/en-US/.test(a.lang)?0:1)-(/en-US/.test(b.lang)?0:1)||a.name.localeCompare(b.name))}
+    else if(lg==='zh'){vs.sort((a,b)=>(natural(a)?0:1)-(natural(b)?0:1)||(/CN/.test(a.lang)?0:1)-(/CN/.test(b.lang)?0:1)||a.name.localeCompare(b.name))}
+    else vs.sort((a,b)=>(natural(a)?0:1)-(natural(b)?0:1)||a.name.localeCompare(b.name));
+    vlist[lg]=vs;
+    const sel=$(cf.sel),saved=store.get('voice_'+lg,'');
+    sel.innerHTML=vs.length?vs.map((v,i)=>`<option value="${i}">${natural(v)?'★ 추천 · ':''}${esc(v.name.replace(/Microsoft |Google /,''))}</option>`).join(''):'<option value="-1">이 언어 음성 없음</option>';
+    const idx=vs.findIndex(v=>v.name===saved);sel.value=idx>=0?idx:(vs.length?0:-1);
+  }
+  const ko=vlist.ko;
+  $('voiceNote').textContent=ko.length?(ko.some(natural)?`한국어 음성 ${ko.length}개 · ★ 표시가 아나운서에 가장 가까운 자연스러운 음성입니다.`
+     :`한국어 음성 ${ko.length}개 · 더 자연스러운 아나운서 음성을 원하시면 Microsoft Edge로 열어 주세요.`)
+     :'한국어 음성이 없습니다. Edge로 열거나 Windows 설정 > 시간 및 언어 > 음성에서 한국어 음성을 추가하세요.';
+  if(/준비|음성 없음/.test($('status').textContent))setStatus(ko.length?'준비됨':'한국어 음성 없음');
+}
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+const voiceOf=lg=>vlist[lg][+$(LANGS[lg].sel).value]||null;
+for(const lg of Object.keys(LANGS))$(LANGS[lg].sel).onchange=()=>{const v=voiceOf(lg);if(v)store.set('voice_'+lg,v.name)};
+[['rate',v=>(+v).toFixed(2)],['pitch',v=>(+v).toFixed(2)],['volume',v=>Math.round(v*100)],['gap',v=>(v/1000).toFixed(2)+'초'],['bgmVol',v=>Math.round(v*100)]].forEach(([id,f])=>{
+  const el=$(id);el.value=store.get(id,el.value);$(id+'V').textContent=f(el.value);
+  el.oninput=()=>{$(id+'V').textContent=f(el.value);store.set(id,el.value);if(id==='rate')updateMeta();if(id==='bgmVol')bgmSetVol()};
+});
+$('engine').value=store.get('engine','browser');
+$('engine').onchange=()=>{store.set('engine',$('engine').value);if($('engine').value==='google'&&!getKey())toast('아래에서 Google API 키를 먼저 저장하세요')};
+$('voiceTest').onclick=()=>speakText(ED.greet,'ko');
+$('voiceTestEn').onclick=()=>speakText('Attention please. This is a test announcement.','en');
+$('voiceTestZh').onclick=()=>speakText('各位请注意，这是测试广播。','zh');
+
+/* ---------- 숫자·날짜 풀어 읽기 ---------- */
+const DG=['영','일','이','삼','사','오','육','칠','팔','구'];
+function sino4(n){const u=['','십','백','천'];let s='';const d=String(n).padStart(4,'0').split('').map(Number);
+  d.forEach((x,i)=>{const p=3-i;if(!x)return;s+=(x===1&&p>0?'':DG[x])+u[p]});return s}
+function sino(numStr){
+  numStr=String(numStr).replace(/,/g,'');let [ip,fp]=numStr.split('.');ip=ip.replace(/^0+(?=\d)/,'');
+  let n=BigInt(ip||'0');let out='';
+  if(n===0n)out='영';else{const units=['','만','억','조','경'];let i=0;const parts=[];
+    while(n>0n){const c=Number(n%10000n);if(c){let w=sino4(c);if(i===1&&c===1)w='';parts.unshift(w+units[i])}n/=10000n;i++}out=parts.join(' ')}
+  if(fp)out+=' 점 '+fp.split('').map(x=>DG[x]).join('');return out}
+const NAT1=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉'],NAT10=['','열','스물','서른','마흔','쉰','예순','일흔','여든','아흔'];
+function native(n){n=+n;if(n<1||n>99)return sino(n);if(n===20)return '스무';return NAT10[Math.floor(n/10)]+NAT1[n%10]}
+function monthK(m){m=+m;return m===6?'유':m===10?'시':sino(m)}
+function digits(s){return s.split('').map(c=>/\d/.test(c)?(c==='0'?'공':DG[c]):'').join('')}
+function hourK(h,pre){h=+h;if(pre)return `${pre} ${native(h%12||12)} 시`;
+  if(h===0)return '밤 열두 시';if(h===12)return '낮 열두 시';return h>12?`오후 ${native(h-12)} 시`:`오전 ${native(h)} 시`}
+function normalize(t){
+  const cy=new Date().getFullYear();
+  t=t.replace(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/g,(m,y,mo,d)=>`${+y===cy?'':sino(y)+'년 '}${monthK(mo)}월 ${sino(+d)}일 `);
+  t=t.replace(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/g,(m,mo,d)=>`${monthK(mo)}월 ${sino(+d)}일`);
+  t=t.replace(/(\d{1,2})월/g,(m,mo)=>monthK(mo)+'월');
+  t=t.replace(/(^|[^\d])(0\d{1,2}|1\d{3})-(\d{3,4})(?:-(\d{4}))?(?!\d)/g,(m,b,a,c,d)=>b+[a,c,d].filter(Boolean).map(x=>digits(x)).join(', '));
+  t=t.replace(/(\d{2,3})\s?([가-힣])\s?(\d{4})(?!\d)/g,(m,a,h,b)=>`${sino(+a)} ${h}, ${digits(b)}`);
+  t=t.replace(/(오전|오후|낮|밤|새벽|아침|저녁)?(\s*)(\d{1,2}):(\d{2})/g,(m,pre,sp,h,mi)=>`${pre?'':sp}${hourK(h,pre)}${+mi?' '+sino(+mi)+' 분':''}`);
+  t=t.replace(/(\d{1,2})\s*시(?![간작청설민])/g,(m,h)=>native(+h)+' 시');
+  t=t.replace(/(\d{1,2})\s*(명|개|대|살|시간|가지|군데|번째|잔|분께|마리|곳)/g,(m,n,u)=>native(+n)+' '+u);
+  t=t.replace(/(\d[\d,]*(?:\.\d+)?)\s*%/g,(m,n)=>sino(n)+' 퍼센트');
+  t=t.replace(/(\d[\d,]*(?:\.\d+)?)\s*(kg|cm|mm|km|ml|m|g|L)(?![a-zA-Z])/g,(m,n,u)=>sino(n)+' '+({kg:'킬로그램',g:'그램',cm:'센티미터',mm:'밀리미터',km:'킬로미터',m:'미터',ml:'밀리리터',L:'리터'}[u]));
+  t=t.replace(/~/g,'부터 ');
+  t=t.replace(/\d[\d,]*(?:\.\d+)?/g,m=>/^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+(\.\d+)?$/.test(m)?sino(m):m);
+  return t.replace(/[ \t]{2,}/g,' ');
+}
+
+/* ---------- 발음 사전 ---------- */
+let dict=store.get('dict',ED.dict);
+function applyDict(t){[...dict].sort((a,b)=>b.f.length-a.f.length).forEach(d=>{if(d.f)t=t.split(d.f).join(d.t)});return t}
+function renderDict(){$('dList').innerHTML=dict.length?dict.map((d,i)=>`<tr><td>${esc(d.f)}</td><td>${esc(d.t)}</td><td><button class="s d" data-i="${i}">삭제</button></td></tr>`).join(''):'<tr><td colspan="3">등록된 말이 없습니다.</td></tr>'}
+$('dList').onclick=e=>{const b=e.target.closest('button');if(!b)return;dict.splice(+b.dataset.i,1);store.set('dict',dict);renderDict();refreshRead()};
+$('dAdd').onclick=()=>{const f=$('dFrom').value.trim(),t=$('dTo').value.trim();if(!f||!t)return toast('두 칸을 모두 입력하세요');
+  const i=dict.findIndex(d=>d.f===f);if(i>=0)dict[i].t=t;else dict.push({f,t});store.set('dict',dict);$('dFrom').value=$('dTo').value='';renderDict();refreshRead();toast('등록했습니다')};
+renderDict();
+function prep(text,lang='ko'){if(lang!=='ko')return text;let t=text;if($('dictOn').checked)t=applyDict(t);if($('normOn').checked)t=normalize(t);return t}
+
+/* ---------- 표준 발음 ---------- */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.split('');
+const JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'.split('');
+const JONG=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const SPLIT={ㄳ:['ㄱ','ㅆ'],ㄵ:['ㄴ','ㅈ'],ㄺ:['ㄹ','ㄱ'],ㄻ:['ㄹ','ㅁ'],ㄼ:['ㄹ','ㅂ'],ㄽ:['ㄹ','ㅆ'],ㄾ:['ㄹ','ㅌ'],ㄿ:['ㄹ','ㅍ'],ㅄ:['ㅂ','ㅆ']};
+const REP={ㄱ:'ㄱ',ㄲ:'ㄱ',ㅋ:'ㄱ',ㄳ:'ㄱ',ㄺ:'ㄱ',ㄴ:'ㄴ',ㄵ:'ㄴ',ㄶ:'ㄴ',ㄷ:'ㄷ',ㅅ:'ㄷ',ㅆ:'ㄷ',ㅈ:'ㄷ',ㅊ:'ㄷ',ㅌ:'ㄷ',ㅎ:'ㄷ',ㄹ:'ㄹ',ㄼ:'ㄹ',ㄽ:'ㄹ',ㄾ:'ㄹ',ㅀ:'ㄹ',ㅁ:'ㅁ',ㄻ:'ㅁ',ㅂ:'ㅂ',ㅍ:'ㅂ',ㅄ:'ㅂ',ㄿ:'ㅂ',ㅇ:'ㅇ'};
+const TENSE={ㄱ:'ㄲ',ㄷ:'ㄸ',ㅂ:'ㅃ',ㅅ:'ㅆ',ㅈ:'ㅉ'},ASP={ㄱ:'ㅋ',ㄷ:'ㅌ',ㅈ:'ㅊ',ㅂ:'ㅍ'},NAS={ㄱ:'ㅇ',ㄷ:'ㄴ',ㅂ:'ㅁ'};
+function dec(ch){const c=ch.charCodeAt(0)-0xAC00;if(c<0||c>11171)return null;return{c:CHO[Math.floor(c/588)],v:JUNG[Math.floor(c%588/28)],j:JONG[c%28]}}
+function comp(s){return String.fromCharCode(0xAC00+CHO.indexOf(s.c)*588+JUNG.indexOf(s.v)*28+JONG.indexOf(s.j))}
+function pronWord(w){
+  const s=[...w].map(ch=>dec(ch)||ch);
+  for(let i=0;i<s.length;i++){
+    const a=s[i];if(typeof a!=='object'||!a.j)continue;
+    const b=s[i+1];const J=a.j;
+    if(typeof b!=='object'){a.j=REP[J]||J;continue}
+    const C=b.c;
+    if(J==='ㅎ'||J==='ㄶ'||J==='ㅀ'){const rest=J==='ㅎ'?'':J==='ㄶ'?'ㄴ':'ㄹ';
+      if(ASP[C]&&C!=='ㅂ'){b.c=ASP[C];a.j=rest}else if(C==='ㅅ'){b.c='ㅆ';a.j=rest}
+      else if(C==='ㅇ'){a.j='';if(rest)b.c=rest}else if(C==='ㄴ'){a.j=rest||'ㄴ';if(rest==='ㄹ')b.c='ㄹ'}else a.j=rest||'ㄷ';continue}
+    if(C==='ㅎ'){
+      if('ㄱㄲㅋ'.includes(J)){a.j='';b.c='ㅋ';continue}if(J==='ㄺ'){a.j='ㄹ';b.c='ㅋ';continue}
+      if('ㄷㅅㅌ'.includes(J)){a.j='';b.c='ㅌ';continue}if('ㅈㅊ'.includes(J)){a.j='';b.c='ㅊ';continue}
+      if('ㅂㅍ'.includes(J)){a.j='';b.c='ㅍ';continue}if(J==='ㄼ'){a.j='ㄹ';b.c='ㅍ';continue}if(J==='ㄵ'){a.j='ㄴ';b.c='ㅊ';continue}
+      a.j=REP[J]||J;continue}
+    if(C==='ㅇ'&&J!=='ㅇ'){if(SPLIT[J]){a.j=SPLIT[J][0];b.c=SPLIT[J][1]}else{a.j='';b.c=J}
+      if(b.v==='ㅣ'){if(b.c==='ㄷ')b.c='ㅈ';else if(b.c==='ㅌ')b.c='ㅊ'}continue}
+    if(J==='ㄺ'&&C==='ㄱ'){a.j='ㄹ';b.c='ㄲ';continue}
+    if(J==='ㄼ'&&a.c==='ㅂ'&&a.v==='ㅏ'){a.j='ㅂ';if(TENSE[C])b.c=TENSE[C];else if(C==='ㄴ'||C==='ㅁ')a.j='ㅁ';continue}
+    const R=REP[J]||J;a.j=R;
+    if('ㄱㄷㅂ'.includes(R)){if(TENSE[C])b.c=TENSE[C];else if(C==='ㄴ'||C==='ㅁ')a.j=NAS[R];else if(C==='ㄹ'){b.c='ㄴ';a.j=NAS[R]}}
+    else if((J==='ㄵ'||J==='ㄻ'||J==='ㄼ'||J==='ㄾ')&&TENSE[C]&&C!=='ㅂ')b.c=TENSE[C];
+    else if((R==='ㅁ'||R==='ㅇ')&&C==='ㄹ')b.c='ㄴ';
+    else if(R==='ㄴ'&&C==='ㄹ')a.j='ㄹ';
+    else if(R==='ㄹ'&&C==='ㄴ')b.c='ㄹ';
+  }
+  return s.map(x=>typeof x==='object'?comp(x):x).join('');
+}
+function renderPron(text,el){
+  const words=text.split(/\s+/).filter(Boolean).slice(0,300);
+  if(!words.length){el.innerHTML='<span style="color:#9aa3b2;font-size:14px">글을 입력하면 표시됩니다.</span>';return}
+  el.innerHTML=words.map(w=>{const core=w.replace(/[^가-힣]/g,'');if(!core)return `<span class="w same">${esc(w)}<small>&nbsp;</small></span>`;
+    const p=pronWord(core);return `<span class="w${p===core?' same':''}">${esc(w)}<small>[${esc(p)}]</small></span>`}).join('');
+}
+
+/* ---------- 문장 나누기 ---------- */
+function segment(text){
+  const out=[];
+  String(text||'').split(/\n+/).forEach(line=>{line=line.trim();if(!line)return;
+    line.split(/(\/\/|\/)/).forEach(p=>{
+      if(p==='//'){if(out.length)out[out.length-1].pause=1200;return}
+      if(p==='/'){if(out.length)out[out.length-1].pause=500;return}
+      p.split(/(?<=[.!?。！？…])\s*/).forEach(s=>{s=s.trim();if(s)out.push({t:s,pause:null})});
+    })});
+  return out;
+}
+
+/* ---------- 재생 엔진 ---------- */
+let session=0,paused=false,curAudio=null;
+function getKey(){return store.get('gkey','')}
+const GV={ko:()=>['ko-KR',$('gVoice').value],en:()=>['en-US','en-US-Neural2-F'],zh:()=>['cmn-CN','cmn-CN-Wavenet-A'],ja:()=>['ja-JP','ja-JP-Neural2-B'],vi:()=>['vi-VN','vi-VN-Neural2-A'],ru:()=>['ru-RU','ru-RU-Wavenet-A']};
+async function googleTTS(text,lang,rate,pitch){
+  const key=getKey();if(!key)throw new Error('API 키 없음');const [lc,name]=GV[lang]();
+  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({input:{text},voice:{languageCode:lc,name},audioConfig:{audioEncoding:'MP3',speakingRate:rate,pitch:(pitch-1)*20}})});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('AI 음성 오류: '+(m||r.status))}
+  return (await r.json()).audioContent;
+}
+function sayOne(text,opt,sid){
+  return new Promise(async(res)=>{
+    const lang=opt.lang||'ko',rate=opt.rate??+$('rate').value,pitch=+$('pitch').value,vol=opt.vol??+$('volume').value;
+    if($('engine').value==='google'&&!opt.forceBrowser&&GV[lang]){
+      try{const b64=await googleTTS(text,lang,rate,pitch);if(sid!==session)return res();
+        curAudio=new Audio('data:audio/mp3;base64,'+b64);curAudio.volume=vol;curAudio.onended=curAudio.onerror=()=>{curAudio=null;res()};
+        curAudio.play().catch(()=>res());}
+      catch(e){toast(e.message+' → 무료 음성으로 읽습니다');opt.forceBrowser=true;sayOne(text,opt,sid).then(res)}
+      return;
+    }
+    if(!synth)return res();
+    const u=new SpeechSynthesisUtterance(text);const v=voiceOf(lang);
+    if(v){u.voice=v;u.lang=v.lang}else u.lang={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP',vi:'vi-VN',ru:'ru-RU',mn:'mn-MN'}[lang];
+    u.rate=rate;u.pitch=pitch;u.volume=vol;
+    let done=false;const keep=setInterval(()=>{if(sid!==session){clearInterval(keep);return}if(!paused&&synth.speaking){synth.pause();synth.resume()}},10000);
+    const fin=()=>{if(done)return;done=true;clearInterval(keep);res()};
+    u.onend=fin;u.onerror=fin;
+    const guard=setTimeout(()=>{if(!synth.speaking&&!synth.pending)fin()},Math.max(4000,text.length*400));
+    u.addEventListener('end',()=>clearTimeout(guard));
+    synth.speak(u);
+  });
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitWhilePaused(sid){while(paused&&sid===session)await wait(150)}
+function stopAll(){session++;paused=false;if(synth)synth.cancel();if(curAudio){curAudio.pause();curAudio=null}bgmStop();setStatus('정지됨');
+  ['pause','docPause'].forEach(id=>$(id).textContent='⏸ 일시정지')}
+function newSession(){stopAll();return session}
+function togglePause(){
+  paused=!paused;
+  if(paused){synth&&synth.pause();if(curAudio)curAudio.pause();setStatus('일시정지')}else{synth&&synth.resume();if(curAudio)curAudio.play();setStatus('읽는 중')}
+  ['pause','docPause'].forEach(id=>$(id).textContent=paused?'▶ 다시 읽기':'⏸ 일시정지');
+}
+/* 완료 시 true, 중단 시 false */
+async function speakSegs(segs,opt={},sid){
+  if(sid==null)sid=newSession();
+  await wait(30);setStatus(opt.label||'읽는 중');
+  for(let i=opt.start||0;i<segs.length;i++){
+    if(sid!==session)return false;
+    opt.onSeg&&opt.onSeg(i);
+    await sayOne(segs[i].say||segs[i].t,{lang:opt.lang,rate:opt.rate,vol:opt.vol},sid);
+    await waitWhilePaused(sid);if(sid!==session)return false;
+    await wait(segs[i].pause??+$('gap').value);
+  }
+  if(sid===session&&!opt.keepStatus){setStatus('끝');opt.onEnd&&opt.onEnd()}
+  return sid===session;
+}
+const segsFor=(text,lang)=>segment(text).map(s=>({...s,say:prep(s.t,lang)}));
+function speakText(text,lang='ko',opt={}){return speakSegs(segsFor(text,lang),{...opt,lang})}
+
+/* ---------- 차임·경보음 ---------- */
+let actx=null;
+function ac(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){actx=null}return actx}
+function chime(kind,vol){
+  return new Promise(res=>{
+    if(!kind||kind==='none')return res();const a=ac();if(!a)return res();
+    vol=(vol??+$('volume').value)*0.35;const t0=a.currentTime+0.05;
+    if(kind==='siren'){ // 긴급 경보음
+      for(let i=0;i<8;i++){const o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=i%2?660:880;
+        const st=t0+i*0.38;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol*.5,st+0.02);g.gain.setValueAtTime(vol*.5,st+0.32);g.gain.linearRampToValueAtTime(0,st+0.36);
+        o.connect(g).connect(a.destination);o.start(st);o.stop(st+0.38)}
+      return setTimeout(res,8*380+400);
+    }
+    const seq={up4:[523.25,659.25,783.99,1046.5],up2:[783.99,659.25],down4:[1046.5,783.99,659.25,523.25],down2:[659.25,783.99]}[kind]||[];
+    const step=0.42;
+    seq.forEach((f,i)=>{['sine','triangle'].forEach((type,k)=>{const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f*(k?2:1);
+      const st=t0+i*step;g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol*(k?0.15:1),st+0.02);g.gain.exponentialRampToValueAtTime(0.0001,st+1.3);
+      o.connect(g).connect(a.destination);o.start(st);o.stop(st+1.4)})});
+    setTimeout(res,(seq.length*step+0.9)*1000);
+  });
+}
+$('chimeTest').onclick=()=>chime($('chimeS').value);
+
+/* ---------- 배경음 ---------- */
+let bgm={on:false,gain:null,timer:null,el:null,url:''};
+function bgmSetVol(){const v=+$('bgmVol').value;if(bgm.gain&&actx)bgm.gain.gain.setTargetAtTime(v,actx.currentTime,0.3);if(bgm.el)bgm.el.volume=Math.min(1,v*2)}
+function bgmStart(){
+  const mode=$('bgm').value;if(mode==='none'||bgm.on)return;bgm.on=true;
+  if(mode==='file'){if(!bgm.url){bgm.on=false;return toast('배경음 파일을 먼저 고르세요')}
+    bgm.el=new Audio(bgm.url);bgm.el.loop=true;bgm.el.volume=0;bgm.el.play().catch(()=>{});
+    let v=0;const target=Math.min(1,+$('bgmVol').value*2);const f=setInterval(()=>{v+=target/15;if(!bgm.el||v>=target){clearInterval(f);if(bgm.el)bgm.el.volume=target;return}bgm.el.volume=v},100);return}
+  const a=ac();if(!a){bgm.on=false;return}
+  bgm.gain=a.createGain();bgm.gain.gain.value=0;bgm.gain.connect(a.destination);bgm.gain.gain.setTargetAtTime(+$('bgmVol').value,a.currentTime,0.8);
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1200;lp.connect(bgm.gain);
+  const chords=[[261.63,329.63,392.0],[220.0,261.63,329.63],[174.61,220.0,261.63],[196.0,246.94,293.66]];let k=0;
+  const play=()=>{const ch=chords[k++%chords.length],st=a.currentTime;
+    ch.concat([ch[0]/2]).forEach(f=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(0.22,st+1.2);g.gain.linearRampToValueAtTime(0.18,st+3.2);g.gain.linearRampToValueAtTime(0,st+4.6);
+      o.connect(g).connect(lp);o.start(st);o.stop(st+4.7)})};
+  play();bgm.timer=setInterval(play,4000);
+}
+function bgmStop(){
+  if(!bgm.on)return;bgm.on=false;clearInterval(bgm.timer);
+  if(bgm.gain&&actx){const g=bgm.gain;g.gain.setTargetAtTime(0,actx.currentTime,0.4);setTimeout(()=>{try{g.disconnect()}catch(e){}},2500);bgm.gain=null}
+  if(bgm.el){const el=bgm.el;bgm.el=null;let v=el.volume;const f=setInterval(()=>{v-=0.05;if(v<=0){clearInterval(f);el.pause();return}el.volume=v},80)}
+}
+$('bgm').value=store.get('bgm','none');$('bgm').onchange=()=>{store.set('bgm',$('bgm').value);if($('bgm').value==='file'&&!bgm.url)$('bgmFile').click()};
+$('bgmPick').onclick=()=>$('bgmFile').click();
+$('bgmFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(bgm.url)URL.revokeObjectURL(bgm.url);bgm.url=URL.createObjectURL(f);$('bgmName').textContent=f.name;$('bgm').value='file';store.set('bgm','file')};
+if($('bgm').value==='file')$('bgmName').textContent='(프로그램을 열 때마다 파일을 다시 골라 주세요)';
+$('bgmTest').onclick=()=>{if(bgm.on){bgmStop();$('bgmTest').textContent='배경음 듣기'}else{bgmStart();if(bgm.on)$('bgmTest').textContent='배경음 끄기'}};
+
+/* ---------- 말로 입력 ---------- */
+let dictRec=null;
+function dictate(target,btn,label){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return toast('이 브라우저는 말로 입력을 지원하지 않습니다 (Edge·크롬 필요)');
+  if(dictRec){dictRec.stop();return}
+  const r=new SR();r.lang='ko-KR';r.continuous=true;r.interimResults=true;dictRec=r;
+  const base=target.value?target.value.replace(/\s*$/,' '):'';let fin='';
+  r.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t.trim()+(/[.?!]$/.test(t.trim())?' ':'. ');else interim+=t}
+    target.value=base+fin+interim;target.dispatchEvent(new Event('input'))};
+  r.onerror=e=>toast(e.error==='not-allowed'?'마이크 사용을 허용해 주세요 (주소창 자물쇠 아이콘)':'말로 입력 오류: '+e.error);
+  r.onend=()=>{dictRec=null;btn.textContent=label;btn.classList.remove('d');target.value=target.value.trim();target.dispatchEvent(new Event('input'))};
+  try{r.start();btn.textContent='● 듣는 중 — 누르면 끝';btn.classList.add('d')}catch(e){dictRec=null}
+}
+
+/* ---------- 문구·빈칸 ---------- */
+let mine=store.get('mine',[]);
+const allTpls=()=>[...ED.templates,...mine];
+const findTpl=id=>allTpls().find(t=>t.id===id)||ED.emergencies.find(t=>t.id===id);
+function fieldsOf(t){const s=new Set();[t.ko,t.en,t.zh].forEach(x=>String(x||'').replace(/\[([^\]]+)\]/g,(m,n)=>s.add(n)));return [...s]}
+const ftype=n=>/날짜/.test(n)?'date':/시간|시각/.test(n)?'time':'text';
+const DOW_K='일월화수목금토',DOW_E=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],DOW_Z='日一二三四五六',MON_E=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function fmtVal(name,v,lang){
+  v=String(v||'').trim();if(!v)return '';
+  const tp=ftype(name);
+  if(tp==='date'&&validDate(v)){const d=new Date(v+'T00:00'),y=d.getFullYear(),m=d.getMonth()+1,dd=d.getDate(),w=d.getDay(),cy=new Date().getFullYear();
+    if(lang==='en')return `${DOW_E[w]}, ${MON_E[m-1]} ${dd}${y!==cy?', '+y:''}`;
+    if(lang==='zh')return `${y!==cy?y+'年':''}${m}月${dd}日星期${DOW_Z[w]}`;
+    return `${y!==cy?y+'년 ':''}${m}월 ${dd}일 ${DOW_K[w]}요일`}
+  if(tp==='time'&&validTime(v)){const [h,mi]=v.split(':').map(Number);
+    if(lang==='en'){const ap=h<12?'a.m.':'p.m.';return `${h%12||12}${mi?':'+pad2(mi):''} ${ap}`}
+    if(lang==='zh'){return `${h<12?'上午':'下午'}${h%12||12}点${mi?mi+'分':''}`}
+    const pre=h===0?'밤':h===12?'낮':h<12?'오전':'오후';return `${pre} ${h%12||12}시${mi?' '+mi+'분':''}`}
+  if(lang==='en')v=v.replace(/(\d+)\s*동/g,'Building $1').replace(/(\d+)\s*층/g,'floor $1').replace(/지하\s*/g,'basement ');
+  if(lang==='zh')v=v.replace(/(\d+)\s*동/g,'$1栋').replace(/(\d+)\s*층/g,'$1楼').replace(/지하\s*/g,'地下');
+  if((lang==='en'||lang==='zh')&&/차량/.test(name))v=v.replace(/\s*[가-힣]\s*/g,'-');
+  if(lang==='en'||lang==='zh')v=wordsTr(v,lang);
+  return v;
+}
+const JOSA={'으로':['으로','로'],'로':['으로','로'],'을':['을','를'],'를':['을','를'],'이':['이','가'],'가':['이','가'],'은':['은','는'],'는':['은','는'],'과':['과','와'],'와':['과','와']};
+function lastJong(v){const ch=String(v).trim().slice(-1);if(!ch)return null;
+  if(/\d/.test(ch))return ({'0':'ㅇ','1':'ㄹ','3':'ㅁ','6':'ㄱ','7':'ㄹ','8':'ㄹ'})[ch]||'';
+  const d=dec(ch);return d?d.j:''}
+function josa(v,j){const jo=lastJong(v);if(jo==null)return j;const [a,b]=JOSA[j];if(j==='로'||j==='으로')return(jo&&jo!=='ㄹ')?a:b;return jo?a:b}
+const EN_W={'지하 주차장':'the underground parking lot','주차장':'parking lot','정문':'main gate','후문':'back gate','관리사무소':'management office','경비실':'security office','놀이터':'playground','분리수거장':'recycling area','로비':'lobby','원무팀 창구':'administration desk','원무팀':'administration office','수납 창구':'payment counter','응급실':'emergency room','안내데스크':'information desk','본관':'main building','신관':'new building','병동':'ward','외래':'outpatient clinic','엘리베이터':'elevator','계단':'stairs','화장실':'restroom','식당':'cafeteria','입구':'entrance','앞':'front','층':'floor'};
+const ZH_W={'지하 주차장':'地下停车场','주차장':'停车场','정문':'正门','후문':'后门','관리사무소':'管理处','경비실':'保安室','놀이터':'游乐场','분리수거장':'垃圾分类处','로비':'大厅','원무팀 창구':'挂号收费窗口','원무팀':'院务科','수납 창구':'收费窗口','응급실':'急诊室','안내데스크':'咨询台','본관':'主楼','신관':'新楼','병동':'病房','외래':'门诊','엘리베이터':'电梯','계단':'楼梯','화장실':'洗手间','식당':'食堂','입구':'入口','앞':'前','층':'楼'};
+function wordsTr(v,lang){const W=lang==='en'?EN_W:ZH_W;Object.keys(W).sort((a,b)=>b.length-a.length).forEach(k=>{v=v.split(k).join(lang==='en'?' '+W[k]+' ':W[k])});return v.replace(/\s{2,}/g,' ').trim()}
+function compose(t,vals,lang){const src=t[lang];if(!src)return '';
+  let out=src.replace(/\[([^\]]+)\](으로|로|을|를|이|가|은|는|과|와)?(?![가-힣])/g,(m,n,j)=>{const v=fmtVal(n,vals[n],lang);if(!v)return m;return v+(j?(lang==='ko'?josa(v,j):j):'')});
+  out=out.replace(/\[([^\]]+)\]/g,(m,n)=>fmtVal(n,vals[n],lang)||m);
+  out=siteDecorate(t,out,lang);
+  return out.replace(/\.\./g,'.')}
+let vals=store.get('vals',{});
+function renderTplSelect(){
+  const cur=store.get('tplId',ED.templates[0].id);
+  const groups=[...new Set(ED.templates.map(t=>t.g||'기본 문구'))];
+  $('tpl').innerHTML='<option value="">— 직접 쓰기 —</option>'+groups.map(g=>`<optgroup label="${esc(g==='기본 문구'?g:'['+g+']')}">`+ED.templates.filter(t=>(t.g||'기본 문구')===g).map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')+'</optgroup>').join('')+
+    (mine.length?'<optgroup label="저장한 문구">'+mine.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')+'</optgroup>':'');
+  $('tpl').value=findTpl(cur)?cur:'';
+}
+function fieldHTML(n,prefix){const tp=ftype(n);const ph=tp==='date'?'숫자 8자리 (예: 20261108)':tp==='time'?'숫자 4자리 (예: 1430)':(ED.hints[n]||'');
+  return `<label>${esc(n)}</label><input type="text" data-f="${esc(n)}" data-ft="${tp}" ${n==='동'?'list="dongList" autocomplete="off"':(n==='장소'||n==='검사실')?'list="placeList" autocomplete="off"':''} ${tp!=='text'?'inputmode="numeric" maxlength="'+(tp==='date'?10:5)+'"':''} placeholder="${esc(ph)}" value="${esc(vals[n]||'')}">`}
+function bindFields(box,onChange){
+  box.querySelectorAll('input[data-f]').forEach(inp=>{
+    if(inp.dataset.ft==='date')bindDate(inp);if(inp.dataset.ft==='time')bindTime(inp);
+    const h=()=>{vals[inp.dataset.f]=inp.value;store.set('vals',vals);onChange()};inp.addEventListener('input',h);inp.addEventListener('change',h)});
+}
+function renderFields(){
+  const t=findTpl($('tpl').value);const box=$('fields');
+  if(!t){box.innerHTML='';return}
+  const fs=fieldsOf(t);box.innerHTML=fs.map(n=>fieldHTML(n)).join('');
+  box.style.display=fs.length?'grid':'none';
+  bindFields(box,fillFromTpl);
+}
+function fillFromTpl(){const t=findTpl($('tpl').value);if(!t)return;
+  $('annTxt').value=compose(t,vals,'ko');FX.forEach(f=>$(f[3]).value=compose(t,vals,f[0]));saveAnn();renderSchPrev()}
+function saveAnn(){const o={ko:$('annTxt').value};FX.forEach(f=>o[f[0]]=$(f[3]).value);store.set('ann',o);hgCheck();if(typeof lintShow==='function')lintShow()}
+function hgCheck(){const bad=FX.filter(f=>$(f[2]).checked&&/[가-힣]/.test($(f[3]).value)).map(f=>f[1]);
+  $('hgWarn').style.display=bad.length?'block':'none';$('hgWarn').textContent=bad.length?`⚠ ${bad.join('·')} 문장에 한글이 남아 있습니다. 외국어 음성은 한글을 제대로 읽지 못하니 그 부분을 직접 고치거나 [AI로 번역 채우기]를 누르세요.`:''}
+$('tpl').onchange=()=>{store.set('tplId',$('tpl').value);renderFields();if($('tpl').value)fillFromTpl()};
+['annTxt',...FX.map(f=>f[3])].forEach(id=>$(id).addEventListener('input',()=>{saveAnn();renderSchPrev()}));
+{const a=store.get('ann',null);renderTplSelect();renderFields();if(a){$('annTxt').value=a.ko;FX.forEach(f=>$(f[3]).value=a[f[0]]||'')}else fillFromTpl()}
+FX.forEach(f=>{$(f[2]).checked=store.get(f[2],false);$(f[2]).onchange=()=>{store.set(f[2],$(f[2]).checked);hgCheck();renderSchPrev()}});
+['chimeS','chimeE','rep','repGap'].forEach(id=>{const d={chimeS:'up4',chimeE:'down4',rep:'2',repGap:'2'}[id];$(id).value=store.get(id,d);$(id).onchange=()=>store.set(id,$(id).value)});
+
+function missing(text){const m=String(text).match(/\[[^\]]+\]/g);return m?[...new Set(m)].join(', '):''}
+function currentJob(kind){
+  const t=findTpl($('tpl').value);
+  const j={ko:$('annTxt').value.trim(),name:t?t.name:'직접 쓴 문구',kind};FX.forEach(f=>j[f[0]]=$(f[2]).checked?$(f[3]).value.trim():'');return j;
+}
+
+/* ---------- 방송 ---------- */
+let logs=store.get('logs',[]);
+function addLog(job){const at=new Date().toISOString();logs.unshift({id:at+'_'+Math.random().toString(36).slice(2,7),at,pc:(window.PCNAME||''),kind:job.kind||'수동',name:job.name||'',text:job.ko,langs:FX.filter(f=>job[f[0]]).map(f=>f[1]).join('·')});
+  if(logs.length>3000)logs.length=3000;store.set('logs',logs);renderLogs();if(typeof shareDirty==='function')shareDirty('logs')}
+async function broadcast(job){
+  if(ED.license&&!LIC.ok){showLock();return}
+  let clip=null;
+  if(job.clipId){const c=await IDB.get(job.clipId);if(!c)return toast('녹음을 찾을 수 없습니다');clip=c.blob;job.ko=job.ko||('🎙 녹음: '+c.name);job.name=job.name||('녹음: '+c.name);FXK.forEach(k=>job[k]='');job.force=true}
+  if(!job.ko)return toast('방송 내용을 입력하세요');
+  const miss=missing(job.ko);if(miss&&!job.force){toast('빈칸을 채워 주세요: '+miss);return}
+  const sid=newSession();
+  const em=!!job.emergency;
+  const n=em?3:+(job.repeat||$('rep').value),gap=em?1500:+$('repGap').value*1000,vol=em?1:undefined;
+  const parts=clip?[{clip}]:[['ko',job.ko],...FXK.map(k=>[k,job[k]])].filter(p=>p[1]).map(([lg,t])=>({lg,segs:segsFor(t,lg)}));
+  if(!job.preview)addLog(job);
+  const label=(job.kind==='호출'?'🔔 환자 호출 중':job.kind==='코드'?'🏥 코드 방송 중':em?'🚨 긴급 방송 중':job.kind==='예약'?'⏰ 예약 방송 중':job.kind==='원격'?'📱 원격 방송 중':'📢 방송 중');setStatus(label);
+  if(!em&&!job.preview&&!job.noBgm)bgmStart();
+  await chime(em?'siren':job.preview?'none':(job.chimeS||$('chimeS').value),vol);if(sid!==session)return;
+  for(let r=0;r<n;r++){
+    for(const p of parts){
+      if(p.clip){await playBlob(p.clip,vol,sid);if(sid!==session)return;await wait(400);continue}
+      if(!(await speakSegs(p.segs,{lang:p.lg,vol,keepStatus:true,label},sid)))return;await wait(400)}
+    if(r<n-1){await wait(gap);if(sid!==session)return}
+  }
+  if(!job.preview)await chime(em?'none':(job.chimeE||$('chimeE').value),vol);
+  if(sid===session){bgmStop();setStatus('방송 끝')}
+}
+$('annPlay').onclick=()=>{const j=currentJob('수동');if(typeof lintShow==='function')lintShow();broadcast(j)};
+$('annPreview').onclick=()=>broadcast({...currentJob('수동'),preview:true,repeat:1});
+$('annStop').onclick=stopAll;
+$('annDict').onclick=()=>{$('tpl').value='';store.set('tplId','');renderFields();dictate($('annTxt'),$('annDict'),'🎤 말로 입력')};
+
+/* AI 번역 */
+async function gTranslate(q,target){
+  const r=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(getKey()),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,source:'ko',target,format:'text'})});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('번역 오류: '+(m||r.status))}
+  return (await r.json()).data.translations[0].translatedText;
+}
+$('aiTr').onclick=async()=>{
+  if(!getKey())return toast('설정 탭에서 Google API 키를 먼저 저장하세요');
+  const q=$('annTxt').value.trim();if(!q)return;
+  let targets=FX.filter(f=>$(f[2]).checked);if(!targets.length)targets=FX.slice(0,2);
+  try{setStatus('번역 중…');for(const f of targets){$(f[3]).value=await gTranslate(q.replace(/\s*\/\/?\s*/g,' '),f[4])}saveAnn();setStatus('번역 완료');toast(targets.map(f=>f[1]).join('·')+' 번역을 채웠습니다. 내용을 한 번 확인하세요')}
+  catch(e){toast(e.message);setStatus('번역 실패')}
+};
+
+/* 저장한 문구 */
+function renderMine(){
+  $('myTpl').innerHTML=mine.length?mine.map((t,i)=>`<div class="it"><div class="t"><b>${esc(t.name)}</b> — ${esc(t.ko)}</div><div class="b"><button class="s" data-a="use" data-i="${i}">불러오기</button><button class="s" data-a="play" data-i="${i}">방송</button><button class="s d" data-a="del" data-i="${i}">삭제</button></div></div>`).join('')
+    :'<div class="it"><div class="t" style="color:#9aa3b2">저장한 문구가 없습니다. 방송 내용을 쓰고 [＋ 지금 문구 저장]을 누르세요. 빈칸을 [이름]처럼 대괄호로 쓰면 빈칸 문구가 됩니다.</div></div>';
+}
+$('myTpl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,t=mine[i];
+  if(b.dataset.a==='use'||b.dataset.a==='play'){$('tpl').value=t.id;store.set('tplId',t.id);renderFields();fillFromTpl();if(b.dataset.a==='play')broadcast(currentJob('수동'))}
+  if(b.dataset.a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 삭제';return}mine.splice(i,1);store.set('mine',mine);renderMine();renderTplSelect();renderFields();publishState()}};
+$('tplSave').onclick=()=>{
+  const ko=$('annTxt').value.trim();if(!ko)return toast('방송 내용을 입력하세요');
+  const box=$('saveBox');box.innerHTML='<div class="row nw" style="margin-bottom:10px"><input type="text" id="saveName" placeholder="문구 이름 (예: 지하 2층 차량 이동)"><button class="p" id="saveOk">저장</button><button id="saveNo">취소</button></div>';
+  $('saveName').focus();
+  const save=()=>{const name=$('saveName').value.trim()||ko.slice(0,20);const t={id:'m'+Date.now(),name,ko,en:$('enTxt').value.trim(),zh:$('zhTxt').value.trim()};
+    mine.push(t);store.set('mine',mine);box.innerHTML='';renderMine();renderTplSelect();$('tpl').value=t.id;store.set('tplId',t.id);renderFields();publishState();toast('저장했습니다')};
+  $('saveOk').onclick=save;$('saveNo').onclick=()=>box.innerHTML='';$('saveName').onkeydown=e=>{if(e.key==='Enter')save()};
+};
+renderMine();
+
+/* ---------- 긴급 방송 ---------- */
+function renderEmer(){
+  $('emGrid').innerHTML=ED.emergencies.map(t=>{const fs=fieldsOf(t);
+    return `<div class="emcard" data-id="${t.id}"><h4>${esc(t.name)}</h4><div>${fs.length?'<div class="ef">'+fs.map(n=>fieldHTML(n)).join('')+'</div>':`<div class="note" style="margin:0">${esc(t.ko.replace(/\//g,'').slice(0,60))}…</div>`}</div><button data-go="${t.id}">🚨 즉시 방송</button></div>`}).join('');
+  $('emGrid').querySelectorAll('.ef').forEach(b=>bindFields(b,()=>{}));
+}
+function runEmer(id,v,kind='긴급'){const t=ED.emergencies.find(x=>x.id===id);if(!t)return;const V={...vals,...(v||{})};
+  const j={ko:compose(t,V,'ko'),name:t.name,kind,emergency:true,force:true};FX.forEach(f=>j[f[0]]=$(f[2]).checked?compose(t,V,f[0]):'');broadcast(j)}
+$('emGrid').onclick=e=>{const b=e.target.closest('button[data-go]');if(b)runEmer(b.dataset.go)};
+$('emStop').onclick=stopAll;
+renderEmer();
+
+/* ---------- 예약 ---------- */
+let sch=store.get('sch',[]);
+const schTime=$('schTime'),schDate=$('schDate');bindTime(schTime);bindDate(schDate);schDate.value=todayStr();
+$('schDays').innerHTML=[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="checkbox" value="${d}"> ${DOW_K[d]}</label>`).join('');
+const schMode=()=>document.querySelector('input[name=schMode]:checked').value;
+document.querySelectorAll('input[name=schMode]').forEach(r=>r.onchange=()=>{const m=schMode();
+  $('schDate').style.display=$('schDateL').style.display=m==='once'?'':'none';$('schDays').style.display=$('schDaysL').style.display=m==='weekly'?'':'none'});
+function renderSchPrev(){if(!$('schSrc'))return;const src=$('schSrc')&&$('schSrc').value;
+  if(src&&src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);$('schPrev').textContent=c?'🎙 녹음 방송: '+c.name+' ('+fmtDur(c.dur)+')':'';return}
+  const j=currentJob('예약');$('schPrev').textContent=(j.ko||'(안내방송 탭에서 문구를 먼저 정하세요)')+FX.map(f=>j[f[0]]?'\n['+f[1]+'] '+j[f[0]]:'').join('')}
+function schDesc(s){if(s.mode==='once')return s.date+' 한 번';const h=s.skipHoli?' (공휴일 쉼)':'';if(s.mode==='daily')return '매일'+h;return '매주 '+[1,2,3,4,5,6,0].filter(d=>s.days.includes(d)).map(d=>DOW_K[d]).join('·')+h}
+function renderSch(){
+  $('schList').innerHTML=sch.length?sch.map((s,i)=>`<tr><td class="nw"><b>${s.time}</b></td><td>${esc(schDesc(s))}</td><td>${esc(s.name)}</td><td class="l">${esc(s.ko.slice(0,80))}${s.ko.length>80?'…':''}${FXK.some(k=>s[k])?' <span class="badge">'+FX.filter(f=>s[f[0]]).map(f=>f[1].slice(0,1)).join('·')+'</span>':''}</td><td><input type="checkbox" data-on="${i}" ${s.off?'':'checked'}></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')
+    :'<tr><td colspan="6">예약된 방송이 없습니다.</td></tr>';
+  $('schNote').textContent=SERVER?'※ 윈도우 프로그램으로 실행 중입니다. 창을 닫아도 다시 열려 예약 방송이 울립니다(트레이 메뉴에서 설정).'
+    :'※ 예약 방송은 이 창이 열려 있어야 울립니다. 창을 닫아도 울리게 하려면 윈도우 프로그램(exe)으로 실행하세요.';
+  banner();
+}
+$('schList').onclick=e=>{const d=e.target.closest('[data-del]');if(d){sch.splice(+d.dataset.del,1);store.set('sch',sch);renderSch()}
+  const o=e.target.closest('[data-on]');if(o){sch[+o.dataset.on].off=!o.checked;store.set('sch',sch)}};
+$('schAdd').onclick=()=>{
+  fixTime(schTime);if(!validTime(schTime.value))return toast('시각을 숫자 4자리로 입력하세요 (예: 0900)');
+  const src=$('schSrc').value;let j;
+  if(src.startsWith('clip:')){const c=clipMeta.find(x=>'clip:'+x.id===src);if(!c)return toast('녹음을 고르세요');j={ko:'🎙 녹음: '+c.name,en:'',zh:'',name:'녹음: '+c.name,clipId:c.id}}
+  else{j=currentJob('예약');if(!j.ko)return toast('안내방송 탭에서 문구를 먼저 정하세요');
+    const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss)}
+  const m=schMode();const s={id:Date.now(),time:schTime.value,mode:m,days:[],date:'',name:j.name,ko:j.ko,clipId:j.clipId||'',skipHoli:$('schHoli').checked,last:''};FXK.forEach(k=>s[k]=j[k]||'');
+  if(m==='once'){if(!validDate(schDate.value))return toast('날짜를 숫자 8자리로 입력하세요');s.date=schDate.value;
+    if(new Date(s.date+'T'+s.time)<new Date())return toast('이미 지난 시각입니다')}
+  if(m==='weekly'){s.days=[...$('schDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!s.days.length)return toast('요일을 하나 이상 고르세요')}
+  sch.push(s);sch.sort((a,b)=>a.time.localeCompare(b.time));store.set('sch',sch);renderSch();schTime.value='';toast(s.time+' ('+schDesc(s)+') 예약했습니다')};
+renderSch();
+function schHit(s,d,day){if(s.mode==='once')return s.date===day;
+  if(s.skipHoli&&isHoliday(day))return false;
+  return s.mode==='daily'||(s.mode==='weekly'&&s.days.includes(d.getDay()))}
+setInterval(()=>{if(!LEADER)return;const d=new Date(),hm=pad2(d.getHours())+':'+pad2(d.getMinutes()),day=todayStr(d);let changed=false;
+  const d1=new Date(d.getTime()+60000),hm1=pad2(d1.getHours())+':'+pad2(d1.getMinutes()),day1=todayStr(d1);
+  sch.forEach(s=>{if(s.off||s.time!==hm1||s.warned===day1||!schHit(s,d1,day1))return;s.warned=day1;changed=true;
+    toast('⏰ 1분 뒤 예약 방송: '+s.time+' '+s.name);setStatus('⏰ 1분 뒤 예약 방송');flashTitle('⏰ 1분 뒤 방송: '+s.name)});
+  sch.forEach(s=>{if(s.off||s.time!==hm||s.last===day)return;
+    if(!schHit(s,d,day)){if(s.mode!=='once'&&s.skipHoli&&isHoliday(day)&&(s.mode==='daily'||s.days.includes(d.getDay()))){s.last=day;changed=true}return}
+    s.last=day;changed=true;toast('⏰ 예약 방송: '+s.time+' '+s.name);broadcast({...Object.fromEntries(FXK.map(k=>[k,s[k]||''])),ko:s.ko,name:s.name,kind:'예약',force:true,clipId:s.clipId||''})});
+  const before=sch.length;sch=sch.filter(s=>!(s.mode==='once'&&(s.last===s.date||s.date<day)));
+  if(changed||sch.length!==before){store.set('sch',sch);renderSch()}},5000);
+
+/* ---------- 방송 기록 ---------- */
+['logFrom','logTo'].forEach(id=>{bindDate($(id));$(id).addEventListener('input',renderLogs)});$('logKind').onchange=renderLogs;
+function fmtAt(iso){const d=new Date(iso);return `${todayStr(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`}
+function filtered(){const f=$('logFrom').value,t=$('logTo').value,k=$('logKind').value;
+  return logs.filter(l=>{const d=todayStr(new Date(l.at));return(!validDate(f)||d>=f)&&(!validDate(t)||d<=t)&&(!k||l.kind===k)})}
+function renderLogs(){const L=filtered();
+  $('logList').innerHTML=L.length?L.slice(0,500).map((l,i)=>`<tr><td class="nw">${L.length-i}</td><td class="nw">${fmtAt(l.at)}</td><td>${l.kind==='긴급'?'<b style="color:var(--accent)">긴급</b>':esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td><td>${esc(l.pc||'-')}</td></tr>`).join('')
+    :'<tr><td colspan="7">기록이 없습니다.</td></tr>';
+  $('logCnt').textContent=`조회 ${L.length.toLocaleString()}건 / 전체 ${logs.length.toLocaleString()}건 (최근 3,000건까지 보관, 화면에는 500건까지 표시)`}
+$('logToday').onclick=()=>{$('logFrom').value=$('logTo').value=todayStr();renderLogs()};
+$('logMonth').onclick=()=>{const d=new Date();$('logFrom').value=`${d.getFullYear()}-${pad2(d.getMonth()+1)}-01`;$('logTo').value=todayStr(new Date(d.getFullYear(),d.getMonth()+1,0));renderLogs()};
+$('logPrint').onclick=()=>{const L=filtered().slice().reverse();const f=$('logFrom').value||'처음',t=$('logTo').value||'오늘';
+  $('printArea').className='';$('printArea').innerHTML=`<h1>${esc(siteOrg())} 방송 기록 대장</h1><p>기간: ${esc(f)} ~ ${esc(t)} · ${L.length}건 · 출력일 ${todayStr()}</p><table><thead><tr><th>번호</th><th>일시</th><th>구분</th><th>문구 이름</th><th>방송 내용</th><th>외국어</th></tr></thead><tbody>${L.map((l,i)=>`<tr><td>${i+1}</td><td class="nw">${fmtAt(l.at)}</td><td>${esc(l.kind)}</td><td>${esc(l.name)}</td><td class="l">${esc(l.text)}</td><td>${esc(l.langs||'-')}</td></tr>`).join('')}</tbody></table><table style="margin-top:16px;width:300px;margin-left:auto"><tr><th>담당</th><th>확인</th></tr><tr><td style="height:50px"></td><td></td></tr></table>`;
+  try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다. 파일을 직접 열어 주세요')}};
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+$('logCsv').onclick=()=>{const L=filtered().slice().reverse();const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+  const csv='﻿'+['번호,일시,구분,문구 이름,방송 내용,외국어,방송 PC',...L.map((l,i)=>[i+1,fmtAt(l.at),l.kind,l.name,l.text,l.langs,l.pc||''].map(q).join(','))].join('\r\n');
+  download(`방송기록_${todayStr().replace(/-/g,'')}.csv`,new Blob([csv],{type:'text/csv'}))};
+$('logClear').onclick=()=>{const b=$('logClear');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 모두 지울까요? (한 번 더 누르기)';setTimeout(()=>{b.dataset.c='';b.textContent='기록 지우기'},4000);return}
+  logs=[];store.set('logs',logs);renderLogs();b.dataset.c='';b.textContent='기록 지우기';toast('기록을 지웠습니다')};
+renderLogs();
+
+/* ---------- 읽어주기 ---------- */
+let readSegs=[],readIdx=0;
+function updateMeta(){const t=$('txt').value;$('cnt').textContent=t.replace(/\s/g,'').length.toLocaleString()+'자';
+  const sec=Math.round(prep(t).replace(/\s/g,'').length/(5.2*+$('rate').value));$('eta').textContent='예상 시간 '+(sec>=60?Math.floor(sec/60)+'분 ':'')+(sec%60)+'초'}
+function refreshRead(){const t=$('txt').value;store.set('txt',t);updateMeta();
+  $('normPrev').textContent=t.trim()?prep(t).replace(/\/\/?/g,' (쉼) '):'(입력한 글이 실제로 어떻게 읽히는지 여기에 표시됩니다)';
+  renderPron(t.replace(/\//g,' '),$('pronView'))}
+function buildReader(el,segs,onPick){el.innerHTML=segs.map((s,i)=>`<span class="seg" data-i="${i}">${esc(s.t)}</span> `).join('')||'<span style="color:#9aa3b2">읽을 글이 없습니다.</span>';
+  el.onclick=e=>{const s=e.target.closest('.seg');if(s)onPick(+s.dataset.i)}}
+function markSeg(el,i){el.querySelectorAll('.seg').forEach((s,k)=>{s.classList.toggle('now',k===i);s.classList.toggle('done',k<i)});
+  const n=el.querySelector('.seg.now');if(n)el.scrollTo({top:n.offsetTop-el.offsetTop-el.clientHeight/3,behavior:'smooth'})}
+function readFrom(i){const t=$('txt').value;if(!t.trim())return toast('읽을 글을 입력하세요');
+  readSegs=segsFor(t,'ko');buildReader($('reader'),readSegs,k=>readFrom(k));
+  speakSegs(readSegs,{start:i,onSeg:k=>{readIdx=k;markSeg($('reader'),k)},onEnd:()=>markSeg($('reader'),readSegs.length)})}
+$('txt').value=store.get('txt',ED.sample);
+$('txt').oninput=refreshRead;['normOn','dictOn'].forEach(id=>$(id).onchange=refreshRead);
+$('play').onclick=()=>readFrom(0);$('pause').onclick=togglePause;$('prev').onclick=()=>{if(readSegs.length)readFrom(Math.max(0,readIdx-1))};$('stop').onclick=stopAll;
+$('readDict').onclick=()=>dictate($('txt'),$('readDict'),'🎤 말로 입력');
+refreshRead();
+$('mp3Btn').onclick=async()=>{
+  if($('engine').value!=='google'||!getKey())return toast('MP3 저장은 유료 AI 음성(API 키)에서만 됩니다');
+  const t=prep($('txt').value).replace(/\/\/?/g,', ').trim();if(!t)return;if(t.length>4500)return toast('한 번에 4,500자까지 저장할 수 있습니다');
+  try{setStatus('MP3 만드는 중…');const b64=await googleTTS(t,'ko',+$('rate').value,+$('pitch').value);
+    const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    download('읽어주기_'+todayStr().replace(/-/g,'')+'.mp3',new Blob([u8],{type:'audio/mpeg'}));setStatus('MP3 저장 완료')}catch(e){toast(e.message);setStatus('MP3 저장 실패')}};
+
+/* ---------- 발음 연습 ---------- */
+const PRAC=ED.practice;
+$('pracSel').innerHTML=PRAC.map((p,i)=>`<option value="${i}">${esc(p[0])} — ${esc(p[1].slice(0,24))}…</option>`).join('');
+function setPrac(i){$('pracSel').value=i;$('pracTxt').value=PRAC[i][1];renderPron($('pracTxt').value,$('pracPron'))}
+$('pracSel').onchange=()=>setPrac(+$('pracSel').value);$('pracRand').onclick=()=>setPrac(Math.floor(Math.random()*PRAC.length));
+$('pracTxt').oninput=()=>renderPron($('pracTxt').value,$('pracPron'));setPrac(0);
+$('pracListen').onclick=()=>speakText($('pracTxt').value);$('pracSlow').onclick=()=>speakText($('pracTxt').value,'ko',{rate:0.7});
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+function micMsg(m){$('micWarn').style.display='block';$('micWarn').innerHTML=m}
+if(framed)micMsg('⚠ 지금은 미리보기 창(다른 화면 안)에서 열려 있어 마이크 녹음·말하기 확인이 막힐 수 있습니다. 파일을 PC에 저장한 뒤 <b>Edge나 크롬에서 직접 열어</b> 주세요.');
+let rec=null,chunks=[],recURL='';
+$('pracRec').onclick=async()=>{
+  if(rec&&rec.state==='recording'){rec.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder)return micMsg('이 브라우저는 녹음을 지원하지 않습니다. Edge나 크롬을 사용하세요.');
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(st);chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());if(recURL)URL.revokeObjectURL(recURL);recURL=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));
+      $('recAudio').src=recURL;$('pracRec').textContent='② 내 목소리 녹음';$('pracRec').classList.remove('d');setStatus('녹음 완료')};
+    rec.start();$('pracRec').textContent='● 녹음 중 — 누르면 끝';$('pracRec').classList.add('d');setStatus('녹음 중')}
+  catch(e){micMsg('마이크를 쓸 수 없습니다. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 <b>허용</b>해 주세요.')}};
+$('abPlay').onclick=async()=>{if(!recURL)return toast('먼저 녹음하세요');await speakText($('pracTxt').value);const a=$('recAudio');a.currentTime=0;a.play().catch(()=>{})};
+const simplify=s=>s.replace(/[^가-힣a-zA-Z0-9]/g,'');
+function lcsDiff(a,b){const n=a.length,m=b.length,dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  let i=0,j=0;const keep=new Array(n).fill(false);while(i<n&&j<m){if(a[i]===b[j]){keep[i]=true;i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
+  return {score:n?dp[0][0]/Math.max(n,m):0,keep}}
+$('pracCheck').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return micMsg('이 브라우저는 음성 인식을 지원하지 않습니다. Edge나 크롬에서 열어 주세요.');
+  const r=new SR();r.lang='ko-KR';r.interimResults=false;$('pracCheck').textContent='🎤 듣는 중… 문장을 읽으세요';setStatus('음성 인식 중');
+  r.onresult=e=>{const heard=e.results[0][0].transcript;$('heard').textContent=heard;
+    const A=simplify(normalize($('pracTxt').value)),B=simplify(normalize(heard));const {score,keep}=lcsDiff([...A],[...B]);
+    $('score').textContent=Math.round(score*100)+'%';$('score').style.color=score>=.9?'var(--ok)':score>=.7?'#b7791f':'var(--accent)';
+    $('diff').innerHTML=[...A].map((c,i)=>keep[i]?esc(c):`<span class="x">${esc(c)}</span>`).join('')||'-'};
+  r.onerror=e=>micMsg(e.error==='not-allowed'?'마이크 사용이 막혀 있습니다. 주소창의 자물쇠 아이콘에서 마이크를 허용해 주세요.':'음성 인식 오류('+esc(e.error)+') — 인터넷 연결과 마이크를 확인하세요.');
+  r.onend=()=>{$('pracCheck').textContent='③ 정확도 확인 (말하기)';setStatus('준비됨')};try{r.start()}catch(e){}};
+
+/* ---------- 문서 읽기 ---------- */
+let docSegs=[],docIdx=store.get('docIdx',0),sleepTimer=null;
+$('docTxt').value=store.get('doc','');
+function docBuild(){docSegs=segsFor($('docTxt').value,'ko');buildReader($('docReader'),docSegs,k=>docRead(k));docProg(Math.min(docIdx,docSegs.length))}
+function docProg(i){const n=docSegs.length;$('docBar').style.width=(n?i/n*100:0)+'%';$('docPos').textContent=`${Math.min(i+1,n)} / ${n} 문장`;markSeg($('docReader'),i)}
+function docRead(i){if(!docSegs.length)docBuild();if(!docSegs.length)return toast('문서 내용을 넣어 주세요');
+  speakSegs(docSegs,{start:i,onSeg:k=>{docIdx=k;store.set('docIdx',k);docProg(k)},onEnd:()=>{docIdx=0;store.set('docIdx',0);docProg(docSegs.length)}});
+  const m=+$('sleepT').value;clearTimeout(sleepTimer);if(m)sleepTimer=setTimeout(()=>{stopAll();toast('자동 종료되었습니다')},m*60000)}
+let docT;$('docTxt').oninput=()=>{clearTimeout(docT);docT=setTimeout(()=>{store.set('doc',$('docTxt').value);docIdx=0;store.set('docIdx',0);docBuild()},400)};
+$('docPlay').onclick=()=>{docBuild();docRead(0)};$('docResume').onclick=()=>{docBuild();docRead(Math.min(docIdx,Math.max(0,docSegs.length-1)))};
+$('docPause').onclick=togglePause;$('docStop').onclick=stopAll;
+function loadFile(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{const t=rd.result;if(t.includes('\uFFFD')){const r2=new FileReader();r2.onload=()=>setDoc(r2.result);r2.readAsText(f,'euc-kr');return}setDoc(t)};rd.readAsText(f,'utf-8')}
+function setDoc(t){$('docTxt').value=t;store.set('doc',t);docIdx=0;store.set('docIdx',0);docBuild();toast('문서를 불러왔습니다')}
+$('pick').onclick=()=>$('file').click();$('file').onchange=e=>loadFile(e.target.files[0]);
+const dr=$('drop');['dragenter','dragover'].forEach(ev=>dr.addEventListener(ev,e=>{e.preventDefault();dr.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>dr.addEventListener(ev,e=>{e.preventDefault();dr.classList.remove('over')}));dr.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+docBuild();
+
+/* ---------- API 키 ---------- */
+$('gKey').value=getKey()?'••••••••':'';
+$('gKeySave').onclick=()=>{const k=$('gKey').value.trim();if(!k||k.startsWith('•'))return toast('API 키를 입력하세요');store.set('gkey',k);$('gKey').value='••••••••';toast('저장했습니다. 위 [음성 엔진]에서 유료를 고를 수 있습니다')};
+$('gKeyDel').onclick=()=>{store.set('gkey','');$('gKey').value='';if($('engine').value==='google'){$('engine').value='browser';store.set('engine','browser')}toast('키를 삭제했습니다')};
+$('gVoice').value=store.get('gvoice','ko-KR-Neural2-C');$('gVoice').onchange=()=>store.set('gvoice',$('gVoice').value);
+
+/* ---------- 백업·복원 ---------- */
+$('bkOut').onclick=()=>bkOutV4();const bkOutV1=()=>{const o={app:'announcer',edition:ED.id,at:new Date().toISOString(),data:{}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P)&&k!==P+'gkey')o.data[k.slice(P.length)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  download(`${ED.title.replace(/\s/g,"")}_백업_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));toast('백업 파일을 저장했습니다')};
+$('bkIn').onclick=()=>$('bkFile').click();
+$('bkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{
+  try{const o=JSON.parse(rd.result);if(o.app!=='announcer')throw 0;if(o.edition!==ED.id)return toast('다른 판('+(o.edition==='h'?'병원':'아파트')+')의 백업 파일입니다');
+    Object.entries(o.data).forEach(([k,v])=>{if(k!=='gkey')store.set(k,v)});
+    const fin=()=>{toast('불러왔습니다. 화면을 새로 고칩니다');setTimeout(()=>location.reload(),900)};
+    if(Array.isArray(o.clips)&&o.clips.length&&typeof clipsRestore==='function')clipsRestore(o.clips).then(fin);else fin()}
+  catch(err){toast('백업 파일이 아닙니다')}};rd.readAsText(f)};
+
+/* ---------- 앱 설치(PWA) ---------- */
+let instEv=null;
+if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('pwaBtn').disabled=false;$('pwaNote').textContent='누르면 바탕화면·시작 메뉴(휴대폰은 홈 화면)에 앱 아이콘이 생깁니다.'});
+$('pwaBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('pwaBtn').disabled=true};
+if(window.matchMedia('(display-mode: standalone)').matches)$('pwaNote').textContent='앱으로 설치되어 실행 중입니다.';
+else if(location.protocol==='file:')$('pwaNote').textContent='파일로 연 상태에서는 설치할 수 없습니다. 함께 드린 [앱설치용] 폴더를 인터넷 주소(GitHub Pages 등)에 올리거나, 윈도우 프로그램(exe)을 쓰세요.';
+else if(!instEv)$('pwaNote').textContent='Edge 주소창 오른쪽의 [앱 설치] 아이콘으로도 설치할 수 있습니다.';
+
+/* ---------- 원격(휴대폰) — exe 실행 시 ---------- */
+function remoteOff(){$('remoteBody').innerHTML='<p class="note" style="margin:0">윈도우 프로그램(exe)으로 실행하면 같은 와이파이의 휴대폰에서 QR 코드를 찍어 이 PC 스피커로 방송할 수 있습니다.</p>'}
+function publishState(){if(!SERVER)return;
+  const strip=t=>({id:t.id,name:t.name,ko:t.ko,fields:fieldsOf(t).map(n=>({n,t:ftype(n),h:ED.hints[n]||''}))});
+  fetch('api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:ED.title,sub:ED.sub,org:ED.org,color:ED.color,
+    templates:[...allTpls().map(strip),...clipMeta.map(c=>({id:'clip:'+c.id,name:'🎙 녹음: '+c.name,ko:'(녹음 방송 · '+fmtDur(c.dur)+')',fields:[]}))],emergencies:ED.emergencies.map(strip)})}).catch(()=>{})}
+async function initServer(){
+  if(!(await leaderReady)){$('banner').style.display='block';$('banner').textContent='⚠ 이 프로그램이 다른 창(탭)에서 이미 열려 있습니다. 예약·원격 방송은 먼저 연 창에서만 울립니다.';$('banner').onclick=null;return remoteOff()}
+  if(!/^https?:$/.test(location.protocol))return remoteOff();
+  let info;try{const r=await fetch('api/info',{cache:'no-store'});if(!r.ok)throw 0;info=await r.json()}catch(e){return remoteOff()}
+  SERVER=true;renderSch();banner();
+  const show=i=>{$('remoteBody').innerHTML=`<div class="row nw" style="align-items:flex-start;gap:18px"><img class="qr" src="${i.qr}" alt="QR">
+    <div class="form" style="flex:1"><label>휴대폰 주소</label><div><b style="font-size:1.1em">${esc(i.url)}</b>${i.urls.length>1?'<div class="note" style="margin:2px 0 0">다른 주소: '+i.urls.slice(1).map(esc).join(', ')+'</div>':''}</div>
+    <label>비밀번호(PIN)</label><div class="row"><b style="font-size:1.6em;letter-spacing:6px;font-variant-numeric:tabular-nums">${esc(i.pin)}</b><button class="s" id="pinNew">새로 만들기</button></div>
+    <label>연결 상태</label><div id="remoteSt">PC 앱 연결됨</div></div></div>
+    <p class="note">① 휴대폰을 이 PC와 같은 와이파이에 연결 → ② 카메라로 QR을 찍기 → ③ PIN 입력. 처음 실행할 때 Windows 방화벽 창이 뜨면 [허용]을 누르세요.</p>`;
+    $('pinNew').onclick=async()=>{try{const r=await fetch('api/pin',{method:'POST'});show(await r.json());toast('PIN을 새로 만들었습니다. 휴대폰에서 다시 입력하세요')}catch(e){}}};
+  show(info);publishState();
+  const es=new EventSource('api/events');
+  es.onmessage=e=>{let c;try{c=JSON.parse(e.data)}catch(x){return}
+    if(c.type==='stop'){stopAll();addLog({kind:'원격',name:'정지',ko:'(휴대폰에서 방송 정지)'});return}
+    if(c.type==='emer')return runEmer(c.id,c.values,'원격');
+    if(c.type==='tpl'&&String(c.id).startsWith('clip:'))return broadcast({clipId:c.id.slice(5),kind:'원격'});
+    if(c.type==='tpl'){const t=findTpl(c.id);if(!t)return;const V={...vals,...(c.values||{})};
+      const j={ko:compose(t,V,'ko'),name:t.name,kind:'원격'};FX.forEach(f=>j[f[0]]=c.foreign&&$(f[2]).checked?compose(t,V,f[0]):'');return broadcast(j)}
+    if(c.type==='quick'&&typeof quickRun==='function')return quickRun(c.id,'원격');
+    if(c.type==='call'&&typeof callRun==='function')return callRun(c.num,c.room,'원격');
+    if(c.type==='code'&&typeof codeRun==='function')return codeRun(c.id,c.place,'원격');
+    if(c.type==='text')return broadcast({ko:String(c.text||'').trim(),name:'휴대폰 직접 입력',kind:'원격'});
+    if(c.type==='hash'&&c.hash==='remote'){window.focus();goRemote()}
+    if(c.type==='focus')window.focus();
+  };
+  es.onerror=()=>{const s=$('remoteSt');if(s)s.textContent='연결 끊김 — 다시 연결 중…'};
+  es.onopen=()=>{const s=$('remoteSt');if(s)s.textContent='PC 앱 연결됨';publishState()};
+}
+function goRemote(){showTab('set');setTimeout(()=>$('remoteCard').scrollIntoView({behavior:'smooth'}),50)}
+initServer().catch(()=>{}).finally(()=>startV2());
+
+/* =====================================================================
+   v2 기능: 단지 정보·공고문·녹음 방송·문구 묶음·공휴일·테마·배치 편집·처음 안내·사용 코드
+   ===================================================================== */
+var clipMeta=[],LIC={ok:!ED.license,info:null},V2READY=false;
+
+/* ---------- 단지 정보 ---------- */
+function siteGet(){return store.get('site',{name:'',tel:'',dongs:'',sign:'관리사무소장',closing:true})}
+function siteOrg(){const st=siteGet();return ED.id==='a'&&st.name?st.name+' 관리사무소':ED.org}
+function siteDecorate(t,out,lang){
+  if(ED.id!=='a')return out;const st=siteGet();
+  if(lang==='ko'&&st.name)out=out.replace(/^관리사무소에서/,st.name+' 관리사무소에서').replace(/^긴급 안내 말씀/,st.name+' 관리사무소에서 긴급 안내 말씀');
+  const builtIn=ED.templates.some(x=>x.id===t.id);
+  if(builtIn&&st.closing&&st.tel){
+    if(lang==='ko')out+=` / 문의 사항은 관리사무소(${st.tel})로 연락해 주시기 바랍니다.`;
+    if(lang==='en')out+=` For inquiries, please call the management office at ${st.tel}.`;
+    if(lang==='zh')out+=`如有疑问，请致电管理处 ${st.tel}。`;
+  }
+  return out;
+}
+function dongItems(str){const out=[];String(str||'').split(/[,，\s]+/).filter(Boolean).forEach(tok=>{
+  const m=tok.match(/^(\d+)\s*[~\-]\s*(\d+)$/);
+  if(m){let a=+m[1],b=+m[2];if(b-a>300)b=a+300;for(let i=a;i<=b;i++)out.push(i+'동')}
+  else out.push(/^\d+$/.test(tok)?tok+'동':tok)});return [...new Set(out)]}
+function renderSite(){
+  const st=siteGet();$('dongList').innerHTML=['전체 동',...dongItems(st.dongs)].map(d=>`<option value="${esc(d)}">`).join('');
+}
+function bindSite(){
+  if(ED.id!=='a'){$('siteCard').remove();return}
+  $('siteCard').style.display='';const st=siteGet();
+  $('siteName').value=st.name||'';$('siteTel').value=st.tel||'';$('siteDongs').value=st.dongs||'';$('siteSign').value=st.sign||'관리사무소장';$('siteClosing').checked=st.closing!==false;
+  const save=()=>{store.set('site',{name:$('siteName').value.trim(),tel:$('siteTel').value.trim(),dongs:$('siteDongs').value.trim(),sign:$('siteSign').value.trim()||'관리사무소장',closing:$('siteClosing').checked});
+    renderSite();if($('tpl').value)fillFromTpl();$('licName')&&LIC.info&&($('licName').textContent=LIC.info.n)};
+  ['siteName','siteTel','siteDongs','siteSign'].forEach(id=>$(id).addEventListener('input',save));$('siteClosing').onchange=save;
+  renderSite();
+}
+
+/* ---------- 공고문 인쇄·문자 복사 ---------- */
+function plainBody(t){return String(t||'').replace(/\s*\/\/?\s*/g,' ').replace(/^.*?(관리사무소에서 )?(긴급 )?안내 말씀 드리겠습니다\.\s*/,'').replace(/\s{2,}/g,' ').trim()}
+$('noticePrint').onclick=()=>{
+  const j=currentJob('수동');if(!j.ko)return toast('방송 내용을 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+  const st=siteGet(),d=new Date();const title=($('tpl').value&&findTpl($('tpl').value))?findTpl($('tpl').value).name.replace(/\s*\(.*?\)\s*/g,''):'안내';
+  const body=plainBody(j.ko).replace(/(습니다|바랍니다|주십시오|주세요)\.\s*/g,'$1.\n');
+  const foreign=[j.en?'[English] '+plainBody(j.en):'',j.zh?'[中文] '+plainBody(j.zh):''].filter(Boolean).join('\n\n');
+  const pa=$('printArea');pa.className='isNotice';
+  pa.innerHTML=`<div class="notice"><h1>안 내</h1><h2>${esc(title)}</h2><div class="body">${esc(body)}</div>${foreign?`<div class="fl">${esc(foreign)}</div>`:''}
+    <div class="date">${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일</div><div class="sign">${esc(ED.id==='a'&&st.name?st.name:ED.org)} ${esc(ED.id==='a'?(st.sign||'관리사무소장'):'')}</div></div>`;
+  try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다')}
+};
+$('smsCopy').onclick=async()=>{
+  const j=currentJob('수동');if(!j.ko)return toast('방송 내용을 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+  const st=siteGet();const txt=`[${siteOrg()} 안내]\n${plainBody(j.ko)}${st.tel&&!plainBody(j.ko).includes(st.tel)?'\n문의: '+st.tel:''}`;
+  try{await navigator.clipboard.writeText(txt);toast('복사했습니다. 문자·카톡 창에 붙여 넣으세요')}
+  catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('복사했습니다')}catch(x){toast('복사하지 못했습니다')}ta.remove()}
+};
+
+/* ---------- 녹음 방송 (IndexedDB) ---------- */
+var IDB={db:null,
+  open(){return new Promise((res,rej)=>{if(this.db)return res(this.db);if(!window.indexedDB)return rej(new Error('no idb'));
+    const r=indexedDB.open(P+'db',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('clips',mode);const st=t.objectStore('clips');const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  all(){return this.tx('readonly',s=>s.getAll()).catch(()=>[])},get(id){return this.tx('readonly',s=>s.get(id)).catch(()=>null)},
+  put(o){return this.tx('readwrite',s=>s.put(o))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+function fmtDur(s){s=Math.round(s||0);return (s>=60?Math.floor(s/60)+'분 ':'')+(s%60)+'초'}
+function playBlob(blob,vol,sid){return new Promise(res=>{const u=URL.createObjectURL(blob);const a=new Audio(u);curAudio=a;a.volume=vol??+$('volume').value;
+  let done=false;const fin=()=>{if(done)return;done=true;URL.revokeObjectURL(u);if(curAudio===a)curAudio=null;clearInterval(w);res()};
+  const w=setInterval(()=>{if(sid!=null&&sid!==session){a.pause();fin()}},200);a.onended=fin;a.onerror=fin;a.play().catch(fin)})}
+function blobDur(blob){return new Promise(res=>{const u=URL.createObjectURL(blob);const a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>{
+  if(a.duration===Infinity){a.currentTime=1e7;a.ontimeupdate=()=>{a.ontimeupdate=null;res(a.duration);URL.revokeObjectURL(u)}}else{res(a.duration);URL.revokeObjectURL(u)}};a.onerror=()=>res(0);a.src=u})}
+async function loadClips(){const all=await IDB.all();clipMeta=(all||[]).map(c=>({id:c.id,name:c.name,dur:c.dur,at:c.at})).sort((a,b)=>b.at-a.at);renderClips();renderSchSrc();publishState()}
+function renderClips(){
+  $('clipList').innerHTML=clipMeta.length?clipMeta.map(c=>`<div class="it"><div class="t">🎙 <b>${esc(c.name)}</b> <span class="note" style="margin:0">· ${fmtDur(c.dur)} · ${todayStr(new Date(c.at))}</span></div><div class="b"><button class="s" data-a="hear" data-id="${c.id}">듣기</button><button class="s p" data-a="play" data-id="${c.id}">📢 방송</button><button class="s d" data-a="del" data-id="${c.id}">삭제</button></div></div>`).join('')
+    :'<div class="it"><div class="t" style="color:var(--sub)">녹음한 방송이 없습니다. 이름을 쓰고 [● 녹음 시작]을 누르세요.</div></div>';
+}
+$('clipList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;
+  if(b.dataset.a==='hear'){const c=await IDB.get(id);if(c){stopAll();playBlob(c.blob,undefined,session)}}
+  if(b.dataset.a==='play')broadcast({clipId:id,kind:'수동'});
+  if(b.dataset.a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 삭제';return}await IDB.del(id);loadClips();toast('삭제했습니다')}};
+var clipRec=null;
+async function saveClip(blob,name){const dur=await blobDur(blob);const id='c'+Date.now();
+  await IDB.put({id,name:name||('녹음 '+todayStr()),blob,dur,at:Date.now()});$('clipName').value='';loadClips();toast('저장했습니다 ('+fmtDur(dur)+')')}
+$('clipRec').onclick=async()=>{
+  if(clipRec&&clipRec.state==='recording'){clipRec.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder)return toast('이 화면에서는 녹음을 할 수 없습니다. 프로그램이나 Edge로 열어 주세요');
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});const ch=[];
+    clipRec=new MediaRecorder(st);clipRec.ondataavailable=e=>ch.push(e.data);
+    clipRec.onstop=()=>{st.getTracks().forEach(t=>t.stop());$('clipRec').textContent='● 녹음 시작';$('clipRec').classList.add('p');$('clipRec').classList.remove('d');
+      saveClip(new Blob(ch,{type:clipRec.mimeType}),$('clipName').value.trim());setStatus('녹음 완료')};
+    clipRec.start();$('clipRec').textContent='■ 녹음 끝내기';$('clipRec').classList.remove('p');$('clipRec').classList.add('d');setStatus('● 녹음 중')}
+  catch(e){toast('마이크를 쓸 수 없습니다. 마이크 사용을 허용해 주세요')}};
+$('clipFileBtn').onclick=()=>$('clipFile').click();
+$('clipFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>30*1024*1024)return toast('30MB 이하 소리 파일만 넣을 수 있습니다');saveClip(f,$('clipName').value.trim()||f.name.replace(/\.[^.]+$/,''));e.target.value=''};
+function renderSchSrc(){const sel=$('schSrc');if(!sel)return;const cur=sel.value;
+  sel.innerHTML='<option value="txt">안내방송 탭의 지금 문구</option>'+(clipMeta.length?'<optgroup label="녹음 방송">'+clipMeta.map(c=>`<option value="clip:${c.id}">🎙 ${esc(c.name)}</option>`).join('')+'</optgroup>':'');
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'txt';renderSchPrev()}
+$('schSrc').onchange=renderSchPrev;
+
+/* ---------- 문구 묶음 공유 ---------- */
+$('packOut').onclick=()=>{if(!mine.length)return toast('저장한 문구가 없습니다');
+  download(`문구묶음_${ED.sub}_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify({app:'announcer-pack',edition:ED.id,at:new Date().toISOString(),from:siteOrg(),items:mine.map(({name,ko,en,zh})=>({name,ko,en,zh}))},null,1)],{type:'application/json'}));toast(mine.length+'개 문구를 내보냈습니다')};
+$('packIn').onclick=()=>$('packFile').click();
+$('packFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{
+  try{const o=JSON.parse(rd.result);if(o.app!=='announcer-pack'||!Array.isArray(o.items))throw 0;let n=0;
+    o.items.forEach((it,i)=>{if(!it||!it.ko)return;if(mine.some(m=>m.name===it.name&&m.ko===it.ko))return;mine.push({id:'m'+Date.now()+'_'+i,name:String(it.name||'가져온 문구').slice(0,60),ko:String(it.ko),en:String(it.en||''),zh:String(it.zh||'')});n++});
+    store.set('mine',mine);renderMine();renderTplSelect();publishState();toast(n?`${n}개 문구를 가져왔습니다${o.from?' ('+o.from+')':''}`:'새로 가져올 문구가 없습니다 (이미 있음)')}
+  catch(err){toast('문구 묶음 파일이 아닙니다')}e.target.value=''};rd.readAsText(f)};
+
+/* ---------- 공휴일 ---------- */
+var HOLI_BASE={'2026-01-01':'신정','2026-02-16':'설날 연휴','2026-02-17':'설날','2026-02-18':'설날 연휴','2026-03-01':'삼일절','2026-03-02':'대체공휴일','2026-05-01':'노동절','2026-05-05':'어린이날','2026-05-24':'부처님오신날','2026-05-25':'대체공휴일','2026-06-03':'지방선거','2026-06-06':'현충일','2026-08-15':'광복절','2026-08-17':'대체공휴일','2026-09-24':'추석 연휴','2026-09-25':'추석','2026-09-26':'추석 연휴','2026-10-03':'개천절','2026-10-05':'대체공휴일','2026-10-09':'한글날','2026-12-25':'성탄절',
+  '2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일','2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체공휴일','2027-05-05':'어린이날','2027-05-13':'부처님오신날','2027-06-06':'현충일','2027-07-17':'제헌절','2027-07-19':'대체공휴일','2027-08-15':'광복절','2027-08-16':'대체공휴일','2027-09-14':'추석 연휴','2027-09-15':'추석','2027-09-16':'추석 연휴','2027-10-03':'개천절','2027-10-04':'대체공휴일','2027-10-09':'한글날','2027-10-11':'대체공휴일','2027-12-25':'성탄절','2027-12-27':'대체공휴일',
+  '2028-01-01':'신정','2028-01-26':'설날 연휴','2028-01-27':'설날','2028-01-28':'설날 연휴','2028-03-01':'삼일절','2028-04-12':'국회의원 선거','2028-05-01':'노동절','2028-05-02':'부처님오신날','2028-05-05':'어린이날','2028-06-06':'현충일','2028-07-17':'제헌절','2028-08-15':'광복절','2028-10-02':'추석 연휴','2028-10-03':'추석·개천절','2028-10-04':'추석 연휴','2028-10-05':'대체공휴일','2028-10-09':'한글날','2028-12-25':'성탄절'};
+function holiExtra(){return store.get('holi',[])}
+function isHoliday(day){return !!HOLI_BASE[day]||holiExtra().some(h=>h.d===day)}
+function renderHoli(){const ex=holiExtra().slice().sort((a,b)=>a.d.localeCompare(b.d));const today=todayStr();
+  const next=Object.keys(HOLI_BASE).filter(d=>d>=today).slice(0,3).map(d=>`${d}(${HOLI_BASE[d]})`).join(', ');
+  $('holiNote').textContent=`2026~2028년 공휴일·대체공휴일이 들어 있습니다. 다가오는 공휴일: ${next||'-'} · 임시공휴일이나 단지 휴무일은 아래에 직접 추가하세요.`;
+  $('holiList').innerHTML=ex.length?ex.map(h=>`<div class="it"><div class="t"><b>${h.d}</b> ${esc(h.n||'')}</div><div class="b"><button class="s d" data-d="${h.d}">삭제</button></div></div>`).join(''):'<div class="it"><div class="t" style="color:var(--sub)">직접 추가한 쉬는 날이 없습니다.</div></div>'}
+bindDate($('holiIn'));
+$('holiAdd').onclick=()=>{const d=$('holiIn').value;if(!validDate(d))return toast('날짜를 숫자 8자리로 입력하세요');const ex=holiExtra().filter(h=>h.d!==d);ex.push({d,n:$('holiName').value.trim()});store.set('holi',ex);$('holiIn').value=$('holiName').value='';renderHoli();toast(d+' 쉬는 날로 추가했습니다')};
+$('holiList').onclick=e=>{const b=e.target.closest('button[data-d]');if(!b)return;store.set('holi',holiExtra().filter(h=>h.d!==b.dataset.d));renderHoli()};
+var _ft=null;function flashTitle(msg){const o=document.title;let k=0;clearInterval(_ft);_ft=setInterval(()=>{document.title=k++%2?o:msg;if(k>16){clearInterval(_ft);document.title=o}},700)}
+
+/* ---------- 테마 ---------- */
+var THEMES={
+  green:{n:'숲 초록',main:'#2e6e52',main3:'#56a382',main2:'#e3f1ea',bg:'#f2f7f4'},
+  navy:{n:'바다 파랑',main:'#1f4e8c',main3:'#4a7fc4',main2:'#e6eef9',bg:'#f3f6fa'},
+  lavender:{n:'라벤더',main:'#7462c9',main3:'#a497ea',main2:'#eeeafb',bg:'#f7f5fd'},
+  mint:{n:'민트',main:'#1f9384',main3:'#5ccab8',main2:'#dcf3ee',bg:'#f1faf8'},
+  peach:{n:'피치',main:'#d26a47',main3:'#f2a283',main2:'#fde6dc',bg:'#fff6f2'},
+  sky:{n:'하늘',main:'#3b82d0',main3:'#83b8f0',main2:'#e0edfb',bg:'#f3f8fe'},
+  blossom:{n:'벚꽃',main:'#c4587f',main3:'#ec9dbb',main2:'#fae2ec',bg:'#fdf5f9'},
+  lemon:{n:'레몬',main:'#a07c0c',main3:'#dcbd4a',main2:'#faf0c8',bg:'#fffbea'},
+  gray:{n:'차분한 회색',main:'#4b5563',main3:'#8b95a5',main2:'#eceff3',bg:'#f5f6f8'},
+  dark:{n:'다크',main:'#4f86d0',main3:'#2c4a75',hdr1:'#202a3a',hdr2:'#2f4a73',main2:'#26344a',bg:'#15181e',card:'#1f232b',line:'#353b47',text:'#e6e8ec',sub:'#a3aab6',soft:'#191d24',hl:'#4a4220'}};
+var BASEV={hdr1:'',hdr2:'',card:'#ffffff',line:'#dde2ea',text:'#1d2430',sub:'#5b6678',soft:'#f8f9fb',hl:'#fff3b0'};
+function applyTheme(k){const t=THEMES[k]||THEMES[ED.theme]||THEMES.green;const r=document.documentElement.style;
+  const v={...BASEV,...t};['main','main3','main2','bg','card','line','text','sub','soft','hl'].forEach(x=>r.setProperty('--'+x,v[x]));r.setProperty('--hdr1',v.hdr1||v.main);r.setProperty('--hdr2',v.hdr2||v.main3);
+  document.querySelector('meta[name=theme-color]').setAttribute('content',v.main);
+  document.querySelectorAll('#themes button,.tourThemes button').forEach(b=>b.classList.toggle('on',b.dataset.k===k))}
+function themeButtons(cls){return Object.entries(THEMES).map(([k,t])=>`<button data-k="${k}"><i style="background:linear-gradient(135deg,${t.main},${t.main3})"></i>${esc(t.n)}</button>`).join('')}
+$('themes').innerHTML=themeButtons();
+$('themes').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;store.set('theme',b.dataset.k);applyTheme(b.dataset.k)};
+$('themeBtn').onclick=()=>{showTab('set');setTimeout(()=>$('themeCard').scrollIntoView({behavior:'smooth'}),50)};
+applyTheme(store.get('theme',ED.theme||'green'));
+
+/* ---------- 배치 편집 ---------- */
+var LAYDEF=null;
+function cardTitle(el){const h=el.querySelector('h2');if(h){const c=h.cloneNode(true);c.querySelectorAll('.badge,button,input,span[style]').forEach(x=>x.remove());return c.textContent.trim()||'칸'}
+  if(el.classList.contains('emgrid'))return '긴급 방송 버튼들';if(el.querySelector('#emStop'))return '모두 정지 버튼';return '칸'}
+function layInit(){
+  document.querySelectorAll('.panel').forEach(p=>{[...p.children].forEach((c,i)=>{if(c.classList.contains('card')||c.classList.contains('emgrid'))c.dataset.cid=p.id+':'+i})});
+  LAYDEF={tabs:[...document.querySelectorAll('#tabs button')].map(b=>b.dataset.t)};
+  layApply();
+}
+function layGet(){return store.get('layout',{tabs:[],hideTabs:[],cards:{},hideCards:[]})}
+function layApply(){
+  const L=layGet(),tabs=$('tabs');
+  const order=[...(L.tabs||[]).filter(t=>LAYDEF.tabs.includes(t)),...LAYDEF.tabs.filter(t=>!(L.tabs||[]).includes(t))];
+  order.forEach(t=>{const b=tabs.querySelector(`button[data-t="${t}"]`);if(b){tabs.appendChild(b);b.classList.toggle('lhide',(L.hideTabs||[]).includes(t)&&t!=='set'&&t!=='ann')}});
+  document.querySelectorAll('.panel').forEach(p=>{const cs=[...p.querySelectorAll(':scope>[data-cid]')];const ord=(L.cards||{})[p.id]||[];
+    const sorted=[...ord.map(id=>cs.find(c=>c.dataset.cid===id)).filter(Boolean),...cs.filter(c=>!ord.includes(c.dataset.cid))];
+    sorted.forEach(c=>{p.appendChild(c);c.classList.toggle('lhide',(L.hideCards||[]).includes(c.dataset.cid))})});
+  const cur=store.get('tab','ann');const cb=tabs.querySelector(`button[data-t="${cur}"]`);if(cb&&cb.classList.contains('lhide'))showTab('ann');
+}
+function laySave(L){store.set('layout',L);layApply();layRender()}
+function liHTML(id,name,hidden,lock){return `<li draggable="true" data-id="${esc(id)}"><span class="h">⠿</span><span>${esc(name)}</span><span class="b"><button data-m="-1">▲</button><button data-m="1">▼</button><label class="chk" title="보이기"><input type="checkbox" ${hidden?'':'checked'} ${lock?'disabled':''}></label></span></li>`}
+function layRender(){
+  const L=layGet();
+  $('layTabs').innerHTML=[...document.querySelectorAll('#tabs button')].map(b=>liHTML(b.dataset.t,b.textContent.trim(),b.classList.contains('lhide'),b.dataset.t==='set'||b.dataset.t==='ann')).join('');
+  const cur=store.get('tab','ann');const p=$('p-'+cur);
+  $('layCardsT').textContent=`'${(document.querySelector(`#tabs button[data-t="${cur}"]`)||{}).textContent||''}' 탭의 칸 순서`;
+  $('layCards').innerHTML=p?[...p.querySelectorAll(':scope>[data-cid]')].map(c=>liHTML(c.dataset.cid,cardTitle(c),c.classList.contains('lhide'),false)).join(''):'';
+}
+function layMove(listId,id,dir){const ul=$(listId);const ids=[...ul.children].map(li=>li.dataset.id);const i=ids.indexOf(id),j=i+dir;if(i<0||j<0||j>=ids.length)return null;[ids[i],ids[j]]=[ids[j],ids[i]];return ids}
+function layCommit(listId,ids){const L=layGet();if(listId==='layTabs')L.tabs=ids;else{L.cards=L.cards||{};L.cards['p-'+store.get('tab','ann')]=ids}laySave(L)}
+['layTabs','layCards'].forEach(lid=>{
+  const ul=$(lid);
+  ul.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;const b=e.target.closest('button[data-m]');
+    if(b){const ids=layMove(lid,li.dataset.id,+b.dataset.m);if(ids)layCommit(lid,ids)}});
+  ul.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const L=layGet();const key=lid==='layTabs'?'hideTabs':'hideCards';
+    const set=new Set(L[key]||[]);if(e.target.checked)set.delete(li.dataset.id);else set.add(li.dataset.id);L[key]=[...set];laySave(L)});
+  let dragId=null;
+  ul.addEventListener('dragstart',e=>{const li=e.target.closest('li');dragId=li&&li.dataset.id;li&&li.classList.add('drag')});
+  ul.addEventListener('dragend',e=>{const li=e.target.closest('li');li&&li.classList.remove('drag')});
+  ul.addEventListener('dragover',e=>{e.preventDefault();const over=e.target.closest('li');const drag=ul.querySelector(`li[data-id="${CSS.escape(dragId||'')}"]`);
+    if(!over||!drag||over===drag)return;const r=over.getBoundingClientRect();ul.insertBefore(drag,e.clientY<r.top+r.height/2?over:over.nextSibling)});
+  ul.addEventListener('drop',e=>{e.preventDefault();layCommit(lid,[...ul.children].map(li=>li.dataset.id))});
+});
+function layOpen(){$('lay').hidden=false;layRender()}
+$('layBtn').onclick=()=>{if($('lay').hidden)layOpen();else $('lay').hidden=true};
+$('layBtn2').onclick=layOpen;$('layClose').onclick=()=>$('lay').hidden=true;
+$('layReset').onclick=()=>{store.set('layout',{tabs:[],hideTabs:[],cards:{},hideCards:[]});
+  document.querySelectorAll('.panel').forEach(p=>{[...p.querySelectorAll(':scope>[data-cid]')].sort((a,b)=>+a.dataset.cid.split(':')[1]-+b.dataset.cid.split(':')[1]).forEach(c=>p.appendChild(c))});
+  layApply();layRender();toast('기본 배치로 되돌렸습니다')};
+$('tabs').addEventListener('click',()=>{if(!$('lay').hidden)setTimeout(layRender,0)});
+
+/* ---------- 처음 사용 안내 ---------- */
+var tourStep=0;
+function tourSteps(){const s=[];
+  s.push({t:'👋 처음 오셨군요!',h:`<p>안내방송을 또렷한 목소리로 읽어 주는 프로그램입니다. 세 단계만 정하면 바로 쓸 수 있어요.</p>`});
+  if(ED.id==='a'){const st=siteGet();s.push({t:'🏢 단지 정보',h:`<div class="form"><label>단지 이름</label><input type="text" id="tS1" value="${esc(st.name||(LIC.info&&LIC.info.n)||'')}" placeholder="예: 행복마을 푸른아파트">
+    <label>관리소 전화</label><input type="text" id="tS2" value="${esc(st.tel||'')}" placeholder="예: 032-000-0000">
+    <label>동 목록</label><input type="text" id="tS3" value="${esc(st.dongs||'')}" placeholder="예: 101~115, 상가"></div>
+    <p class="note">방송 문구 첫머리에 "○○아파트 관리사무소에서…"가 붙고, 동은 목록에서 고를 수 있습니다. 나중에 [설정]에서 바꿀 수 있어요.</p>`,save(){const st=siteGet();store.set('site',{...st,name:$('tS1').value.trim(),tel:$('tS2').value.trim(),dongs:$('tS3').value.trim()});bindSite()}})}
+  s.push({t:'🎨 화면 색',h:`<p>마음에 드는 색을 고르세요.</p><div class="themes tourThemes">${themeButtons()}</div>`,after(){document.querySelector('.tourThemes').onclick=e=>{const b=e.target.closest('button[data-k]');if(b){store.set('theme',b.dataset.k);applyTheme(b.dataset.k)}};applyTheme(store.get('theme',ED.theme))}});
+  s.push({t:'📢 이렇게 쓰세요',h:`<ol style="line-height:2;padding-left:20px;margin:0">
+    <li><b>안내방송</b> 탭에서 문구를 고르고 빈칸(날짜·시간·동)을 채운 뒤 <b>[📢 방송하기]</b></li>
+    <li>불이 나거나 급할 때는 <b>🚨 긴급 방송</b> 탭의 빨간 버튼</li>
+    <li>정해진 시각에 자동으로 하려면 <b>⏰ 예약·기록</b> 탭</li>
+    <li>휴대폰으로 방송하려면 <b>⚙ 설정 → 휴대폰 원격 방송</b>의 QR 코드</li>
+    <li>탭·칸 순서는 위쪽 <b>[▦ 배치 편집]</b>으로 바꿀 수 있어요</li></ol>`});
+  return s}
+function tourShow(){const S=tourSteps();tourStep=Math.min(tourStep,S.length-1);const st=S[tourStep];
+  $('tourDlg').innerHTML=`<div class="steps">${S.map((x,i)=>`<i class="${i<=tourStep?'on':''}"></i>`).join('')}</div><h2>${st.t}</h2>${st.h}
+    <div class="foot"><button id="tSkip">건너뛰기</button>${tourStep?'<button id="tPrev">이전</button>':''}<button class="p" id="tNext">${tourStep===S.length-1?'시작하기':'다음'}</button></div>`;
+  $('tour').hidden=false;st.after&&st.after();
+  $('tSkip').onclick=tourEnd;if($('tPrev'))$('tPrev').onclick=()=>{st.save&&st.save();tourStep--;tourShow()};
+  $('tNext').onclick=()=>{st.save&&st.save();if(tourStep===S.length-1)return tourEnd();tourStep++;tourShow()}}
+function tourEnd(){$('tour').hidden=true;store.set('tourDone',true);if($('tpl').value)fillFromTpl()}
+$('tourAgain').onclick=()=>{tourStep=0;tourShow()};
+
+/* ---------- 사용 코드 ---------- */
+function b64uDec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+const ymd=(d=new Date())=>`${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}`;
+const ymdFmt=e=>e?`${e.slice(0,4)}.${e.slice(4,6)}.${e.slice(6,8)}`:'기한 없음';
+async function verifyCode(code){
+  try{code=String(code||'').replace(/\s/g,'');if(!/^ANN1\./.test(code))return null;
+    const b=b64uDec(code.slice(5));const n=(b[0]<<8)|b[1];const payload=b.slice(2,2+n),sig=b.slice(2+n);if(sig.length!==64)return null;
+    const key=await crypto.subtle.importKey('jwk',ED.license.pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,payload))return null;
+    const p=JSON.parse(new TextDecoder().decode(payload));p.expired=!!(p.e&&p.e<ymd());return p}catch(e){return null}}
+async function licLoad(){if(SERVER){try{const r=await fetch('api/license',{cache:'no-store'});return (await r.json()).code||''}catch(e){return ''}}return store.get('lic','')}
+async function licSave(code){if(SERVER){const r=await fetch('api/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});return r.ok}store.set('lic',code);return true}
+function licShow(p){LIC.ok=true;LIC.info=p;const left=p.e?Math.ceil((new Date(p.e.slice(0,4)+'-'+p.e.slice(4,6)+'-'+p.e.slice(6,8)+'T23:59:59')-new Date())/864e5):null;
+  $('licBadge').style.display='';$('licBadge').textContent=`🔑 ${p.n} · ${p.e?'~'+ymdFmt(p.e):'기한 없음'}`;
+  $('licCard').style.display='';$('licName').textContent=p.n;$('licExp').textContent=p.e?`${ymdFmt(p.e)} 까지 (${left}일 남음)`:'기한 없음';
+  if(left!=null&&left<=30){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';w.textContent=`🔑 사용 기한이 ${left}일 남았습니다 (${ymdFmt(p.e)}). 새 사용 코드를 개발자 노상엽에게 받아 [설정 → 사용 코드 바꾸기]로 등록하세요.`;document.querySelector('.wrap').prepend(w)}
+  const st=siteGet();if(ED.id==='a'&&!st.name){store.set('site',{...st,name:p.n});bindSite()}}
+function showLock(msg,cancel){$('lockMsg').textContent=msg||'이 프로그램은 사용 코드를 등록해야 쓸 수 있습니다. 받으신 사용 코드(ANN1.로 시작)를 아래 칸에 붙여 넣으세요.';
+  $('licErr').textContent='';$('licCancel').style.display=cancel?'':'none';$('lock').hidden=false;setTimeout(()=>$('licIn').focus(),50)}
+$('licCancel').onclick=()=>$('lock').hidden=true;
+$('licChange').onclick=()=>showLock('새로 받은 사용 코드를 붙여 넣으세요.',true);
+$('licOk').onclick=async()=>{const code=$('licIn').value.trim();const p=await verifyCode(code);
+  if(!p){$('licErr').textContent='사용 코드가 맞지 않습니다. 받으신 코드 전체를 빠짐없이 붙여 넣었는지 확인하세요.';return}
+  if(p.expired){$('licErr').textContent=`이 코드는 사용 기한(${ymdFmt(p.e)})이 지났습니다.`;return}
+  if(!await licSave(code)){$('licErr').textContent='저장하지 못했습니다. 프로그램을 다시 실행해 주세요.';return}
+  $('lock').hidden=true;$('licIn').value='';licShow(p);toast(`🔑 ${p.n} 사용이 허가되었습니다`);publishState();if(!store.get('tourDone',false)){tourStep=0;tourShow()}};
+async function checkLicense(){
+  if(!ED.license)return true;
+  $('licCard').style.display='';const code=await licLoad();const p=await verifyCode(code);
+  if(p&&!p.expired){licShow(p);return true}
+  LIC.ok=false;showLock(p&&p.expired?`사용 기한(${ymdFmt(p.e)})이 지났습니다. 새 사용 코드를 등록하세요.`:'');return false}
+
+/* ---------- 새 버전 알림 ---------- */
+function verGt(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)>(y[i]||0))return true;if((x[i]||0)<(y[i]||0))return false}return false}
+async function checkUpdate(){if(!SERVER)return;try{const r=await fetch('api/update',{cache:'no-store'});const u=await r.json();
+  if(u&&u.version&&verGt(u.version,ED.version)){const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';
+    w.innerHTML=`🆕 새 버전 <b>${esc(u.version)}</b>이 나왔습니다. ${esc(u.notes||'')} ${u.url?`<a href="${esc(u.url)}" target="_blank" rel="noopener">받으러 가기</a>`:''}`;document.querySelector('.wrap').prepend(w)}}catch(e){}}
+
+/* ---------- 시작 ---------- */
+async function startV2(){
+  if(V2READY)return;V2READY=true;
+  $('verTxt').textContent='v'+(ED.version||'1.0.0');
+  bindSite();renderHoli();startV4();startV5();layInit();loadClips();
+  const ok=await checkLicense();
+  if(ok&&!store.get('tourDone',false)){tourStep=0;tourShow()}
+  checkUpdate();
+}
+
+/* =====================================================================
+   v2.1: Google 키 연결 도우미
+   ===================================================================== */
+var GW={step:0,key:'',ok:{tts:null,tr:null}};
+var GC='https://console.cloud.google.com/';
+function openExt(url){
+  if(SERVER){fetch('api/open?u='+encodeURIComponent(url)).then(r=>{if(!r.ok)throw 0}).catch(()=>window.open(url,'_blank'));return}
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+function gkStatus(){const el=$('gkState');if(!el)return;const k=getKey();
+  if(k==='__BUILTIN__'){el.innerHTML='<b style="color:var(--ok)">● 연결됨</b> <span class="note" style="margin:0">('+(ED.id==='h'?'병원 ':'')+'기본 키 — 따로 넣지 않아도 됩니다)</span>';return}
+  el.innerHTML=k?'<b style="color:var(--ok)">● 연결됨</b> <span class="note" style="margin:0">(키 끝자리 …'+esc(k.slice(-4))+')</span>':'<b style="color:var(--sub)">○ 연결 안 됨</b> <span class="note" style="margin:0">— 키가 없어도 무료 음성으로 방송할 수 있습니다</span>'}
+function gErr(e){
+  const m=String(e&&e.message||e||'');const s=m.toLowerCase();
+  if(/failed to fetch|networkerror|load failed/.test(s))return '인터넷에 연결되지 않았거나 회사·단지 방화벽이 Google 주소를 막고 있습니다.';
+  if(/api key not valid|api_key_invalid|invalid api key/.test(s))return '키가 올바르지 않습니다. 복사할 때 앞뒤가 잘리지 않았는지 확인하세요.';
+  if(/referer|referrer/.test(s))return '키의 [웹사이트 제한]에 이 프로그램 주소가 없습니다. 5단계의 주소 두 개를 그대로 넣었는지 확인하세요.';
+  if(/billing/.test(s))return '프로젝트에 결제 계정이 연결되지 않았습니다. 2단계를 다시 확인하세요. (연결 직후에는 몇 분 걸릴 수 있습니다)';
+  if(/blocked/.test(s))return '키의 [API 제한]에 이 API가 체크되어 있지 않습니다. 5단계에서 두 API를 모두 체크하세요.';
+  if(/has not been used|disabled|service_disabled|not enabled/.test(s))return '이 API가 꺼져 있습니다. 3단계에서 [사용]을 누르세요. (켠 직후에는 1~2분 걸릴 수 있습니다)';
+  if(/quota|rate/.test(s))return '사용량 한도에 걸렸습니다. 잠시 후 다시 시도하거나 할당량을 확인하세요.';
+  return '알 수 없는 오류: '+m;
+}
+async function gwTestTTS(key){
+  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({input:{text:'연결 시험입니다. 구글 AI 음성이 잘 연결되었습니다.'},voice:{languageCode:'ko-KR',name:$('gVoice').value},audioConfig:{audioEncoding:'MP3'}})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&(j.error.message+' '+JSON.stringify(j.error.details||'')))||r.status);
+  return j.audioContent}
+async function gwTestTR(key){
+  const r=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'안내 말씀 드리겠습니다.',source:'ko',target:'en',format:'text'})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&(j.error.message+' '+JSON.stringify(j.error.details||'')))||r.status);
+  return j.data.translations[0].translatedText}
+const GW_REF=['http://localhost:'+(ED.port||8766)+'/*','https://appraisal-fee.github.io/*'];
+function gwCopyBtn(t){return `<span class="row nw" style="gap:6px;margin:4px 0"><code style="background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px">${esc(t)}</code><button class="s" data-copy="${esc(t)}">복사</button></span>`}
+function gwSteps(){return [
+  {t:'🔌 Google 키 연결 도우미',h:`<p>Google 키를 연결하면 <b>Google AI 음성</b>, <b>MP3 저장</b>, <b>영어·중국어 AI 번역</b>을 쓸 수 있습니다.</p>
+    <div class="tip" style="margin:0 0 10px">💡 키가 없어도 무료 음성(★ 추천 음성)으로 방송은 그대로 됩니다. 꼭 필요할 때만 연결하세요.</div>
+    <p style="margin:0">아래 순서대로 <b>[이 화면 열기]</b>를 누르며 따라 하면 됩니다. 10분 정도 걸리고, 구글 계정과 결제 카드가 필요합니다.</p>
+    <ol style="line-height:1.9;margin:10px 0 0;padding-left:20px"><li>프로젝트 만들기</li><li>결제 연결</li><li>API 두 개 켜기</li><li>키 만들기·제한 걸기</li><li>키 붙여 넣고 연결 시험</li></ol>`},
+  {t:'1단계 · 프로젝트 만들기',h:`<ol style="line-height:1.9;padding-left:20px;margin:0"><li>아래 버튼을 눌러 Google Cloud에 로그인합니다.</li><li>프로젝트 이름에 <b>아파트온에어</b>처럼 쓰고 <b>[만들기]</b>를 누릅니다.</li><li>화면 위쪽 프로젝트 이름이 방금 만든 것으로 바뀌었는지 확인합니다.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}projectcreate">🌐 프로젝트 만들기 화면 열기</button></div>`},
+  {t:'2단계 · 결제 연결',h:`<p style="margin:0 0 8px">Google AI 음성은 결제를 연결해야 쓸 수 있습니다. <b>매달 무료로 쓰는 양이 있어</b> 단지 안내방송 정도로는 요금이 거의 나오지 않습니다.</p>
+    <ol style="line-height:1.9;padding-left:20px;margin:0"><li>[결제 화면 열기] → 결제 계정이 없으면 카드를 등록합니다.</li><li>방금 만든 프로젝트에 결제 계정을 <b>연결</b>합니다.</li><li><b>[예산 및 알림]</b>에서 월 예산(예: 1,000원)과 알림을 걸어 두세요.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}billing/linkedaccount">🌐 결제 화면 열기</button><button data-open="${GC}billing/budgets">🌐 예산 및 알림 열기</button></div>`},
+  {t:'3단계 · API 두 개 켜기',h:`<p style="margin:0 0 8px">버튼을 하나씩 눌러 열리는 화면에서 파란 <b>[사용]</b> 버튼을 누릅니다.</p>
+    <div class="form" style="grid-template-columns:150px 1fr"><label>AI 음성</label><button class="p" data-open="${GC}apis/library/texttospeech.googleapis.com">🌐 Cloud Text-to-Speech API 열기</button>
+    <label>AI 번역</label><button data-open="${GC}apis/library/translate.googleapis.com">🌐 Cloud Translation API 열기</button></div>
+    <p class="note">번역을 쓰지 않을 거면 Text-to-Speech만 켜도 됩니다.</p>`},
+  {t:'4단계 · 키 만들기와 제한 걸기',h:`<ol style="line-height:1.9;padding-left:20px;margin:0"><li>[사용자 인증 정보 화면 열기] → <b>[+ 사용자 인증 정보 만들기] → [API 키]</b></li>
+    <li>만들어진 키의 <b>[키 수정]</b>(연필 아이콘)을 누릅니다.</li>
+    <li><b>애플리케이션 제한사항</b> → <b>웹사이트</b> → [항목 추가]로 아래 두 줄을 넣습니다.${gwCopyBtn(GW_REF[0])}${gwCopyBtn(GW_REF[1])}</li>
+    <li><b>API 제한사항</b> → <b>키 제한</b> → <b>Cloud Text-to-Speech API</b>, <b>Cloud Translation API</b> 체크 → [저장]</li>
+    <li><b>AIza</b>로 시작하는 키를 <b>[키 표시] → 복사</b>합니다.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="p" data-open="${GC}apis/credentials">🌐 사용자 인증 정보 화면 열기</button></div>
+    <p class="note">제한을 걸어 두면 키가 새도 다른 곳에서는 쓸 수 없습니다.</p>`},
+  {t:'5단계 · 키 붙여 넣고 연결 시험',h:`<div class="form" style="grid-template-columns:90px 1fr"><label>API 키</label><div class="row nw"><input type="text" id="gwKey" placeholder="AIza로 시작하는 키를 붙여 넣으세요" autocomplete="off" spellcheck="false" value="${esc(GW.key)}"><button id="gwPaste">붙여 넣기</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="p" id="gwTest">🔊 연결 시험</button><span class="note" id="gwKeyMsg" style="margin:0"></span></div>
+    <div class="form" style="grid-template-columns:150px 1fr;margin-top:14px"><label>AI 음성</label><div id="gwR1">-</div><label>AI 번역</label><div id="gwR2">-</div></div>`,after:gwBind5}
+]}
+function gwBind5(){
+  const inp=$('gwKey');const chk=()=>{GW.key=inp.value.replace(/\s/g,'');const ok=/^AIza[0-9A-Za-z_\-]{30,}$/.test(GW.key);$('gwKeyMsg').textContent=GW.key?(ok?'✔ 키 모양이 맞습니다':'키 모양이 다릅니다 (AIza로 시작하는 39자)'):'';return ok};
+  inp.addEventListener('input',chk);inp.addEventListener('paste',()=>setTimeout(chk,0));chk();
+  $('gwPaste').onclick=async()=>{try{inp.value=(await navigator.clipboard.readText()).trim();chk()}catch(e){inp.focus();toast('키 칸을 누르고 Ctrl+V로 붙여 넣으세요')}};
+  $('gwTest').onclick=async()=>{
+    if(!chk())return toast('키를 먼저 붙여 넣으세요');
+    $('gwR1').textContent=$('gwR2').textContent='시험 중…';GW.ok={tts:null,tr:null};
+    try{const b64=await gwTestTTS(GW.key);GW.ok.tts=true;$('gwR1').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — 시험 문장을 읽습니다';
+      const a=new Audio('data:audio/mp3;base64,'+b64);a.volume=+$('volume').value;a.play().catch(()=>{})}
+    catch(e){GW.ok.tts=false;$('gwR1').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))}
+    try{const t=await gwTestTR(GW.key);GW.ok.tr=true;$('gwR2').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — "'+esc(t)+'"'}
+    catch(e){GW.ok.tr=false;$('gwR2').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))+'<div class="note" style="margin:2px 0 0">번역을 쓰지 않으면 이대로 두어도 됩니다.</div>'}
+    gwFoot();
+  };
+}
+function gwFoot(){const S=gwSteps();const last=GW.step===S.length-1;const f=$('gwFoot');if(!f)return;
+  f.innerHTML=`<button id="gwClose">닫기</button>${GW.step?'<button id="gwPrev">이전</button>':''}${last?`<button class="p" id="gwSave" ${GW.ok.tts?'':'disabled'}>저장하고 AI 음성 켜기</button>`:'<button class="p" id="gwNext">다음</button>'}`;
+  $('gwClose').onclick=()=>$('gw').hidden=true;
+  if($('gwPrev'))$('gwPrev').onclick=()=>{GW.step--;gwShow()};
+  if($('gwNext'))$('gwNext').onclick=()=>{GW.step++;gwShow()};
+  if($('gwSave'))$('gwSave').onclick=()=>{store.set('gkey',GW.key);$('gKey').value='••••••••';$('engine').value='google';store.set('engine','google');gkStatus();$('gw').hidden=true;
+    toast('✔ Google 키를 저장하고 AI 음성으로 바꿨습니다'+(GW.ok.tr?'':' (번역은 연결 안 됨)'))};
+}
+function gwShow(){const S=gwSteps();GW.step=Math.max(0,Math.min(GW.step,S.length-1));const st=S[GW.step];
+  $('gwDlg').innerHTML=`<div class="steps">${S.map((x,i)=>`<i class="${i<=GW.step?'on':''}"></i>`).join('')}</div><h2>${st.t}</h2><div>${st.h}</div><div class="foot" id="gwFoot"></div>`;
+  $('gw').hidden=false;st.after&&st.after();gwFoot();
+  $('gwDlg').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{openExt(b.dataset.open);toast('새 창에서 열었습니다. 끝나면 이 창으로 돌아오세요')});
+  $('gwDlg').querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('복사했습니다')}catch(e){toast('복사하지 못했습니다. 직접 입력하세요')}});
+}
+$('gwOpen').onclick=()=>{GW.step=getKey()?5:0;GW.key='';GW.ok={tts:null,tr:null};gwShow()};
+$('gKeySave').addEventListener('click',()=>setTimeout(gkStatus,0));$('gKeyDel').addEventListener('click',()=>setTimeout(gkStatus,0));
+$('mp3Btn').addEventListener('click',()=>{if(!getKey())setTimeout(()=>{toast('MP3 저장은 Google 키가 필요합니다. [설정 → Google 키 연결 도우미]를 이용하세요')},50)});
+gkStatus();
+
+/* =====================================================================
+   v2.2: 빠른 방송판·환자 호출·코드 방송·통계·문안 점검·녹음 백업·공유 폴더
+   ===================================================================== */
+var QCOL=['','#c0392b','#d97706','#2563eb','#059669','#7c3aed','#475569'];
+var QCOLN=['기본','빨강','주황','파랑','초록','보라','회색'];
+
+/* ---------- 장소·창구 목록 ---------- */
+var PLACE_DEF=ED.id==='h'?['1층 원무팀 창구','1층 수납 창구','응급실 원무 창구','1번 진료실','2번 진료실','3번 진료실','4번 진료실','5번 진료실','채혈실','영상의학과 접수','지하 2층 주차장']:['관리사무소','경비실','지하 주차장','놀이터','분리수거장'];
+function placesGet(){return store.get('places',PLACE_DEF)}
+function placesRender(){if(!$('placeList'))return;const L=placesGet();$('placeList').innerHTML=L.map(x=>`<option value="${esc(x)}">`).join('');
+  if(document.activeElement!==$('placeTxt'))$('placeTxt').value=L.join('\n');
+  if(!$('callRoom'))return;const cur=store.get('callRoom',L[0]||'');$('callRoom').innerHTML=L.map(x=>`<option>${esc(x)}</option>`).join('');$('callRoom').value=L.includes(cur)?cur:(L[0]||'');callPrev()}
+$('placeTxt').addEventListener('input',()=>{store.set('places',$('placeTxt').value.split('\n').map(x=>x.trim()).filter(Boolean));placesRender();publishState()});
+
+/* ---------- 빠른 방송판 ---------- */
+function quickDefault(){return (ED.quickIds?ED.quickIds.map(id=>ED.templates.find(t=>t.id===id)).filter(Boolean):ED.templates.filter(t=>!fieldsOf(t).length)).slice(0,8).map((t,i)=>({id:'q'+i,label:t.name.replace(/\s*\(.*?\)/g,''),tplId:t.id,color:''}))}
+function quickGet(){return store.get('quick',null)||quickDefault()}
+function quickJob(q){
+  if(q.clipId)return {clipId:q.clipId,name:'⚡ '+q.label};
+  const t=q.tplId&&findTpl(q.tplId);const j={name:'⚡ '+q.label};
+  if(t){j.ko=compose(t,vals,'ko');FX.forEach(f=>j[f[0]]=$(f[2]).checked?compose(t,vals,f[0]):'')}
+  else{j.ko=q.ko||'';FX.forEach(f=>j[f[0]]=$(f[2]).checked?((q.fx||{})[f[0]]||''):'')}
+  return j}
+function quickRun(id,kind='수동'){const q=quickGet().find(x=>x.id===id);if(!q)return;broadcast({...quickJob(q),kind})}
+function quickRender(){const Q=quickGet();
+  $('qGrid').innerHTML=Q.length?Q.map(q=>`<button class="qb" data-q="${q.id}" style="background:${q.color||'var(--main)'}">${esc(q.label)}${q.clipId?'<small>🎙 녹음</small>':''}</button>`).join('')
+    :'<div class="note" style="grid-column:1/-1;margin:0">버튼이 없습니다. [버튼 편집]에서 자주 쓰는 방송을 추가하세요.</div>';
+  if($('qEdit').style.display!=='none')quickEditRender()}
+$('qGrid').onclick=e=>{const b=e.target.closest('[data-q]');if(b)quickRun(b.dataset.q)};
+function quickEditRender(){const Q=quickGet();
+  $('qEdit').innerHTML=`<div class="list" style="padding:4px 10px">${Q.map((q,i)=>`<div class="qedit" data-i="${i}"><span class="note" style="margin:0;text-align:center">${i+1}</span>
+    <input type="text" data-k="label" value="${esc(q.label)}" maxlength="24">
+    <select data-k="color">${QCOL.map((c,k)=>`<option value="${c}" ${c===(q.color||'')?'selected':''}>${QCOLN[k]}</option>`).join('')}</select>
+    <span class="row nw" style="gap:4px"><button class="s" data-m="-1">▲</button><button class="s" data-m="1">▼</button><button class="s d" data-del="1">삭제</button></span></div>`).join('')||'<div class="note">버튼이 없습니다.</div>'}</div>
+    <div class="row" style="margin-top:10px"><button class="p s" id="qAddTxt">＋ 지금 안내방송 문구를 버튼으로</button>
+    <select id="qClipSel" style="width:220px;height:30px">${clipMeta.map(c=>`<option value="${c.id}">🎙 ${esc(c.name)}</option>`).join('')||'<option value="">(녹음 없음)</option>'}</select><button class="s" id="qAddClip">＋ 녹음을 버튼으로</button>
+    <span style="flex:1"></span><button class="s d" id="qReset">기본 버튼으로</button><button class="s" id="qDone">편집 끝</button></div>`;
+  const save=Q2=>{store.set('quick',Q2);quickRender();publishState()};
+  $('qEdit').querySelectorAll('.qedit').forEach(row=>{const i=+row.dataset.i;
+    row.querySelectorAll('[data-k]').forEach(inp=>inp.addEventListener('change',()=>{const Q2=quickGet();Q2[i][inp.dataset.k]=inp.value;save(Q2)}));
+    row.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const Q2=quickGet();const j=i+(+b.dataset.m);if(j<0||j>=Q2.length)return;[Q2[i],Q2[j]]=[Q2[j],Q2[i]];save(Q2)});
+    row.querySelector('[data-del]').onclick=()=>{const Q2=quickGet();Q2.splice(i,1);save(Q2)}});
+  $('qAddTxt').onclick=()=>{const j=currentJob('수동');if(!j.ko)return toast('안내방송 문구를 먼저 정하세요');const miss=missing(j.ko);if(miss)return toast('빈칸을 채워 주세요: '+miss);
+    const Q2=quickGet();if(Q2.length>=16)return toast('버튼은 16개까지 만들 수 있습니다');const fx={};FX.forEach(f=>fx[f[0]]=$(f[3]).value.trim());
+    Q2.push({id:'q'+Date.now(),label:(j.name==='직접 쓴 문구'?j.ko.replace(/^.*?드리겠습니다\.\s*\/?\s*/,'').slice(0,12):j.name).replace(/\s*\(.*?\)/g,''),ko:j.ko,fx,color:''});save(Q2);toast('버튼을 추가했습니다. 이름을 알맞게 고치세요')};
+  $('qAddClip').onclick=()=>{const id=$('qClipSel').value;const c=clipMeta.find(x=>x.id===id);if(!c)return toast('녹음이 없습니다');const Q2=quickGet();if(Q2.length>=16)return toast('버튼은 16개까지 만들 수 있습니다');
+    Q2.push({id:'q'+Date.now(),label:c.name.slice(0,16),clipId:c.id,color:'#7c3aed'});save(Q2)};
+  $('qReset').onclick=()=>{store.set('quick',null);quickRender();publishState()};
+  $('qDone').onclick=()=>{$('qEdit').style.display='none'};
+}
+$('qEditBtn').onclick=()=>{const ed=$('qEdit');ed.style.display=ed.style.display==='none'?'block':'none';if(ed.style.display==='block')quickEditRender()};
+
+/* ---------- 환자 호출 ---------- */
+var callNum='';
+const CALL_TPL_DEF='[번호]번 [이름] 님, [장소]로 오시기 바랍니다.';
+function callText(num,room,name){
+  let tpl=$('callTpl').value.trim()||CALL_TPL_DEF;
+  if(!name)tpl=tpl.replace(/\s*\[이름\]\s*님?/g,'').replace(/\[번호\]번\s*,/,'[번호]번 환자분,').replace(/\[번호\]번\s+(?=\[장소\])/,'[번호]번 환자분, ');
+  return compose({id:'call',ko:tpl},{'번호':String(num),'이름':name||'','장소':room},'ko')}
+function callPrev(){if(!$('callPrev'))return;const n=callNum||'123';$('callPrev').textContent='미리 보기: '+callText(n,$('callRoom').value||'1번 진료실',$('callName').value.trim())}
+function callShow(){$('callNum').textContent=callNum||'—';callPrev()}
+function callRun(num,room,kind='호출',name=''){
+  num=String(num||'').replace(/\D/g,'');if(!num)return toast('번호를 누르세요');room=room||$('callRoom').value;
+  const ko=callText(num,room,name);const calls=store.get('calls',[]);calls.unshift({num,room,at:new Date().toISOString()});if(calls.length>30)calls.length=30;store.set('calls',calls);callList();
+  broadcast({ko,name:'환자 호출 '+num+'번',kind,repeat:+$('callRep').value,chimeS:'up2',chimeE:'none',noBgm:true,force:true})}
+function callList(){const C=store.get('calls',[]);
+  $('callList').innerHTML=C.length?C.slice(0,12).map((c,i)=>`<div class="it"><div class="t"><b>${esc(c.num)}번</b> → ${esc(c.room)} <span class="note" style="margin:0">${fmtAt(c.at).slice(11,16)}</span></div><div class="b"><button class="s" data-r="${i}">다시 호출</button></div></div>`).join('')
+    :'<div class="it"><div class="t" style="color:var(--sub)">아직 호출한 번호가 없습니다.</div></div>'}
+$('callList').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const c=store.get('calls',[])[+b.dataset.r];if(c)callRun(c.num,c.room)};
+$('keypad').innerHTML=['1','2','3','4','5','6','7','8','9','지움','0','←'].map(k=>`<button data-k="${k}"${k==='지움'?' class="d"':''}>${k}</button>`).join('');
+$('keypad').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+  if(k==='지움')callNum='';else if(k==='←')callNum=callNum.slice(0,-1);else if(callNum.length<4)callNum+=k;callShow()};
+$('callGo').onclick=()=>callRun(callNum,$('callRoom').value,'호출',$('callName').value.trim());
+$('callNext').onclick=()=>{callNum=String((+callNum||0)+1);callShow();callRun(callNum,$('callRoom').value,'호출',$('callName').value.trim())};
+$('callAgain').onclick=()=>{const c=store.get('calls',[])[0];if(!c)return toast('다시 부를 번호가 없습니다');callNum=c.num;callShow();callRun(c.num,c.room)};
+$('callStop').onclick=stopAll;
+$('callTpl').value=store.get('callTpl',CALL_TPL_DEF);$('callTpl').addEventListener('input',()=>{store.set('callTpl',$('callTpl').value);callPrev()});
+$('callRep').value=store.get('callRep','2');$('callRep').onchange=()=>store.set('callRep',$('callRep').value);
+$('callRoom').onchange=()=>{store.set('callRoom',$('callRoom').value);callPrev()};$('callName').addEventListener('input',callPrev);
+document.addEventListener('keydown',e=>{
+  if(store.get('tab','ann')!=='call'||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
+  if(/^\d$/.test(e.key)){if(callNum.length<4)callNum+=e.key;callShow();e.preventDefault()}
+  else if(e.key==='Backspace'){callNum=callNum.slice(0,-1);callShow();e.preventDefault()}
+  else if(e.key==='Enter'&&!e.ctrlKey){$('callGo').click();e.preventDefault()}
+  else if(e.key==='+'){$('callNext').click();e.preventDefault()}
+});
+
+/* ---------- 원내 코드 방송 ---------- */
+var CODE_COL={c1:'#2563eb',c2:'#c0392b',c3:'#db2777',c4:'#6b7280',c5:'#ea580c'};
+function codesGet(){return store.get('codes',null)||(ED.codes||[]).map(c=>({...c,color:CODE_COL[c.id]||'#7c3aed'}))}
+function codeRun(id,place,kind='코드'){const c=codesGet().find(x=>x.id===id);if(!c)return;
+  place=String(place||'').trim();if(/\[장소\]/.test(c.ko)&&!place)return toast(c.name+': 장소를 먼저 고르세요');
+  broadcast({ko:c.ko.replace(/\[장소\]/g,place),name:c.name+(place?' · '+place:''),kind,emergency:true,force:true})}
+function codesRender(){const C=codesGet();
+  $('codeGrid').innerHTML=C.length?C.map(c=>`<div class="codecard" style="border-color:${esc(c.color)}"><h4 style="color:${esc(c.color)}">${esc(c.name)} <span class="note" style="margin:0;font-weight:normal">${esc(c.mean||'')}</span></h4>
+    ${/\[장소\]/.test(c.ko)?`<input type="text" data-place="${c.id}" list="placeList" placeholder="장소 (예: 5층 서병동)">`:''}
+    <button class="go" data-code="${c.id}" style="background:${esc(c.color)}">📢 ${esc(c.name)} 방송</button></div>`).join(''):'<div class="note">등록된 코드가 없습니다. [설정 → 원내 코드표]에서 추가하세요.</div>';
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#codeSet'))return;
+  $('codeSet').innerHTML=C.map((c,i)=>`<tr data-i="${i}"><td><input type="text" data-k="name" value="${esc(c.name)}"></td><td><input type="text" data-k="mean" value="${esc(c.mean||'')}"></td><td><input type="text" data-k="ko" value="${esc(c.ko)}"></td><td><input type="color" data-k="color" value="${esc(c.color||'#7c3aed')}" style="width:60px;height:34px;border:none;background:none"></td><td><button class="s d" data-del="${i}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5">코드가 없습니다.</td></tr>'}
+$('codeGrid').onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;const inp=$('codeGrid').querySelector(`[data-place="${b.dataset.code}"]`);codeRun(b.dataset.code,inp?inp.value:'')};
+$('codeSet').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!e.target.dataset.k)return;const C=codesGet();C[+tr.dataset.i][e.target.dataset.k]=e.target.value;store.set('codes',C);codesRender();publishState()});
+$('codeSet').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const C=codesGet();C.splice(+b.dataset.del,1);store.set('codes',C);codesRender();publishState()});
+$('codeAdd').onclick=()=>{const C=codesGet();C.push({id:'c'+Date.now(),name:'코드 ○○',mean:'',ko:'코드 ○○, 코드 ○○, [장소]. // 코드 ○○, [장소].',color:'#7c3aed'});store.set('codes',C);codesRender();publishState()};
+$('codeReset').onclick=()=>{store.set('codes',null);codesRender();publishState();toast('기본 코드표로 되돌렸습니다')};
+
+/* ---------- 방송 통계 ---------- */
+function statRange(){const v=$('statRange').value,d=new Date();
+  if(v==='month')return [`${d.getFullYear()}-${pad2(d.getMonth()+1)}-01`,todayStr(),`${d.getFullYear()}년 ${d.getMonth()+1}월`];
+  if(v==='last'){const s=new Date(d.getFullYear(),d.getMonth()-1,1),e=new Date(d.getFullYear(),d.getMonth(),0);return [todayStr(s),todayStr(e),`${s.getFullYear()}년 ${s.getMonth()+1}월`]}
+  if(v==='year')return [`${d.getFullYear()}-01-01`,todayStr(),`${d.getFullYear()}년`];return ['0000','9999','전체 기간']}
+function bars(rows,max){max=max||Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(([k,n])=>`<div class="br"><span>${esc(k)}</span><i style="width:${Math.max(2,n/max*100)}%"></i><b>${n}</b></div>`).join('')||'<div class="note">기록이 없습니다.</div>'}</div>`}
+function statHTML(){const [a,b,lab]=statRange();const L=logs.filter(l=>{const d=todayStr(new Date(l.at));return d>=a&&d<=b});
+  const cnt=f=>{const m={};L.forEach(l=>{const k=f(l);m[k]=(m[k]||0)+1});return Object.entries(m)};
+  const byKind=cnt(l=>l.kind).sort((x,y)=>y[1]-x[1]);
+  const byName=cnt(l=>l.name||'-').sort((x,y)=>y[1]-x[1]).slice(0,10);
+  const byTime=$('statRange').value==='month'||$('statRange').value==='last'?cnt(l=>todayStr(new Date(l.at)).slice(5)).sort():cnt(l=>todayStr(new Date(l.at)).slice(0,7)).sort();
+  const pcs=cnt(l=>l.pc||'-');
+  return `<div class="form" style="grid-template-columns:140px 1fr;margin-bottom:12px"><label>기간</label><div><b>${esc(lab)}</b> · 모두 <b>${L.length.toLocaleString()}</b>건${pcs.length>1?' · 방송 PC '+pcs.length+'대':''}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div><h3>구분별</h3>${bars(byKind)}</div><div><h3>많이 한 방송 TOP 10</h3>${bars(byName)}</div></div>
+    <h3>${byTime.length&&byTime[0][0].length===5?'날짜별':'월별'}</h3>${bars(byTime)}`}
+function statRender(){$('statBody').innerHTML=statHTML()}
+$('statRange').onchange=statRender;
+$('statPrint').onclick=()=>{const pa=$('printArea');pa.className='';pa.innerHTML=`<h1>${esc(siteOrg())} 방송 통계</h1><p>출력일 ${todayStr()}</p>${statHTML()}`;try{window.print()}catch(e){toast('인쇄할 수 없는 화면입니다')}};
+
+/* ---------- 문안 점검 ---------- */
+var TYPO=[['되요','돼요'],['되서','돼서'],['할께','할게'],['몇일','며칠'],['금새','금세'],['어떻해','어떡해'],['바래요','바라요'],['바램','바람'],['오랫만','오랜만'],['왠만','웬만'],['웬지','왠지'],['역활','역할'],['희안','희한'],['일일히','일일이'],['깨끗히','깨끗이'],['틈틈히','틈틈이'],['가르키','가리키'],['읍니다','습니다'],['않되','안 되'],['설겆이','설거지'],['내노라','내로라'],['문안하','무난하'],['어의없','어이없'],['됬','됐'],['겠읍','겠습']];
+function lint(text){const out=[];const t=String(text||'');if(!t.trim())return {out,sec:0};
+  const miss=missing(t);if(miss)out.push('빈칸이 남아 있습니다: '+miss);
+  TYPO.forEach(([w,r])=>{if(t.includes(w))out.push(`맞춤법: '${w}' → '${r}'`)});
+  t.split(/[.!?。]|\s\/\/?\s/).map(x=>x.replace(/\//g,'').trim()).filter(Boolean).forEach(x=>{if(x.length>70)out.push(`문장이 깁니다(${x.length}자): "${x.slice(0,24)}…" — 듣는 사람을 위해 나누어 보세요`)});
+  if(/ {2,}/.test(t.replace(/\n/g,'')))out.push('띄어쓰기가 두 칸 들어간 곳이 있습니다');
+  const dup=t.match(/(^|\s)(\S{2,})\s+\2(?=\s|$)/);if(dup)out.push(`같은 말이 두 번 이어집니다: "${dup[2]} ${dup[2]}"`);
+  FX.forEach(f=>{if($(f[2]).checked&&!$(f[3]).value.trim())out.push(`${f[1]}에 체크했지만 ${f[1]} 문장이 비어 있습니다`)});
+  const sec=Math.round(prep(t).replace(/\s|\//g,'').length/(5.2*+$('rate').value))*(+$('rep').value||1);
+  if(sec>90)out.push(`한 번 방송에 약 ${sec}초 걸립니다(반복 포함). 너무 길면 끝까지 듣지 않습니다`);
+  return {out,sec}}
+var _lt=null;
+function lintShow(force){clearTimeout(_lt);_lt=setTimeout(()=>{const {out,sec}=lint($('annTxt').value);const box=$('lintBox');if(!box)return;
+  if(!$('annTxt').value.trim()){box.innerHTML='';return}
+  box.innerHTML=out.length?`<div class="chk2 ng">⚠ 문안 점검 ${out.length}건<br>${out.map(x=>'· '+esc(x)).join('<br>')}</div>`:(force?`<div class="chk2 ok">✔ 문안 점검: 문제 없음 · 예상 시간 약 ${sec}초 (반복 포함)</div>`:'')},force?0:400)}
+$('lintBtn').onclick=()=>lintShow(true);
+
+/* ---------- 백업에 녹음 담기 ---------- */
+function blobToB64(b){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.readAsDataURL(b)})}
+async function bkOutV4(){const o={app:'announcer',edition:ED.id,at:new Date().toISOString(),data:{}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P)&&k!==P+'gkey')o.data[k.slice(P.length)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  if($('bkClips').checked){const all=await IDB.all();o.clips=[];for(const c of all)o.clips.push({id:c.id,name:c.name,dur:c.dur,at:c.at,type:c.blob.type,data:await blobToB64(c.blob)})}
+  download(`${ED.title.replace(/\s/g,'')}_${ED.sub.replace(/\s/g,'')}_백업_${todayStr().replace(/-/g,'')}.json`,new Blob([JSON.stringify(o)],{type:'application/json'}));
+  toast('백업 파일을 저장했습니다'+(o.clips?` (녹음 ${o.clips.length}개 포함)`:''))}
+async function clipsRestore(list){for(const c of list){try{const r=await fetch(c.data);const blob=await r.blob();await IDB.put({id:c.id,name:c.name,dur:c.dur,at:c.at,blob})}catch(e){}}}
+
+/* ---------- 공유 폴더 (윈도우 프로그램) ---------- */
+var SHARE_KEYS=['mine','quick','dict','codes','places','logs'],SH={on:false,applying:false,timer:null,busy:false};
+(function(){const _set=store.set;store.set=function(k,v){_set.call(store,k,v);if(SH.on&&!SH.applying&&SHARE_KEYS.includes(k))shareDirty(k)}})();
+function shareDirty(k){if(!SH.on||SH.applying)return;const ts=store.get('share_ts',{});ts[k]=Date.now();localStorage.setItem(P+'share_ts',JSON.stringify(ts));clearTimeout(SH.timer);SH.timer=setTimeout(shareSync,1500)}
+async function shareSync(){if(!SH.on||SH.busy)return;SH.busy=true;
+  try{const ts=store.get('share_ts',{});const data={mine:store.get('mine',[]),quick:quickGet(),dict:store.get('dict',ED.dict),codes:ED.codes?codesGet():null,places:placesGet(),logs:store.get('logs',[])};
+    const r=await fetch('api/share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,ts})});const m=await r.json();
+    if(!r.ok||!m.ok){shareState('⚠ '+(m.error||'공유 폴더에 쓸 수 없습니다'));return}
+    SH.applying=true;let changed=false;
+    SHARE_KEYS.forEach(k=>{if(m.data[k]==null)return;if(k==='logs'||(m.ts[k]||0)>(ts[k]||0)){if(JSON.stringify(store.get(k,null))!==JSON.stringify(m.data[k])){store.set(k,m.data[k]);changed=true}ts[k]=Math.max(ts[k]||0,m.ts[k]||0)}});
+    localStorage.setItem(P+'share_ts',JSON.stringify(ts));SH.applying=false;
+    if(changed){mine=store.get('mine',[]);dict=store.get('dict',ED.dict);logs=store.get('logs',[]);renderMine();renderTplSelect();renderDict();renderLogs();quickRender();codesRender();placesRender();statRender();publishState()}
+    shareState('● 연결됨 · 마지막 맞춤 '+new Date().toTimeString().slice(0,8)+(m.pcs?` · 함께 쓰는 PC ${m.pcs}대`:''))}
+  catch(e){shareState('⚠ 연결 오류')}finally{SH.applying=false;SH.busy=false}}
+function shareState(t){const el=$('shareSt');if(el)el.textContent=t}
+async function shareInit(){
+  if(!SERVER){$('shareBody').innerHTML='<p class="note" style="margin:0">윈도우 프로그램(exe)에서 쓸 수 있습니다. 여러 PC가 같은 공유 폴더를 정해 두면 저장한 문구·빠른 방송 버튼·발음 사전·코드표·장소 목록·방송 기록이 함께 맞춰집니다.</p>';return}
+  let info={};try{info=await (await fetch('api/share',{cache:'no-store'})).json()}catch(e){}
+  $('shareBody').innerHTML=`<div class="form"><label>이 PC 이름</label><div class="row nw"><input type="text" id="pcName" value="${esc(window.PCNAME||'')}" placeholder="예: 본관 원무팀"><button id="pcNameSave">저장</button></div>
+    <label>공유 폴더</label><div class="row nw"><input type="text" id="shareDir" value="${esc(info.dir||'')}" placeholder="예: \\\\server\\공유\\안내방송 또는 Z:\\안내방송"><button class="p" id="shareSave">연결</button><button class="d" id="shareOff">끊기</button></div>
+    <label>상태</label><div id="shareSt">${info.dir?'연결 중…':'○ 사용 안 함'}</div></div>
+    <p class="note">함께 맞춰지는 것: 저장한 문구, 빠른 방송 버튼, 발음 사전, 원내 코드표, 장소 목록, 방송 기록. <b>예약 방송은 PC마다 따로</b> 둡니다 (같은 방송이 여러 PC에서 겹쳐 나가지 않도록). 녹음 파일도 PC마다 따로입니다.</p>`;
+  $('pcNameSave').onclick=async()=>{const n=$('pcName').value.trim();try{const r=await fetch('api/pcname',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});const j=await r.json();window.PCNAME=j.name;toast('PC 이름을 저장했습니다');publishState()}catch(e){}};
+  $('shareSave').onclick=async()=>{const dir=$('shareDir').value.trim();if(!dir)return toast('공유 폴더 경로를 입력하세요');
+    const r=await fetch('api/share-dir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dir})});const j=await r.json();
+    if(!j.ok)return shareState('⚠ '+(j.error||'폴더에 쓸 수 없습니다'));SH.on=true;const ts=store.get('share_ts',{});SHARE_KEYS.forEach(k=>{if(!ts[k])ts[k]=1});localStorage.setItem(P+'share_ts',JSON.stringify(ts));shareState('연결 중…');shareSync();toast('공유 폴더에 연결했습니다')};
+  $('shareOff').onclick=async()=>{await fetch('api/share-dir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dir:''})});SH.on=false;shareState('○ 사용 안 함');toast('공유를 껐습니다')};
+  if(info.dir&&info.ok){SH.on=true;shareSync()}else if(info.dir)shareState('⚠ '+(info.error||'공유 폴더를 찾을 수 없습니다'));
+  setInterval(()=>{if(SH.on)shareSync()},20000);
+}
+
+/* ---------- 원격 목록에 빠른 버튼·코드·장소 더하기 ---------- */
+var _pub=publishState;
+publishState=function(){if(!SERVER)return;
+  const strip=t=>({id:t.id,name:t.name,ko:t.ko,fields:fieldsOf(t).map(n=>({n,t:ftype(n),h:ED.hints[n]||''}))});
+  fetch('api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:ED.title,sub:ED.sub,org:siteOrg(),color:ED.color,pc:window.PCNAME||'',
+    templates:[...allTpls().map(strip),...clipMeta.map(c=>({id:'clip:'+c.id,name:'🎙 녹음: '+c.name,ko:'(녹음 방송 · '+fmtDur(c.dur)+')',fields:[]}))],emergencies:ED.emergencies.map(strip),
+    quick:quickGet().map(q=>({id:q.id,label:q.label,color:q.color})),codes:(ED.codes?codesGet():[]).map(c=>({id:c.id,name:c.name,mean:c.mean,color:c.color,place:/\[장소\]/.test(c.ko)})),
+    places:placesGet(),call:ED.id==='h'})}).catch(()=>{})};
+
+/* ---------- 시작 ---------- */
+function startV4(){
+  if(ED.id!=='h'){['tabCall','p-call','codeSetCard'].forEach(id=>$(id)&&$(id).remove());$('codeCard').remove()}
+  if(ED.id!=='h'&&!ED.codes){}
+  ['호출','코드'].forEach(k=>{if(![...$('logKind').options].some(o=>o.value===k))$('logKind').insertAdjacentHTML('beforeend',`<option>${k}</option>`)});
+  placesRender();quickRender();if($('codeGrid'))codesRender();if($('callList')){callList();callShow()}statRender();
+  if(SERVER)fetch('api/info').then(r=>r.json()).then(i=>{window.PCNAME=i.pcName||'';shareInit();publishState()}).catch(()=>shareInit());else shareInit();
+  $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t==='sch')statRender()});
+}
+
+/* ---------- v2.3 내장 키(PC 프로그램) ---------- */
+let BK=false;
+const _userKey=getKey;
+getKey=function(){return _userKey()||(BK?'__BUILTIN__':'')};
+(function(){const of=window.fetch.bind(window);
+  window.fetch=function(u,o){
+    if(typeof u==='string'&&u.includes('key=__BUILTIN__')){
+      if(u.startsWith('https://texttospeech.googleapis.com/'))return of('api/g/tts',o);
+      if(u.startsWith('https://translation.googleapis.com/'))return of('api/g/tr',o);
+    }
+    return of(u,o)};})();
+async function startV5(){
+  try{const m=location.hash.match(/^#gk=([A-Za-z0-9_\-]{30,})$/);if(m){store.set('gkey',m[1]);store.set('engine','google');$('engine').value='google';history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('🔌 Google 키를 이 기기에 저장했습니다. 이제 AI 음성으로 읽습니다.'),800);try{gkStatus()}catch(e){}}}catch(e){}
+  if(!ED.emergencies.length){document.querySelector('#tabs [data-t="emer"]')?.remove();$('p-emer')?.remove()}
+  if(ED.id==='d'){const b=document.querySelector('#tabs [data-t="ann"]');if(b)b.textContent='💌 오빠가 하는 말'}
+  if(!/^https?:$/.test(location.protocol))return;
+  try{const r=await fetch('api/info',{cache:'no-store'});if(!r.ok)return;const i=await r.json();BK=!!i.builtinKey}catch(e){return}
+  if(!BK)return;
+  if(store.get('engine',null)==null||(!_userKey()&&!store.get('bkInit',false))){store.set('engine','google');$('engine').value='google';store.set('bkInit',true)}
+  try{gkStatus()}catch(e){}
+}
+
+/* ---------- 소리 켜기 안내 ---------- */
+function banner(){if(!LEADER)return;const need=(sch.length>0||SERVER)&&!(navigator.userActivation&&navigator.userActivation.hasBeenActive);$('banner').style.display=need?'block':'none'}
+function unlockAudio(){ac();
+  if(synth&&!unlockAudio.done){unlockAudio.done=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='ko-KR';synth.speak(u)}catch(e){}}}
+document.addEventListener('pointerdown',()=>{$('banner').style.display='none';unlockAudio()},{once:true});
+document.addEventListener('click',unlockAudio,true);
+/* 음성 지원 점검 (휴대폰 앱 안 보기 화면 등) */
+setTimeout(()=>{
+  const none=!synth||(synth.getVoices().length===0&&!vlist.ko.length);
+  if(!none)return;
+  const w=document.createElement('div');w.className='warn';w.style.margin='0 0 12px';
+  w.innerHTML=!synth?'⚠ 지금 화면(앱 안의 미리보기 등)은 <b>음성 읽기를 지원하지 않습니다</b>. 이 주소를 <b>크롬(안드로이드)이나 사파리(아이폰)</b>로 열어 주세요. (차임 소리만 나고 말이 안 나오는 경우)'
+    :'⚠ 이 기기에서 음성 목록을 찾지 못했습니다. 휴대폰 설정 → 접근성(또는 일반 관리) → <b>텍스트 음성 변환(TTS)</b>에서 한국어 음성을 설치·선택한 뒤 다시 열어 주세요. 그래도 안 되면 크롬·사파리로 열어 보세요.';
+  document.querySelector('.wrap').prepend(w);setStatus(!synth?'음성 미지원 화면':'음성 목록 없음');
+},2500);
+banner();
+
+/* ---------- 단축키·시작 ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();const t=store.get('tab','ann');
+    if(t==='call')$('callGo').click();else if(t==='ann'||t==='emer'||t==='sch')broadcast(currentJob('수동'));else if(t==='doc')$('docResume').click();else if(t==='prac')$('pracListen').click();else readFrom(0)}
+  else if(e.key==='Escape')stopAll();
+  else if(e.ctrlKey&&e.code==='Space'){e.preventDefault();togglePause()}
+});
+window.addEventListener('beforeunload',()=>{if(synth)synth.cancel()});
+applyMode();
+{const t=store.get('tab','ann');showTab(document.querySelector(`#tabs button[data-t="${t}"]`)?t:'ann');applyMode()}
+if(location.hash==='#remote')goRemote();
+window.addEventListener('hashchange',()=>{if(location.hash==='#remote')goRemote()});
+})();
+</script>
+</body>
+</html>
