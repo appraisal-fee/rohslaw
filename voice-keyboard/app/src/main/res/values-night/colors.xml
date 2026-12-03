@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kb_bg">#1C1E22</color>
+    <color name="kb_key">#3A3D44</color>
+    <color name="kb_key_pressed">#565A63</color>
+    <color name="kb_key_func">#2B2E34</color>
+    <color name="kb_text">#F1F3F6</color>
+    <color name="kb_text_sub">#A9B0BC</color>
+    <color name="kb_accent">#7FB0FF</color>
+    <color name="kb_accent_pressed">#5E93E6</color>
+    <color name="kb_live">#E25555</color>
+    <color name="kb_live_pressed">#C24444</color>
+    <color name="kb_on_accent">#101216</color>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">말로 쓰는 키보드</string>
+    <string name="kb_idle">마이크를 누르고 말씀하세요</string>
+    <string name="kb_preparing">준비 중…</string>
+    <string name="kb_listening">듣는 중…</string>
+    <string name="kb_finishing">마무리하는 중…</string>
+    <string name="kb_mic_start">눌러서 말하기</string>
+    <string name="kb_mic_stop">듣는 중 · 눌러서 멈춤</string>
+    <string name="kb_cont_on">연속\n켬</string>
+    <string name="kb_cont_off">연속\n끔</string>
+    <string name="kb_settings">설정</string>
+    <string name="kb_backspace">지우기</string>
+    <string name="kb_switch">한글\n키보드</string>
+    <string name="kb_space">띄어쓰기</string>
+    <string name="kb_enter">줄바꿈</string>
+    <string name="kb_no_phrase">설정에서 자주 쓰는 문구를 등록하세요</string>
+    <string name="kb_need_permission">마이크 권한이 필요합니다. 설정 화면에서 허용해 주세요</string>
+    <string name="kb_no_engine">음성 인식 기능을 찾지 못했습니다. Google 앱을 확인해 주세요</string>
+    <string name="kb_no_speech">말씀이 들리지 않았습니다</string>
+    <string name="kb_idle_timeout">1분 동안 말씀이 없어 멈췄습니다</string>
+    <string name="kb_error_start">음성 인식을 시작하지 못했습니다</string>
+    <string name="kb_error_network">네트워크 연결을 확인해 주세요</string>
+    <string name="kb_error_language">한국어 인식을 쓸 수 없습니다. 설정에서 다른 인식 엔진을 골라 주세요</string>
+    <string name="kb_error_generic">음성 인식 오류가 났습니다 (코드 %1$d)</string>
+</resources>
