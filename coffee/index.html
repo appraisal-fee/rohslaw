@@ -181,6 +181,14 @@
   .switch button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--sub)}
   .chk input{width:18px;height:18px;accent-color:var(--ink)}
+  .status.urgent{background:#FDECEC;color:#B42323;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.75}}
+  .status .grow{flex:1}
+  .star{background:none;border:0;font-size:20px;line-height:1;color:#B8B8B8;padding:0 2px}
+  .star.on{color:#F2A900}
+  .fv{display:grid;grid-template-columns:1fr auto 40px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+  .fv:last-of-type{border-bottom:0}
+  .fv .t{font-weight:500}
 </style>
 
 </head>
@@ -347,9 +355,134 @@ function reloadMe(sid){
 function statusBar(x){
   if (!x) return '<div class="status closed"><span class="dot"></span>지금은 받는 요청이 없습니다</div>';
   var st=liveStatus(x);
-  if (st==='주문중') return '<div class="status open"><span class="dot"></span><span>요청 받는 중'+(x.closeAt? ' · '+shortTime(x.closeAt)+' 마감 ('+leftText(x.closeAt)+')' : ' · 마감 전까지 고칠 수 있어요')+'</span></div>';
+  if (st==='주문중'){
+    var urgent = x.closeAt && minsLeft(x.closeAt)<=10;
+    return '<div class="status '+(urgent?'urgent':'open')+'"><span class="dot"></span><span class="grow">'+(urgent?'⏰ 곧 마감 · ':'요청 받는 중')+(x.closeAt? (urgent?'':' · ')+shortTime(x.closeAt)+' 마감 ('+leftText(x.closeAt)+')' : ' · 마감 전까지 고칠 수 있어요')+'</span>'+alarmBtn(x)+'</div>';
+  }
   if (st==='예약') return '<div class="status wait"><span class="dot"></span><span>'+shortTime(x.openAt)+'부터 요청할 수 있습니다 ('+leftText(x.openAt)+') · 메뉴는 미리 담아 둘 수 있어요</span></div>';
   return '<div class="status closed"><span class="dot"></span>요청이 마감되었습니다'+(x.closeAt?' ('+shortTime(x.closeAt)+')':'')+'</div>';
+}
+function minsLeft(s){ var d=toDate(s); return d? Math.round((d-new Date())/60000) : 1e9; }
+function alarmBtn(x){
+  if (!x.closeAt || !('Notification' in window) || Notification.permission!=='default') return '';
+  return '<button class="btn sm" id="nperm" style="height:30px">🔔 마감 알림 켜기</button>';
+}
+// 마감 10분 전 알림 (앱을 열어 두었거나 홈 화면 앱으로 띄워 둔 동안)
+function checkAlarm(){
+  var x=S.me&&S.me.session; if(!x || liveStatus(x)!=='주문중' || !x.closeAt) return;
+  var m=minsLeft(x.closeAt); if (m>10 || m<=0) return;
+  var key='coffee_alert_'+x.id; try{ if(localStorage.getItem(key)) return; localStorage.setItem(key,'1'); }catch(e){}
+  var done=S.me.mine&&S.me.mine.length;
+  var msg=shortTime(x.closeAt)+' 마감까지 '+m+'분 남았습니다.'+(done?' (요청 완료)':' 아직 요청하지 않았어요!');
+  toast('⏰ '+msg);
+  try{ if(navigator.vibrate) navigator.vibrate([250,120,250]); }catch(e){}
+  if ('Notification' in window && Notification.permission==='granted'){
+    var opt={body:msg, icon:'icon-192.png', tag:key};
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function(r){ if(r) r.showNotification('원무팀 커피 · '+x.title, opt); else new Notification('원무팀 커피 · '+x.title, opt); }).catch(function(){ try{ new Notification('원무팀 커피 · '+x.title, opt); }catch(e){} });
+    else { try{ new Notification('원무팀 커피 · '+x.title, opt); }catch(e){} }
+  }
+}
+function bindAlarmBtn(){
+  var b=document.getElementById('nperm'); if(!b) return;
+  b.onclick=function(){ Notification.requestPermission().then(function(r){ toast(r==='granted'?'마감 10분 전에 알려 드릴게요.':'알림이 허용되지 않았습니다. 화면을 열어 두면 화면 안에서 알려 드려요.'); document.getElementById('sbar').innerHTML=statusBar(S.me.session); bindAlarmBtn(); }); };
+}
+function sameItem(a,b){ return a.menu===b.menu && (a.temp||'')===(b.temp||'') && (a.opts||[]).join(',')===(b.opts||[]).join(',') && (a.memo||'')===(b.memo||''); }
+function curFav(){ var f=S.me&&S.me.fav||{}; return f[curStore().name]||[]; }
+function isFav(it){ return curFav().some(function(f){ return sameItem(f,it); }); }
+function saveFav(list, msg){
+  return run(call('saveFav',auth({store:curStore().name, items:list}))).then(function(f){ S.me.fav=f; renderFav(); renderCartPanel(); if(msg) toast(msg); });
+}
+function toggleFav(it){
+  var list=curFav().slice();
+  var i=list.findIndex(function(f){ return sameItem(f,it); });
+  if (i>=0){ list.splice(i,1); saveFav(list,'즐겨찾기에서 뺐습니다.'); }
+  else { if (list.length>=12) return toast('즐겨찾기는 12개까지입니다.'); list.push({menu:it.menu,temp:it.temp,opts:(it.opts||[]).slice(),qty:it.qty,memo:it.memo||''}); saveFav(list,'⭐ 즐겨찾기에 저장했습니다.'); }
+}
+function addItem(it){
+  var hit=S.cart.filter(function(c){ return sameItem(c,it); })[0];
+  if (hit){ hit.qty=Math.min(20,hit.qty+(it.qty||1)); return true; }
+  if (S.cart.length>=10){ toast('한 사람이 담을 수 있는 메뉴는 10가지까지입니다.'); return false; }
+  S.cart.push({menu:it.menu,temp:it.temp||'',opts:(it.opts||[]).slice(),qty:it.qty||1,memo:it.memo||''}); return true;
+}
+function renderFav(){
+  var p=document.getElementById('favPanel'); if(!p) return;
+  var f=curFav().filter(function(it){ return menuBy(it.menu); });
+  var h='<h2>⭐ 내 즐겨찾기<span class="r">'+esc(curStore().name)+'</span></h2>';
+  if (!f.length) h+='<div class="muted">장바구니에서 <b>☆</b>를 누르면 온도·옵션·수량까지 그대로 저장됩니다. 다음부터 한 번에 담을 수 있어요.</div>';
+  else {
+    h+=f.map(function(it,i){ return '<div class="fv"><span class="t">'+esc(itemLabel(it))+' × '+it.qty+(it.memo?' <span class="muted">('+esc(it.memo)+')</span>':'')+'</span><button class="btn sm pri" data-fa="'+i+'">담기</button><button class="btn sm" data-fx="'+i+'" aria-label="즐겨찾기에서 빼기">✕</button></div>'; }).join('')+
+      (f.length>1?'<button class="btn block" id="faall" style="margin-top:10px">즐겨찾기 전부 담기</button>':'');
+  }
+  p.innerHTML=h;
+  p.querySelectorAll('[data-fa]').forEach(function(b){ b.onclick=function(){ var it=f[+b.getAttribute('data-fa')]; if(addItem(it)) cartChanged(true, it.menu); }; });
+  p.querySelectorAll('[data-fx]').forEach(function(b){ b.onclick=function(){ toggleFav(f[+b.getAttribute('data-fx')]); }; });
+  var all=document.getElementById('faall'); if(all) all.onclick=function(){ f.forEach(addItem); cartChanged(true); toast('⭐ 즐겨찾기를 모두 담았습니다.'); };
+}
+function myText(items, title){
+  var L=['[원무팀 커피] '+S.user.name+' '+(title||'요청')];
+  items.forEach(function(o){ L.push('- '+itemLabel(o)+' × '+o.qty+(o.memo?' (요청: '+o.memo+')':'')); });
+  return L.join('\n');
+}
+// 붙여넣은 글에서 메뉴 찾기: "- 아메리카노 · ICE · 샷 추가 × 2 (요청: …)" 또는 "홍길동: A × 1 / B × 2" 형식
+function parsePaste(text){
+  var menu=curMenu(), norm=function(t){ return String(t).replace(/\s/g,''); };
+  var optNames=S.boot.options.map(function(o){return o.name;});
+  var found=[], miss=[];
+  String(text||'').split(/\n/).forEach(function(line){
+    line=line.replace(/^\s*[-•*·]\s*/,'').trim();
+    if (!line || /^\[/.test(line) || /^■/.test(line)) return;
+    if (line.indexOf(': ')>=0 && line.indexOf(' × ')>line.indexOf(': ')) line=line.slice(line.indexOf(': ')+2);
+    line.split(' / ').forEach(function(part){
+      part=part.replace(/\s*\([\d,]+원\)\s*$/,'').trim();
+      var memo=''; var mm=part.match(/\((?:요청:\s*)?([^)]*)\)\s*$/); if(mm){ memo=mm[1].trim(); part=part.slice(0,mm.index).trim(); }
+      var bm=part.match(/\[([^\]]*)\]\s*$/); if(bm){ memo=bm[1].trim(); part=part.slice(0,bm.index).trim(); }
+      var qty=1, qm=part.match(/\s*[×x*]\s*(\d+)\s*(잔|개)?\s*$/); if(qm){ qty=+qm[1]; part=part.slice(0,qm.index).trim(); }
+      var bits=part.split(' · '), name=bits.shift(), temp='', opts=[];
+      bits.forEach(function(b){ b=b.trim(); if(b==='ICE'||b==='HOT') temp=b; else b.split(/,\s*/).forEach(function(o){ if(optNames.indexOf(o)>=0) opts.push(o); }); });
+      var m=menu.filter(function(x){ return x.name===name; })[0] || menu.filter(function(x){ return norm(x.name)===norm(name); })[0];
+      if (!m){ if(name) miss.push(name); return; }
+      if (m.temp==='ICE/HOT') temp = temp==='HOT'?'HOT':'ICE'; else temp = (m.temp==='ICE'||m.temp==='HOT')?m.temp:'';
+      found.push({menu:m.name,temp:temp,opts:opts,qty:Math.max(1,Math.min(20,qty)),memo:memo});
+    });
+  });
+  return {found:found, miss:miss};
+}
+function openPaste(){
+  $layer.innerHTML='<div class="dim" id="dim"><div class="sheet"><h3>붙여넣어 담기</h3><div class="muted">동료가 보낸 요청이나 내가 복사해 둔 요청을 붙여넣으면 같은 메뉴를 장바구니에 담습니다.</div>'+
+    '<textarea class="field" id="pt" rows="7" style="margin-top:12px" placeholder="예)\n- 아메리카노 · ICE × 2\n- 카페라떼 · HOT · 샷 추가 × 1"></textarea>'+
+    '<div id="pv" class="muted" style="margin-top:8px"></div>'+
+    '<div class="sec row"><button class="btn" id="x">닫기</button><button class="btn pri grow" id="pok">장바구니에 담기</button></div></div></div>';
+  var pt=document.getElementById('pt'), pv=document.getElementById('pv');
+  function prev(){ var r=parsePaste(pt.value); pv.innerHTML=(r.found.length?'찾은 메뉴 '+r.found.length+'개: '+esc(r.found.map(function(i){return i.menu+'×'+i.qty;}).join(', ')):'')+(r.miss.length?'<br><span style="color:#B42323">이 가게에 없는 메뉴: '+esc(r.miss.join(', '))+'</span>':''); }
+  pt.oninput=prev;
+  if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) navigator.clipboard.readText().then(function(t){ if(t && !pt.value){ pt.value=t; prev(); } }).catch(function(){});
+  document.getElementById('dim').onclick=function(e){ if(e.target.id==='dim') closeLayer(); };
+  document.getElementById('x').onclick=closeLayer;
+  document.getElementById('pok').onclick=function(){
+    var r=parsePaste(pt.value);
+    if (!r.found.length) return toast('담을 메뉴를 찾지 못했습니다.');
+    r.found.forEach(addItem); closeLayer(); cartChanged(true); toast('🛒 '+r.found.length+'개 메뉴를 담았습니다.'+(r.miss.length?' (없는 메뉴 '+r.miss.length+'개 제외)':''));
+  };
+}
+function openPw(){
+  $layer.innerHTML='<div class="dim" id="dim"><div class="sheet"><h3>🔒 비밀번호 바꾸기</h3><div class="muted">'+esc(S.user.name)+' 님</div>'+
+    '<div class="lab2">지금 비밀번호</div><input class="field" id="pw0" type="password" autocomplete="current-password">'+
+    '<div class="lab2">새 비밀번호 (4자 이상)</div><input class="field" id="pw1" type="password" autocomplete="new-password">'+
+    '<div class="lab2">새 비밀번호 한 번 더</div><input class="field" id="pw2" type="password" autocomplete="new-password">'+
+    '<div class="sec row"><button class="btn" id="x">닫기</button><button class="btn pri grow" id="pwok">바꾸기</button></div></div></div>';
+  document.getElementById('dim').onclick=function(e){ if(e.target.id==='dim') closeLayer(); };
+  document.getElementById('x').onclick=closeLayer;
+  document.getElementById('pwok').onclick=function(){
+    var a=document.getElementById('pw0').value.trim(), b=document.getElementById('pw1').value.trim(), c=document.getElementById('pw2').value.trim();
+    if (a!==S.pw) return toast('지금 비밀번호가 맞지 않습니다.');
+    if (b.length<4) return toast('새 비밀번호는 4자 이상으로 정해 주세요.');
+    if (b!==c) return toast('새 비밀번호가 서로 다릅니다.');
+    run(call('changePw',auth({newPw:b}))).then(function(){
+      S.pw=b;
+      try{ var sv=JSON.parse(localStorage.getItem('coffee_auth')||'null'); if(sv){ sv.pw=b; localStorage.setItem('coffee_auth',JSON.stringify(sv)); } }catch(e){}
+      closeLayer(); toast('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.');
+    });
+  };
 }
 function viewOrder(){
   var me=S.me, ses=me.session, h='';
@@ -368,10 +501,12 @@ function viewOrder(){
     h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 요청 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
       me.mine.map(function(o){ return '<div class="ol"><div><div class="t">'+esc(itemLabel(o))+' × '+o.qty+'</div>'+(o.memo?'<div class="d">요청: '+esc(o.memo)+'</div>':'')+'</div><div class="a">'+won(o.amount)+'</div></div>'; }).join('')+
       (showP()?'<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>':'')+
-      (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">요청 취소</button><span class="muted">고치려면 위 장바구니에서 바꾼 뒤 [요청 수정하기]를 누르세요</span></div>':'')+
+      '<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="mycp">📋 내 요청 복사</button>'+(isOpen()?'<button class="btn sm" id="cxl">요청 취소</button>':'')+'</div>'+
+      (isOpen()?'<div class="muted" style="margin-top:6px">고치려면 아래 장바구니에서 바꾼 뒤 [요청 수정하기]를 누르세요.</div>':'')+
       '</div>';
   }
   h += '<div class="card cartp" id="cartPanel"></div>';
+  h += '<div class="card" id="favPanel"></div>';
   if (me.last && me.last.items.length){
     h += '<div class="card"><h2>🔁 지난번 요청<span class="r">'+esc(me.last.title)+'</span></h2>'+
       '<div class="muted" style="margin-bottom:10px">'+me.last.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty;}).join('<br>')+'</div>'+
@@ -388,9 +523,12 @@ function viewOrder(){
       pop.map(function(p,i){ return '<button class="qitem" data-m="'+esc(p.name)+'"><span class="no gray">'+(i+1)+'</span><span class="nm">'+esc(p.name)+'</span><span class="pr">'+p.count+'잔</span></button>'; }).join('')+'</div></div>';
   }
   h += '<div class="card"><h2>📋 전체 메뉴</h2><input class="field" id="q" placeholder="메뉴 이름으로 찾기" value="'+esc(S.q)+'" style="margin-bottom:10px"><div id="mbox"></div></div>';
+  h += '<div style="text-align:center;margin-top:16px"><button class="link" id="pwch">🔒 내 비밀번호 바꾸기</button></div>';
   h += '<div class="foot">개발: 노상엽</div>';
   $app.innerHTML = h;
-  renderMenu(); cartChanged(); startTick();
+  renderMenu(); cartChanged(); renderFav(); startTick(); bindAlarmBtn(); checkAlarm();
+  document.getElementById('pwch').onclick=openPw;
+  var mc=document.getElementById('mycp'); if(mc) mc.onclick=function(){ copyText(myText(me.mine, (ses?ses.title+' ':'')+'요청')); };
 
   $app.querySelectorAll('[data-sid]').forEach(function(b){ b.onclick=function(){ reloadMe(b.getAttribute('data-sid')); }; });
   $app.querySelectorAll('.qitem').forEach(function(b){ b.onclick=function(){ openItem(b.getAttribute('data-m')); }; });
@@ -409,10 +547,10 @@ function viewOrder(){
 function startTick(){
   stopTick();
   var before = S.me && S.me.session ? liveStatus(S.me.session) : '';
-  tick = setInterval(function(){
+  tick = setInterval(function(){ // 30초마다
     if (!S.me || !document.getElementById('sbar')) return stopTick();
     var x=S.me.session, now=x?liveStatus(x):'';
-    document.getElementById('sbar').innerHTML=statusBar(x);
+    document.getElementById('sbar').innerHTML=statusBar(x); bindAlarmBtn(); checkAlarm();
     if (now!==before){ before=now; call('me',auth({sid:x?x.id:''})).then(function(me){ setMe(me); if(!$layer.innerHTML) viewOrder(); }).catch(function(){}); }
   }, 30000);
 }
@@ -542,10 +680,11 @@ function renderCartPanel(){
   var n=S.cart.reduce(function(a,i){return a+i.qty;},0);
   var h='<h2>🛒 장바구니<span class="r">'+(n?n+'개 담음':'비어 있음')+'</span></h2>';
   if (!S.cart.length) h+='<div class="muted" style="padding:6px 0 2px">아래 메뉴 옆 <b class="plusic">+</b> 를 누르면 바로 담깁니다. 메뉴 이름을 누르면 온도·옵션을 골라 담을 수 있어요.</div>';
+  h+='<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="cpaste">📥 붙여넣어 담기</button>'+(S.cart.length?'<button class="btn sm" id="ccopy">📋 장바구니 복사</button>':'')+'</div>';
   S.cart.forEach(function(it,i){
     var m=menuBy(it.menu); var u=m?unitPrice(m,it.temp,it.opts):0;
     var tsw = m && m.temp==='ICE/HOT' ? '<button class="tsw '+(it.temp==='HOT'?'h':'i')+'" data-tg="'+i+'">'+it.temp+'</button>' : (it.temp?'<span class="tsw0 '+(it.temp==='HOT'?'hot':'ice')+'">'+it.temp+'</span>':'');
-    h+='<div class="ci"><div class="ct"><div class="t">'+esc(it.menu)+' '+tsw+'</div>'+
+    h+='<div class="ci"><div class="ct"><div class="t">'+esc(it.menu)+' '+tsw+'<button class="star'+(isFav(it)?' on':'')+'" data-fv="'+i+'" aria-label="즐겨찾기">'+(isFav(it)?'★':'☆')+'</button></div>'+
        ((it.opts&&it.opts.length)||it.memo?'<div class="d">'+esc((it.opts||[]).join(', '))+(it.memo?((it.opts&&it.opts.length)?' · ':'')+'요청: '+esc(it.memo):'')+'</div>':'')+
        '</div><div class="a">'+won(u*it.qty)+'</div>'+
        '<div class="cc"><div class="qty"><button data-d="'+i+'">−</button><span>'+it.qty+'</span><button data-u="'+i+'">+</button></div><span class="grow"></span><button class="btn sm" data-e="'+i+'">옵션</button><button class="btn sm" data-x="'+i+'">빼기</button></div></div>';
@@ -561,6 +700,9 @@ function renderCartPanel(){
   p.querySelectorAll('[data-x]').forEach(function(b){ b.onclick=function(){ S.cart.splice(+b.getAttribute('data-x'),1); cartChanged(); }; });
   p.querySelectorAll('[data-e]').forEach(function(b){ b.onclick=function(){ openItem(S.cart[+b.getAttribute('data-e')].menu,+b.getAttribute('data-e')); }; });
   p.querySelectorAll('[data-tg]').forEach(function(b){ b.onclick=function(){ var it=S.cart[+b.getAttribute('data-tg')]; it.temp = it.temp==='HOT'?'ICE':'HOT'; cartChanged(); }; });
+  p.querySelectorAll('[data-fv]').forEach(function(b){ b.onclick=function(){ toggleFav(S.cart[+b.getAttribute('data-fv')]); }; });
+  document.getElementById('cpaste').onclick=openPaste;
+  var cc=document.getElementById('ccopy'); if(cc) cc.onclick=function(){ copyText(myText(S.cart,'장바구니')); };
   var cl=document.getElementById('cclr'); if(cl) cl.onclick=function(){ if(confirm('장바구니를 비울까요?')){ S.cart=[]; cartChanged(); } };
   var sb=document.getElementById('sub'); if(sb) sb.onclick=function(){
     run(call('submit',auth({sid:ses.id,items:S.cart}))).then(function(me){
@@ -649,7 +791,7 @@ function admSummary(){
       (st==='주문중'?'요청 받는 중'+(ses.closeAt?' ('+shortTime(ses.closeAt)+' 마감)':''):st==='예약'?shortTime(ses.openAt)+' 열림 예정':'마감'+(ses.closeAt?' ('+shortTime(ses.closeAt)+')':''))+'</span></div>';
   }
   h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>요청 / 대상</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div>'+(P?'<div><b>'+won(s.amount)+'</b><span>전체 금액</span></div>':'<div><b>'+s.missing.length+'명</b><span>미요청</span></div>')+'</div>'+
-    '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button><button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+(multi?'':sesActions(ses))+'</div></div>';
+    '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button>'+(s.missing.length?'<button class="btn sm" id="rmd">⏰ 미요청자 알림 문구 복사</button>':'')+'<button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+(multi?'':sesActions(ses))+'</div></div>';
   h+='<div class="card noprint"><h2>📋 복사해서 붙여넣기<span class="r">카톡·메신저·배민 메모용</span></h2>'+
     '<div class="radio" id="cpk"><label class="on"><input type="radio" name="cpk" value="all" checked>전체</label><label><input type="radio" name="cpk" value="menu">메뉴별만</label><label><input type="radio" name="cpk" value="people">사람별만</label></div>'+
     '<textarea class="field" id="cpt" rows="9" readonly style="margin-top:8px;font-size:13px;line-height:1.5"></textarea>'+
@@ -682,6 +824,10 @@ function admSummary(){
   };
   document.getElementById('rf').onclick=function(){ loadAdmin(ses.id, selIds); };
   document.getElementById('pr').onclick=function(){ window.print(); };
+  var rmd=document.getElementById('rmd'); if(rmd) rmd.onclick=function(){
+    var close=s.sel.map(function(x){return x.closeAt;}).filter(Boolean).sort()[0];
+    copyText('[원무팀 커피] '+(s.sel.length>1?s.units.join('·'):ses.place+' '+ses.title)+' 요청'+(close?' '+shortTime(close)+' 마감'+(minsLeft(close)>0?' ('+leftText(close)+')':''):'')+'입니다.\n아직 요청하지 않은 분: '+s.missing.join(', ')+'\n👉 '+location.origin+location.pathname);
+  };
   var cpt=document.getElementById('cpt');
   function fillCopy(){ var k=document.querySelector('input[name=cpk]:checked').value; cpt.value = k==='menu'?menuText(ses,s):k==='people'?peopleText(ses,s):summaryText(ses,s); }
   document.querySelectorAll('input[name=cpk]').forEach(function(r){ r.onchange=function(){ document.querySelectorAll('#cpk label').forEach(function(l){ l.classList.toggle('on', l.contains(document.querySelector('input[name=cpk]:checked'))); }); fillCopy(); }; });
