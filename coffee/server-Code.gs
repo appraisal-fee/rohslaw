@@ -221,7 +221,7 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: '잘못된 요청입니다.' }))
       .setMimeType(ContentService.MimeType.JSON);
   }
-  if (action === 'boot') setup();
+  if (action === 'boot' || action === 'start') setupOnce_();
   return ContentService.createTextOutput(api(action, payload)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -271,13 +271,28 @@ function setup() {
   make(SH.ORD, HEAD.ORD, [], ['A','J']);
   if (!cfg_()['장소']) setCfg_('장소', JSON.stringify(PLACE_SEED));
   if (!cfg_()['가게']) setCfg_('가게', JSON.stringify(STORE_SEED));
+  dirty_();
+}
+// 시트 점검은 6시간에 한 번만 (속도)
+function setupOnce_() {
+  const c = CacheService.getScriptCache();
+  if (c.get('setup_v3')) return;
+  setup();
+  c.put('setup_v3', '1', 21600);
 }
 
 /* ───────── 공통 ───────── */
 function sh_(n) { return book_().getSheetByName(n); }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 function fmt_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v); }
+// 한 번의 요청 안에서는 같은 시트를 한 번만 읽음 (속도). 쓰고 나면 dirty_()로 비움
+let MEMO = {};
+function dirty_() { MEMO = {}; try { CacheService.getScriptCache().remove('boot'); } catch (e) {} }
 function rows_(n) {
+  if (Object.prototype.hasOwnProperty.call(MEMO, 'r:' + n)) return MEMO['r:' + n];
+  return (MEMO['r:' + n] = readRows_(n));
+}
+function readRows_(n) {
   const v = sh_(n).getDataRange().getValues();
   const h = v[0];
   return v.slice(1).map((r, i) => { const o = { _row: i + 2 }; h.forEach((k, j) => o[k] = r[j]); return o; });
@@ -288,6 +303,7 @@ function setCfg_(k, val) {
   const hit = rows_(SH.CFG).find(r => r['항목'] === k);
   if (hit) s.getRange(hit._row, 2).setNumberFormat('@').setValue(val);
   else s.getRange(s.getLastRow() + 1, 1, 1, 2).setNumberFormat('@').setValues([[k, val]]);
+  dirty_();
 }
 function json_(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
 function places_() { return json_(cfg_()['장소'], PLACE_SEED); }
@@ -323,17 +339,18 @@ function status_(x, now) {
 function sessions_() {
   const now = now_();
   return rows_(SH.SES).filter(r => r['회차ID']).map(r => {
-    const x = { id: fmt_(r['회차ID']), place: String(r['장소']), store: String(r['가게'] || stores_()[0].name), title: String(r['제목']),
+    const pl = String(r['장소']).split(',').map(t => t.trim()).filter(Boolean);
+    const x = { id: fmt_(r['회차ID']), places: pl, place: pl.join(' + '), placeKey: pl.join(','), store: String(r['가게'] || stores_()[0].name), title: String(r['제목']),
       openAt: fmt_(r['열기']), closeAt: fmt_(r['마감']), manual: String(r['수동'] || ''),
       by: String(r['만든사람'] || ''), _row: r._row };
     x.status = status_(x, now);
     return x;
   }).sort((a, b) => a.openAt < b.openAt ? -1 : a.openAt > b.openAt ? 1 : 0);
 }
-function pub_(x) { if (!x) return null; const o = Object.assign({}, x); delete o._row; return o; }
+function pub_(x) { if (!x) return null; const o = Object.assign({}, x); delete o._row; delete o.placeKey; return o; }
 // 장소의 지금 회차: 주문중 중 가장 늦게 열린 것 → 없으면 다음 예약 → 없으면 가장 최근 마감
 function currentFor_(place, list) {
-  const ps = (list || sessions_()).filter(x => x.place === place);
+  const ps = (list || sessions_()).filter(x => x.places.indexOf(place) >= 0);
   const open = ps.filter(x => x.status === '주문중');
   if (open.length) return open[open.length - 1];
   const next = ps.filter(x => x.status === '예약');
@@ -353,9 +370,18 @@ function popular_() {
   orders_().forEach(o => cnt[o.menu] = (cnt[o.menu] || 0) + o.qty);
   return Object.keys(cnt).map(k => ({ name: k, count: cnt[k] })).sort((a, b) => b.count - a.count).slice(0, 10);
 }
+// 줄 지우기: 한 줄씩 지우지 않고 남길 줄만 한 번에 다시 씀 (속도)
 function deleteRows_(sheetName, rowsArr) {
-  const s = sh_(sheetName);
-  rowsArr.sort((a, b) => b - a).forEach(r => s.deleteRow(r));
+  if (!rowsArr.length) return;
+  const s = sh_(sheetName), last = s.getLastRow();
+  if (last < 2) return;
+  const w = s.getLastColumn(), del = {};
+  rowsArr.forEach(r => del[r] = 1);
+  const rng = s.getRange(2, 1, last - 1, w);
+  const keep = rng.getValues().filter((_, i) => !del[i + 2]);
+  rng.clearContent();
+  if (keep.length) s.getRange(2, 1, keep.length, w).setValues(keep);
+  dirty_();
 }
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
@@ -382,7 +408,7 @@ function prune_() {
   const list = sessions_();
   const drop = [];
   const byPlace = {};
-  list.filter(x => x.status !== '예약').forEach(x => (byPlace[x.place] = byPlace[x.place] || []).push(x));
+  list.filter(x => x.status !== '예약').forEach(x => (byPlace[x.placeKey] = byPlace[x.placeKey] || []).push(x));
   Object.keys(byPlace).forEach(k => { const a = byPlace[k]; if (a.length > 2) drop.push.apply(drop, a.slice(0, a.length - 2)); });
   if (!drop.length) return;
   const ids = drop.map(x => x.id);
@@ -395,6 +421,7 @@ function prune_() {
       if (hit) ps.getRange(hit._row, 2).setValue((Number(hit['누적수량']) || 0) + add[m]);
       else ps.appendRow([m, add[m]]);
     });
+    dirty_();
     deleteRows_(SH.ORD, gone.map(o => o._row));
   }
   deleteRows_(SH.SES, drop.map(x => x._row));
@@ -403,6 +430,7 @@ function setSes_(x, fields) {
   const s = sh_(SH.SES);
   const col = { title: 4, openAt: 5, closeAt: 6, manual: 7 };
   Object.keys(fields).forEach(k => s.getRange(x._row, col[k]).setNumberFormat('@').setValue(fields[k]));
+  dirty_();
 }
 function normTime_(v) {
   v = String(v || '').trim();
@@ -425,6 +453,14 @@ function api(action, payload) {
 
 const API = {
   boot() {
+    const cache = CacheService.getScriptCache();
+    const hit = cache.get('boot');
+    if (hit) return JSON.parse(hit);
+    const out = API.bootFresh();
+    try { cache.put('boot', JSON.stringify(out), 120); } catch (e) {}
+    return out;
+  },
+  bootFresh() {
     const c = cfg_();
     return {
       stores: stores_().map(st => ({ name: st.name, menu: menu_(st.name) })),
@@ -432,6 +468,13 @@ const API = {
       catOrder: json_(c['분류순서'], CAT_ORDER_SEED), recommended: json_(c['추천메뉴'], []),
       popular: popular_(), now: now_(), showPrice: c['가격표시'] !== 'N'
     };
+  },
+
+  // 처음 열 때 한 번에: 기본 정보 + (자동 로그인이면) 내 주문 정보
+  start(p) {
+    const out = { boot: API.boot() };
+    if (p.name && p.pw) { try { out.me = API.me(p); } catch (e) { out.meError = e.message; } }
+    return out;
   },
 
   // 로그인 + 주문 화면 정보. sid를 주면 그 회차, 없으면 내 장소의 지금 회차
@@ -458,7 +501,7 @@ const API = {
     return withLock_(() => {
       const u = user_(p);
       const ses = sessions_().find(x => x.id === p.sid);
-      if (!ses || ses.status !== '주문중') throw new Error(ses && ses.status === '예약' ? '아직 주문 시간이 아닙니다. (' + ses.openAt.slice(11) + '부터)' : '주문이 마감되었습니다.');
+      if (!ses || ses.status !== '주문중') throw new Error(ses && ses.status === '예약' ? '아직 요청 시간이 아닙니다. (' + ses.openAt.slice(11) + '부터)' : '요청이 마감되었습니다.');
       const items = p.items || [];
       if (!items.length) throw new Error('담은 메뉴가 없습니다.');
       if (items.length > 10) throw new Error('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
@@ -479,6 +522,7 @@ const API = {
       deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
       const s = sh_(SH.ORD);
       s.getRange(s.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+      dirty_();
       return API.me({ name: p.name, pw: p.pw, sid: ses.id });
     });
   },
@@ -487,7 +531,7 @@ const API = {
     return withLock_(() => {
       const u = user_(p);
       const ses = sessions_().find(x => x.id === p.sid);
-      if (!ses || ses.status !== '주문중') throw new Error('마감된 주문은 취소할 수 없습니다.');
+      if (!ses || ses.status !== '주문중') throw new Error('마감된 요청은 취소할 수 없습니다.');
       deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
       return API.me({ name: p.name, pw: p.pw, sid: ses.id });
     });
@@ -497,11 +541,14 @@ const API = {
   adminData(p) {
     admin_(p);
     const list = sessions_();
-    let ses = p.sid ? list.find(x => x.id === p.sid) : null;
+    let sel = (p.sids && p.sids.length) ? list.filter(x => p.sids.indexOf(x.id) >= 0) : [];
+    let ses = sel[0] || (p.sid ? list.find(x => x.id === p.sid) : null);
     if (!ses) ses = list.filter(x => x.status === '주문중').pop() || list.filter(x => x.status === '마감').pop() || list[list.length - 1] || null;
+    if (!sel.length && ses) sel = [ses];
+    const ids = sel.map(x => x.id);
     return {
-      sessions: list.slice().reverse().map(pub_), session: pub_(ses),
-      orders: ses ? orders_(ses.id).map(strip_) : [],
+      sessions: list.slice().reverse().map(pub_), session: pub_(ses), selected: sel.map(pub_),
+      orders: ids.length ? orders_().filter(o => ids.indexOf(o.sid) >= 0).map(strip_) : [],
       staff: staffAll_().map(x => ({ name: x.name, place: x.place })), places: places_(),
       stores: stores_().map(x => x.name), now: now_()
     };
@@ -510,19 +557,22 @@ const API = {
   createSession(p) {
     const u = admin_(p);
     return withLock_(() => {
-      const place = String(p.place || '').trim();
-      if (places_().indexOf(place) < 0) throw new Error('장소를 골라 주세요.');
+      const all = places_();
+      const pls = (Array.isArray(p.places) ? p.places : [p.place]).map(x => String(x || '').trim()).filter(x => all.indexOf(x) >= 0);
+      if (!pls.length) throw new Error('장소(Unit)를 하나 이상 골라 주세요.');
+      const place = pls.join(',');
       const now = now_();
       const openAt = normTime_(p.openAt) || now;
       const closeAt = normTime_(p.closeAt);
       if (closeAt && closeAt <= openAt) throw new Error('마감 시각은 여는 시각보다 뒤여야 합니다.');
       if (closeAt && closeAt <= now) throw new Error('마감 시각이 이미 지났습니다.');
       const store = storeOf_(p.store).name;
-      const title = String(p.title || '').trim() || place + ' 커피';
+      const title = String(p.title || '').trim() || pls.join('·') + ' 커피';
       const id = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 900 + 100);
       const s = sh_(SH.SES);
       s.getRange(s.getLastRow() + 1, 1, 1, HEAD.SES.length).setNumberFormat('@')
         .setValues([[id, place, store, title, openAt, closeAt, '', u.name, now]]);
+      dirty_();
       prune_();
       return API.adminData({ name: p.name, pw: p.pw, sid: id });
     });
@@ -571,7 +621,7 @@ const API = {
     return withLock_(() => {
       const x = sessions_().find(s => s.id === p.sid);
       if (!x) throw new Error('회차를 찾을 수 없습니다.');
-      if (orders_(x.id).length) throw new Error('주문이 들어온 회차는 지울 수 없습니다. 마감해 주세요.');
+      if (orders_(x.id).length) throw new Error('요청이 들어온 회차는 지울 수 없습니다. 마감해 주세요.');
       deleteRows_(SH.SES, [x._row]);
       return API.adminData({ name: p.name, pw: p.pw });
     });
@@ -595,6 +645,7 @@ const API = {
     if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 4).clearContent();
     s.getRange(2, 1, list.length, 4).setNumberFormat('@')
       .setValues(list.map(x => [x.name, x.place, x.pw, x.admin ? 'Y' : '']));
+    dirty_();
     return list.length;
   },
 
@@ -628,6 +679,7 @@ const API = {
     const s = sh_(st.sheet);
     if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, HEAD.MENU.length).clearContent();
     s.getRange(2, 1, rows.length, HEAD.MENU.length).setValues(rows);
+    dirty_();
     return rows.length;
   },
   saveShowPrice(p) { admin_(p); setCfg_('가격표시', p.show ? 'Y' : 'N'); return !!p.show; },
