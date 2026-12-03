@@ -1,8 +1,10 @@
 {
- "version": "4.1",
- "date": "2026-11-30",
- "notes": [
-  "감정서 문항 수 — [감정 결과]·[판단 근거] 형식 회신서에서 근거 속 번호를 문항으로 세던 문제 수정"
- ],
- "download": "https://appraisal-fee.github.io/rohslaw/index.html"
+  "version": "2.58",
+  "date": "2026-12-03",
+  "notes": [
+    "휴대폰 근무 신청(병원 와이파이, PC 프로그램): QR 포스터를 찍어 직원 계정으로 로그인해 근무 신청",
+    "휴대폰에서 날짜별 쉼·휴가 여유, 내 신청 상태와 반려 사유, 신청 취소",
+    "휴대폰 신청도 직원 신청 화면과 같은 규칙으로 점검해 맞지 않으면 사유를 휴대폰에 알림"
+  ],
+  "download": "https://appraisal-fee.github.io/rohslaw/index.html"
 }
