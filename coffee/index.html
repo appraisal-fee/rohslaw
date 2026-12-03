@@ -277,7 +277,8 @@ function liveStatus(x){ // 화면에 있는 동안 시각이 지나면 상태를
   if (x.closeAt && n >= x.closeAt) return '마감';
   return '주문중';
 }
-function pill(st){ return '<span class="pill '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'">'+st+'</span>'; }
+function stLabel(st){ return st==='주문중'?'요청 받는 중':st; }
+function pill(st){ return '<span class="pill '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'">'+stLabel(st)+'</span>'; }
 function isOpen(){ return S.me && S.me.session && liveStatus(S.me.session)==='주문중'; }
 
 /* 날짜: 숫자 8자리(20261205)만 쳐도 2026-12-05 / 시각: 1330 → 13:30 */
@@ -344,16 +345,16 @@ function reloadMe(sid){
 
 /* ───────── 2. 주문 화면 ───────── */
 function statusBar(x){
-  if (!x) return '<div class="status closed"><span class="dot"></span>지금은 열린 주문이 없습니다</div>';
+  if (!x) return '<div class="status closed"><span class="dot"></span>지금은 받는 요청이 없습니다</div>';
   var st=liveStatus(x);
-  if (st==='주문중') return '<div class="status open"><span class="dot"></span><span>주문 받는 중'+(x.closeAt? ' · '+shortTime(x.closeAt)+' 마감 ('+leftText(x.closeAt)+')' : ' · 마감 전까지 고칠 수 있어요')+'</span></div>';
-  if (st==='예약') return '<div class="status wait"><span class="dot"></span><span>'+shortTime(x.openAt)+'부터 주문할 수 있습니다 ('+leftText(x.openAt)+') · 메뉴는 미리 담아 둘 수 있어요</span></div>';
-  return '<div class="status closed"><span class="dot"></span>주문이 마감되었습니다'+(x.closeAt?' ('+shortTime(x.closeAt)+')':'')+'</div>';
+  if (st==='주문중') return '<div class="status open"><span class="dot"></span><span>요청 받는 중'+(x.closeAt? ' · '+shortTime(x.closeAt)+' 마감 ('+leftText(x.closeAt)+')' : ' · 마감 전까지 고칠 수 있어요')+'</span></div>';
+  if (st==='예약') return '<div class="status wait"><span class="dot"></span><span>'+shortTime(x.openAt)+'부터 요청할 수 있습니다 ('+leftText(x.openAt)+') · 메뉴는 미리 담아 둘 수 있어요</span></div>';
+  return '<div class="status closed"><span class="dot"></span>요청이 마감되었습니다'+(x.closeAt?' ('+shortTime(x.closeAt)+')':'')+'</div>';
 }
 function viewOrder(){
   var me=S.me, ses=me.session, h='';
   header(ses ? ses.place+' · '+ses.title : '원무팀 커피 주문', S.user.name+' 님', '나가기', logout);
-  if (ses && S.boot.stores.length>1) h += '<div class="status" style="background:#F1F1F1;color:var(--ink)"><span>☕ 이번 주문 가게: <b>'+esc(ses.store)+'</b></span></div>';
+  if (ses && S.boot.stores.length>1) h += '<div class="status" style="background:#F1F1F1;color:var(--ink)"><span>☕ 이번 요청 가게: <b>'+esc(ses.store)+'</b></span></div>';
   h += '<div id="sbar">'+statusBar(ses)+'</div>';
   var others=(me.live||[]).filter(function(x){ return !ses || x.id!==ses.id; });
   if (others.length || (ses && (me.live||[]).length>1)){
@@ -364,17 +365,17 @@ function viewOrder(){
   }
   if (me.mine && me.mine.length){
     var tot = me.mine.reduce(function(a,o){return a+o.amount;},0);
-    h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 주문 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
+    h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 요청 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
       me.mine.map(function(o){ return '<div class="ol"><div><div class="t">'+esc(itemLabel(o))+' × '+o.qty+'</div>'+(o.memo?'<div class="d">요청: '+esc(o.memo)+'</div>':'')+'</div><div class="a">'+won(o.amount)+'</div></div>'; }).join('')+
       (showP()?'<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>':'')+
-      (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">주문 취소</button><span class="muted">고치려면 아래 장바구니에서 바꾼 뒤 [주문 수정]을 누르세요</span></div>':'')+
+      (isOpen()?'<div class="row" style="margin-top:12px"><button class="btn sm" id="cxl">요청 취소</button><span class="muted">고치려면 위 장바구니에서 바꾼 뒤 [요청 수정하기]를 누르세요</span></div>':'')+
       '</div>';
   }
   h += '<div class="card cartp" id="cartPanel"></div>';
   if (me.last && me.last.items.length){
-    h += '<div class="card"><h2>🔁 지난번 주문<span class="r">'+esc(me.last.title)+'</span></h2>'+
+    h += '<div class="card"><h2>🔁 지난번 요청<span class="r">'+esc(me.last.title)+'</span></h2>'+
       '<div class="muted" style="margin-bottom:10px">'+me.last.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty;}).join('<br>')+'</div>'+
-      '<button class="btn pri block" id="again">지난번 주문 그대로 담기</button></div>';
+      '<button class="btn pri block" id="again">지난번 요청 그대로 담기</button></div>';
   }
   var rec = S.boot.recommended.map(menuBy).filter(Boolean);
   if (rec.length){
@@ -383,7 +384,7 @@ function viewOrder(){
   }
   var pop = S.boot.popular.filter(function(p){return menuBy(p.name);}).slice(0,6);
   if (pop.length){
-    h += '<div class="card"><h2>🔥 우리 팀 인기<span class="r">지금까지 주문 수</span></h2><div class="quick">'+
+    h += '<div class="card"><h2>🔥 우리 팀 인기<span class="r">지금까지 요청 수</span></h2><div class="quick">'+
       pop.map(function(p,i){ return '<button class="qitem" data-m="'+esc(p.name)+'"><span class="no gray">'+(i+1)+'</span><span class="nm">'+esc(p.name)+'</span><span class="pr">'+p.count+'잔</span></button>'; }).join('')+'</div></div>';
   }
   h += '<div class="card"><h2>📋 전체 메뉴</h2><input class="field" id="q" placeholder="메뉴 이름으로 찾기" value="'+esc(S.q)+'" style="margin-bottom:10px"><div id="mbox"></div></div>';
@@ -399,8 +400,8 @@ function viewOrder(){
     cartChanged(true); openCart();
   };
   var cx=document.getElementById('cxl'); if(cx) cx.onclick=function(){
-    if(!confirm('이번 주문을 취소할까요?')) return;
-    run(call('cancel',auth({sid:ses.id}))).then(function(m){ setMe(m); toast('주문을 취소했습니다.'); viewOrder(); });
+    if(!confirm('이번 요청을 취소할까요?')) return;
+    run(call('cancel',auth({sid:ses.id}))).then(function(m){ setMe(m); toast('요청을 취소했습니다.'); viewOrder(); });
   };
   var q=document.getElementById('q'); q.oninput=function(){ S.q=q.value; renderMenu(); };
 }
@@ -550,7 +551,7 @@ function renderCartPanel(){
        '<div class="cc"><div class="qty"><button data-d="'+i+'">−</button><span>'+it.qty+'</span><button data-u="'+i+'">+</button></div><span class="grow"></span><button class="btn sm" data-e="'+i+'">옵션</button><button class="btn sm" data-x="'+i+'">빼기</button></div></div>';
   });
   if (S.cart.length){
-    var label = st==='주문중' ? ((S.me.mine&&S.me.mine.length)?'주문 수정하기':'주문하기') : st==='예약' ? shortTime(ses.openAt)+'부터 주문 가능' : '주문 마감됨';
+    var label = st==='주문중' ? ((S.me.mine&&S.me.mine.length)?'요청 수정하기':'요청하기') : st==='예약' ? shortTime(ses.openAt)+'부터 요청 가능' : '요청 마감됨';
     h+=(showP()?'<div class="total"><span>합계</span><span>'+won(cartTotal())+'</span></div>':'')+
       '<div class="row" style="margin-top:12px"><button class="btn" id="cclr">비우기</button><button class="btn pri grow" id="sub"'+(st==='주문중'?'':' disabled')+'>'+label+'</button></div>';
   }
@@ -563,26 +564,29 @@ function renderCartPanel(){
   var cl=document.getElementById('cclr'); if(cl) cl.onclick=function(){ if(confirm('장바구니를 비울까요?')){ S.cart=[]; cartChanged(); } };
   var sb=document.getElementById('sub'); if(sb) sb.onclick=function(){
     run(call('submit',auth({sid:ses.id,items:S.cart}))).then(function(me){
-      setMe(me); toast('주문했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
+      setMe(me); toast('요청했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
     });
   };
 }
 
 /* ───────── 3. 관리자 화면 ───────── */
-function loadAdmin(sid){
+function loadAdmin(sid, sids){
   stopTick(); removeCartBar();
-  return run(call('adminData',auth({sid:sid||''}))).then(function(d){ S.adm.data=d; S.boot.places=d.places; viewAdmin(); });
+  return run(call('adminData',auth({sid:sid||'', sids:sids||[]}))).then(function(d){ S.adm.data=d; S.boot.places=d.places; viewAdmin(); });
 }
 function viewAdmin(){
-  header('관리자 화면', S.user.name+' 님', '주문 화면', function(){ reloadMe(); });
+  header('관리자 화면', S.user.name+' 님', '요청 화면', function(){ reloadMe(); });
   var t=S.adm.tab;
-  $app.innerHTML='<div class="admtabs noprint"><button data-t="sum" class="'+(t==='sum'?'on':'')+'">주문 취합</button><button data-t="ses" class="'+(t==='ses'?'on':'')+'">회차·예약</button><button data-t="set" class="'+(t==='set'?'on':'')+'">설정</button></div><div id="abox"></div><div class="foot">개발: 노상엽</div>';
+  $app.innerHTML='<div class="admtabs noprint"><button data-t="sum" class="'+(t==='sum'?'on':'')+'">요청 취합</button><button data-t="ses" class="'+(t==='ses'?'on':'')+'">회차·예약</button><button data-t="set" class="'+(t==='set'?'on':'')+'">설정</button></div><div id="abox"></div><div class="foot">개발: 노상엽</div>';
   $app.querySelectorAll('.admtabs button').forEach(function(b){ b.onclick=function(){ S.adm.tab=b.getAttribute('data-t'); viewAdmin(); }; });
   if (t==='sum') admSummary(); else if (t==='ses') admSessions(); else admSettings();
 }
-function sesLabel(x){ return '['+x.place+'] '+x.title+(S.boot.stores.length>1?' · '+x.store:'')+' · '+liveStatus(x); }
+function sesLabel(x){ return '['+x.place+'] '+x.title+(S.boot.stores.length>1?' · '+x.store:'')+' · '+stLabel(liveStatus(x)); }
 function summarize(d){
-  var orders=d.orders, staff=d.staff.filter(function(s){ return d.session && s.place===d.session.place; }).map(function(s){return s.name;});
+  var sel=d.selected&&d.selected.length?d.selected:(d.session?[d.session]:[]);
+  var units=[]; sel.forEach(function(x){ (x.places||[x.place]).forEach(function(p){ if(units.indexOf(p)<0) units.push(p); }); });
+  var placeOf={}; d.staff.forEach(function(s){ placeOf[s.name]=s.place; });
+  var orders=d.orders, staff=d.staff.filter(function(s){ return units.indexOf(s.place)>=0; }).map(function(s){return s.name;});
   var groups={}, people={}, memos=[];
   orders.forEach(function(o){
     var k=o.menu+'|'+o.temp+'|'+o.opts;
@@ -596,7 +600,18 @@ function summarize(d){
   var ordered=Object.keys(people);
   var missing=staff.filter(function(n){return ordered.indexOf(n)<0;});
   var seq=staff.filter(function(n){return ordered.indexOf(n)>=0;}).concat(ordered.filter(function(n){return staff.indexOf(n)<0;}));
-  return { groups:g, people:people, order:seq, missing:missing, memos:memos, total:staff.length,
+  // Unit별 소계
+  var byUnit=units.map(function(u){
+    var mem=staff.filter(function(n){ return placeOf[n]===u; });
+    var who=ordered.filter(function(n){ return placeOf[n]===u; });
+    return { unit:u, total:mem.length, done:who.length,
+      qty:who.reduce(function(a,n){ return a+people[n].items.reduce(function(b,o){return b+o.qty;},0); },0),
+      amount:who.reduce(function(a,n){ return a+people[n].amount; },0),
+      missing:mem.filter(function(n){ return ordered.indexOf(n)<0; }) };
+  });
+  var etc=ordered.filter(function(n){ return units.indexOf(placeOf[n])<0; });
+  if (etc.length) byUnit.push({unit:'그 밖', total:etc.length, done:etc.length, qty:etc.reduce(function(a,n){ return a+people[n].items.reduce(function(b,o){return b+o.qty;},0); },0), amount:etc.reduce(function(a,n){return a+people[n].amount;},0), missing:[]});
+  return { groups:g, people:people, order:seq, missing:missing, memos:memos, total:staff.length, units:units, byUnit:byUnit, sel:sel, placeOf:placeOf,
     qty:orders.reduce(function(a,o){return a+o.qty;},0), amount:orders.reduce(function(a,o){return a+o.amount;},0) };
 }
 function sesActions(x){
@@ -610,46 +625,96 @@ function bindSesActions(box, after){
   box.querySelectorAll('[data-close]').forEach(function(b){ b.onclick=function(){ if(!confirm('지금 마감할까요? 마감 후에는 직원이 고칠 수 없습니다.')) return;
     run(call('closeNow',auth({sid:b.getAttribute('data-close')}))).then(function(d){ S.adm.data=d; toast('마감했습니다.'); after(); }); }; });
   box.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){
-    run(call('openNow',auth({sid:b.getAttribute('data-open')}))).then(function(d){ S.adm.data=d; toast('주문을 열었습니다.'); after(); }); }; });
+    run(call('openNow',auth({sid:b.getAttribute('data-open')}))).then(function(d){ S.adm.data=d; toast('요청을 받기 시작했습니다.'); after(); }); }; });
 }
 function admSummary(){
   var P=showP();
   var d=S.adm.data, box=document.getElementById('abox'), ses=d.session;
-  if (!ses){ box.innerHTML='<div class="card"><div class="empty">아직 주문 회차가 없습니다.<br>[회차·예약]에서 주문을 열거나 예약해 주세요.</div></div>'; return; }
-  var s=summarize(d), st=liveStatus(ses);
-  var h='<div class="card noprint"><div class="lab2" style="margin-top:0">회차 고르기</div><select class="field" id="pick">'+
-    d.sessions.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===ses.id?' selected':'')+'>'+esc(sesLabel(x))+'</option>'; }).join('')+'</select></div>';
-  h+='<div class="status '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'"><span class="dot"></span><span>'+esc(ses.place)+' · '+esc(ses.title)+(S.boot.stores.length>1?' · '+esc(ses.store):'')+' · '+
-    (st==='주문중'?'주문 받는 중'+(ses.closeAt?' ('+shortTime(ses.closeAt)+' 마감)':''):st==='예약'?shortTime(ses.openAt)+' 열림 예정':'마감'+(ses.closeAt?' ('+shortTime(ses.closeAt)+')':''))+'</span></div>';
-  h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>주문 / '+esc(ses.place)+'</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div>'+(showP()?'<div><b>'+won(s.amount)+'</b><span>전체 금액</span></div>':'<div><b>'+s.missing.length+'명</b><span>미주문</span></div>')+'</div>'+
-    '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button><button class="btn sm" id="cp">카톡용 복사</button><button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+sesActions(ses)+'</div></div>';
+  if (!ses){ box.innerHTML='<div class="card"><div class="empty">아직 요청 회차가 없습니다.<br>[회차·예약]에서 요청을 열거나 예약해 주세요.</div></div>'; return; }
+  var s=summarize(d), multi=s.sel.length>1, st=liveStatus(ses);
+  var selIds=s.sel.map(function(x){return x.id;});
+  var h='<div class="card noprint"><div class="row" style="margin-bottom:8px"><span class="lab2 grow" style="margin:0">'+(S.adm.multi?'묶어서 볼 회차 고르기':'회차 고르기')+'</span><button class="btn sm" id="mm">'+(S.adm.multi?'한 회차만 보기':'여러 회차 묶어 보기')+'</button></div>';
+  if (S.adm.multi){
+    h+='<div class="opts" style="grid-template-columns:1fr">'+d.sessions.map(function(x){ var on=selIds.indexOf(x.id)>=0;
+      return '<label class="opt'+(on?' on':'')+'" style="height:auto;min-height:44px;padding:6px 12px"><input type="checkbox" data-ms="'+esc(x.id)+'"'+(on?' checked':'')+'><span>'+esc(sesLabel(x))+'</span><span></span></label>'; }).join('')+'</div>'+
+      '<button class="btn pri block" id="mgo" style="margin-top:10px">고른 회차 묶어서 취합</button>';
+  } else {
+    h+='<select class="field" id="pick">'+d.sessions.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===ses.id?' selected':'')+'>'+esc(sesLabel(x))+'</option>'; }).join('')+'</select>';
+  }
+  h+='</div>';
+  if (multi){
+    h+='<div class="status open" style="background:#EEF3FF;color:#2F4F9B"><span class="dot"></span><span>회차 '+s.sel.length+'개 묶음 · '+esc(s.units.join(' + '))+'</span></div>';
+  } else {
+    h+='<div class="status '+(st==='주문중'?'open':st==='예약'?'wait':'closed')+'"><span class="dot"></span><span>'+esc(ses.place)+' · '+esc(ses.title)+(S.boot.stores.length>1?' · '+esc(ses.store):'')+' · '+
+      (st==='주문중'?'요청 받는 중'+(ses.closeAt?' ('+shortTime(ses.closeAt)+' 마감)':''):st==='예약'?shortTime(ses.openAt)+' 열림 예정':'마감'+(ses.closeAt?' ('+shortTime(ses.closeAt)+')':''))+'</span></div>';
+  }
+  h+='<div class="card"><div class="kpi"><div><b>'+s.order.length+' / '+s.total+'명</b><span>요청 / 대상</span></div><div><b>'+s.qty+'개</b><span>전체 수량</span></div>'+(P?'<div><b>'+won(s.amount)+'</b><span>전체 금액</span></div>':'<div><b>'+s.missing.length+'명</b><span>미요청</span></div>')+'</div>'+
+    '<div class="row noprint" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="rf">새로고침</button><button class="btn sm" id="pr">인쇄</button><span class="grow"></span>'+(multi?'':sesActions(ses))+'</div></div>';
+  h+='<div class="card noprint"><h2>📋 복사해서 붙여넣기<span class="r">카톡·메신저·배민 메모용</span></h2>'+
+    '<div class="radio" id="cpk"><label class="on"><input type="radio" name="cpk" value="all" checked>전체</label><label><input type="radio" name="cpk" value="menu">메뉴별만</label><label><input type="radio" name="cpk" value="people">사람별만</label></div>'+
+    '<textarea class="field" id="cpt" rows="9" readonly style="margin-top:8px;font-size:13px;line-height:1.5"></textarea>'+
+    '<button class="btn pri block" id="cpb" style="margin-top:8px">복사하기</button>'+
+    '<p class="muted" style="margin-bottom:0">복사가 안 되면 글 상자를 길게 눌러 전체 선택 후 복사하세요.</p></div>';
+  if (s.byUnit.length>1){
+    h+='<div class="card"><h2>🏢 Unit별 소계</h2><table class="t"><colgroup><col><col style="width:70px"><col style="width:52px">'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>Unit</th><th class="c">요청</th><th class="c">수량</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
+      s.byUnit.map(function(u){ return '<tr><td><b>'+esc(u.unit)+'</b>'+(u.missing.length?'<div class="muted">미요청 '+u.missing.length+'명</div>':'')+'</td><td class="c">'+u.done+'/'+u.total+'</td><td class="c">'+u.qty+'</td>'+(P?'<td class="n">'+won(u.amount)+'</td>':'')+'</tr>'; }).join('')+
+      '</tbody><tfoot><tr><td>합계</td><td class="c">'+s.order.length+'/'+s.total+'</td><td class="c">'+s.qty+'</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table></div>';
+  }
   h+='<div class="card"><h2>☕ 메뉴별 합계<span class="r">매장 주문용</span></h2>';
   h+= s.groups.length ? '<table class="t"><colgroup><col><col style="width:52px">'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>메뉴 · 온도 · 옵션</th><th class="c">수량</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
     s.groups.map(function(g){ return '<tr><td><b>'+esc(g.menu)+'</b>'+(g.temp?' <span class="'+(g.temp==='ICE'?'ice':'hot')+'">'+g.temp+'</span>':'')+(g.opts?'<div class="muted">'+esc(g.opts)+'</div>':'')+'<div class="muted">'+esc(g.who.join(', '))+'</div></td><td class="c"><b>'+g.qty+'</b></td>'+(P?'<td class="n">'+won(g.amount)+'</td>':'')+'</tr>'; }).join('')+
-    '</tbody><tfoot><tr><td>합계</td><td class="c">'+s.qty+'</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
+    '</tbody><tfoot><tr><td>합계</td><td class="c">'+s.qty+'</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 요청이 없습니다.</div>';
   if (s.memos.length) h+='<div class="sec"><div class="lab">요청사항</div>'+s.memos.map(function(m){return '<div class="ol" style="grid-template-columns:90px 1fr"><div class="t">'+esc(m.name)+'</div><div>'+esc(m.menu)+' — '+esc(m.memo)+'</div></div>';}).join('')+'</div>';
-  h+='</div><div class="card"><h2>👤 사람별 주문</h2>';
-  h+= s.order.length ? '<table class="t"><colgroup><col style="width:84px"><col>'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>이름</th><th>주문 내용</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
-    s.order.map(function(n){ var p=s.people[n]; return '<tr><td><b>'+esc(n)+'</b></td><td>'+p.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty+(o.memo?' <span class="muted">('+esc(o.memo)+')</span>':'');}).join('<br>')+'</td>'+(P?'<td class="n">'+won(p.amount)+'</td>':'')+'</tr>'; }).join('')+
-    '</tbody><tfoot><tr><td>합계</td><td>'+s.order.length+'명</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 주문이 없습니다.</div>';
-  h+='<div class="sec"><div class="lab">미주문 · '+esc(ses.place)+' ('+s.missing.length+'명)</div><div class="chips">'+(s.missing.length? s.missing.map(function(n){return '<span class="chip warn">'+esc(n)+'</span>';}).join('') : '<span class="muted">모두 주문했습니다.</span>')+'</div></div></div>';
+  h+='</div><div class="card"><h2>👤 사람별 요청</h2>';
+  var showUnit=s.units.length>1;
+  h+= s.order.length ? '<table class="t"><colgroup><col style="width:'+(showUnit?96:84)+'px"><col>'+(P?'<col style="width:86px">':'')+'</colgroup><thead><tr><th>이름</th><th>요청 내용</th>'+(P?'<th class="n">금액</th>':'')+'</tr></thead><tbody>'+
+    s.order.map(function(n){ var p=s.people[n]; return '<tr><td><b>'+esc(n)+'</b>'+(showUnit?'<div class="muted">'+esc(s.placeOf[n]||'')+'</div>':'')+'</td><td>'+p.items.map(function(o){return esc(itemLabel(o))+' × '+o.qty+(o.memo?' <span class="muted">('+esc(o.memo)+')</span>':'');}).join('<br>')+'</td>'+(P?'<td class="n">'+won(p.amount)+'</td>':'')+'</tr>'; }).join('')+
+    '</tbody><tfoot><tr><td>합계</td><td>'+s.order.length+'명</td>'+(P?'<td class="n">'+won(s.amount)+'</td>':'')+'</tr></tfoot></table>' : '<div class="empty">아직 요청이 없습니다.</div>';
+  h+='<div class="sec"><div class="lab">미요청 ('+s.missing.length+'명)</div><div class="chips">'+(s.missing.length? s.missing.map(function(n){return '<span class="chip warn">'+esc(n)+(showUnit?' · '+esc(s.placeOf[n]||''):'')+'</span>';}).join('') : '<span class="muted">모두 요청했습니다.</span>')+'</div></div></div>';
   box.innerHTML=h;
-  document.getElementById('pick').onchange=function(){ loadAdmin(this.value); };
-  document.getElementById('rf').onclick=function(){ loadAdmin(ses.id); };
+  document.getElementById('mm').onclick=function(){ S.adm.multi=!S.adm.multi; if(!S.adm.multi && multi) loadAdmin(ses.id); else admSummary(); };
+  var pk=document.getElementById('pick'); if(pk) pk.onchange=function(){ loadAdmin(this.value); };
+  box.querySelectorAll('[data-ms]').forEach(function(c){ c.onchange=function(){ c.closest('label').classList.toggle('on', c.checked); }; });
+  var mg=document.getElementById('mgo'); if(mg) mg.onclick=function(){
+    var ids=[].slice.call(box.querySelectorAll('[data-ms]:checked')).map(function(c){return c.getAttribute('data-ms');});
+    if (!ids.length) return toast('회차를 하나 이상 골라 주세요.');
+    loadAdmin(ids[0], ids);
+  };
+  document.getElementById('rf').onclick=function(){ loadAdmin(ses.id, selIds); };
   document.getElementById('pr').onclick=function(){ window.print(); };
-  document.getElementById('cp').onclick=function(){ copyText(summaryText(ses,s)); };
+  var cpt=document.getElementById('cpt');
+  function fillCopy(){ var k=document.querySelector('input[name=cpk]:checked').value; cpt.value = k==='menu'?menuText(ses,s):k==='people'?peopleText(ses,s):summaryText(ses,s); }
+  document.querySelectorAll('input[name=cpk]').forEach(function(r){ r.onchange=function(){ document.querySelectorAll('#cpk label').forEach(function(l){ l.classList.toggle('on', l.contains(document.querySelector('input[name=cpk]:checked'))); }); fillCopy(); }; });
+  cpt.onfocus=function(){ cpt.select(); };
+  document.getElementById('cpb').onclick=function(){ copyText(cpt.value); };
+  fillCopy();
   bindSesActions(box, viewAdmin);
+}
+function headLine(ses,s){ return s.sel.length>1 ? '[회차 '+s.sel.length+'개 묶음 · '+s.units.join(' + ')+']' : '['+ses.place+' · '+ses.title+' · '+ses.store+']'; }
+function menuText(ses,s){
+  var L=[headLine(ses,s)+' 메뉴별 '+s.qty+'개'];
+  s.groups.forEach(function(g){ L.push('- '+g.menu+(g.temp?' '+g.temp:'')+(g.opts?' ('+g.opts+')':'')+' × '+g.qty); });
+  if (s.memos.length){ L.push(''); L.push('요청사항'); s.memos.forEach(function(m){ L.push('- '+m.menu+': '+m.memo+' ('+m.name+')'); }); }
+  return L.join('\n');
+}
+function peopleText(ses,s){
+  var L=[headLine(ses,s)+' 사람별 '+s.order.length+'명'];
+  s.order.forEach(function(n){ var p=s.people[n]; L.push('- '+n+(s.units.length>1&&s.placeOf[n]?'('+s.placeOf[n]+')':'')+': '+p.items.map(function(o){return itemLabel(o)+' × '+o.qty+(o.memo?' ['+o.memo+']':'');}).join(' / ')+(showP()?' ('+won(p.amount)+')':'')); });
+  if (s.missing.length){ L.push(''); L.push('미요청: '+s.missing.join(', ')); }
+  return L.join('\n');
 }
 function summaryText(ses,s){
   var L=[];
-  L.push('['+ses.place+' · '+ses.title+'] '+ses.store+' 주문 취합');
-  L.push('주문 '+s.order.length+'명 · '+s.qty+'개'+sep(won(s.amount)));
+  if (s.sel.length>1) L.push('[회차 '+s.sel.length+'개 묶음 · '+s.units.join(' + ')+'] 요청 취합');
+  else L.push('['+ses.place+' · '+ses.title+'] '+ses.store+' 요청 취합');
+  L.push('요청 '+s.order.length+'/'+s.total+'명 · '+s.qty+'개'+sep(won(s.amount)));
+  if (s.byUnit.length>1){ L.push(''); L.push('■ Unit별'); s.byUnit.forEach(function(u){ L.push('- '+u.unit+': '+u.done+'/'+u.total+'명 · '+u.qty+'개'+sep(won(u.amount))); }); }
   L.push(''); L.push('■ 메뉴별');
   s.groups.forEach(function(g){ L.push('- '+g.menu+(g.temp?' '+g.temp:'')+(g.opts?' ('+g.opts+')':'')+' × '+g.qty); });
   if (s.memos.length){ L.push(''); L.push('■ 요청사항'); s.memos.forEach(function(m){ L.push('- '+m.name+': '+m.menu+' — '+m.memo); }); }
   L.push(''); L.push('■ 사람별');
-  s.order.forEach(function(n){ var p=s.people[n]; L.push('- '+n+': '+p.items.map(function(o){return itemLabel(o)+' × '+o.qty;}).join(' / ')+(showP()?' ('+won(p.amount)+')':'')); });
-  if (s.missing.length){ L.push(''); L.push('■ 미주문: '+s.missing.join(', ')); }
+  s.order.forEach(function(n){ var p=s.people[n]; L.push('- '+n+(s.units.length>1&&s.placeOf[n]?'('+s.placeOf[n]+')':'')+': '+p.items.map(function(o){return itemLabel(o)+' × '+o.qty;}).join(' / ')+(showP()?' ('+won(p.amount)+')':'')); });
+  if (s.missing.length){ L.push(''); L.push('■ 미요청: '+s.missing.join(', ')); }
   return L.join('\n');
 }
 function copyText(t){
@@ -664,9 +729,10 @@ function admSessions(){
   var now=new Date(), today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
   var later=new Date(now.getTime()+30*60000), laterT=pad(later.getHours())+':'+pad(later.getMinutes());
   var defTitle=(now.getMonth()+1)+'/'+now.getDate()+' '+(now.getHours()<12?'오전':'오후')+' 커피';
-  var h='<div class="card"><h2>➕ 새 주문 만들기</h2>'+
-    '<div class="grid2"><div><div class="lab2" style="margin-top:0">장소</div><select class="field" id="np">'+d.places.map(function(p){return '<option>'+esc(p)+'</option>';}).join('')+'</select></div>'+
-    '<div><div class="lab2" style="margin-top:0">제목</div><input class="field" id="nt" value="'+esc(defTitle)+'"></div></div>'+
+  var h='<div class="card"><h2>➕ 새 요청 회차 만들기</h2>'+
+    '<div class="lab2" style="margin-top:0">Unit (여러 개 고를 수 있어요)</div><div class="opts" id="np">'+d.places.map(function(p,i){return '<label class="opt'+(i===0?' on':'')+'"><input type="checkbox" value="'+esc(p)+'"'+(i===0?' checked':'')+'><span>'+esc(p)+'</span><span></span></label>';}).join('')+'</div>'+
+    '<div class="row" style="margin-top:6px"><button class="btn sm" id="npall">모두 고르기</button></div>'+
+    '<div class="lab2">제목</div><input class="field" id="nt" value="'+esc(defTitle)+'">'+
     '<div class="lab2">가게</div><select class="field" id="ns">'+d.stores.map(function(p){return '<option>'+esc(p)+'</option>';}).join('')+'</select>'+
     '<div class="lab2">여는 시각</div><div class="radio" id="ro"><label class="on"><input type="radio" name="ro" value="now" checked>지금 바로</label><label><input type="radio" name="ro" value="at">예약</label></div>'+
     '<div class="grid2" id="oat" style="display:none;margin-top:8px"><input class="field" id="od" inputmode="numeric" value="'+today+'" placeholder="20261205"><input class="field" id="ot" inputmode="numeric" placeholder="1330"></div>'+
@@ -674,7 +740,7 @@ function admSessions(){
     '<div id="cat" style="margin-top:8px"><div class="grid2"><input class="field" id="cd" inputmode="numeric" value="'+today+'" placeholder="20261205"><input class="field" id="ct" inputmode="numeric" value="'+laterT+'" placeholder="1400"></div>'+
     '<div class="row" style="margin-top:8px"><button class="btn sm" data-plus="30">+30분</button><button class="btn sm" data-plus="60">+1시간</button><button class="btn sm" data-plus="120">+2시간</button></div></div>'+
     '<p class="muted">날짜는 20261205, 시각은 1400처럼 숫자만 쳐도 됩니다. 예약하면 그 시각에 자동으로 열리고 닫힙니다.</p>'+
-    '<button class="btn pri block" id="mk">주문 만들기</button></div>';
+    '<button class="btn pri block" id="mk">요청 회차 만들기</button></div>';
   var byPlace={};
   d.sessions.forEach(function(x){ (byPlace[x.place]=byPlace[x.place]||[]).push(x); });
   h+='<div class="card"><h2>🗂 장소별 회차<span class="r">장소마다 지금 + 직전 회차 보관</span></h2>';
@@ -695,6 +761,8 @@ function admSessions(){
   });
   h+='</div>';
   box.innerHTML=h;
+  document.querySelectorAll('#np input').forEach(function(c){ c.onchange=function(){ c.closest('label').classList.toggle('on', c.checked); }; });
+  document.getElementById('npall').onclick=function(){ document.querySelectorAll('#np input').forEach(function(c){ c.checked=true; c.closest('label').classList.add('on'); }); };
   ['od','cd'].forEach(function(i){ autoDate(document.getElementById(i)); });
   ['ot','ct'].forEach(function(i){ autoTime(document.getElementById(i)); });
   function radio(id, show){ var r=document.getElementById(id); r.querySelectorAll('input').forEach(function(inp){ inp.onchange=function(){ r.querySelectorAll('label').forEach(function(l){ l.classList.toggle('on', l.contains(r.querySelector('input:checked'))); }); show(r.querySelector('input:checked').value); }; }); }
@@ -708,12 +776,14 @@ function admSessions(){
     document.getElementById('ct').value=pad(t.getHours())+':'+pad(t.getMinutes());
   }; });
   document.getElementById('mk').onclick=function(){
-    var p={ place:document.getElementById('np').value, store:document.getElementById('ns').value, title:document.getElementById('nt').value, openAt:'', closeAt:'' };
+    var pls=[].slice.call(document.querySelectorAll('#np input:checked')).map(function(c){return c.value;});
+    if (!pls.length) return toast('Unit을 하나 이상 골라 주세요.');
+    var p={ places:pls, store:document.getElementById('ns').value, title:document.getElementById('nt').value, openAt:'', closeAt:'' };
     try{
       if (document.querySelector('input[name=ro]:checked').value==='at') p.openAt=readDT(document.getElementById('od'),document.getElementById('ot'));
       if (document.querySelector('input[name=rc]:checked').value==='at') p.closeAt=readDT(document.getElementById('cd'),document.getElementById('ct'));
     }catch(e){ return toast(e.message); }
-    run(call('createSession',auth(p))).then(function(dd){ S.adm.data=dd; toast(p.openAt?'예약했습니다.':'주문을 열었습니다. 직원들에게 알려 주세요.'); admSessions(); });
+    run(call('createSession',auth(p))).then(function(dd){ S.adm.data=dd; toast(p.openAt?'예약했습니다.':'요청을 받기 시작했습니다. 직원들에게 알려 주세요.'); admSessions(); });
   };
   box.querySelectorAll('[data-view]').forEach(function(b){ b.onclick=function(){ S.adm.tab='sum'; loadAdmin(b.getAttribute('data-view')); }; });
   box.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ if(!confirm('이 예약을 취소할까요?')) return;
@@ -756,7 +826,7 @@ function admSettings(){
       '<button class="btn pri block" id="stsave">가게 저장</button></div>'+
       '<div class="card"><h2>📍 장소</h2>'+orderList(places,'pl',true)+
       '<div class="row" style="margin-top:10px"><input class="field grow" id="pa" placeholder="새 장소 이름"><button class="btn sm" id="padd" style="height:46px">추가</button></div>'+
-      '<p class="muted">장소마다 주문 회차를 따로 열고 마감합니다. 직원은 명단에 적힌 장소의 주문으로 들어갑니다.</p>'+
+      '<p class="muted">Unit마다 요청 회차를 따로 열고 마감합니다(여러 Unit을 한 회차로 묶을 수도 있음). 직원은 명단에 적힌 Unit의 요청으로 들어갑니다.</p>'+
       '<button class="btn pri block" id="psave">장소 저장</button></div>'+
       '<div class="card"><h2>👤 직원 명단<span class="r" id="sc"></span></h2>'+
       '<p class="muted" style="margin-top:0">한 줄에 한 명: <b>이름, 장소, 비밀번호, 관리자</b> (관리자가 아니면 넷째 칸은 비웁니다)</p>'+
@@ -782,7 +852,7 @@ function admSettings(){
       run(call('saveShowPrice',auth({show:v}))).then(function(){ S.boot.showPrice=v; toast(v?'가격을 보이게 했습니다.':'가격을 숨겼습니다.'); draw(); });
     }; });
     document.getElementById('sadd').onclick=function(){ var v=document.getElementById('sa').value.trim(); if(!v) return; if(stores.indexOf(v)>=0) return toast('이미 있습니다.'); stores.push(v); draw(); };
-    document.getElementById('stsave').onclick=function(){ run(call('saveStores',auth({list:stores}))).then(function(l){ stores=l; return call('boot'); }).then(function(b){ S.boot=b; S.adm.data.stores=stores; toast('가게를 저장했습니다.'); draw(); }); };
+    document.getElementById('stsave').onclick=function(){ run(call('saveStores',auth({list:stores}))).then(function(l){ stores=l; return call('boot'); }).then(function(b){ S.boot=b; saveBootCache(b); S.adm.data.stores=stores; toast('가게를 저장했습니다.'); draw(); }); };
     document.getElementById('padd').onclick=function(){ var v=document.getElementById('pa').value.trim(); if(!v) return; if(places.indexOf(v)>=0) return toast('이미 있습니다.'); places.push(v); draw(); };
     document.getElementById('psave').onclick=function(){ run(call('savePlaces',auth({list:places}))).then(function(l){ places=l; S.adm.data.places=l; S.boot.places=l; toast('장소를 저장했습니다.'); draw(); }); };
     document.getElementById('radd').onclick=function(){
@@ -814,21 +884,32 @@ function admSettings(){
 }
 
 /* ───────── 시작 ───────── */
+function saveBootCache(b){ try{ localStorage.setItem('coffee_boot', JSON.stringify(b)); }catch(e){} }
 function start(){
   var q = new URLSearchParams(location.search).get('api');
-  fetch('config.json?t='+Date.now(), {cache:'no-store'})
+  var cached=null; try{ cached=JSON.parse(localStorage.getItem('coffee_boot')||'null'); }catch(e){}
+  var saved=null; try{ saved=JSON.parse(localStorage.getItem('coffee_auth')||'null'); }catch(e){}
+  if (cached && !saved){ S.boot=cached; viewLogin(); }     // 저장된 메뉴로 바로 첫 화면
+  fetch('config.json', {cache:'no-cache'})
     .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
     .then(function(c){
       API_URL = q || (c && c.apiUrl) || '';
-      return run(call('boot'));
+      // 자동 로그인이면 기본 정보 + 내 주문을 한 번에 받음
+      var p = saved ? call('start',{name:saved.name,pw:saved.pw}) : call('boot').then(function(b){ return {boot:b}; });
+      return (S.boot ? p : run(p));
     })
-    .then(function(b){
-      S.boot=b;
-      var saved=null; try{ saved=JSON.parse(localStorage.getItem('coffee_auth')||'null'); }catch(e){}
-      if (saved) return login(saved.name, saved.pw, true, true).catch(function(){ viewLogin(); });
-      viewLogin();
+    .then(function(r){
+      var first=!S.boot; S.boot=r.boot; saveBootCache(r.boot);
+      if (r.me){
+        S.user=r.me.user; S.pw=saved.pw; setMe(r.me);
+        if(!S.cat) S.cat=(S.boot.catOrder[0]||'커피');
+        viewOrder();
+      } else {
+        if (saved){ try{ localStorage.removeItem('coffee_auth'); }catch(e){} }
+        if (first || saved) viewLogin();
+      }
     })
-    .catch(function(e){ $app.innerHTML='<div class="card"><div class="empty">불러오지 못했습니다.<br>'+esc(e.message)+'<br><br><button class="btn" onclick="location.reload()">다시 시도</button></div></div>'; });
+    .catch(function(e){ if(!S.boot) $app.innerHTML='<div class="card"><div class="empty">불러오지 못했습니다.<br>'+esc(e.message)+'<br><br><button class="btn" onclick="location.reload()">다시 시도</button></div></div>'; });
 }
 start();
 if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(function(){});
