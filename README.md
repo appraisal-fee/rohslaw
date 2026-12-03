@@ -8,7 +8,7 @@
 - 감정서 작성 도구(파일 배포): 새 버전 알림 `appraisal-report-version.json`
 - 처방전 대리수령 요건 검토앱(웹앱): https://appraisal-fee.github.io/rohslaw/rx-proxy/ (새 버전 알림 `rx-proxy-version.json`, 공지 `rx-proxy-notice.json`, 관리자 기준 `rx-proxy-config.json`)
 - 민간구급차 비용 산정(웹앱): https://appraisal-fee.github.io/rohslaw/ambulance/ (`ambulance/` 폴더, 홈 화면 설치 가능)
-- 아나운서 읽어주기(병원 안내방송) v2.2.0: https://appraisal-fee.github.io/rohslaw/announcer-hospital/ (`announcer-hospital/` 폴더, 홈 화면 설치 가능, 녹음 방송·예약·긴급 방송, 새 버전 알림 `announcer-hospital-version.json`)
+- 성모 온 에어(병원 안내방송, 구 아나운서 읽어주기 병원판) v2.3.0: https://appraisal-fee.github.io/rohslaw/announcer-hospital/ (`announcer-hospital/` 폴더, 홈 화면 설치 가능, 녹음 방송·예약·긴급 방송, 새 버전 알림 `announcer-hospital-version.json`)
 - 아파트 온 에어(관리소 안내방송, 사용 코드 필요): https://appraisal-fee.github.io/rohslaw/announcer-apt/ (`announcer-apt/` 폴더, 홈 화면 설치 가능, 새 버전 알림 `announcer-apt-version.json`)
 - 진료일정 검색(보기 전용, 휴대폰용): https://appraisal-fee.github.io/rohslaw/jinryo/ (`jinryo/` 폴더, 홈 화면 설치 가능) — 자료는 `jinryo/data.json`만 바꾸면 갱신(관리 앱에서 생성, 휴진은 날짜·오전/오후만)
 - 진료일정 전자게시판(세로 모니터용): https://appraisal-fee.github.io/rohslaw/jinryo/tv/ (`jinryo/tv/` 폴더) — 위: 큰 화면용 진료일정(평일 4장+토요진료) 돌려 보이기, 아래: 오늘의 진료. 주소 뒤 `?sec=15&split=70&page=12&pages=4`로 넘김 초·위아래 비율·아래 쪽 넘김 초·평일 장 수 조정

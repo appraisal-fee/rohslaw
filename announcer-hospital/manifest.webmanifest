@@ -1,6 +1,6 @@
 {
- "name": "아나운서 읽어주기 (병원)",
- "short_name": "아나운서 읽어주기 병원",
+ "name": "성모 온 에어 (병원 안내방송)",
+ "short_name": "성모 온 에어",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
