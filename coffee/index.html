@@ -342,8 +342,9 @@ function login(name, pw, keep, quiet){
   }, function(e){ if(quiet){ try{localStorage.removeItem('coffee_auth');}catch(x){} } throw e; });
 }
 function cartKey(){ return 'coffee_cart_'+(S.user?S.user.name:''); }
+function cacheMe(){ try{ if(S.me&&S.user) localStorage.setItem('coffee_me_'+S.user.name, JSON.stringify(S.me)); }catch(e){} }
 function setMe(me){
-  S.me=me;
+  S.me=me; cacheMe();
   S.cart = (me.mine||[]).map(function(o){ return {menu:o.menu,temp:o.temp,opts:o.opts?o.opts.split(', '):[],qty:o.qty,memo:o.memo}; });
   if (!S.cart.length){ // 아직 요청하지 않았으면 이 기기에 담아 둔 장바구니를 되살림
     try{ var c=JSON.parse(localStorage.getItem(cartKey())||'null'); if(c && c.length) S.cart=c.filter(function(i){ return menuBy(i.menu); }); }catch(e){}
@@ -513,7 +514,7 @@ function viewOrder(){
   }
   if (me.mine && me.mine.length){
     var tot = me.mine.reduce(function(a,o){return a+o.amount;},0);
-    h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 요청 완료<span class="r">'+esc(me.mine[0].time)+'</span></h2>'+
+    h += '<div class="card" style="border-color:var(--ok)"><h2>✅ 내 요청 완료<span class="r" id="pend">'+(S.pending?'저장 중…':esc(me.mine[0].time))+'</span></h2>'+
       me.mine.map(function(o){ return '<div class="ol"><div><div class="t">'+esc(itemLabel(o))+' × '+o.qty+'</div>'+(o.memo?'<div class="d">요청: '+esc(o.memo)+'</div>':'')+'</div><div class="a">'+won(o.amount)+'</div></div>'; }).join('')+
       (showP()?'<div class="total"><span>합계</span><span>'+won(tot)+'</span></div>':'')+
       '<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="mycp">📋 내 요청 복사</button>'+(isOpen()?'<button class="btn sm" id="cxl">요청 취소</button>':'')+'</div>'+
@@ -556,7 +557,9 @@ function viewOrder(){
   };
   var cx=document.getElementById('cxl'); if(cx) cx.onclick=function(){
     if(!confirm('이번 요청을 취소할까요?')) return;
-    run(call('cancel',auth({sid:ses.id}))).then(function(m){ setMe(m); toast('요청을 취소했습니다.'); viewOrder(); });
+    var prev=S.me.mine; S.me.mine=[]; S.pending=true; cacheMe(); toast('요청을 취소했습니다.'); viewOrder();
+    call('cancel',auth({sid:ses.id})).then(function(r){ S.pending=false; S.me.mine=r.mine; cacheMe(); if(!$layer.innerHTML) viewOrder(); },
+      function(e){ S.pending=false; S.me.mine=prev; cacheMe(); viewOrder(); toast('취소가 저장되지 않았습니다: '+e.message); });
   };
   var q=document.getElementById('q'); q.oninput=function(){ S.q=q.value; renderMenu(); };
 }
@@ -741,8 +744,18 @@ function renderCartPanel(){
   var cc=document.getElementById('ccopy'); if(cc) cc.onclick=function(){ copyText(myText(S.cart,'장바구니')); };
   var cl=document.getElementById('cclr'); if(cl) cl.onclick=function(){ if(confirm('장바구니를 비울까요?')){ S.cart=[]; cartChanged(); } };
   var sb=document.getElementById('sub'); if(sb) sb.onclick=function(){
-    run(call('submit',auth({sid:ses.id,items:S.cart}))).then(function(me){
-      setMe(me); toast('요청했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
+    // 바로 '요청 완료'로 보여 주고, 저장은 뒤에서 (실패하면 되돌리고 알림)
+    var items=S.cart.map(function(it){ return {menu:it.menu,temp:it.temp,opts:(it.opts||[]).slice(),qty:it.qty,memo:it.memo||''}; });
+    var prev=S.me.mine, t=nowStr();
+    S.me.mine=items.map(function(it){ var m=menuBy(it.menu); var u=m?unitPrice(m,it.temp,it.opts):0; return {menu:it.menu,temp:it.temp,opts:it.opts.join(', '),qty:it.qty,unit:u,amount:u*it.qty,memo:it.memo,time:t}; });
+    S.pending=true; try{ localStorage.removeItem(cartKey()); }catch(e){}
+    cacheMe(); toast('요청했습니다. 마감 전까지 고칠 수 있어요.'); viewOrder(); window.scrollTo(0,0);
+    call('submit',auth({sid:ses.id,items:items})).then(function(r){
+      S.pending=false; S.me.mine=r.mine; cacheMe();
+      var b=document.getElementById('pend'); if(b) b.textContent='저장됨 ✓';
+    }, function(e){
+      S.pending=false; S.me.mine=prev; S.cart=items; cacheMe(); cartChanged(); viewOrder();
+      toast('⚠️ 요청이 저장되지 않았습니다. ('+e.message+') 다시 눌러 주세요.');
     });
   };
 }
@@ -1071,7 +1084,10 @@ function start(){
   var q = new URLSearchParams(location.search).get('api');
   var cached=null; try{ cached=JSON.parse(localStorage.getItem('coffee_boot')||'null'); }catch(e){}
   var saved=null; try{ saved=JSON.parse(localStorage.getItem('coffee_auth')||'null'); }catch(e){}
-  if (cached && !saved){ S.boot=cached; viewLogin(); }     // 저장된 메뉴로 바로 첫 화면
+  var cachedMe=null; if(saved){ try{ cachedMe=JSON.parse(localStorage.getItem('coffee_me_'+saved.name)||'null'); }catch(e){} }
+  if (cached && saved && cachedMe && cachedMe.user){      // 자동 로그인: 지난 화면을 바로 보여 주고 뒤에서 새로 받음
+    S.boot=cached; S.user=cachedMe.user; S.pw=saved.pw; setMe(cachedMe); S.cat=S.cat||(S.boot.catOrder[0]||'커피'); viewOrder();
+  } else if (cached && !saved){ S.boot=cached; viewLogin(); }     // 저장된 메뉴로 바로 첫 화면
   fetch('config.json', {cache:'no-cache'})
     .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
     .then(function(c){
@@ -1083,9 +1099,11 @@ function start(){
     .then(function(r){
       var first=!S.boot; S.boot=r.boot; saveBootCache(r.boot);
       if (r.me){
+        var keep=S.cart.slice();
         S.user=r.me.user; S.pw=saved.pw; setMe(r.me);
+        if(!(r.me.mine&&r.me.mine.length) && keep.length) S.cart=keep;
         if(!S.cat) S.cat=(S.boot.catOrder[0]||'커피');
-        viewOrder();
+        if(!$layer.innerHTML) viewOrder();
       } else {
         if (saved){ try{ localStorage.removeItem('coffee_auth'); }catch(e){} }
         if (first || saved) viewLogin();

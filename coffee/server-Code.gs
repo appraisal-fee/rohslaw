@@ -231,7 +231,7 @@ const HEAD = {
   STAFF: ['이름','장소','비밀번호','관리자'],
   SES: ['회차ID','장소','가게','제목','열기','마감','수동','만든사람','만든시각'],
   MENU: ['분류','세부','메뉴명','가격','ICE가격','온도','신메뉴','사용'],
-  ORD: ['회차ID','이름','메뉴명','온도','옵션','수량','단가','금액','요청사항','주문시각']
+  ORD: ['회차ID','이름','메뉴명','온도','옵션','수량','단가','금액','요청사항','주문시각','기록','상태']
 };
 const PLACE_SEED = ['입원원무','응급원무','외래원무','법무'];
 const STORE_SEED = [{ name: '메가커피', sheet: '메뉴' }];
@@ -269,7 +269,7 @@ function setup() {
   make(SH.SES, HEAD.SES, [], ['A','B','C','D','E','F','G','H','I']);
   stores_().forEach(st => { if (!ss.getSheetByName(st.sheet)) make(st.sheet, HEAD.MENU, []); });
   make(SH.POP, ['메뉴명','누적수량'], []);
-  make(SH.ORD, HEAD.ORD, [], ['A','J']);
+  make(SH.ORD, HEAD.ORD, [], ['A','J','K','L']);
   make(SH.FAV, ['이름','가게','항목'], [], ['A','B','C']);
   if (!cfg_()['장소']) setCfg_('장소', JSON.stringify(PLACE_SEED));
   if (!cfg_()['가게']) setCfg_('가게', JSON.stringify(STORE_SEED));
@@ -278,9 +278,9 @@ function setup() {
 // 시트 점검은 6시간에 한 번만 (속도)
 function setupOnce_() {
   const c = CacheService.getScriptCache();
-  if (c.get('setup_v4')) return;
+  if (c.get('setup_v5')) return;
   setup();
-  c.put('setup_v4', '1', 21600);
+  c.put('setup_v5', '1', 21600);
 }
 
 /* ───────── 공통 ───────── */
@@ -359,12 +359,37 @@ function currentFor_(place, list) {
   if (next.length) return next[0];
   return ps.filter(x => x.status === '마감').pop() || null;
 }
-function orders_(sid) {
-  return rows_(SH.ORD).filter(r => !sid || fmt_(r['회차ID']) === sid).map(r => ({
+// 요청은 고칠 때마다 새 줄로 덧붙이고(빠름·동시 사용에 안전), 사람별로 가장 최근 기록만 유효
+function ordersRaw_() {
+  if (MEMO.ordRaw) return MEMO.ordRaw;
+  return (MEMO.ordRaw = rows_(SH.ORD).filter(r => r['회차ID']).map(r => ({
     sid: fmt_(r['회차ID']), name: String(r['이름']), menu: String(r['메뉴명']), temp: String(r['온도']),
     opts: String(r['옵션'] || ''), qty: Number(r['수량']) || 0, unit: Number(r['단가']) || 0,
-    amount: Number(r['금액']) || 0, memo: String(r['요청사항'] || ''), time: fmt_(r['주문시각']), _row: r._row
-  }));
+    amount: Number(r['금액']) || 0, memo: String(r['요청사항'] || ''), time: fmt_(r['주문시각']),
+    stamp: String(r['기록'] || ''), state: String(r['상태'] || ''), _row: r._row
+  })));
+}
+function latestStamps_() {
+  if (MEMO.latest) return MEMO.latest;
+  const latest = {};
+  ordersRaw_().forEach(o => { const k = o.sid + '|' + o.name; if (!(k in latest) || o.stamp > latest[k]) latest[k] = o.stamp; });
+  return (MEMO.latest = latest);
+}
+function orders_(sid) {
+  const latest = latestStamps_();
+  return ordersRaw_().filter(o => (!sid || o.sid === sid) && o.stamp === latest[o.sid + '|' + o.name] && o.state !== '취소' && o.menu);
+}
+function stamp_() { return 't' + Date.now() + ('00' + Math.floor(Math.random() * 1000)).slice(-3); }
+// 짧게 잠그고 한 번에 덧붙이기
+function appendOrd_(rows) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const s = sh_(SH.ORD);
+    s.getRange(s.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  dirty_();
 }
 function popular_() {
   const cnt = {};
@@ -372,17 +397,18 @@ function popular_() {
   orders_().forEach(o => cnt[o.menu] = (cnt[o.menu] || 0) + o.qty);
   return Object.keys(cnt).map(k => ({ name: k, count: cnt[k] })).sort((a, b) => b.count - a.count).slice(0, 10);
 }
-// 줄 지우기: 한 줄씩 지우지 않고 남길 줄만 한 번에 다시 씀 (속도)
+// 줄 지우기: 이어진 줄은 한 번에 지움 (다른 사람이 동시에 덧붙여도 안전)
 function deleteRows_(sheetName, rowsArr) {
   if (!rowsArr.length) return;
-  const s = sh_(sheetName), last = s.getLastRow();
-  if (last < 2) return;
-  const w = s.getLastColumn(), del = {};
-  rowsArr.forEach(r => del[r] = 1);
-  const rng = s.getRange(2, 1, last - 1, w);
-  const keep = rng.getValues().filter((_, i) => !del[i + 2]);
-  rng.clearContent();
-  if (keep.length) s.getRange(2, 1, keep.length, w).setValues(keep);
+  const s = sh_(sheetName);
+  const rs = rowsArr.slice().sort((a, b) => b - a);
+  let i = 0;
+  while (i < rs.length) {
+    let end = rs[i], start = end;
+    while (i + 1 < rs.length && rs[i + 1] === start - 1) { i++; start = rs[i]; }
+    s.deleteRows(start, end - start + 1);
+    i++;
+  }
   dirty_();
 }
 function withLock_(fn) {
@@ -418,9 +444,12 @@ function prune_() {
   const byPlace = {};
   list.filter(x => x.status !== '예약').forEach(x => (byPlace[x.placeKey] = byPlace[x.placeKey] || []).push(x));
   Object.keys(byPlace).forEach(k => { const a = byPlace[k]; if (a.length > 2) drop.push.apply(drop, a.slice(0, a.length - 2)); });
-  if (!drop.length) return;
   const ids = drop.map(x => x.id);
   const gone = orders_().filter(o => ids.indexOf(o.sid) >= 0);
+  // 고치기 전 기록·취소 기록은 함께 정리
+  const latest = latestStamps_();
+  const stale = ordersRaw_().filter(o => ids.indexOf(o.sid) >= 0 || o.stamp !== latest[o.sid + '|' + o.name] || o.state === '취소' || !o.menu).map(o => o._row);
+  if (!drop.length && !stale.length) return;
   if (gone.length) {
     const ps = sh_(SH.POP), cur = rows_(SH.POP), add = {};
     gone.forEach(o => add[o.menu] = (add[o.menu] || 0) + o.qty);
@@ -430,9 +459,9 @@ function prune_() {
       else ps.appendRow([m, add[m]]);
     });
     dirty_();
-    deleteRows_(SH.ORD, gone.map(o => o._row));
   }
-  deleteRows_(SH.SES, drop.map(x => x._row));
+  if (stale.length) deleteRows_(SH.ORD, stale);
+  if (drop.length) deleteRows_(SH.SES, drop.map(x => x._row));
 }
 function setSes_(x, fields) {
   const s = sh_(SH.SES);
@@ -505,44 +534,38 @@ const API = {
       mine: mine.map(strip_), last: last, fav: favs_(u.name), now: now_() };
   },
 
+  // 요청 저장: 전체 잠금 없이 확인 → 짧게 잠그고 덧붙이기 (30명 이상 동시에 눌러도 빠름)
   submit(p) {
-    return withLock_(() => {
-      const u = user_(p);
-      const ses = sessions_().find(x => x.id === p.sid);
-      if (!ses || ses.status !== '주문중') throw new Error(ses && ses.status === '예약' ? '아직 요청 시간이 아닙니다. (' + ses.openAt.slice(11) + '부터)' : '요청이 마감되었습니다.');
-      const items = p.items || [];
-      if (!items.length) throw new Error('담은 메뉴가 없습니다.');
-      if (items.length > 10) throw new Error('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
-      const menu = menu_(ses.store), opts = opts_(), t = now_();
-      const rows = items.map(it => {
-        const m = menu.find(x => x.name === it.menu);
-        if (!m) throw new Error(ses.store + ' 메뉴에 없는 메뉴입니다: ' + it.menu);
-        let temp = '';
-        if (m.temp === 'ICE/HOT') temp = it.temp === 'HOT' ? 'HOT' : 'ICE';
-        else if (m.temp === 'ICE' || m.temp === 'HOT') temp = m.temp;
-        const chosen = (it.opts || []).filter(n => opts.some(o => o.name === n));
-        let unit = (temp === 'ICE' && m.icePrice != null) ? m.icePrice : m.price;
-        chosen.forEach(n => unit += opts.find(o => o.name === n).price);
-        const qty = Math.max(1, Math.min(20, Number(it.qty) || 1));
-        const memo = String(it.memo || '').trim().slice(0, 60);
-        return [ses.id, u.name, m.name, temp, chosen.join(', '), qty, unit, unit * qty, memo, t];
-      });
-      deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
-      const s = sh_(SH.ORD);
-      s.getRange(s.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-      dirty_();
-      return API.me({ name: p.name, pw: p.pw, sid: ses.id });
+    const u = user_(p);
+    const ses = sessions_().find(x => x.id === p.sid);
+    if (!ses || ses.status !== '주문중') throw new Error(ses && ses.status === '예약' ? '아직 요청 시간이 아닙니다. (' + ses.openAt.slice(11) + '부터)' : '요청이 마감되었습니다.');
+    const items = p.items || [];
+    if (!items.length) throw new Error('담은 메뉴가 없습니다.');
+    if (items.length > 10) throw new Error('한 사람이 담을 수 있는 메뉴는 10개까지입니다.');
+    const menu = menu_(ses.store), opts = opts_(), t = now_(), st = stamp_();
+    const rows = items.map(it => {
+      const m = menu.find(x => x.name === it.menu);
+      if (!m) throw new Error(ses.store + ' 메뉴에 없는 메뉴입니다: ' + it.menu);
+      let temp = '';
+      if (m.temp === 'ICE/HOT') temp = it.temp === 'HOT' ? 'HOT' : 'ICE';
+      else if (m.temp === 'ICE' || m.temp === 'HOT') temp = m.temp;
+      const chosen = (it.opts || []).filter(n => opts.some(o => o.name === n));
+      let unit = (temp === 'ICE' && m.icePrice != null) ? m.icePrice : m.price;
+      chosen.forEach(n => unit += opts.find(o => o.name === n).price);
+      const qty = Math.max(1, Math.min(20, Number(it.qty) || 1));
+      const memo = String(it.memo || '').trim().slice(0, 60);
+      return [ses.id, u.name, m.name, temp, chosen.join(', '), qty, unit, unit * qty, memo, t, st, ''];
     });
+    appendOrd_(rows);
+    return { session: pub_(ses), mine: rows.map(r => ({ sid: r[0], name: r[1], menu: r[2], temp: r[3], opts: r[4], qty: r[5], unit: r[6], amount: r[7], memo: r[8], time: r[9] })) };
   },
 
   cancel(p) {
-    return withLock_(() => {
-      const u = user_(p);
-      const ses = sessions_().find(x => x.id === p.sid);
-      if (!ses || ses.status !== '주문중') throw new Error('마감된 요청은 취소할 수 없습니다.');
-      deleteRows_(SH.ORD, orders_(ses.id).filter(o => o.name === u.name).map(o => o._row));
-      return API.me({ name: p.name, pw: p.pw, sid: ses.id });
-    });
+    const u = user_(p);
+    const ses = sessions_().find(x => x.id === p.sid);
+    if (!ses || ses.status !== '주문중') throw new Error('마감된 요청은 취소할 수 없습니다.');
+    appendOrd_([[ses.id, u.name, '', '', '', 0, 0, 0, '', now_(), stamp_(), '취소']]);
+    return { session: pub_(ses), mine: [] };
   },
 
   // 즐겨찾기 저장 (가게별, 최대 12개)
