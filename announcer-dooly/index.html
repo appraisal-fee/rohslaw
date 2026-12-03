@@ -602,6 +602,26 @@ th,td{border-color:var(--line)}
       <table style="margin-top:10px"><thead><tr><th style="width:45%">글자</th><th style="width:45%">읽는 소리</th><th>삭제</th></tr></thead><tbody id="dList"></tbody></table>
     </div>
 
+    <style>#cloneCard .form>label{align-self:start;padding-top:9px}</style>
+    <div class="card" id="cloneCard">
+      <h2>🎤 오빠 목소리 AI <span class="badge">Google 승인 필요</span></h2>
+      <p class="note" style="margin:0 0 10px">오빠 목소리를 10초만 녹음하면 AI가 그 목소리로 아무 문장이나 읽어 줍니다. Google의 '즉석 커스텀 음성' 사용 승인을 받은 계정에서만 됩니다.</p>
+      <div class="form" style="grid-template-columns:150px 1fr">
+        <label>상태</label><div id="clState" style="align-self:center"></div>
+        <label>① 동의 문장</label><div><div class="note" style="margin:0 0 6px">오빠가 아래 문장을 또박또박 읽어 녹음합니다. (Google 규정, 문장 바꾸면 안 됨)</div>
+          <div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);margin-bottom:6px"><b id="clScript">나는 이 음성의 소유자이며 구글이 이 음성을 사용하여 음성 합성 모델을 생성할 것을 허용합니다.</b></div>
+          <button class="s" id="clRec1">● 녹음 (최대 10초)</button> <button class="s" id="clPlay1" disabled>▶ 들어보기</button> <span class="note" id="clInfo1" style="margin:0"></span></div>
+        <label>② 목소리 녹음</label><div><div class="note" style="margin:0 0 6px">조용한 곳에서, 평소 연서에게 말하듯 밝게 8~10초. 예시 문장:</div>
+          <div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);margin-bottom:6px">연서야, 오빠야! 오늘 하루 재미있었어? 이따가 오빠랑 같이 그림 그리고, 맛있는 간식도 먹자. 오빠는 연서가 정말 좋아!</div>
+          <button class="s" id="clRec2">● 녹음 (최대 10초)</button> <button class="s" id="clPlay2" disabled>▶ 들어보기</button> <span class="note" id="clInfo2" style="margin:0"></span></div>
+        <label>③ 목소리 만들기</label><div><button class="p" id="clMake" disabled>🎤 오빠 목소리 만들기</button> <button class="s" id="clDown" disabled>⬇ 녹음 파일 받기</button>
+          <div class="note" style="margin:6px 0 0">[목소리 만들기]가 안 되면 녹음 파일을 받아 Google Cloud 'Vertex AI Studio → 음성'에서 만든 뒤, 받은 목소리 키를 아래에 붙여 넣으세요.</div></div>
+        <label>목소리 키</label><div style="display:flex;gap:6px"><input type="password" id="clKey" placeholder="목소리 키(긴 글자)를 붙여 넣기" style="flex:1"><button class="s" id="clKeySave">저장</button><button class="s d" id="clKeyDel">지우기</button></div>
+        <label>사용</label><label style="justify-self:start;font-weight:normal"><input type="checkbox" id="clOn"> 한국어 문장을 오빠 목소리로 읽기</label>
+        <label></label><div><button class="s" id="clTest">▶ 오빠 목소리로 시험 듣기</button></div>
+      </div>
+      <p class="note">녹음과 목소리 키는 이 기기에만 저장됩니다. 동요는 노래가 아니라 읽기로 나옵니다.</p>
+    </div>
     <div class="card" id="placeCard">
       <h2>📍 장소·창구 목록 <span class="badge">빈칸 [장소]와 환자 호출에서 골라 씁니다</span></h2>
       <textarea id="placeTxt" style="min-height:90px" placeholder="한 줄에 하나씩 (예: 1번 진료실)"></textarea>
@@ -892,8 +912,17 @@ function segment(text){
 let session=0,paused=false,curAudio=null;
 function getKey(){return store.get('gkey','')}
 const GV={ko:()=>['ko-KR',$('gVoice').value],en:()=>['en-US','en-US-Neural2-F'],zh:()=>['cmn-CN','cmn-CN-Wavenet-A'],ja:()=>['ja-JP','ja-JP-Neural2-B'],vi:()=>['vi-VN','vi-VN-Neural2-A'],ru:()=>['ru-RU','ru-RU-Wavenet-A']};
+var _gMime='audio/mp3';
 async function googleTTS(text,lang,rate,pitch){
   const key=getKey();if(!key)throw new Error('API 키 없음');const [lc,name]=GV[lang]();
+  const ck=store.get('cloneKey','');
+  if(lang==='ko'&&ck&&store.get('cloneOn',false)){
+    const r=await fetch('https://texttospeech.googleapis.com/v1beta1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({input:{text},voice:{languageCode:'ko-KR',voiceClone:{voiceCloningKey:ck}},audioConfig:{audioEncoding:'LINEAR16',speakingRate:rate}})});
+    if(r.ok){_gMime='audio/wav';return (await r.json()).audioContent}
+    let m='';try{m=(await r.json()).error.message}catch(e){}toast('오빠 목소리 오류: '+(m||r.status)+' → 기본 AI 음성으로 읽습니다');
+  }
+  _gMime='audio/mp3';
   const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({input:{text},voice:{languageCode:lc,name},audioConfig:{audioEncoding:'MP3',speakingRate:rate,pitch:(pitch-1)*20}})});
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('AI 음성 오류: '+(m||r.status))}
@@ -904,7 +933,7 @@ function sayOne(text,opt,sid){
     const lang=opt.lang||'ko',rate=opt.rate??+$('rate').value,pitch=+$('pitch').value,vol=opt.vol??+$('volume').value;
     if($('engine').value==='google'&&!opt.forceBrowser&&GV[lang]){
       try{const b64=await googleTTS(text,lang,rate,pitch);if(sid!==session)return res();
-        curAudio=new Audio('data:audio/mp3;base64,'+b64);curAudio.volume=vol;curAudio.onended=curAudio.onerror=()=>{curAudio=null;res()};
+        curAudio=new Audio('data:'+_gMime+';base64,'+b64);curAudio.volume=vol;curAudio.onended=curAudio.onerror=()=>{curAudio=null;res()};
         curAudio.play().catch(()=>res());}
       catch(e){toast(e.message+' → 무료 음성으로 읽습니다');opt.forceBrowser=true;sayOne(text,opt,sid).then(res)}
       return;
@@ -1258,7 +1287,7 @@ $('mp3Btn').onclick=async()=>{
   const t=prep($('txt').value).replace(/\/\/?/g,', ').trim();if(!t)return;if(t.length>4500)return toast('한 번에 4,500자까지 저장할 수 있습니다');
   try{setStatus('MP3 만드는 중…');const b64=await googleTTS(t,'ko',+$('rate').value,+$('pitch').value);
     const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-    download('읽어주기_'+todayStr().replace(/-/g,'')+'.mp3',new Blob([u8],{type:'audio/mpeg'}));setStatus('MP3 저장 완료')}catch(e){toast(e.message);setStatus('MP3 저장 실패')}};
+    download('읽어주기_'+todayStr().replace(/-/g,'')+(_gMime==='audio/wav'?'.wav':'.mp3'),new Blob([u8],{type:_gMime==='audio/wav'?'audio/wav':'audio/mpeg'}));setStatus('MP3 저장 완료')}catch(e){toast(e.message);setStatus('MP3 저장 실패')}};
 
 /* ---------- 발음 연습 ---------- */
 const PRAC=ED.practice;
@@ -1713,7 +1742,7 @@ function gwBind5(){
     if(!chk())return toast('키를 먼저 붙여 넣으세요');
     $('gwR1').textContent=$('gwR2').textContent='시험 중…';GW.ok={tts:null,tr:null};
     try{const b64=await gwTestTTS(GW.key);GW.ok.tts=true;$('gwR1').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — 시험 문장을 읽습니다';
-      const a=new Audio('data:audio/mp3;base64,'+b64);a.volume=+$('volume').value;a.play().catch(()=>{})}
+      const a=new Audio('data:'+_gMime+';base64,'+b64);a.volume=+$('volume').value;a.play().catch(()=>{})}
     catch(e){GW.ok.tts=false;$('gwR1').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))}
     try{const t=await gwTestTR(GW.key);GW.ok.tr=true;$('gwR2').innerHTML='<b style="color:var(--ok)">✔ 연결됨</b> — "'+esc(t)+'"'}
     catch(e){GW.ok.tr=false;$('gwR2').innerHTML='<b style="color:var(--accent)">✖ 안 됨</b> — '+esc(gErr(e))+'<div class="note" style="margin:2px 0 0">번역을 쓰지 않으면 이대로 두어도 됩니다.</div>'}
@@ -1947,11 +1976,58 @@ getKey=function(){return _userKey()||(BK?'__BUILTIN__':'')};
 (function(){const of=window.fetch.bind(window);
   window.fetch=function(u,o){
     if(typeof u==='string'&&u.includes('key=__BUILTIN__')){
+      if(u.startsWith('https://texttospeech.googleapis.com/v1beta1/voices:generateVoiceCloningKey'))return of('api/g/clone',o);
+      if(u.startsWith('https://texttospeech.googleapis.com/v1beta1/'))return of('api/g/tts?v=b1',o);
       if(u.startsWith('https://texttospeech.googleapis.com/'))return of('api/g/tts',o);
       if(u.startsWith('https://translation.googleapis.com/'))return of('api/g/tr',o);
     }
     return of(u,o)};})();
+
+/* ---------- 오빠 목소리 AI (Chirp 3 즉석 커스텀 음성) ---------- */
+var CL={a1:null,a2:null};
+function wavEncode(buf){const sr=buf.sampleRate,n=buf.length,ch=buf.numberOfChannels,d=new Float32Array(n);
+  for(let c=0;c<ch;c++){const x=buf.getChannelData(c);for(let i=0;i<n;i++)d[i]+=x[i]/ch}
+  const ab=new ArrayBuffer(44+n*2),v=new DataView(ab),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,t<0?t*0x8000:t*0x7fff,true)}
+  return new Uint8Array(ab)}
+async function toWav(blob){const ctx=new (window.AudioContext||window.webkitAudioContext)();const b=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close&&ctx.close();
+  const len=Math.min(b.duration,10),sr=24000,off=new OfflineAudioContext(1,Math.ceil(len*sr),sr),src=off.createBufferSource();src.buffer=b;src.connect(off.destination);src.start(0);
+  return {wav:wavEncode(await off.startRendering()),dur:len}}
+function b64u8(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
+async function clRecord(n){const btn=$('clRec'+n),info=$('clInfo'+n);
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true}})}catch(e){return toast('마이크를 쓸 수 없습니다. 브라우저 마이크 권한을 허용해 주세요.')}
+  const rec=new MediaRecorder(st),ch=[];rec.ondataavailable=e=>ch.push(e.data);
+  let left=10;btn.textContent='■ 멈추기 (10)';const tm=setInterval(()=>{left--;btn.textContent='■ 멈추기 ('+left+')';if(left<=0)rec.state==='recording'&&rec.stop()},1000);
+  btn.onclick=()=>rec.state==='recording'&&rec.stop();
+  rec.onstop=async()=>{clearInterval(tm);st.getTracks().forEach(t=>t.stop());btn.textContent='● 다시 녹음';btn.onclick=()=>clRecord(n);
+    try{const r=await toWav(new Blob(ch,{type:rec.mimeType}));CL['a'+n]=r.wav;info.textContent='✔ '+r.dur.toFixed(1)+'초 녹음됨'+(r.dur<5?' (조금 짧아요, 8~10초 권장)':'');$('clPlay'+n).disabled=false}catch(e){info.textContent='녹음을 읽지 못했습니다'}
+    clBtns()};
+  rec.start();info.textContent='녹음 중…'}
+function clBtns(){$('clMake').disabled=!(CL.a1&&CL.a2);$('clDown').disabled=!(CL.a1&&CL.a2)}
+function clState(){const k=store.get('cloneKey','');$('clState').innerHTML=k?'<b style="color:var(--ok)">● 목소리 키 저장됨</b>':'<span class="note" style="margin:0">○ 아직 없음</span>';$('clOn').checked=!!store.get('cloneOn',false);$('clOn').disabled=!k}
+async function clMake(){const key=getKey();if(!key)return toast('먼저 Google 키를 연결해 주세요');
+  $('clMake').disabled=true;$('clMake').textContent='만드는 중…';
+  try{const r=await fetch('https://texttospeech.googleapis.com/v1beta1/voices:generateVoiceCloningKey?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({referenceAudio:{audioConfig:{audioEncoding:'LINEAR16'},content:b64u8(CL.a2)},voiceTalentConsent:{audioConfig:{audioEncoding:'LINEAR16'},content:b64u8(CL.a1)},consentScript:$('clScript').textContent,languageCode:'ko-KR'})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.voiceCloningKey){const m=(j.error&&j.error.message)||String(r.status);
+      throw new Error(/permission|denied|allowlist|not allowed|PERMISSION|403|401|API key|UNAUTHENTICATED/i.test(m)?'아직 Google 승인 전이거나 이 기능은 API 키로 쓸 수 없습니다. 녹음 파일을 받아 Vertex AI Studio에서 만들어 주세요. ('+m+')':m)}
+    store.set('cloneKey',j.voiceCloningKey);store.set('cloneOn',true);clState();toast('🎤 오빠 목소리를 만들었습니다!')}
+  catch(e){toast('목소리 만들기 실패: '+e.message)}
+  $('clMake').textContent='🎤 오빠 목소리 만들기';clBtns()}
+function initClone(){if(!$('cloneCard'))return;if(ED.id!=='d'){$('cloneCard').remove();return}
+  $('clRec1').onclick=()=>clRecord(1);$('clRec2').onclick=()=>clRecord(2);
+  [1,2].forEach(n=>$('clPlay'+n).onclick=()=>{const a=new Audio(URL.createObjectURL(new Blob([CL['a'+n]],{type:'audio/wav'})));a.play()});
+  $('clMake').onclick=clMake;
+  $('clDown').onclick=()=>{download('오빠목소리_동의문장.wav',new Blob([CL.a1],{type:'audio/wav'}));setTimeout(()=>download('오빠목소리_녹음.wav',new Blob([CL.a2],{type:'audio/wav'})),600)};
+  $('clKeySave').onclick=()=>{const v=$('clKey').value.trim();if(v.length<20)return toast('목소리 키가 너무 짧습니다');store.set('cloneKey',v);store.set('cloneOn',true);$('clKey').value='';clState();toast('목소리 키를 저장했습니다')};
+  $('clKeyDel').onclick=()=>{store.set('cloneKey','');store.set('cloneOn',false);clState()};
+  $('clOn').onchange=()=>{store.set('cloneOn',$('clOn').checked);if($('clOn').checked&&$('engine').value!=='google'){$('engine').value='google';store.set('engine','google')}};
+  $('clTest').onclick=()=>{if(!store.get('cloneKey',''))return toast('먼저 목소리 키를 만들거나 붙여 넣어 주세요');speakText('연서야, 오빠야! 오빠 목소리 잘 들려?')};
+  clState()}
 async function startV5(){
+  initClone();
   try{const m=location.hash.match(/^#gk=([A-Za-z0-9_\-]{30,})$/);if(m){store.set('gkey',m[1]);store.set('engine','google');$('engine').value='google';history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('🔌 Google 키를 이 기기에 저장했습니다. 이제 AI 음성으로 읽습니다.'),800);try{gkStatus()}catch(e){}}}catch(e){}
   if(!ED.emergencies.length){document.querySelector('#tabs [data-t="emer"]')?.remove();$('p-emer')?.remove()}
   if(ED.id==='d'){const b=document.querySelector('#tabs [data-t="ann"]');if(b)b.textContent='💌 오빠가 하는 말'}
