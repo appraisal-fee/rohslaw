@@ -34,6 +34,10 @@ public final class Words {
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     /** 낱말마다 자모로 푼 결과를 기억해, 글자를 칠 때마다 다시 풀지 않게 한다. */
     private final java.util.HashMap<String, String> jamoCache = new java.util.HashMap<>();
+    /** 내가 고쳐 친 기록: 틀린 꼴 → 고친 꼴. 다음에 같은 오타를 바로 고친다. */
+    private final Map<String, String> fixes = new HashMap<>();
+    /** 되돌리기로 지킨 낱말: 다시는 고치지 않는다. */
+    private final java.util.Set<String> kept = new java.util.HashSet<>();
 
     public Words(Context c) {
         sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -46,6 +50,18 @@ public final class Words {
             }
         } catch (JSONException ignored) {
         }
+        try {
+            JSONObject f = new JSONObject(sp.getString("fixes", "{}"));
+            Iterator<String> it = f.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                fixes.put(k, f.optString(k));
+            }
+            org.json.JSONArray k = new org.json.JSONArray(sp.getString("kept", "[]"));
+            for (int i = 0; i < k.length(); i++) kept.add(k.optString(i));
+        } catch (JSONException ignored) {
+        }
+        for (String w : Typos.BASE) jamoCache.put(w, jamo(w.toLowerCase()));
         // 처음 추천할 때 3,000낱말을 한꺼번에 푸느라 멈칫하지 않게, 불러올 때 미리 풀어 둔다.
         for (String w : counts.keySet()) jamoCache.put(w, jamo(w.toLowerCase()));
     }
@@ -129,7 +145,25 @@ public final class Words {
         if (word == null || word.isEmpty()) return;
         Integer n = counts.get(word);
         counts.put(word, Math.max(n == null ? 0 : n, 2));
-        if (++unsaved >= 20) save();
+        fixes.remove(word);
+        kept.add(word);
+        save();
+    }
+
+    /** 방금 친 낱말을 지우고 한 글자 다르게 다시 쳤을 때, 그 고침을 기억한다. */
+    public void addFix(String typo, String fixed) {
+        if (typo == null || fixed == null || typo.equals(fixed) || kept.contains(typo)) return;
+        if (typo.length() < 2 || typo.length() > MAX_LEN || fixed.length() > MAX_LEN) return;
+        if (edit1(jamo(typo.toLowerCase()), jamo(fixed.toLowerCase())) < 0) return;
+        fixes.put(typo, fixed);
+        Integer n = counts.get(typo);
+        // 오타로 배운 횟수는 빼서 추천·교정 후보에 오르지 않게 한다.
+        if (n != null) {
+            if (n <= 1) counts.remove(typo);
+            else counts.put(typo, n - 1);
+        }
+        if (fixes.size() > 500) fixes.remove(fixes.keySet().iterator().next());
+        save();
     }
 
     /**
@@ -138,7 +172,15 @@ public final class Words {
      * 한글에서 자모가 빠지거나 더해진 경우는 마지막 글자(조사·어미 자리)가 아닐 때만 고친다.
      */
     public String correct(String w) {
-        if (w == null || w.length() > MAX_LEN) return null;
+        if (w == null || w.isEmpty() || w.length() > MAX_LEN || kept.contains(w)) return null;
+        String mine = fixes.get(w);
+        if (mine != null) return mine;
+        String spelled = Typos.spell(w);
+        if (spelled != null) return spelled;
+        return similar(w);
+    }
+
+    private String similar(String w) {
         boolean hangul = true, latin = true;
         for (int i = 0; i < w.length(); i++) {
             char c = w.charAt(i);
@@ -150,6 +192,7 @@ public final class Words {
         Integer seen = counts.get(w);
         Integer seenLower = counts.get(key);
         if ((seen != null && seen >= 2) || (seenLower != null && seenLower >= 2)) return null;
+        if (Typos.BASE.contains(w) || Typos.BASE.contains(key)) return null;
         String jw = jamo(key);
         int lastStart = hangul ? jamo(w.substring(0, w.length() - 1)).length() : Integer.MAX_VALUE;
         String best = null;
@@ -173,6 +216,21 @@ public final class Words {
             if (hangul && jc.length() != jw.length() && pos >= lastStart) continue;
             best = cand;
             bestCount = n;
+        }
+        // 기본 낱말장: 배운 낱말에서 못 찾았을 때 '세 번 쓴 낱말'처럼 본다.
+        if (best == null) {
+            for (String cand : Typos.BASE) {
+                if (Math.abs(cand.length() - w.length()) > 1 || counts.containsKey(cand)) continue;
+                char c0 = cand.charAt(0);
+                if ((c0 >= 0xAC00 && c0 <= 0xD7A3) != hangul) continue;
+                String jc = jamoCache.get(cand);
+                if (jc == null || Math.abs(jc.length() - jw.length()) > 1) continue;
+                int pos = edit1(jw, jc);
+                if (pos < 0) continue;
+                if (hangul && jc.length() != jw.length() && pos >= lastStart) continue;
+                best = cand;
+                break;
+            }
         }
         if (best != null && latin && Character.isUpperCase(w.charAt(0)) && !Character.isUpperCase(best.charAt(0))) {
             best = Character.toUpperCase(best.charAt(0)) + best.substring(1);
@@ -203,6 +261,8 @@ public final class Words {
 
     public void clear() {
         counts.clear();
+        fixes.clear();
+        kept.clear();
         save();
     }
 
@@ -213,10 +273,15 @@ public final class Words {
     public void save() {
         unsaved = 0;
         final Map<String, Integer> snapshot = new HashMap<>(counts);
+        final Map<String, String> fixSnap = new HashMap<>(fixes);
+        final List<String> keptSnap = new ArrayList<>(kept);
         IO.execute(new Runnable() {
             @Override
             public void run() {
-                sp.edit().putString(KEY, new JSONObject(snapshot).toString()).commit();
+                sp.edit().putString(KEY, new JSONObject(snapshot).toString())
+                        .putString("fixes", new JSONObject(fixSnap).toString())
+                        .putString("kept", new org.json.JSONArray(keptSnap).toString())
+                        .commit();
             }
         });
     }
