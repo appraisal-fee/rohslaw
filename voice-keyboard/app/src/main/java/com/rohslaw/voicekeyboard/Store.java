@@ -262,6 +262,21 @@ public final class Store {
     public static boolean isClipOn(Context c) { return flag(c, "clip_on", true); }
     public static void setClipOn(Context c, boolean v) { setFlag(c, "clip_on", v); }
 
+    /** 진동 세기: 0 끔, 1 약하게(기본), 2 보통, 3 강하게. 예전 '진동 끔'은 0으로 이어진다. */
+    public static int getHapticLevel(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.contains("haptic_level")) return p.getInt("haptic_level", 1);
+        return p.getBoolean("haptic", true) ? 1 : 0;
+    }
+
+    public static void setHapticLevel(Context c, int v) {
+        sp(c).edit().putInt("haptic_level", v).putBoolean("haptic", v > 0).apply();
+    }
+
+    /** 마이크 버튼 자리: 0 위 줄 왼쪽(기본), 1 위 줄 오른쪽, 2 스페이스바 옆, 3 숨기기(스페이스바 밀기로만). */
+    public static int getMicPos(Context c) { return sp(c).getInt("mic_pos", 0); }
+    public static void setMicPos(Context c, int v) { sp(c).edit().putInt("mic_pos", v).apply(); }
+
     /** 한 손 모드: 0 끔, 1 왼손(왼쪽으로), 2 오른손(오른쪽으로). */
     public static int getOneHand(Context c) { return sp(c).getInt("one_hand", 0); }
     public static void setOneHand(Context c, int v) { sp(c).edit().putInt("one_hand", v).apply(); }
