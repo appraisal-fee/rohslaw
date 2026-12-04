@@ -894,7 +894,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void koreanQwerty() {
         boolean s = shift > 0;
-        letterRow(s ? "ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖ" : "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", 0, numbersOnTop ? null : "1234567890");
+        // 숫자 줄을 켜 두면 삼성 키보드처럼 길게 눌러 쌍자음·ㅒ·ㅖ, 아니면 길게 눌러 숫자.
+        letterRow(s ? "ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖ" : "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", 0,
+                numbersOnTop ? (s ? null : "ㅃㅉㄸㄲㅆ   ㅒㅖ") : "1234567890");
         letterRow("ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", 0.5f, "@#₩_&-+()");
         KeyboardView.Row r3 = row();
         shiftKey(r3);
@@ -935,7 +937,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         String prefix = lang == LANG_KO ? "k:" : "e:";
         for (int i = 0; i < letters.length(); i++) {
             KeyboardView.Key k = key(r, String.valueOf(letters.charAt(i)), 1, false, prefix + letters.charAt(i));
-            if (hints != null && i < hints.length()) k.hint = String.valueOf(hints.charAt(i));
+            if (hints != null && i < hints.length() && hints.charAt(i) != ' ') k.hint = String.valueOf(hints.charAt(i));
         }
         if (side > 0) r.space(side);
     }
@@ -1210,6 +1212,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
             if (k.hint == null || !isCharAction(k.action)) return false;
             buzz();
+            char h = k.hint.charAt(0);
+            if (k.action.startsWith("k:") && h >= 0x3131 && h <= 0x3163) {
+                // 쌍자음·이중모음은 글자 조합에 넣는다 (누르는 순간 들어간 홑자모를 바꿔 끼움).
+                undoLastChar();
+                onKey("k:" + h);
+                return true;
+            }
             undoLastChar();
             commitAll();
             InputConnection ic = getCurrentInputConnection();
