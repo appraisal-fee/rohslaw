@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private Row rowMic;
     private Row rowLayout;
     private Row rowTop;
+    private Row rowSilence;
     private Row rowPick;
     private Row rowEngine;
     private Row rowPhrases;
@@ -142,7 +143,13 @@ public class MainActivity extends Activity {
                 Store.setContinuous(MainActivity.this, checked);
             }
         });
-        hint("켜면 말을 잠시 멈춰도 꺼지지 않고, 직접 끄거나 1분 동안 말이 없을 때까지 계속 받아 적습니다.");
+        hint("켜면 말을 잠시 멈춰도 다음 말을 이어서 받아 적습니다. 꺼지는 때는 아래 '말이 멈추면 마이크 끄기'에서 정합니다.");
+        rowSilence = row("말이 멈추면 마이크 끄기", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseSilence();
+            }
+        });
         toggle("말로 문장부호·줄바꿈", Store.isPunct(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -230,6 +237,8 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (rowEnable == null) return;
+        int ms = Store.getSilenceMs(this);
+        rowSilence.state.setText(ms == 0 ? "끄지 않음 (1분 동안 말이 없으면 끔)" : (ms / 1000) + "초 동안 말이 없으면 끔");
         rowTop.state.setText("numbers".equals(Store.getTopRow(this)) ? "숫자 (1~0)" : "자주 쓰는 문구 (인사말 등)");
         rowLayout.state.setText("qwerty".equals(Store.getKoLayout(this)) ? "쿼티 (두벌식)" : "천지인");
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
@@ -285,6 +294,26 @@ public class MainActivity extends Activity {
             if (cn.flattenToString().equals(flat)) return String.valueOf(info.loadLabel(getPackageManager()));
         }
         return "휴대폰 기본 엔진";
+    }
+
+    private void chooseSilence() {
+        final int[] values = {1000, 2000, 3000, 5000, 0};
+        String[] labels = {"1초", "2초 (기본)", "3초", "5초", "끄지 않음"};
+        int now = Store.getSilenceMs(this);
+        int checked = 1;
+        for (int i = 0; i < values.length; i++) if (values[i] == now) checked = i;
+        new AlertDialog.Builder(this)
+                .setTitle("말이 멈추면 마이크 끄기")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setSilenceMs(MainActivity.this, values[which]);
+                        dialog.dismiss();
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void chooseTopRow() {

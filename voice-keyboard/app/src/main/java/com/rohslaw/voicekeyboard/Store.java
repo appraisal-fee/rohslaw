@@ -45,6 +45,7 @@ public final class Store {
     private static final String K_HAPTIC = "haptic";
     private static final String K_LANG = "lang";
     private static final String K_TOP_ROW = "top_row";
+    private static final String K_SILENCE = "silence_ms";
     private static final String K_OVERLAY_RIGHT = "overlay_right";
     private static final String K_OVERLAY_GAP = "overlay_gap";
 
@@ -228,6 +229,15 @@ public final class Store {
 
     public static void setTopRow(Context c, String v) {
         sp(c).edit().putString(K_TOP_ROW, v).apply();
+    }
+
+    /** 말이 멈춘 뒤 마이크를 끄기까지 기다리는 시간(밀리초). 0이면 끄지 않음(1분 동안 말이 없을 때만 끔). */
+    public static int getSilenceMs(Context c) {
+        return sp(c).getInt(K_SILENCE, 2000);
+    }
+
+    public static void setSilenceMs(Context c, int v) {
+        sp(c).edit().putInt(K_SILENCE, v).apply();
     }
 
     /** 마지막에 쓴 언어: 0 한국어, 1 영어. */
