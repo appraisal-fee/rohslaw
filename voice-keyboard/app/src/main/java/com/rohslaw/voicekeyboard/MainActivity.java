@@ -49,6 +49,10 @@ public class MainActivity extends Activity {
     private Row rowTheme;
     private Row rowWords;
     private Row rowShortcuts;
+    private Row rowLatency;
+    private Row rowAiKey;
+    private Row rowAiModel;
+    private static final String[] AI_MODELS = {"빠르게 (Claude Haiku)", "정확하게 (Claude Sonnet)"};
     private Row rowKeyText;
     private static final int REQ_SAVE = 41, REQ_OPEN = 42;
     private static final String[] KEY_TEXT_LABELS = {"작게", "보통 (기본)", "크게", "아주 크게"};
@@ -150,6 +154,14 @@ public class MainActivity extends Activity {
         });
         hint("끄면 삼성 천지인처럼 글자 뒤 첫 띄어쓰기는 글자 확정, 두 번째가 띄어쓰기입니다. "
                 + "같은 자음을 이어 쓸 때(예: ㅋㅋ)는 사이에 띄어쓰기를 한 번 누르면 됩니다.");
+        rowLatency = row("키보드 반응 시간", "새로 보기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                refresh();
+            }
+        });
+        hint("손가락이 키에 닿은 순간부터 키보드가 글자를 앱으로 보내기까지 걸린 시간입니다. "
+                + "보통 1~3ms이며, 이 값이 작은데도 늦게 느껴지면 글을 받는 앱(카톡 등) 쪽에서 화면에 그리는 시간입니다.");
         rowHaptic = row("키 진동 세기", "변경", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -276,6 +288,30 @@ public class MainActivity extends Activity {
                 + "② 자주 쓰는 인사·업무 낱말과 한 글자만 다른 오타(안녀하세요→안녕하세요) "
                 + "③ 내가 지우고 다시 고쳐 친 오타는 기억해 두었다가 다음부터 바로 고칩니다. "
                 + "고쳐진 바로 뒤에 ⌫를 누르면 원래대로 돌아가고 그 낱말은 다시 고치지 않습니다.");
+        toggle("고친 내용 스페이스바에 잠깐 보이기", Store.flagOn(this, "notice_fix", true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Store.setFlagOn(MainActivity.this, "notice_fix", checked);
+                    }
+                });
+        toggle("휴대폰 맞춤법 검사기도 쓰기", Store.flagOn(this, "system_spell", true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        Store.setFlagOn(MainActivity.this, "system_spell", checked);
+                    }
+                });
+        hint("이 키보드로 못 고친 낱말을 휴대폰에 깔린 맞춤법 검사기(있을 때만)에 한 번 더 물어봅니다. 휴대폰 안에서만 처리됩니다.");
+        Row habits = row("자주 내는 오타", "보기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showHabits();
+            }
+        });
+        habits.state.setText("고친 기록과 자주 헷갈리는 자모 (쓸수록 그 실수를 더 잘 고칩니다)");
+        hint("오타 교정은 한국어 낱말 약 2만 7천 개의 빈도 자료(wordfreq, Robyn Speer, CC BY-SA 4.0)와 "
+                + "손가락이 닿은 위치, 앞 낱말과의 어울림, 내가 고쳐 친 기록을 함께 봅니다. 모두 휴대폰 안에서만 처리합니다.");
         toggle("용어 교정 사전을 타이핑에도 적용", Store.isDictTyping(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -310,6 +346,13 @@ public class MainActivity extends Activity {
                 + "끄면 모아 둔 기록도 지웁니다.");
 
         section("받아쓰기 옵션");
+        toggle("말로 고치기 명령", Store.flagOn(this, "voice_cmd", true), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "voice_cmd", checked);
+            }
+        });
+        hint("말하는 중에 \"방금 거 지워\", \"한 단어 지워\", \"회의를 미팅으로 바꿔 줘\"라고 하면 글을 고칩니다.");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -338,7 +381,36 @@ public class MainActivity extends Activity {
             }
         });
         hint("인식이 잘 안 되면 다른 엔진으로 바꿔 보세요. 음성은 고른 엔진(구글·삼성 등)이 처리하며, "
-                + "이 앱은 인터넷 권한이 없어 어떤 내용도 따로 보내지 않습니다.");
+                + "이 앱은 'AI 교정'을 켜지 않는 한 어떤 내용도 인터넷으로 보내지 않습니다.");
+
+        section("AI 교정 (인터넷 사용 · 기본 꺼짐)");
+        toggle("AI 교정 쓰기", Store.isAiOn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAiOn(MainActivity.this, checked);
+            }
+        });
+        hint("켜면 키보드 ☰ 메뉴에 '✨ AI 교정'이 생깁니다. 누를 때만 커서 앞의 글(최대 1,500자)을 "
+                + "Anthropic의 Claude로 보내 오타·맞춤법·띄어쓰기만 고쳐 받고, 바로 ⌫를 누르면 되돌립니다. "
+                + "누르지 않으면 아무것도 보내지 않습니다. 환자 이름·주민번호 등 민감한 정보가 담긴 글에는 쓰지 마세요. "
+                + "사용료는 넣은 API 키의 계정에 청구됩니다.");
+        rowAiKey = row("API 키", "입력", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                editAiKey();
+            }
+        });
+        rowAiModel = row("AI 모델", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose("AI 모델", AI_MODELS, Store.getAiModel(MainActivity.this), new Pick() {
+                    @Override
+                    public void picked(int which) {
+                        Store.setAiModel(MainActivity.this, which);
+                    }
+                });
+            }
+        });
 
         section("문구와 사전");
         rowPhrases = row("자주 쓰는 문구", "관리", new View.OnClickListener() {
@@ -462,6 +534,10 @@ public class MainActivity extends Activity {
         rowEngine.state.setText(engineLabel(Store.getEngine(this)));
         rowPhrases.state.setText(Store.getList(this, Store.PHRASES).size() + "개 등록됨");
         rowDict.state.setText(Store.getList(this, Store.DICT).size() + "개 등록됨");
+        rowLatency.state.setText(Store.latencyText(this));
+        String key = Store.getAiKey(this);
+        rowAiKey.state.setText(key.isEmpty() ? "넣지 않음" : "넣음 (…" + key.substring(Math.max(0, key.length() - 4)) + ")");
+        rowAiModel.state.setText(AI_MODELS[Store.getAiModel(this) == 1 ? 1 : 0]);
         rowShortcuts.state.setText(Store.getList(this, Store.SHORTCUTS).size() + "개 등록됨");
         rowKeyText.state.setText(KEY_TEXT_LABELS[Math.max(0, Math.min(3, Store.getKeyText(this)))]);
     }
@@ -652,6 +728,49 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "파일을 읽지 못했습니다", Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    private void editAiKey() {
+        final EditText input = new EditText(this);
+        input.setHint("sk-ant-로 시작하는 API 키");
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(dp(20), dp(8), dp(20), 0);
+        wrap.addView(input, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this)
+                .setTitle("Claude API 키")
+                .setMessage("console.anthropic.com에서 만든 키를 붙여 넣으세요. 이 휴대폰에만 저장되고 백업 파일에는 들어가지 않습니다.")
+                .setView(wrap)
+                .setPositiveButton("저장", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setAiKey(MainActivity.this, input.getText().toString());
+                        refresh();
+                    }
+                })
+                .setNeutralButton("지우기", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setAiKey(MainActivity.this, "");
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
+    }
+
+    private void showHabits() {
+        List<String> list = new Words(this).habits(15);
+        StringBuilder sb = new StringBuilder();
+        if (list.isEmpty()) sb.append("아직 고친 기록이 없습니다. 키보드로 글을 쓰다 보면 여기에 쌓입니다.");
+        for (String s : list) sb.append(s).append('\n');
+        new AlertDialog.Builder(this)
+                .setTitle("자주 내는 오타")
+                .setMessage(sb.toString().trim())
+                .setPositiveButton("확인", null)
+                .show();
     }
 
     private void copyBackup() {

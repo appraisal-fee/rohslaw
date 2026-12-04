@@ -327,6 +327,46 @@ public final class Store {
     }
 
     // ── 입력 편의·보기 설정
+    // ───────── AI 교정 (기본 꺼짐) ─────────
+
+    public static boolean isAiOn(Context c) { return flag(c, "ai_on", false); }
+    public static void setAiOn(Context c, boolean v) { setFlag(c, "ai_on", v); }
+
+    /** 0 빠르게(Haiku), 1 정확하게(Sonnet). */
+    public static int getAiModel(Context c) { return sp(c).getInt("ai_model", 0); }
+    public static void setAiModel(Context c, int v) { sp(c).edit().putInt("ai_model", v).apply(); }
+    public static String aiModelId(Context c) { return getAiModel(c) == 1 ? "claude-sonnet-5-5" : "claude-haiku-5-5"; }
+
+    /** API 키는 백업 파일에 들어가지 않도록 따로 둔다. */
+    public static String getAiKey(Context c) {
+        return c.getSharedPreferences("secret", Context.MODE_PRIVATE).getString("ai_key", "");
+    }
+
+    public static void setAiKey(Context c, String key) {
+        c.getSharedPreferences("secret", Context.MODE_PRIVATE).edit().putString("ai_key", key == null ? "" : key.trim()).apply();
+    }
+
+    /** 키보드 반응 시간 기록 (최근 사용 기준 평균·최대, ms). */
+    public static void saveLatency(Context c, float avg, long max, int n) {
+        sp(c).edit().putFloat("lat_avg", avg).putLong("lat_max", max).putInt("lat_n", n).apply();
+    }
+
+    public static String latencyText(Context c) {
+        SharedPreferences p = sp(c);
+        int n = p.getInt("lat_n", 0);
+        if (n == 0) return "아직 기록이 없습니다 (키보드로 글을 조금 쓴 뒤 다시 보세요)";
+        return String.format(java.util.Locale.KOREA, "평균 %.1fms · 가장 느렸을 때 %dms (키 %d번 기준)",
+                p.getFloat("lat_avg", 0), p.getLong("lat_max", 0), n);
+    }
+
+    public static boolean flagOn(Context c, String key, boolean def) {
+        return flag(c, key, def);
+    }
+
+    public static void setFlagOn(Context c, String key, boolean v) {
+        setFlag(c, key, v);
+    }
+
     private static boolean flag(Context c, String key, boolean def) {
         return sp(c).getBoolean(key, def);
     }

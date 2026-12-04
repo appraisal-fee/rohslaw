@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 설정에서 'AI 교정'을 켰을 때만 쓴다 (기본 꺼짐) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <intent>
