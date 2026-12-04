@@ -48,6 +48,10 @@ public class MainActivity extends Activity {
     private Row rowHeight;
     private Row rowTheme;
     private Row rowWords;
+    private Row rowShortcuts;
+    private Row rowKeyText;
+    private static final int REQ_SAVE = 41, REQ_OPEN = 42;
+    private static final String[] KEY_TEXT_LABELS = {"작게", "보통 (기본)", "크게", "아주 크게"};
     private Row rowHaptic;
     private Row rowMicPos;
     private Row rowPick;
@@ -79,8 +83,10 @@ public class MainActivity extends Activity {
         step("1. 아래 '사용 준비'에서 이 키보드를 켜고 기본 키보드로 정합니다. 천지인·쿼티 자판이 들어 있어 이것 하나로 씁니다.");
         step("2. 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기가 시작됩니다. 다시 밀거나 위 줄 마이크를 누르면 멈춥니다.");
         step("3. 스페이스바를 왼쪽에서 오른쪽으로 밀면 한글과 영어가 바뀝니다.");
-        step("4. ☰를 누르면 이모티콘·클립보드·편집·한 손·설정이 나옵니다. 숫자 줄을 켜면 ☰는 숫자 0 옆에 있습니다.");
+        step("4. ☰를 누르면 이모티콘·클립보드·편집·계산기·오늘 날짜·한 손·설정이 나옵니다. 숫자 줄을 켜면 ☰는 숫자 0 옆에 있습니다.");
         step("5. 쿼티 글자 키를 길게 누르면 구석의 숫자·기호가 들어갑니다. ☰를 길게 누르면 다른 키보드로 바꿉니다.");
+        step("6. 스페이스바를 길게 누른 채 좌우로 끌면 커서가 움직입니다. ⌫를 왼쪽으로 밀면 낱말 단위로 지웁니다(멀리 밀수록 여러 낱말).");
+        step("7. 'ㅇㄴㅎ'처럼 단축어를 치고 띄우면 '안녕하세요.'로 펼쳐집니다. 20240814처럼 8자리를 치고 띄우면 2024. 8. 14.로 바뀝니다.");
 
         section("사용 준비");
         rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
@@ -226,6 +232,17 @@ public class MainActivity extends Activity {
                         });
             }
         });
+        rowKeyText = row("자판 글자 크기", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose("자판 글자 크기", KEY_TEXT_LABELS, Store.getKeyText(MainActivity.this), new Pick() {
+                    @Override
+                    public void picked(int which) {
+                        Store.setKeyText(MainActivity.this, which);
+                    }
+                });
+            }
+        });
         Row oneHand = row("한 손 모드", "변경", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -266,6 +283,13 @@ public class MainActivity extends Activity {
             }
         });
         hint("'문구와 사전'에 등록한 말을 손으로 쳐도 띄어쓰기를 누를 때 바꿉니다. 이것도 바로 뒤 ⌫로 되돌립니다.");
+        toggle("숫자 8자리를 날짜로 바꾸기", Store.isDate8(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setDate8(MainActivity.this, checked);
+            }
+        });
+        hint("20240814처럼 올바른 날짜 8자리를 치고 띄우면 2024. 8. 14.로 바꿉니다. 바로 뒤 ⌫로 되돌립니다.");
         rowWords = row("배운 단어", "모두 지우기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -329,13 +353,50 @@ public class MainActivity extends Activity {
                 openList(Store.DICT);
             }
         });
+        rowShortcuts = row("텍스트 단축어", "관리", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openList(Store.SHORTCUTS);
+            }
+        });
+        Row saveFile = row("백업 파일로 저장", "저장", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                i.putExtra(Intent.EXTRA_TITLE, String.format(java.util.Locale.KOREA, "말로쓰는키보드_백업_%04d%02d%02d.json",
+                        c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH)));
+                try {
+                    startActivityForResult(i, REQ_SAVE);
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "파일 저장 화면을 열 수 없습니다", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        saveFile.state.setText("설정·문구·사전·단축어·배운 낱말을 파일 하나로 (휴대폰 바꿀 때)");
+        Row openFile = row("백업 파일 불러오기", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try {
+                    startActivityForResult(i, REQ_OPEN);
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "파일 여는 화면을 열 수 없습니다", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        openFile.state.setText("저장해 둔 백업 파일로 모두 되돌립니다");
         Row backup = row("백업", "복사", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 copyBackup();
             }
         });
-        backup.state.setText("문구와 사전을 글자로 복사합니다");
+        backup.state.setText("백업 내용을 글자로 복사합니다 (메모 앱 보관용)");
         Row restore = row("복원", "붙여넣기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -401,6 +462,8 @@ public class MainActivity extends Activity {
         rowEngine.state.setText(engineLabel(Store.getEngine(this)));
         rowPhrases.state.setText(Store.getList(this, Store.PHRASES).size() + "개 등록됨");
         rowDict.state.setText(Store.getList(this, Store.DICT).size() + "개 등록됨");
+        rowShortcuts.state.setText(Store.getList(this, Store.SHORTCUTS).size() + "개 등록됨");
+        rowKeyText.state.setText(KEY_TEXT_LABELS[Math.max(0, Math.min(3, Store.getKeyText(this)))]);
     }
 
     private void mark(Row row, boolean ok, String yes, String no) {
@@ -561,6 +624,36 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == REQ_SAVE) {
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new java.io.IOException();
+                out.write(Store.exportAll(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                Toast.makeText(this, "백업 파일을 저장했습니다", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "저장하지 못했습니다", Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQ_OPEN) {
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException();
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0 && buf.size() < 5_000_000) buf.write(b, 0, n);
+                boolean ok = Store.importAll(this, buf.toString("UTF-8"));
+                Toast.makeText(this, ok ? "백업으로 되돌렸습니다" : "말로 쓰는 키보드 백업 파일이 아닙니다",
+                        Toast.LENGTH_LONG).show();
+                refresh();
+            } catch (Exception e) {
+                Toast.makeText(this, "파일을 읽지 못했습니다", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void copyBackup() {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null) return;
@@ -579,7 +672,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         new AlertDialog.Builder(this)
                 .setTitle("백업으로 되돌리기")
-                .setMessage("지금 등록된 문구와 사전은 백업 내용으로 바뀝니다.")
+                .setMessage("지금 설정·문구·사전 등은 백업 내용으로 바뀝니다.")
                 .setView(wrap)
                 .setPositiveButton("되돌리기", new DialogInterface.OnClickListener() {
                     @Override

@@ -8,13 +8,17 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /** 문구·교정 사전·옵션을 휴대폰 안에만 저장한다. */
 public final class Store {
 
     public static final int PHRASES = 0;
     public static final int DICT = 1;
+    public static final int SHORTCUTS = 2;
 
     private static final String FILE = "store";
     private static final String K_PHRASES = "phrases";
@@ -156,13 +160,95 @@ public final class Store {
         return out;
     }
 
+    private static String listKey(int kind) {
+        return kind == PHRASES ? K_PHRASES : kind == DICT ? K_DICT : "shortcuts";
+    }
+
     public static List<String[]> getList(Context c, int kind) {
-        return fromJson(sp(c).getString(kind == PHRASES ? K_PHRASES : K_DICT, "[]"));
+        SharedPreferences p = sp(c);
+        if (kind == SHORTCUTS && !p.contains("shortcuts")) return defaultShortcuts();
+        return fromJson(p.getString(listKey(kind), "[]"));
     }
 
     public static void setList(Context c, int kind, List<String[]> list) {
-        sp(c).edit().putString(kind == PHRASES ? K_PHRASES : K_DICT, toJson(list)).apply();
+        sp(c).edit().putString(listKey(kind), toJson(list)).apply();
     }
+
+    /** 텍스트 단축어 기본값: 자음 첫소리 세 개 + 띄어쓰기로 펼친다 (카톡에서 흔히 쓰는 두 글자 줄임말과 겹치지 않게). */
+    private static List<String[]> defaultShortcuts() {
+        List<String[]> list = new ArrayList<>();
+        list.add(new String[]{"ㅇㄴㅎ", "안녕하세요."});
+        list.add(new String[]{"ㄱㅅㅎ", "감사합니다."});
+        list.add(new String[]{"ㅎㅇㅎ", "확인했습니다."});
+        list.add(new String[]{"ㅈㅅㅎ", "죄송합니다."});
+        list.add(new String[]{"ㄴㅉ", "{오늘}"});
+        return list;
+    }
+
+    private static final String[] DAYS = {"일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"};
+
+    /** 문구·단축어 안의 {오늘} {어제} {내일} {요일} {시간}을 지금 날짜·시각으로 바꾼다. */
+    public static String fill(String text) {
+        if (text == null || text.indexOf('{') < 0) return text;
+        Calendar now = Calendar.getInstance();
+        String s = text.replace("{오늘}", date(now, 0)).replace("{날짜}", date(now, 0))
+                .replace("{어제}", date(now, -1)).replace("{내일}", date(now, 1))
+                .replace("{요일}", DAYS[now.get(Calendar.DAY_OF_WEEK) - 1])
+                .replace("{시간}", String.format(java.util.Locale.KOREA, "%02d:%02d",
+                        now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
+        return s;
+    }
+
+    private static String date(Calendar base, int addDays) {
+        Calendar d = (Calendar) base.clone();
+        d.add(Calendar.DAY_OF_MONTH, addDays);
+        return formatDate(d.get(Calendar.YEAR), d.get(Calendar.MONTH) + 1, d.get(Calendar.DAY_OF_MONTH));
+    }
+
+    public static String formatDate(int y, int m, int d) {
+        return y + ". " + m + ". " + d + ".";
+    }
+
+    /** 20240814 같은 8자리가 올바른 날짜면 '2024. 8. 14.'로, 아니면 null. */
+    public static String eightDigitDate(String w) {
+        if (w == null || w.length() != 8) return null;
+        for (int i = 0; i < 8; i++) if (!Character.isDigit(w.charAt(i)) || w.charAt(i) > '9') return null;
+        int y = Integer.parseInt(w.substring(0, 4));
+        int m = Integer.parseInt(w.substring(4, 6));
+        int d = Integer.parseInt(w.substring(6, 8));
+        if (y < 1900 || y > 2099 || m < 1 || m > 12 || d < 1) return null;
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.set(y, m - 1, 1);
+        if (d > c.getActualMaximum(Calendar.DAY_OF_MONTH)) return null;
+        return formatDate(y, m, d);
+    }
+
+    public static boolean isDate8(Context c) { return flag(c, "date8", true); }
+    public static void setDate8(Context c, boolean v) { setFlag(c, "date8", v); }
+
+    /** 자판 글자 크기: 0 작게, 1 보통(기본), 2 크게, 3 아주 크게. */
+    public static int getKeyText(Context c) { return sp(c).getInt("key_text", 1); }
+    public static void setKeyText(Context c, int v) { sp(c).edit().putInt("key_text", v).apply(); }
+    public static float keyTextScale(Context c) {
+        float[] s = {0.85f, 1f, 1.15f, 1.3f};
+        int v = getKeyText(c);
+        return s[Math.max(0, Math.min(3, v))];
+    }
+
+    /** 앱마다 마지막에 쓴 언어 (없으면 -1). */
+    public static int getAppLang(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return -1;
+        return c.getSharedPreferences("app_lang", Context.MODE_PRIVATE).getInt(pkg, -1);
+    }
+
+    public static void setAppLang(Context c, String pkg, int lang) {
+        if (pkg == null || pkg.isEmpty()) return;
+        c.getSharedPreferences("app_lang", Context.MODE_PRIVATE).edit().putInt(pkg, lang).apply();
+    }
+
+    /** 백업을 불러오면 올라가는 번호: 키보드가 기억하던 낱말장을 다시 읽게 한다. */
+    public static int getDataVersion(Context c) { return sp(c).getInt("data_ver", 0); }
 
     public static boolean isContinuous(Context c) {
         return sp(c).getBoolean(K_CONTINUOUS, true);
@@ -391,6 +477,34 @@ public final class Store {
             o.put("app", "voice-keyboard");
             o.put("phrases", new JSONArray(sp(c).getString(K_PHRASES, "[]")));
             o.put("dict", new JSONArray(sp(c).getString(K_DICT, "[]")));
+            o.put("shortcuts", new JSONArray(toJson(getList(c, SHORTCUTS))));
+            // 설정 전체 (클립보드 기록은 개인 정보라 빼고, 고정한 글은 넣는다)
+            JSONObject settings = new JSONObject();
+            for (Map.Entry<String, ?> e : sp(c).getAll().entrySet()) {
+                String k = e.getKey();
+                if (k.equals(K_PHRASES) || k.equals(K_DICT) || k.equals("shortcuts") || k.equals("clips")
+                        || k.equals("data_ver")) continue;
+                Object v = e.getValue();
+                JSONObject one = new JSONObject();
+                if (v instanceof Boolean) one.put("b", v);
+                else if (v instanceof Integer) one.put("i", v);
+                else if (v instanceof Long) one.put("l", v);
+                else if (v instanceof Float) one.put("f", ((Float) v).doubleValue());
+                else if (v instanceof String) one.put("s", v);
+                else continue;
+                settings.put(k, one);
+            }
+            o.put("settings", settings);
+            JSONObject words = new JSONObject();
+            for (Map.Entry<String, ?> e : c.getSharedPreferences("words", Context.MODE_PRIVATE).getAll().entrySet()) {
+                if (e.getValue() instanceof String) words.put(e.getKey(), e.getValue());
+            }
+            o.put("words", words);
+            JSONObject apps = new JSONObject();
+            for (Map.Entry<String, ?> e : c.getSharedPreferences("app_lang", Context.MODE_PRIVATE).getAll().entrySet()) {
+                if (e.getValue() instanceof Integer) apps.put(e.getKey(), e.getValue());
+            }
+            o.put("app_lang", apps);
             return o.toString();
         } catch (JSONException e) {
             return "";
@@ -405,8 +519,46 @@ public final class Store {
             if (!"voice-keyboard".equals(o.optString("app"))) return false;
             List<String[]> phrases = fromJson(o.getJSONArray("phrases").toString());
             List<String[]> dict = fromJson(o.getJSONArray("dict").toString());
+            JSONObject settings = o.optJSONObject("settings");
+            if (settings != null) {
+                SharedPreferences.Editor ed = sp(c).edit();
+                Iterator<String> it = settings.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONObject one = settings.optJSONObject(k);
+                    if (one == null) continue;
+                    if (one.has("b")) ed.putBoolean(k, one.optBoolean("b"));
+                    else if (one.has("i")) ed.putInt(k, one.optInt("i"));
+                    else if (one.has("l")) ed.putLong(k, one.optLong("l"));
+                    else if (one.has("f")) ed.putFloat(k, (float) one.optDouble("f"));
+                    else if (one.has("s")) ed.putString(k, one.optString("s"));
+                }
+                ed.commit();
+            }
             setList(c, PHRASES, phrases);
             setList(c, DICT, dict);
+            if (o.has("shortcuts")) setList(c, SHORTCUTS, fromJson(o.getJSONArray("shortcuts").toString()));
+            JSONObject words = o.optJSONObject("words");
+            if (words != null) {
+                SharedPreferences.Editor ed = c.getSharedPreferences("words", Context.MODE_PRIVATE).edit();
+                Iterator<String> it = words.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    ed.putString(k, words.optString(k));
+                }
+                ed.commit();
+            }
+            JSONObject apps = o.optJSONObject("app_lang");
+            if (apps != null) {
+                SharedPreferences.Editor ed = c.getSharedPreferences("app_lang", Context.MODE_PRIVATE).edit();
+                Iterator<String> it = apps.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    ed.putInt(k, apps.optInt(k));
+                }
+                ed.commit();
+            }
+            sp(c).edit().putInt("data_ver", getDataVersion(c) + 1).commit();
             return true;
         } catch (JSONException e) {
             return false;

@@ -127,6 +127,16 @@ public class KeyboardView extends View {
         this.listener = listener;
     }
 
+    private float textScale = 1f;
+
+    /** 자판 글자 크기 배율 (설정 > 보기 > 자판 글자 크기). */
+    public void setTextScale(float s) {
+        if (s != textScale) {
+            textScale = s;
+            invalidate();
+        }
+    }
+
     public void setPreviewOn(boolean on) {
         previewOn = on;
     }
@@ -236,7 +246,7 @@ public class KeyboardView extends View {
 
     private void drawLabel(Canvas canvas, Key k, RectF box, float scale) {
         float size = k.textSp > 0 ? k.textSp : (k.func ? 15 : (k.label.length() > 1 ? 19 : 22));
-        text.setTextSize(sp(size) * scale);
+        text.setTextSize(sp(size) * scale * textScale);
         text.setColor(k.accent ? cAccent : ("space".equals(k.action) ? cSub : cText));
         String[] lines = linesOf(k);
         float lineH = text.getFontSpacing();

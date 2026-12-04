@@ -34,15 +34,19 @@ public class ListEditActivity extends Activity {
         super.onCreate(savedInstanceState);
         kind = getIntent().getIntExtra(EXTRA_KIND, Store.PHRASES);
         items = Store.getList(this, kind);
-        setTitle(kind == Store.PHRASES ? "자주 쓰는 문구" : "용어 교정 사전");
+        setTitle(kind == Store.PHRASES ? "자주 쓰는 문구" : kind == Store.SHORTCUTS ? "텍스트 단축어" : "용어 교정 사전");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
         TextView hint = new TextView(this);
         hint.setText(kind == Store.PHRASES
-                ? "키보드 위쪽에 버튼으로 나옵니다. 버튼을 누르면 문구가 바로 입력됩니다. 위에 있을수록 앞에 나옵니다."
-                : "음성 인식이 자주 틀리는 말을 올바른 말로 자동으로 바꿉니다. "
+                ? "키보드 ☰ → 💬 문구(위 줄을 늘 보이게 했으면 위 줄)에 버튼으로 나옵니다. 누르면 문구가 바로 입력됩니다. "
+                + "문구에 {오늘} {어제} {내일} {요일} {시간}을 넣으면 그때 날짜·시각으로 바뀝니다."
+                : kind == Store.SHORTCUTS
+                ? "단축어를 치고 띄어쓰기(천지인은 두 번)를 누르면 펼쳐집니다. 바로 뒤 ⌫를 누르면 단축어로 되돌아갑니다. "
+                + "펼칠 글에 {오늘} {요일} {시간} 등을 넣을 수 있습니다."
+                : "자주 틀리는 말을 올바른 말로 자동으로 바꿉니다 (말로 입력할 때, 그리고 손으로 칠 때 띄어쓰기를 누르면). "
                 + "세 글자 이상이면 띄어쓰기가 달라도 찾아서 바꿉니다.");
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         hint.setTextColor(getColor(R.color.app_sub));
@@ -99,6 +103,11 @@ public class ListEditActivity extends Activity {
             second.setHint("입력될 문구");
             second.setMinLines(3);
             second.setGravity(Gravity.TOP | Gravity.START);
+        } else if (kind == Store.SHORTCUTS) {
+            first.setHint("단축어 (예: ㅇㄴㅎ)");
+            second.setHint("펼쳐질 글 (예: 안녕하세요.)");
+            second.setMinLines(2);
+            second.setGravity(Gravity.TOP | Gravity.START);
         } else {
             first.setHint("잘못 인식되는 말 (예: 카톡 방)");
             second.setHint("바꿀 말 (예: 카톡방)");
@@ -125,7 +134,16 @@ public class ListEditActivity extends Activity {
                     public void onClick(DialogInterface dialog, int which) {
                         String a = first.getText().toString().trim();
                         String b = second.getText().toString();
-                        if (kind == Store.PHRASES) {
+                        if (kind == Store.SHORTCUTS) {
+                            if (a.isEmpty() || a.contains(" ")) {
+                                toast("단축어는 띄어쓰기 없이 적어 주세요");
+                                return;
+                            }
+                            if (b.trim().isEmpty()) {
+                                toast("펼쳐질 글을 적어 주세요");
+                                return;
+                            }
+                        } else if (kind == Store.PHRASES) {
                             if (b.trim().isEmpty()) {
                                 toast("입력될 문구를 적어 주세요");
                                 return;
@@ -206,7 +224,7 @@ public class ListEditActivity extends Activity {
             bottom.setSingleLine(true);
             bottom.setEllipsize(TextUtils.TruncateAt.END);
             String second = item[1].replace('\n', ' ');
-            bottom.setText(kind == Store.DICT ? "→ " + second : second);
+            bottom.setText(kind == Store.PHRASES ? second : "→ " + second);
             texts.addView(bottom);
 
             texts.setOnClickListener(new View.OnClickListener() {
