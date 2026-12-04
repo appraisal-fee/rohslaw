@@ -1,10 +1,10 @@
 {
- "version": "2.60",
- "date": "2026-12-03",
+ "version": "2.61",
+ "date": "2026-12-04",
  "notes": [
-  "병원 밖 근무 신청(클라우드, PC 프로그램): 무료 Firebase를 중간 저장소로, 인터넷만 되면 어디서나 휴대폰으로 신청·결과 확인",
-  "클라우드에 올라가는 자료는 모두 암호화(직원 본인 비밀번호와 근무표 PC로만 풀림)",
-  "새 QR 만들기·연결 해제로 클라우드 자료 관리"
+  "병원 밖 근무 신청 ‘연결 코드’: 병동 담당자는 받은 코드를 붙여 넣기만 하면 클라우드 연결",
+  "병동마다 전용 클라우드 계정으로 병동 간 자료 분리",
+  "연결 코드 중지·재발급 관리"
  ],
  "download": "https://appraisal-fee.github.io/rohslaw/duty/duty_pc.html",
  "manual": "https://appraisal-fee.github.io/rohslaw/duty/manual.pdf"
