@@ -25,31 +25,80 @@ public final class Store {
     private static final String K_AUTO_RETURN = "auto_return";
     private static final String K_AUTO_START = "auto_start";
     private static final String K_READY = "ready";
+    private static final String K_CLEANED = "cleaned_v2";
+    private static final String K_OVERLAY = "overlay_on";
+    private static final String K_OVERLAY_RIGHT = "overlay_right";
+    private static final String K_OVERLAY_GAP = "overlay_gap";
+
+    /** 예전 버전이 기본으로 넣던 문구·사전(내용 대신 지문만 둔다). 고치지 않은 채 남아 있으면 지운다. */
+    private static final String[] OLD_DEFAULTS = {
+            "771aaf50e998672a48cde9efea67a9d55de29476f224e1e29bb18739276bd770",
+            "566f71874d440d64744e68bbc115b4292c40a643addc941d5d6fe56884433bc6",
+            "9405060df0c33ecff213cbb0530388bc910839344f46e6bc1e7deacfff74d084",
+            "b6819902142f1dc58a4a1d6331afa3e8e5eb7ea82209df4641a88539c0c9b150",
+            "eee53539cafba97701dcf1e365d2421f2a7518188d14f4a4acab35e02947b5bf",
+            "4a7dab707521616f2168d4e8aea1f2656ec2faa7a4f56a8bea66b3c4e6f7b7fd",
+    };
 
     private Store() {}
 
     private static SharedPreferences sp(Context c) {
         SharedPreferences p = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
         if (!p.getBoolean(K_READY, false)) {
-            List<String[]> phrases = new ArrayList<>();
-            phrases.add(new String[]{"병원명", "가톨릭대학교 부천성모병원"});
-            phrases.add(new String[]{"부서", "원무팀 법무Unit"});
-            phrases.add(new String[]{"인사", "안녕하세요. 가톨릭대학교 부천성모병원 원무팀 법무Unit입니다."});
-            phrases.add(new String[]{"회신", "확인 후 다시 연락드리겠습니다."});
-            phrases.add(new String[]{"감사", "감사합니다."});
-            List<String[]> dict = new ArrayList<>();
-            dict.add(new String[]{"부천 성모 병원", "부천성모병원"});
-            dict.add(new String[]{"법무 유닛", "법무Unit"});
-            dict.add(new String[]{"원무 팀", "원무팀"});
             p.edit()
-                    .putString(K_PHRASES, toJson(phrases))
-                    .putString(K_DICT, toJson(dict))
+                    .putString(K_PHRASES, toJson(defaultPhrases()))
+                    .putString(K_DICT, "[]")
                     .putBoolean(K_CONTINUOUS, true)
                     .putBoolean(K_PUNCT, true)
                     .putBoolean(K_READY, true)
+                    .putBoolean(K_CLEANED, true)
+                    .apply();
+        }
+        if (!p.getBoolean(K_CLEANED, false)) {
+            List<String[]> phrases = removeOld(fromJson(p.getString(K_PHRASES, "[]")));
+            boolean hasGreeting = false;
+            for (String[] x : phrases) if ("인사".equals(x[0])) hasGreeting = true;
+            if (!hasGreeting) phrases.add(0, new String[]{"인사", "안녕하세요."});
+            List<String[]> dict = removeOld(fromJson(p.getString(K_DICT, "[]")));
+            p.edit()
+                    .putString(K_PHRASES, toJson(phrases))
+                    .putString(K_DICT, toJson(dict))
+                    .putBoolean(K_CLEANED, true)
                     .apply();
         }
         return p;
+    }
+
+    private static String fingerprint(String text) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b & 0xff));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "";
+        }
+    }
+
+    private static List<String[]> defaultPhrases() {
+        List<String[]> phrases = new ArrayList<>();
+        phrases.add(new String[]{"인사", "안녕하세요."});
+        phrases.add(new String[]{"회신", "확인 후 다시 연락드리겠습니다."});
+        phrases.add(new String[]{"부재", "지금은 통화가 어렵습니다. 끝나는 대로 연락드리겠습니다."});
+        phrases.add(new String[]{"감사", "감사합니다."});
+        return phrases;
+    }
+
+    private static List<String[]> removeOld(List<String[]> list) {
+        List<String[]> out = new ArrayList<>();
+        for (String[] item : list) {
+            String print = fingerprint(item[0] + "\u0000" + item[1]);
+            boolean same = false;
+            for (String o : OLD_DEFAULTS) if (o.equals(print)) same = true;
+            if (!same) out.add(item);
+        }
+        return out;
     }
 
     public static List<String[]> getList(Context c, int kind) {
@@ -90,6 +139,36 @@ public final class Store {
 
     public static void setAutoStart(Context c, boolean v) {
         sp(c).edit().putBoolean(K_AUTO_START, v).apply();
+    }
+
+    public static boolean isOverlayOn(Context c) {
+        return sp(c).getBoolean(K_OVERLAY, true);
+    }
+
+    public static void setOverlayOn(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_OVERLAY, v).apply();
+    }
+
+    /** 떠 있는 마이크의 위치: 화면 오른쪽 끝에서 떨어진 거리(dp). */
+    public static int getOverlayRight(Context c) {
+        return sp(c).getInt(K_OVERLAY_RIGHT, 12);
+    }
+
+    public static void setOverlayRight(Context c, int dp) {
+        sp(c).edit().putInt(K_OVERLAY_RIGHT, dp).apply();
+    }
+
+    /** 떠 있는 마이크의 위치: 키보드 윗변에서 위로 떨어진 거리(dp). */
+    public static int getOverlayGap(Context c) {
+        return sp(c).getInt(K_OVERLAY_GAP, 8);
+    }
+
+    public static void setOverlayGap(Context c, int dp) {
+        sp(c).edit().putInt(K_OVERLAY_GAP, dp).apply();
+    }
+
+    public static void resetOverlayPosition(Context c) {
+        sp(c).edit().remove(K_OVERLAY_RIGHT).remove(K_OVERLAY_GAP).apply();
     }
 
     public static String getEngine(Context c) {

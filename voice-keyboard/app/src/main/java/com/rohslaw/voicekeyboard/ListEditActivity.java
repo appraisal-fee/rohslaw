@@ -100,8 +100,8 @@ public class ListEditActivity extends Activity {
             second.setMinLines(3);
             second.setGravity(Gravity.TOP | Gravity.START);
         } else {
-            first.setHint("잘못 인식되는 말 (예: 법무 유닛)");
-            second.setHint("바꿀 말 (예: 법무Unit)");
+            first.setHint("잘못 인식되는 말 (예: 카톡 방)");
+            second.setHint("바꿀 말 (예: 카톡방)");
             second.setSingleLine(true);
         }
         if (!isNew) {
