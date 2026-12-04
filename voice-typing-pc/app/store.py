@@ -97,3 +97,36 @@ def save(data):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path())
+
+
+# ── 휴대폰(말로 쓰는 키보드)과 문구·교정 사전 주고받기 ──
+# 휴대폰 앱의 '백업 파일로 저장' 파일(json)을 그대로 읽고, 휴대폰이 읽을 수 있는 같은 형식으로 저장한다.
+
+def _pairs(items):
+    out = []
+    for x in items or []:
+        if isinstance(x, (list, tuple)) and len(x) >= 2:
+            out.append([str(x[0]), str(x[1])])
+    return out
+
+
+def import_phone(file_path, data):
+    """휴대폰 백업 파일에서 문구·교정 사전을 가져와 지금 것에 더한다 (같은 것은 건너뜀). (문구 수, 사전 수)를 돌려준다."""
+    with open(file_path, encoding="utf-8") as f:
+        obj = json.load(f)
+    if not isinstance(obj, dict) or "phrases" not in obj or "dict" not in obj:
+        raise ValueError("말로 쓰는 키보드 백업 파일이 아닙니다")
+    added = []
+    for key in ("phrases", "dict"):
+        have = {tuple(x) for x in _pairs(data.get(key))}
+        new = [x for x in _pairs(obj.get(key)) if tuple(x) not in have]
+        data[key] = _pairs(data.get(key)) + new
+        added.append(len(new))
+    return tuple(added)
+
+
+def export_phone(file_path, data):
+    """휴대폰 앱의 '백업 파일 불러오기'로 읽을 수 있는 파일로 저장한다 (문구·교정 사전만)."""
+    obj = {"from": "pc", "phrases": _pairs(data.get("phrases")), "dict": _pairs(data.get("dict"))}
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=2)
