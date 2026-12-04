@@ -46,6 +46,21 @@ jobs:
             echo "보관된 서명 키를 씁니다"
           fi
 
+      # 고급 교정(Kiwi) 라이브러리 (Apache 2.0). 저장소에 넣지 않고 빌드 때 내려받는다.
+      - uses: actions/cache@v4
+        with:
+          path: voice-keyboard/app/libs
+          key: kiwi-android-v0.25.0
+
+      - name: Kiwi 라이브러리 받기
+        run: |
+          mkdir -p app/libs
+          if [ ! -f app/libs/kiwi-android.aar ]; then
+            curl -fsSL -o app/libs/kiwi-android.aar \
+              https://github.com/bab2min/Kiwi/releases/download/v0.25.0/kiwi-android-v0.25.0.aar
+          fi
+          ls -la app/libs
+
       - name: APK 만들기
         run: gradle assembleRelease --no-daemon
 

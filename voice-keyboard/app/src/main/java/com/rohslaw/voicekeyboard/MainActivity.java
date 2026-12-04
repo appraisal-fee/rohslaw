@@ -51,6 +51,10 @@ public class MainActivity extends Activity {
     private Row rowShortcuts;
     private Row rowLatency;
     private Row rowAiKey;
+    private Row rowKiwi;
+    private Switch kiwiToggle;
+    private static final String KIWI_URL =
+            "https://github.com/bab2min/Kiwi/releases/download/v0.25.0/kiwi_model_v0.25.0_base.tgz";
     private Row rowAiModel;
     private static final String[] AI_MODELS = {"빠르게 (Claude Haiku)", "정확하게 (Claude Sonnet)"};
     private Row rowKeyText;
@@ -383,6 +387,30 @@ public class MainActivity extends Activity {
         hint("인식이 잘 안 되면 다른 엔진으로 바꿔 보세요. 음성은 고른 엔진(구글·삼성 등)이 처리하며, "
                 + "이 앱은 'AI 교정'을 켜지 않는 한 어떤 내용도 인터넷으로 보내지 않습니다.");
 
+        section("고급 교정 모델 (Kiwi)");
+        hint("한국어 형태소 분석기 Kiwi(Apache 2.0, github.com/bab2min/Kiwi)로 오타를 한 번 더 찾습니다. "
+                + "☰ → ✓ 맞춤법 검사와 낱말을 눌러 바른 말 보기에 쓰이고, 타이핑 중에는 쓰지 않아 키보드가 느려지지 않습니다. "
+                + "모델은 약 90MB라 와이파이에서 내려받기를 권합니다. 내려받은 뒤에는 인터넷 없이 휴대폰 안에서만 돌아갑니다.");
+        rowKiwi = row("Kiwi 모델", "내려받기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (KiwiService.modelReady(MainActivity.this)) confirmDeleteKiwi();
+                else downloadKiwi();
+            }
+        });
+        kiwiToggle = toggle("Kiwi로 한 번 더 고치기", Store.flagOn(this, "kiwi_on", false),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        if (checked && !KiwiService.modelReady(MainActivity.this)) {
+                            b.setChecked(false);
+                            Toast.makeText(MainActivity.this, "먼저 Kiwi 모델을 내려받아 주세요", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Store.setFlagOn(MainActivity.this, "kiwi_on", checked);
+                    }
+                });
+
         section("AI 교정 (인터넷 사용 · 기본 꺼짐)");
         toggle("AI 교정 쓰기", Store.isAiOn(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -535,6 +563,10 @@ public class MainActivity extends Activity {
         rowPhrases.state.setText(Store.getList(this, Store.PHRASES).size() + "개 등록됨");
         rowDict.state.setText(Store.getList(this, Store.DICT).size() + "개 등록됨");
         rowLatency.state.setText(Store.latencyText(this));
+        boolean kiwiReady = KiwiService.modelReady(this);
+        rowKiwi.state.setText(kiwiReady ? "내려받음 (v0.25.0)" : "없음 · 약 90MB");
+        rowKiwi.button.setText(kiwiReady ? "지우기" : "내려받기");
+        if (!kiwiReady && kiwiToggle.isChecked()) kiwiToggle.setChecked(false);
         String key = Store.getAiKey(this);
         rowAiKey.state.setText(key.isEmpty() ? "넣지 않음" : "넣음 (…" + key.substring(Math.max(0, key.length() - 4)) + ")");
         rowAiModel.state.setText(AI_MODELS[Store.getAiModel(this) == 1 ? 1 : 0]);
@@ -730,6 +762,180 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ───────────────────────── Kiwi 모델 내려받기 ─────────────────────────
+
+    private void downloadKiwi() {
+        final TextView msg = new TextView(this);
+        msg.setPadding(dp(24), dp(16), dp(24), dp(8));
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        msg.setText("내려받기 준비 중…");
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("Kiwi 모델 내려받기")
+                .setView(msg)
+                .setCancelable(false)
+                .setNegativeButton("그만두기", null)
+                .create();
+        final boolean[] cancel = {false};
+        dlg.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        cancel[0] = true;
+                        dlg.dismiss();
+                    }
+                });
+            }
+        });
+        dlg.show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                java.io.File tmp = new java.io.File(getFilesDir(), "kiwi_model_tmp");
+                deleteTree(tmp);
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(KIWI_URL).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(30000);
+                    int code = c.getResponseCode();
+                    if (code != 200) throw new java.io.IOException("서버 응답 " + code);
+                    final long total = c.getContentLengthLong();
+                    final long[] got = {0};
+                    java.io.InputStream raw = new java.io.FilterInputStream(c.getInputStream()) {
+                        long last;
+
+                        @Override
+                        public int read(byte[] b, int off, int len) throws java.io.IOException {
+                            if (cancel[0]) throw new java.io.IOException("그만둠");
+                            int n = super.read(b, off, len);
+                            if (n > 0) {
+                                got[0] += n;
+                                long now = System.currentTimeMillis();
+                                if (now - last > 300) {
+                                    last = now;
+                                    final String t = total > 0
+                                            ? String.format(java.util.Locale.KOREA, "내려받는 중… %d%% (%dMB / %dMB)",
+                                            got[0] * 100 / total, got[0] >> 20, total >> 20)
+                                            : String.format(java.util.Locale.KOREA, "내려받는 중… %dMB", got[0] >> 20);
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            msg.setText(t);
+                                        }
+                                    });
+                                }
+                            }
+                            return n;
+                        }
+                    };
+                    untarGz(raw, tmp);
+                    c.disconnect();
+                    if (!new java.io.File(tmp, "default.dict").exists()) throw new java.io.IOException("모델 파일이 없습니다");
+                    java.io.File dest = KiwiService.modelDir(MainActivity.this);
+                    deleteTree(dest);
+                    if (!tmp.renameTo(dest)) throw new java.io.IOException("저장하지 못했습니다");
+                } catch (Exception e) {
+                    error = e.getMessage();
+                    deleteTree(tmp);
+                }
+                final String err = error;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (dlg.isShowing()) dlg.dismiss();
+                        if (err == null) {
+                            Store.setFlagOn(MainActivity.this, "kiwi_on", true);
+                            kiwiToggle.setChecked(true);
+                            Toast.makeText(MainActivity.this, "Kiwi 모델을 내려받았습니다. ☰ → ✓ 맞춤법 검사에서 쓰입니다",
+                                    Toast.LENGTH_LONG).show();
+                        } else if (!cancel[0]) {
+                            Toast.makeText(MainActivity.this, "내려받지 못했습니다: " + err, Toast.LENGTH_LONG).show();
+                        }
+                        refresh();
+                    }
+                });
+            }
+        }, "kiwi-download").start();
+    }
+
+    /** tar.gz 를 풀어 파일들을 dir 바로 아래에 둔다 (폴더 구조는 빼고 파일 이름만). */
+    private static void untarGz(java.io.InputStream in, java.io.File dir) throws java.io.IOException {
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new java.io.IOException("폴더를 만들지 못했습니다");
+        java.io.InputStream z = new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(in, 65536), 65536);
+        byte[] header = new byte[512];
+        byte[] buf = new byte[65536];
+        while (true) {
+            if (!readFully(z, header)) break;
+            boolean empty = true;
+            for (byte b : header) if (b != 0) { empty = false; break; }
+            if (empty) break;
+            String name = cstr(header, 0, 100);
+            String prefix = cstr(header, 345, 155);
+            if (!prefix.isEmpty()) name = prefix + "/" + name;
+            long size = Long.parseLong(cstr(header, 124, 12).trim().isEmpty() ? "0" : cstr(header, 124, 12).trim(), 8);
+            char type = (char) header[156];
+            long padded = (size + 511) / 512 * 512;
+            String base = name.substring(name.lastIndexOf('/') + 1);
+            boolean file = (type == '0' || type == 0) && !base.isEmpty() && !base.startsWith("._");
+            java.io.OutputStream out = file ? new java.io.FileOutputStream(new java.io.File(dir, base)) : null;
+            try {
+                long left = padded;
+                long write = size;
+                while (left > 0) {
+                    int n = z.read(buf, 0, (int) Math.min(buf.length, left));
+                    if (n < 0) throw new java.io.EOFException();
+                    if (out != null && write > 0) out.write(buf, 0, (int) Math.min(n, write));
+                    write -= n;
+                    left -= n;
+                }
+            } finally {
+                if (out != null) out.close();
+            }
+        }
+    }
+
+    private static boolean readFully(java.io.InputStream in, byte[] b) throws java.io.IOException {
+        int off = 0;
+        while (off < b.length) {
+            int n = in.read(b, off, b.length - off);
+            if (n < 0) return false;
+            off += n;
+        }
+        return true;
+    }
+
+    private static String cstr(byte[] b, int off, int len) {
+        int end = off;
+        while (end < off + len && b[end] != 0) end++;
+        return new String(b, off, end - off, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static void deleteTree(java.io.File f) {
+        if (f == null || !f.exists()) return;
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) deleteTree(k);
+        f.delete();
+    }
+
+    private void confirmDeleteKiwi() {
+        new AlertDialog.Builder(this)
+                .setTitle("Kiwi 모델 지우기")
+                .setMessage("내려받은 Kiwi 모델(약 110MB)을 지웁니다. 다시 쓰려면 다시 내려받아야 합니다.")
+                .setPositiveButton("지우기", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setFlagOn(MainActivity.this, "kiwi_on", false);
+                        deleteTree(KiwiService.modelDir(MainActivity.this));
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
+    }
+
     private void editAiKey() {
         final EditText input = new EditText(this);
         input.setHint("sk-ant-로 시작하는 API 키");
@@ -889,7 +1095,7 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private void toggle(String title, boolean checked, CompoundButton.OnCheckedChangeListener listener) {
+    private Switch toggle(String title, boolean checked, CompoundButton.OnCheckedChangeListener listener) {
         Switch sw = new Switch(this);
         sw.setText(title);
         sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -899,5 +1105,6 @@ public class MainActivity extends Activity {
         sw.setOnCheckedChangeListener(listener);
         box.addView(sw, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return sw;
     }
 }
