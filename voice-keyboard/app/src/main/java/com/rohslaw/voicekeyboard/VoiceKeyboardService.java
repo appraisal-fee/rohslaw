@@ -85,6 +85,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private List<String> suggestions = new ArrayList<>();
     private int builtTheme = -1, builtHeight = -1, builtOneHand = -1, builtMicPos = -1;
     private String builtTopRow = "";
+    private boolean builtStripHidden;
 
     // ── 자판 상태
     private int lang = LANG_KO;
@@ -118,6 +119,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private Handler feedback;
     /** 낱말 배우기를 글자 입력 뒤로 미룰 때, 끝에서 빼고 볼 글자 수(방금 넣은 띄어쓰기·문장부호). */
     private int learnDrop;
+    /** 위 줄을 평소에 숨기는지, 위 줄 자체, ☰에서 문구 목록을 연 상태인지. */
+    private boolean stripHidden;
+    private View stripView;
+    private boolean phrasesShowing;
     private AudioManager audio;
     private Words words;
     private ClipboardManager clipboard;
@@ -272,6 +277,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         builtOneHand = Store.getOneHand(this);
         builtMicPos = Store.getMicPos(this);
         builtTopRow = Store.getTopRow(this);
+        builtStripHidden = Store.isStripHidden(this);
         Configuration conf = new Configuration(getResources().getConfiguration());
         if (builtTheme != 0) {
             int night = builtTheme == 2 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
@@ -285,7 +291,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         root.setPadding(dp(3), dp(2), dp(3), dp(4));
         root.setClipChildren(false);
         root.setClipToPadding(false);
-        root.addView(buildStrip(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+        stripView = buildStrip();
+        root.addView(stripView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
 
         keysHolder = new FrameLayout(ui);
         keysHolder.setClipChildren(false);
@@ -328,7 +335,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         loadPrefs();
         if (keysArea != null && (Store.getTheme(this) != builtTheme || Store.getHeight(this) != builtHeight
                 || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos
-                || !Store.getTopRow(this).equals(builtTopRow))) {
+                || !Store.getTopRow(this).equals(builtTopRow) || Store.isStripHidden(this) != builtStripHidden)) {
             setInputView(onCreateInputView());
         }
         seq.clear();
@@ -337,6 +344,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         autoShifted = false;
         selectMode = false;
         toolsShowing = false;
+        phrasesShowing = false;
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         int variation = info == null ? 0 : info.inputType & InputType.TYPE_MASK_VARIATION;
         boolean secret = cls == InputType.TYPE_CLASS_TEXT && (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -408,6 +416,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         spaceOnce = Store.isSpaceOnce(this);
         hapticLevel = Store.getHapticLevel(this);
         micPos = Store.getMicPos(this);
+        stripHidden = Store.isStripHidden(this);
+        // 위 줄을 숨기면 위 줄에 있던 마이크는 자판의 숫자키(!#1) 옆으로 옮긴다.
+        if (stripHidden && micPos <= 1) micPos = 2;
         sound = Store.isSound(this);
         previewOn = Store.isPreview(this);
         doubleSpace = Store.isDoubleSpace(this);
@@ -466,7 +477,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         strip.addView(middle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        if (!numbersOnTop) {
+        if (!numbersOnTop && !stripHidden) {
             TextView menu = stripButton("☰", "메뉴", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -490,8 +501,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     /** ☰ 메뉴 열고 닫기. 설정도 이 안에 있다. */
     private void toggleMenu() {
-        toolsShowing = !toolsShowing;
+        toolsShowing = !toolsShowing && !phrasesShowing;
+        phrasesShowing = false;
         showMiddle();
+    }
+
+    /** 위 줄을 평소에 숨기는 설정이면, 말할 때·메뉴·문구·안내를 보일 때만 위 줄을 꺼낸다. */
+    private void updateStripVisibility() {
+        if (stripView == null) return;
+        boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing;
+        int v = show ? View.VISIBLE : View.GONE;
+        if (stripView.getVisibility() != v) stripView.setVisibility(v);
+    }
+
+    /** 위 줄이 숨어 있고 숫자 줄도 없으면, 자판 맨 아래 줄에 ☰를 둔다. */
+    private boolean menuOnBottom() {
+        return stripHidden && !numbersOnTop;
     }
 
     private void pickKeyboard() {
@@ -537,7 +562,19 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         middleScroll.setVisibility(View.VISIBLE);
         middleRow.removeAllViews();
         middleScroll.scrollTo(0, 0);
+        updateStripVisibility();
         if (toolsShowing) {
+            if (stripHidden) {
+                middleRow.addView(chip("💬 문구", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        buzz();
+                        toolsShowing = false;
+                        phrasesShowing = true;
+                        showMiddle();
+                    }
+                }));
+            }
             addTool("😊 이모티콘", PAGE_EMOJI);
             addTool("📋 클립보드", PAGE_CLIP);
             addTool("✎ 편집", PAGE_EDIT);
@@ -570,7 +607,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }));
             return;
         }
-        if (!suggestions.isEmpty()) {
+        if (!suggestions.isEmpty() && !phrasesShowing) {
             for (final String w : suggestions) {
                 TextView c = chip(w, new View.OnClickListener() {
                     @Override
@@ -594,7 +631,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
             return;
         }
-        if (numbersOnTop) return;
+        if ((numbersOnTop || stripHidden) && !phrasesShowing) return;
         List<String[]> phrases = Store.getList(this, Store.PHRASES);
         if (phrases.isEmpty()) {
             middleRow.addView(chip("설정에서 자주 쓰는 문구를 등록하세요", new View.OnClickListener() {
@@ -615,6 +652,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     commitAll();
                     InputConnection ic = getCurrentInputConnection();
                     if (ic != null) ic.commitText(p[1], 1);
+                    if (phrasesShowing) {
+                        phrasesShowing = false;
+                        showMiddle();
+                    }
                     scheduleAfterInput();
                 }
             }));
@@ -642,6 +683,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         statusView.setText(text);
         statusView.setVisibility(View.VISIBLE);
         middleScroll.setVisibility(View.GONE);
+        updateStripVisibility();
     }
 
     private void showIdle(String message) {
@@ -655,6 +697,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void updateMic() {
+        updateStripVisibility();
         if (micKeyOnBoard != null && keysArea != null) {
             micKeyOnBoard.accent = wantListening;
             micKeyOnBoard.label = wantListening ? "■" : "🎤";
@@ -753,6 +796,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     /** 마이크 자리를 '숫자키(!#1) 옆'으로 고르면 자판 맨 아래 줄 숫자키 바로 옆에 마이크 키를 둔다. */
+    private void menuKeyIfAny(KeyboardView.Row r, float weight) {
+        if (!menuOnBottom()) return;
+        r.add("☰", "menu", weight, true).textSp = 18;
+    }
+
     private void micKeyIfAny(KeyboardView.Row r, float weight) {
         if (micPos != 2) return;
         micKeyOnBoard = r.add(wantListening ? "■" : "🎤", "mic", weight, true);
@@ -813,14 +861,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             key(r, keys[i][0], 1, false, keys[i][1]).hint = numbersOnTop ? null : keys[i][2];
         }
         KeyboardView.Row r4 = row();
-        if (micPos == 2) {
-            key(r4, "!#1", 0.5f, true, "sym");
-            micKeyIfAny(r4, 0.5f);
-        } else {
-            key(r4, "!#1", 1, true, "sym");
-        }
+        int extras = (micPos == 2 ? 1 : 0) + (menuOnBottom() ? 1 : 0);
+        // 숫자키 옆에 ☰·마이크를 붙이면 반 칸씩 나눠 쓰고, 둘 다면 띄어쓰기에서 반 칸을 가져온다.
+        key(r4, "!#1", extras == 0 ? 1 : 0.5f, true, "sym");
+        menuKeyIfAny(r4, 0.5f);
+        micKeyIfAny(r4, 0.5f);
         key(r4, "ㅇㅁ", 1, false, "cji:6").hint = numbersOnTop ? null : "0";
-        spaceBar(r4, 2);
+        spaceBar(r4, extras == 2 ? 1.5f : 2);
     }
 
     private void koreanQwerty() {
@@ -874,9 +921,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void bottomRow() {
         KeyboardView.Row r4 = row();
         key(r4, "!#1", 1.5f, true, "sym");
+        menuKeyIfAny(r4, 1);
         micKeyIfAny(r4, 1);
         key(r4, ",", 1, false, "t:,");
-        spaceBar(r4, micPos == 2 ? 4 : 5);
+        spaceBar(r4, 5 - (micPos == 2 ? 1 : 0) - (menuOnBottom() ? 1 : 0));
         key(r4, ".", 1, false, "t:.");
         enterKey(r4, 1.5f);
     }
@@ -1599,6 +1647,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void updateSuggestions() {
         List<String> next = new ArrayList<>();
+        if (stripHidden) {
+            suggestions = next;
+            return;
+        }
         InputConnection ic = getCurrentInputConnection();
         if (suggestOn && !fieldNoLearn && !wantListening && page == PAGE_LETTERS && ic != null && words != null) {
             String prefix = Words.lastWord(ic.getTextBeforeCursor(30, 0));
