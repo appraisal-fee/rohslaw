@@ -13,6 +13,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 추천 단어: 내가 친 단어를 휴대폰 안에만 기억해 두었다가, 치는 중인 단어로 시작하는 단어를 많이 쓴 순서로 보여 준다.
@@ -28,6 +30,8 @@ public final class Words {
     private final SharedPreferences sp;
     private final Map<String, Integer> counts = new HashMap<>();
     private int unsaved;
+    /** 저장은 화면 스레드가 아닌 뒤에서 한다 (3,000낱말을 글로 바꾸는 동안 키가 멈추지 않게). */
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     /** 낱말마다 자모로 푼 결과를 기억해, 글자를 칠 때마다 다시 풀지 않게 한다. */
     private final java.util.HashMap<String, String> jamoCache = new java.util.HashMap<>();
 
@@ -42,6 +46,8 @@ public final class Words {
             }
         } catch (JSONException ignored) {
         }
+        // 처음 추천할 때 3,000낱말을 한꺼번에 푸느라 멈칫하지 않게, 불러올 때 미리 풀어 둔다.
+        for (String w : counts.keySet()) jamoCache.put(w, jamo(w.toLowerCase()));
     }
 
     /** 글자·숫자로만 된 낱말인지 (한글, 영문). */
@@ -74,7 +80,7 @@ public final class Words {
         Integer n = counts.get(word);
         counts.put(word, n == null ? 1 : n + 1);
         if (counts.size() > MAX_WORDS) trim();
-        if (++unsaved >= 5) save();
+        if (++unsaved >= 20) save();
     }
 
     /** 문장 하나에서 낱말들을 배운다 (말로 입력한 글 등). */
@@ -133,7 +139,13 @@ public final class Words {
 
     public void save() {
         unsaved = 0;
-        sp.edit().putString(KEY, new JSONObject(counts).toString()).apply();
+        final Map<String, Integer> snapshot = new HashMap<>(counts);
+        IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                sp.edit().putString(KEY, new JSONObject(snapshot).toString()).commit();
+            }
+        });
     }
 
     private void trim() {

@@ -27,6 +27,9 @@ public class KeyboardView extends View {
     /** 키 하나. */
     public static final class Key {
         public String label;
+        /** 그릴 때마다 줄을 나누지 않도록 기억해 둔 값. */
+        private String linesOf;
+        private String[] lines;
         public final String action;
         final float weight;
         final boolean func;
@@ -215,15 +218,27 @@ public class KeyboardView extends View {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
+    private float spScale = -1;
+    private final RectF previewBox = new RectF();
+
     private float sp(float v) {
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, getResources().getDisplayMetrics());
+        if (spScale < 0) spScale = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics());
+        return v * spScale;
+    }
+
+    private static String[] linesOf(Key k) {
+        if (k.lines == null || k.linesOf != k.label) {
+            k.linesOf = k.label;
+            k.lines = k.label.indexOf('\n') < 0 ? new String[] {k.label} : k.label.split("\n");
+        }
+        return k.lines;
     }
 
     private void drawLabel(Canvas canvas, Key k, RectF box, float scale) {
         float size = k.textSp > 0 ? k.textSp : (k.func ? 15 : (k.label.length() > 1 ? 19 : 22));
         text.setTextSize(sp(size) * scale);
         text.setColor(k.accent ? cAccent : ("space".equals(k.action) ? cSub : cText));
-        String[] lines = k.label.split("\n");
+        String[] lines = linesOf(k);
         float lineH = text.getFontSpacing();
         float cy = box.centerY() - (lines.length - 1) * lineH / 2f;
         float maxW = box.width() - inset * 4;
@@ -251,7 +266,8 @@ public class KeyboardView extends View {
         float h = k.rect.height() * 1.15f;
         float cx = k.rect.centerX();
         cx = Math.max(w / 2f, Math.min(cx, getWidth() - w / 2f));
-        RectF box = new RectF(cx - w / 2f, k.rect.top - h + inset * 2, cx + w / 2f, k.rect.top + inset * 2);
+        RectF box = previewBox;
+        box.set(cx - w / 2f, k.rect.top - h + inset * 2, cx + w / 2f, k.rect.top + inset * 2);
         canvas.drawRoundRect(box.left, box.top + inset, box.right, box.bottom + inset, radius, radius, shadow);
         fill.setColor(cKey);
         canvas.drawRoundRect(box, radius, radius, fill);
