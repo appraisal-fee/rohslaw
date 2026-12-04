@@ -79,7 +79,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
     };
 
-    /** 말이 끝난 뒤 쓰던 키보드(알키보드 등)로 돌아간다. */
+    /** 말이 끝난 뒤 쓰던 키보드(삼성 키보드 등)로 돌아간다. */
     private final Runnable returnRunnable = new Runnable() {
         @Override
         public void run() {
