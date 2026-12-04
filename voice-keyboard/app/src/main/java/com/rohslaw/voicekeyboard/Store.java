@@ -22,6 +22,8 @@ public final class Store {
     private static final String K_CONTINUOUS = "continuous";
     private static final String K_PUNCT = "punct";
     private static final String K_ENGINE = "engine";
+    private static final String K_AUTO_RETURN = "auto_return";
+    private static final String K_AUTO_START = "auto_start";
     private static final String K_READY = "ready";
 
     private Store() {}
@@ -72,6 +74,22 @@ public final class Store {
 
     public static void setPunct(Context c, boolean v) {
         sp(c).edit().putBoolean(K_PUNCT, v).apply();
+    }
+
+    public static boolean isAutoReturn(Context c) {
+        return sp(c).getBoolean(K_AUTO_RETURN, true);
+    }
+
+    public static void setAutoReturn(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_AUTO_RETURN, v).apply();
+    }
+
+    public static boolean isAutoStart(Context c) {
+        return sp(c).getBoolean(K_AUTO_START, true);
+    }
+
+    public static void setAutoStart(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_AUTO_START, v).apply();
     }
 
     public static String getEngine(Context c) {
