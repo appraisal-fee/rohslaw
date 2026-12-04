@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
 defaults:
   run:
     working-directory: voice-typing-pc
@@ -26,6 +30,12 @@ jobs:
       - name: 화면·글자 넣기·단축키 시험
         run: python app/main.py --uishot shots
       - run: Get-Content shots/report.txt -Encoding utf8
+      - name: 화면 그림을 임시(비공개 초안) 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem shots\*.png | ForEach-Object FullName
+          gh release create "ui-check-$env:GITHUB_RUN_NUMBER" $files --draft --title "ui-check $env:GITHUB_RUN_NUMBER" --notes "화면 점검용 임시 초안" --target $env:GITHUB_SHA
       - uses: actions/upload-artifact@v4
         if: always()
         with:
