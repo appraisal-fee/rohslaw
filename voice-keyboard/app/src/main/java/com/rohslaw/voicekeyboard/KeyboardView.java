@@ -2,6 +2,7 @@ package com.rohslaw.voicekeyboard;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.SystemClock;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -38,6 +39,8 @@ public class KeyboardView extends View {
         public boolean preview;
         final RectF rect = new RectF();
         boolean pressed;
+        /** 손을 뗀 때. 눌림 색을 부드럽게 되돌리는 데 쓴다. */
+        long releasedAt;
 
         Key(String label, String action, float weight, boolean func, boolean spacer) {
             this.label = label;
@@ -84,6 +87,7 @@ public class KeyboardView extends View {
     }
 
     private static final long LONG_PRESS_MS = 380;
+    private static final long FADE_MS = 140;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>();
@@ -103,7 +107,7 @@ public class KeyboardView extends View {
         super(context);
         float density = context.getResources().getDisplayMetrics().density;
         inset = 3 * density;
-        radius = 7 * density;
+        radius = 9 * density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         cKey = context.getColor(R.color.kb_key);
         cFunc = context.getColor(R.color.kb_key_func);
@@ -179,7 +183,7 @@ public class KeyboardView extends View {
         for (Row r : rows) {
             for (Key k : r.keys) {
                 if (k.spacer) continue;
-                fill.setColor(k.pressed ? cPressed : (k.func ? cFunc : cKey));
+                fill.setColor(keyColor(k));
                 canvas.drawRoundRect(k.rect.left + inset, k.rect.top + inset,
                         k.rect.right - inset, k.rect.bottom - inset, radius, radius, fill);
                 drawLabel(canvas, k, k.rect, 1f);
@@ -187,6 +191,28 @@ public class KeyboardView extends View {
             }
         }
         if (previewOn && previewKey != null && previewKey.pressed) drawPreview(canvas, previewKey);
+    }
+
+    /** 누른 키는 바로 어두워지고, 손을 떼면 짧게 서서히 원래 색으로 돌아간다 (딱딱하지 않게). */
+    private int keyColor(Key k) {
+        int base = k.func ? cFunc : cKey;
+        if (k.pressed) return cPressed;
+        if (k.releasedAt == 0) return base;
+        float t = (SystemClock.uptimeMillis() - k.releasedAt) / (float) FADE_MS;
+        if (t >= 1f) {
+            k.releasedAt = 0;
+            return base;
+        }
+        postInvalidateOnAnimation();
+        return blend(cPressed, base, t);
+    }
+
+    private static int blend(int from, int to, float t) {
+        int a = (int) (((from >>> 24) & 0xff) * (1 - t) + ((to >>> 24) & 0xff) * t);
+        int r = (int) (((from >> 16) & 0xff) * (1 - t) + ((to >> 16) & 0xff) * t);
+        int g = (int) (((from >> 8) & 0xff) * (1 - t) + ((to >> 8) & 0xff) * t);
+        int b = (int) ((from & 0xff) * (1 - t) + (to & 0xff) * t);
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private float sp(float v) {
@@ -338,6 +364,7 @@ public class KeyboardView extends View {
         if (p == null) return;
         handler.removeCallbacks(p.longTask);
         p.key.pressed = false;
+        p.key.releasedAt = SystemClock.uptimeMillis();
         if (previewKey == p.key) previewKey = null;
         invalidate();
         if (listener != null) listener.onRelease(p.key, x - p.x, cancelled || p.longDone);

@@ -81,7 +81,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private boolean statusShowing;
     private boolean toolsShowing;
     private List<String> suggestions = new ArrayList<>();
-    private int builtTheme = -1, builtHeight = -1, builtOneHand = -1;
+    private int builtTheme = -1, builtHeight = -1, builtOneHand = -1, builtMicPos = -1;
 
     // ── 자판 상태
     private int lang = LANG_KO;
@@ -91,7 +91,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private long lastShiftTap;
     private boolean cjiLayout = true;
     private boolean spaceOnce;
-    private boolean haptic = true;
+    private int hapticLevel = 1;
+    private int micPos;
+    private KeyboardView.Key micKeyOnBoard;
     private boolean sound;
     private boolean previewOn = true;
     private boolean doubleSpace = true;
@@ -234,6 +236,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         builtTheme = Store.getTheme(this);
         builtHeight = Store.getHeight(this);
         builtOneHand = Store.getOneHand(this);
+        builtMicPos = Store.getMicPos(this);
         Configuration conf = new Configuration(getResources().getConfiguration());
         if (builtTheme != 0) {
             int night = builtTheme == 2 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
@@ -289,7 +292,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         super.onStartInputView(info, restarting);
         loadPrefs();
         if (keysArea != null && (Store.getTheme(this) != builtTheme || Store.getHeight(this) != builtHeight
-                || Store.getOneHand(this) != builtOneHand)) {
+                || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos)) {
             setInputView(onCreateInputView());
         }
         seq.clear();
@@ -366,7 +369,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void loadPrefs() {
         cjiLayout = !"qwerty".equals(Store.getKoLayout(this));
         spaceOnce = Store.isSpaceOnce(this);
-        haptic = Store.isHaptic(this);
+        hapticLevel = Store.getHapticLevel(this);
+        micPos = Store.getMicPos(this);
         sound = Store.isSound(this);
         previewOn = Store.isPreview(this);
         doubleSpace = Store.isDoubleSpace(this);
@@ -400,8 +404,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 toggleMic();
             }
         });
-        micKey = mic;
-        strip.addView(mic, new LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.MATCH_PARENT));
+        micKey = micPos <= 1 ? mic : null;
+        if (micPos == 0) strip.addView(mic, new LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.MATCH_PARENT));
 
         FrameLayout middle = new FrameLayout(ui);
         middleScroll = new HorizontalScrollView(ui);
@@ -449,6 +453,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
         });
         strip.addView(gear, new LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT));
+        if (micPos == 1) strip.addView(mic, new LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.MATCH_PARENT));
         updateMic();
         return strip;
     }
@@ -591,6 +596,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void updateMic() {
+        if (micKeyOnBoard != null && keysArea != null) {
+            micKeyOnBoard.accent = wantListening;
+            micKeyOnBoard.label = wantListening ? "■" : "🎤";
+            keysArea.invalidate();
+        }
         if (micKey == null) return;
         micKey.setBackgroundResource(wantListening ? R.drawable.key_mic_on : R.drawable.key_mic);
         if (!wantListening) {
@@ -631,6 +641,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (keysArea == null) return;
         keysArea.clearRows();
         spaceKey = null;
+        micKeyOnBoard = null;
         boolean clip = page == PAGE_CLIP;
         clipPanel.setVisibility(clip ? View.VISIBLE : View.GONE);
         keysArea.setVisibility(clip ? View.INVISIBLE : View.VISIBLE);
@@ -680,6 +691,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void enterKey(KeyboardView.Row r, float weight) {
         r.add(enterLabel(), "enter", weight, true);
+    }
+
+    /** 마이크 자리를 '스페이스바 옆'으로 고르면 자판 맨 아래 줄에 마이크 키를 둔다. */
+    private void micKeyIfAny(KeyboardView.Row r, float weight) {
+        if (micPos != 2) return;
+        micKeyOnBoard = r.add(wantListening ? "■" : "🎤", "mic", weight, true);
+        micKeyOnBoard.accent = wantListening;
+        micKeyOnBoard.textSp = 18;
     }
 
     private void spaceBar(KeyboardView.Row r, float weight) {
@@ -734,7 +753,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             key(r, keys[i][0], 1, false, keys[i][1]).hint = numbersOnTop ? null : keys[i][2];
         }
         KeyboardView.Row r4 = row();
-        key(r4, "!#1", 1, true, "sym");
+        if (micPos == 2) {
+            key(r4, "!#1", 0.5f, true, "sym");
+            micKeyIfAny(r4, 0.5f);
+        } else {
+            key(r4, "!#1", 1, true, "sym");
+        }
         key(r4, "ㅇㅁ", 1, false, "cji:6").hint = numbersOnTop ? null : "0";
         spaceBar(r4, 2);
     }
@@ -791,7 +815,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         KeyboardView.Row r4 = row();
         key(r4, "!#1", 1.5f, true, "sym");
         key(r4, ",", 1, false, "t:,");
-        spaceBar(r4, 5);
+        micKeyIfAny(r4, 1);
+        spaceBar(r4, micPos == 2 ? 4 : 5);
         key(r4, ".", 1, false, "t:.");
         enterKey(r4, 1.5f);
     }
@@ -825,7 +850,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         KeyboardView.Row r4 = row();
         key(r4, lang == LANG_KO ? "가" : "ABC", 1.5f, true, "letters");
         key(r4, ",", 1, false, "t:,");
-        spaceBar(r4, 5);
+        micKeyIfAny(r4, 1);
+        spaceBar(r4, micPos == 2 ? 4 : 5);
         key(r4, ".", 1, false, "t:.");
         enterKey(r4, 1.5f);
     }
@@ -1106,16 +1132,24 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         backspace();
     }
 
+    /** 키 진동. 기본은 '약하게'로, 짧고 부드럽게 톡 하고 끝난다. */
     private void buzz() {
-        if (!haptic) return;
+        if (hapticLevel <= 0) return;
         if (vibrator == null) vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (vibrator == null || !vibrator.hasVibrator()) return;
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK));
+            boolean amp = vibrator.hasAmplitudeControl();
+            VibrationEffect effect;
+            if (hapticLevel == 1) {
+                effect = amp ? VibrationEffect.createOneShot(6, 35) : VibrationEffect.createOneShot(4, VibrationEffect.DEFAULT_AMPLITUDE);
+            } else if (hapticLevel == 2) {
+                effect = amp ? VibrationEffect.createOneShot(9, 80) : VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE);
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                effect = VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
             } else {
-                vibrator.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE));
+                effect = VibrationEffect.createOneShot(14, VibrationEffect.DEFAULT_AMPLITUDE);
             }
+            vibrator.vibrate(effect);
         } catch (RuntimeException ignored) {
         }
     }
@@ -1233,6 +1267,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     page = PAGE_LETTERS;
                     selectMode = false;
                     buildKeys();
+                    break;
+                case "mic":
+                    commitAll();
+                    toggleMic();
                     break;
                 case "emprev":
                     emojiPage--;
