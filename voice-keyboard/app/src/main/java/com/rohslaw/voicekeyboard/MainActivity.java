@@ -249,6 +249,21 @@ public class MainActivity extends Activity {
         });
         hint("내가 친 단어를 이 휴대폰 안에만 기억해 두었다가, 치는 중에 위 줄에 추천합니다. "
                 + "추천 단어를 길게 누르면 그 단어를 잊습니다. 비밀번호·주소 칸에서는 배우지 않습니다.");
+        toggle("오타 자동 교정", Store.isAutoCorrect(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoCorrect(MainActivity.this, checked);
+            }
+        });
+        hint("처음 치는 낱말이 자주 쓰던 낱말과 한 글자만 다르면 띄어쓰기·문장부호를 누를 때 고칩니다 (예: 안녀하세요 → 안녕하세요). "
+                + "고쳐진 바로 뒤에 ⌫를 누르면 원래대로 돌아가고 그 낱말은 다시 고치지 않습니다. 한글 3글자, 영어 4글자 이상만 고칩니다.");
+        toggle("용어 교정 사전을 타이핑에도 적용", Store.isDictTyping(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setDictTyping(MainActivity.this, checked);
+            }
+        });
+        hint("'문구와 사전'에 등록한 말을 손으로 쳐도 띄어쓰기를 누를 때 바꿉니다. 이것도 바로 뒤 ⌫로 되돌립니다.");
         rowWords = row("배운 단어", "모두 지우기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {

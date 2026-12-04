@@ -70,6 +70,13 @@ public final class TextProcessor {
         return c == '.' || c == ',' || c == '?' || c == '!' || c == '\n';
     }
 
+    /** 글 끝에서 사전의 말을 찾는 패턴 (타이핑 교정용). 띄어쓰기 규칙은 말로 입력할 때와 같다. */
+    public static Pattern endPattern(String from) {
+        Pattern p = toPattern(from);
+        if (p == null) return null;
+        return Pattern.compile("(?:" + p.pattern() + ")$", p.flags());
+    }
+
     private static String symbol(String word) {
         switch (word) {
             case "마침표": return ".";

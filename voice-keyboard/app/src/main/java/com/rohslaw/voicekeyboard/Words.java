@@ -124,6 +124,79 @@ public final class Words {
         return out;
     }
 
+    /** 되돌리기로 지킨 낱말은 다시 고치지 않도록 '아는 낱말'로 올린다. */
+    public void accept(String word) {
+        if (word == null || word.isEmpty()) return;
+        Integer n = counts.get(word);
+        counts.put(word, Math.max(n == null ? 0 : n, 2));
+        if (++unsaved >= 20) save();
+    }
+
+    /**
+     * 오타 교정 후보. 처음 보는 낱말이 자주 쓴(3번 이상) 낱말과 자모 하나만 다르면 그 낱말을 돌려준다.
+     * 짧은 낱말은 다른 뜻일 때가 많아 한글은 3글자, 영어는 4글자 이상만 본다.
+     * 한글에서 자모가 빠지거나 더해진 경우는 마지막 글자(조사·어미 자리)가 아닐 때만 고친다.
+     */
+    public String correct(String w) {
+        if (w == null || w.length() > MAX_LEN) return null;
+        boolean hangul = true, latin = true;
+        for (int i = 0; i < w.length(); i++) {
+            char c = w.charAt(i);
+            if (!(c >= 0xAC00 && c <= 0xD7A3)) hangul = false;
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) latin = false;
+        }
+        if (hangul ? w.length() < 3 : (!latin || w.length() < 4)) return null;
+        String key = latin ? w.toLowerCase() : w;
+        Integer seen = counts.get(w);
+        Integer seenLower = counts.get(key);
+        if ((seen != null && seen >= 2) || (seenLower != null && seenLower >= 2)) return null;
+        String jw = jamo(key);
+        int lastStart = hangul ? jamo(w.substring(0, w.length() - 1)).length() : Integer.MAX_VALUE;
+        String best = null;
+        int bestCount = 2;
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            int n = e.getValue();
+            if (n <= bestCount) continue;
+            String cand = e.getKey();
+            if (Math.abs(cand.length() - w.length()) > 1 || cand.equalsIgnoreCase(w)) continue;
+            char c0 = cand.charAt(0);
+            boolean candHangul = c0 >= 0xAC00 && c0 <= 0xD7A3;
+            if (candHangul != hangul) continue;
+            String jc = jamoCache.get(cand);
+            if (jc == null) {
+                jc = jamo(cand.toLowerCase());
+                jamoCache.put(cand, jc);
+            }
+            if (Math.abs(jc.length() - jw.length()) > 1) continue;
+            int pos = edit1(jw, jc);
+            if (pos < 0) continue;
+            if (hangul && jc.length() != jw.length() && pos >= lastStart) continue;
+            best = cand;
+            bestCount = n;
+        }
+        if (best != null && latin && Character.isUpperCase(w.charAt(0)) && !Character.isUpperCase(best.charAt(0))) {
+            best = Character.toUpperCase(best.charAt(0)) + best.substring(1);
+        }
+        return best;
+    }
+
+    /** 두 글이 한 자 바꿈·빠짐·더함·자리바꿈 하나만큼 다르면 그 자리, 아니면 -1. */
+    static int edit1(String a, String b) {
+        int la = a.length(), lb = b.length();
+        int i = 0;
+        while (i < la && i < lb && a.charAt(i) == b.charAt(i)) i++;
+        if (la == lb) {
+            if (i == la) return -1;
+            if (a.regionMatches(i + 1, b, i + 1, la - i - 1)) return i;
+            if (i + 1 < la && a.charAt(i) == b.charAt(i + 1) && a.charAt(i + 1) == b.charAt(i)
+                    && a.regionMatches(i + 2, b, i + 2, la - i - 2)) return i;
+            return -1;
+        }
+        if (la + 1 == lb) return a.regionMatches(i, b, i + 1, la - i) ? i : -1;
+        if (la == lb + 1) return a.regionMatches(i + 1, b, i, lb - i) ? i : -1;
+        return -1;
+    }
+
     public void forget(String word) {
         if (counts.remove(word) != null) save();
     }
