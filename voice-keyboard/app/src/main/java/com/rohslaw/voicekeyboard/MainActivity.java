@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private Row rowEnable;
     private Row rowMic;
     private Row rowLayout;
+    private Row rowTop;
     private Row rowPick;
     private Row rowEngine;
     private Row rowPhrases;
@@ -72,7 +73,7 @@ public class MainActivity extends Activity {
         step("1. 아래 '사용 준비'에서 이 키보드를 켜고 기본 키보드로 정합니다. 천지인·쿼티 자판이 들어 있어 이것 하나로 씁니다.");
         step("2. 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기가 시작됩니다. 다시 밀거나 위 줄 마이크를 누르면 멈춥니다.");
         step("3. 스페이스바를 왼쪽에서 오른쪽으로 밀면 한글과 영어가 바뀝니다.");
-        step("4. 위 줄에는 자주 쓰는 문구가 있습니다. ⚙를 길게 누르면 다른 키보드로 바꿀 수 있습니다.");
+        step("4. 키보드 위 줄에는 자주 쓰는 문구나 숫자를 둘 수 있습니다(아래 '자판'에서 고름). ⚙를 길게 누르면 다른 키보드로 바꿉니다.");
 
         section("사용 준비");
         rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
@@ -111,6 +112,12 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 chooseLayout();
+            }
+        });
+        rowTop = row("키보드 위 줄", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseTopRow();
             }
         });
         toggle("천지인: 띄어쓰기 한 번에 바로 띄우기", Store.isSpaceOnce(this), new CompoundButton.OnCheckedChangeListener() {
@@ -223,6 +230,7 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (rowEnable == null) return;
+        rowTop.state.setText("numbers".equals(Store.getTopRow(this)) ? "숫자 (1~0)" : "자주 쓰는 문구 (인사말 등)");
         rowLayout.state.setText("qwerty".equals(Store.getKoLayout(this)) ? "쿼티 (두벌식)" : "천지인");
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
         mark(rowMic, hasMic(), "허용됨", "허용 필요");
@@ -277,6 +285,24 @@ public class MainActivity extends Activity {
             if (cn.flattenToString().equals(flat)) return String.valueOf(info.loadLabel(getPackageManager()));
         }
         return "휴대폰 기본 엔진";
+    }
+
+    private void chooseTopRow() {
+        final String[] values = {"phrases", "numbers"};
+        String[] labels = {"자주 쓰는 문구 (인사말 등)", "숫자 (1~0)"};
+        int checked = "numbers".equals(Store.getTopRow(this)) ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle("키보드 위 줄")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setTopRow(MainActivity.this, values[which]);
+                        dialog.dismiss();
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void chooseLayout() {

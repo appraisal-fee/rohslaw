@@ -54,6 +54,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private HorizontalScrollView phraseScroll;
     private LinearLayout phraseRow;
     private View micKey;
+    private View stripMiddle;
+    private View gearKey;
+    private LinearLayout numberRow;
+    private boolean numbersOnTop;
+    private boolean statusShowing;
     private ImageView micIcon;
     private TextView spaceKey;
 
@@ -166,6 +171,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (keysArea != null) {
             buildKeys();
             buildPhraseRow();
+            applyTopRow();
             if (!wantListening) showIdle(null);
         }
     }
@@ -206,6 +212,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         cjiLayout = !"qwerty".equals(Store.getKoLayout(this));
         spaceOnce = Store.isSpaceOnce(this);
         haptic = Store.isHaptic(this);
+        numbersOnTop = "numbers".equals(Store.getTopRow(this));
         dict = Store.getList(this, Store.DICT);
         punct = Store.isPunct(this);
         continuous = Store.isContinuous(this);
@@ -257,6 +264,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         middle.addView(statusView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT));
         strip.addView(middle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        stripMiddle = middle;
 
         TextView gear = new TextView(this);
         gear.setText("⚙");
@@ -281,8 +289,32 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
         });
         strip.addView(gear, new LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.MATCH_PARENT));
+        gearKey = gear;
+
+        // 숫자 줄: 설정에서 '숫자'를 고르면 위 줄 전체가 1~0 키가 된다.
+        numberRow = new LinearLayout(this);
+        numberRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (char c : "1234567890".toCharArray()) {
+            TextView k = new TextView(this);
+            final String digit = String.valueOf(c);
+            k.setText(digit);
+            k.setGravity(Gravity.CENTER);
+            k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            k.setTextColor(getColor(R.color.kb_text));
+            k.setBackgroundResource(R.drawable.key_bg);
+            k.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    tap(v);
+                    onKey("t:" + digit);
+                }
+            });
+            numberRow.addView(k, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        }
+        strip.addView(numberRow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         buildPhraseRow();
+        applyTopRow();
         updateMic();
         return strip;
     }
@@ -333,8 +365,21 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         return chip;
     }
 
+    /** 위 줄 모양: 숫자 줄이면 1~0만 보이고, 말하는 중이나 안내가 있을 때만 마이크·상태·설정이 보인다. */
+    private void applyTopRow() {
+        if (numberRow == null) return;
+        boolean digits = numbersOnTop && !statusShowing;
+        numberRow.setVisibility(digits ? View.VISIBLE : View.GONE);
+        int other = digits ? View.GONE : View.VISIBLE;
+        micKey.setVisibility(other);
+        stripMiddle.setVisibility(other);
+        gearKey.setVisibility(other);
+    }
+
     private void setStatus(CharSequence text) {
         if (statusView == null) return;
+        statusShowing = true;
+        applyTopRow();
         handler.removeCallbacks(clearStatus);
         statusView.setText(text);
         statusView.setVisibility(View.VISIBLE);
@@ -343,6 +388,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void showPhrases() {
         if (statusView == null) return;
+        statusShowing = false;
+        applyTopRow();
         statusView.setVisibility(View.GONE);
         phraseScroll.setVisibility(View.VISIBLE);
     }

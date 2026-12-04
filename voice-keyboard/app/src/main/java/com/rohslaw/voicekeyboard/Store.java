@@ -26,11 +26,25 @@ public final class Store {
     private static final String K_AUTO_START = "auto_start";
     private static final String K_READY = "ready";
     private static final String K_CLEANED = "cleaned_v2";
+    private static final String K_CLEANED3 = "cleaned_v3";
+
+    /** 지워야 할 낱말(병원·개인 이름 등)의 지문. 내용 대신 지문만 둔다. */
+    private static final String[] PRIVATE_WORDS = {
+            "1d8a7bfb7ead30278ab0abc9cc4f4838db7af01c71ca9b2a8bf77573d729c528",
+            "1f5a0d3b085e0173a636cd58362fc65fd0928aa5eb83d3798e4f7751d7f52d42",
+            "299b856f8a5f06b746bee1d0bf6625e664326a1c85b3e1bca37817001d56a23c",
+            "45a07f39267ffa375d6ca6bd0c55b506e7a9d6f080233499e8334ced169e0ac5",
+            "4f4c2d79c47ca512edb75c4d51ffb30e338f4220a6ca9ab12f925ed22ef2308c",
+            "67568447fb0fb3806eabaefd09fa34fbe80e1fef263609a66498abf41decfb0f",
+            "9053a17540836fcdc1bb0c87890dfa50d444274899c22030606e997ac7c9a1f5",
+            "cc21e2f8fbf306fb5b7ea4f2d0d19ddde645fc972a32028e5402267571f27de9",
+    };
     private static final String K_OVERLAY = "overlay_on";
     private static final String K_KO_LAYOUT = "ko_layout";
     private static final String K_SPACE_ONCE = "space_once";
     private static final String K_HAPTIC = "haptic";
     private static final String K_LANG = "lang";
+    private static final String K_TOP_ROW = "top_row";
     private static final String K_OVERLAY_RIGHT = "overlay_right";
     private static final String K_OVERLAY_GAP = "overlay_gap";
 
@@ -70,7 +84,42 @@ public final class Store {
                     .putBoolean(K_CLEANED, true)
                     .apply();
         }
+        if (!p.getBoolean(K_CLEANED3, false)) {
+            // 병원·개인 정보가 들어간 문구와 사전을 모두 지우고, 기본 인사말을 채운다.
+            List<String[]> phrases = removePrivate(fromJson(p.getString(K_PHRASES, "[]")));
+            for (String[] d : defaultPhrases()) {
+                boolean has = false;
+                for (String[] x : phrases) if (x[1].equals(d[1])) has = true;
+                if (!has) phrases.add(d);
+            }
+            List<String[]> dict = removePrivate(fromJson(p.getString(K_DICT, "[]")));
+            p.edit()
+                    .putString(K_PHRASES, toJson(phrases))
+                    .putString(K_DICT, toJson(dict))
+                    .putBoolean(K_CLEANED3, true)
+                    .apply();
+        }
         return p;
+    }
+
+    private static List<String[]> removePrivate(List<String[]> list) {
+        List<String[]> out = new ArrayList<>();
+        for (String[] item : list) {
+            if (!hasPrivate(item[0]) && !hasPrivate(item[1])) out.add(item);
+        }
+        return out;
+    }
+
+    /** 글 안에 지워야 할 낱말(2~3글자)이 있는지 지문으로 확인한다. 띄어쓰기는 무시한다. */
+    static boolean hasPrivate(String text) {
+        String t = text == null ? "" : text.replaceAll("\\s+", "");
+        for (int len = 2; len <= 3; len++) {
+            for (int i = 0; i + len <= t.length(); i++) {
+                String print = fingerprint(t.substring(i, i + len));
+                for (String w : PRIVATE_WORDS) if (w.equals(print)) return true;
+            }
+        }
+        return false;
     }
 
     private static String fingerprint(String text) {
@@ -91,6 +140,7 @@ public final class Store {
         phrases.add(new String[]{"회신", "확인 후 다시 연락드리겠습니다."});
         phrases.add(new String[]{"부재", "지금은 통화가 어렵습니다. 끝나는 대로 연락드리겠습니다."});
         phrases.add(new String[]{"감사", "감사합니다."});
+        phrases.add(new String[]{"마무리", "좋은 하루 보내세요."});
         return phrases;
     }
 
@@ -169,6 +219,15 @@ public final class Store {
 
     public static void setHaptic(Context c, boolean v) {
         sp(c).edit().putBoolean(K_HAPTIC, v).apply();
+    }
+
+    /** 키보드 위 줄: "phrases"(자주 쓰는 문구) 또는 "numbers"(숫자 1~0). */
+    public static String getTopRow(Context c) {
+        return sp(c).getString(K_TOP_ROW, "phrases");
+    }
+
+    public static void setTopRow(Context c, String v) {
+        sp(c).edit().putString(K_TOP_ROW, v).apply();
     }
 
     /** 마지막에 쓴 언어: 0 한국어, 1 영어. */
