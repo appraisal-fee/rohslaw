@@ -42,7 +42,6 @@ public class MainActivity extends Activity {
     private LinearLayout box;
     private Row rowEnable;
     private Row rowMic;
-    private Row rowA11y;
     private Row rowLayout;
     private Row rowPick;
     private Row rowEngine;
@@ -182,39 +181,6 @@ public class MainActivity extends Activity {
         });
         restore.state.setText("복사해 둔 백업으로 되돌립니다");
 
-        section("다른 키보드와 함께 쓸 때 (선택)");
-        hint("이 키보드 대신 삼성 키보드를 쓰면서 말로도 입력하고 싶을 때만 켭니다. "
-                + "삼성 키보드가 뜨면 그 위에 마이크 버튼이 함께 나타납니다. 접근성 권한이 필요합니다.");
-        rowA11y = row("떠 있는 마이크 켜기", "열기", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-        Row restricted = row("스위치가 눌리지 않을 때", "앱 정보", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", getPackageName(), null)));
-            }
-        });
-        restricted.state.setText("앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'");
-        toggle("키보드 위에 마이크 버튼 보이기", Store.isOverlayOn(this), new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setOverlayOn(MainActivity.this, checked);
-            }
-        });
-        hint("잠시 안 보이게 하려면 끄면 됩니다. 비밀번호 칸에서는 나타나지 않습니다.");
-        Row position = row("버튼 위치", "처음대로", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Store.resetOverlayPosition(MainActivity.this);
-                Toast.makeText(MainActivity.this, "버튼 위치를 처음대로 되돌렸습니다", Toast.LENGTH_SHORT).show();
-            }
-        });
-        position.state.setText("키보드 오른쪽 위로 되돌립니다");
-
         TextView footer = new TextView(this);
         footer.setGravity(Gravity.CENTER);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -257,7 +223,6 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (rowEnable == null) return;
-        mark(rowA11y, isA11yOn(), "켜져 있음", "꺼져 있음");
         rowLayout.state.setText("qwerty".equals(Store.getKoLayout(this)) ? "쿼티 (두벌식)" : "천지인");
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
         mark(rowMic, hasMic(), "허용됨", "허용 필요");
@@ -277,17 +242,6 @@ public class MainActivity extends Activity {
         if (imm == null) return false;
         for (InputMethodInfo info : imm.getEnabledInputMethodList()) {
             if (getPackageName().equals(info.getPackageName())) return true;
-        }
-        return false;
-    }
-
-    private boolean isA11yOn() {
-        String list = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (list == null) return false;
-        String me = new ComponentName(this, MicOverlayService.class).flattenToString();
-        String shortMe = new ComponentName(this, MicOverlayService.class).flattenToShortString();
-        for (String item : list.split(":")) {
-            if (item.equalsIgnoreCase(me) || item.equalsIgnoreCase(shortMe)) return true;
         }
         return false;
     }
