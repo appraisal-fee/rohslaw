@@ -1,0 +1,526 @@
+"""화면: 항상 위에 떠 있는 작은 막대와 설정 창."""
+import queue
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+import engine
+import store
+import textproc
+import winio
+
+VERSION = "1.0"
+FONT = ("맑은 고딕", 10)
+FONT_BOLD = ("맑은 고딕", 10, "bold")
+BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
+KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#C62828", "#3B82F6"
+DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#E25555", "#FFC83D", "#3B82F6"
+
+
+class App:
+    def __init__(self, root, headless=False):
+        self.root = root
+        self.headless = headless
+        self.cfg = store.load()
+        self.events = queue.Queue()
+        self.mode = None
+        self.last_out = ""
+        self.ready = False
+        self.popup = None
+        self.settings = None
+        self._flash_job = None
+
+        root.title("말로 쓰는 키보드 PC")
+        root.option_add("*Font", FONT)
+        ttk.Style().configure(".", font=FONT)
+        self._build_bar()
+
+        self.dictation = engine.Dictation(lambda kind, value: self.events.put((kind, value)))
+        self.hotkeys = winio.Hotkeys(lambda kind: self.events.put((kind, None)))
+        failed = self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"])
+        if headless:
+            self.ready = True
+            self._show_idle()
+        else:
+            self._status("인식 엔진을 준비하는 중입니다…", DOT_BUSY)
+            self.dictation.load(self.cfg["engine"])
+            if failed:
+                root.after(300, lambda: self._warn_hotkeys(failed))
+        root.after(30, self._poll)
+
+    # ───────────────────────── 떠 있는 막대 ─────────────────────────
+
+    def _build_bar(self):
+        root = self.root
+        root.overrideredirect(True)
+        root.attributes("-topmost", True)
+        root.configure(bg=BG)
+
+        frame = tk.Frame(root, bg=BG, padx=10, pady=7)
+        frame.pack()
+        self.dot = tk.Canvas(frame, width=14, height=14, bg=BG, highlightthickness=0)
+        self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=DOT_IDLE, outline="")
+        self.dot.grid(row=0, column=0, padx=(0, 8))
+        self.status = tk.Label(frame, text="", width=46, anchor="w", bg=BG, fg=FG, font=FONT)
+        self.status.grid(row=0, column=1, padx=(0, 8))
+        self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
+        self.btn_mic.grid(row=0, column=2, padx=3)
+        self._button(frame, "문구", self.toggle_phrases).grid(row=0, column=3, padx=3)
+        self._button(frame, "설정", self.open_settings).grid(row=0, column=4, padx=3)
+        self._button(frame, "닫기", self.quit).grid(row=0, column=5, padx=3)
+
+        for widget in (frame, self.dot, self.status):
+            widget.bind("<ButtonPress-1>", self._drag_start)
+            widget.bind("<B1-Motion>", self._drag_move)
+            widget.bind("<ButtonRelease-1>", self._drag_end)
+
+        root.update_idletasks()
+        pos = self.cfg.get("pos")
+        if not (isinstance(pos, list) and len(pos) == 2):
+            pos = [(root.winfo_screenwidth() - root.winfo_reqwidth()) // 2,
+                   root.winfo_screenheight() - root.winfo_reqheight() - 90]
+        x = max(0, min(int(pos[0]), root.winfo_screenwidth() - 100))
+        y = max(0, min(int(pos[1]), root.winfo_screenheight() - 40))
+        root.geometry("+%d+%d" % (x, y))
+        winio.make_noactivate(root)
+
+    def _button(self, parent, text, command, width=7):
+        label = tk.Label(parent, text=text, width=width, bg=KEY, fg=FG, font=FONT, padx=4, pady=5, cursor="hand2")
+        label.bind("<Button-1>", lambda e: command())
+        label.bind("<Enter>", lambda e: label.configure(bg=KEY_HOVER) if label.cget("bg") == KEY else None)
+        label.bind("<Leave>", lambda e: label.configure(bg=KEY) if label.cget("bg") == KEY_HOVER else None)
+        return label
+
+    def _drag_start(self, event):
+        self._drag = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
+
+    def _drag_move(self, event):
+        dx, dy = getattr(self, "_drag", (0, 0))
+        self.root.geometry("+%d+%d" % (event.x_root - dx, event.y_root - dy))
+        self._close_popup()
+
+    def _drag_end(self, event):  # noqa: ARG002
+        self.cfg["pos"] = [self.root.winfo_x(), self.root.winfo_y()]
+        store.save(self.cfg)
+
+    def _status(self, text, dot=None):
+        self.status.configure(text=text)
+        if dot:
+            self.dot.itemconfigure(self.dot_id, fill=dot)
+
+    def _show_idle(self):
+        self.btn_mic.configure(text="말하기", bg=KEY)
+        self._status("대기 중 · 켜고 끄기 %s · 누르는 동안 %s" % (
+            winio.hotkey_label(self.cfg["hotkey_toggle"]), winio.hotkey_label(self.cfg["hotkey_hold"])), DOT_IDLE)
+
+    def _flash(self, text):
+        """방금 넣은 글을 잠깐 보여 준다."""
+        shown = text.replace("\n", "↵ ").strip()
+        if len(shown) > 30:
+            shown = "…" + shown[-29:]
+        self.status.configure(text="입력함: " + shown)
+        if self._flash_job:
+            self.root.after_cancel(self._flash_job)
+        self._flash_job = self.root.after(2500, self._after_flash)
+
+    def _after_flash(self):
+        self._flash_job = None
+        if self.dictation.is_listening():
+            self._status("듣는 중…", DOT_LISTEN)
+        elif self.mode is None:
+            self._show_idle()
+
+    # ───────────────────────── 받아쓰기 ─────────────────────────
+
+    def _poll(self):
+        try:
+            while True:
+                kind, value = self.events.get_nowait()
+                self._handle(kind, value)
+        except queue.Empty:
+            pass
+        self.root.after(30, self._poll)
+
+    def _handle(self, kind, value):
+        if kind == "ready":
+            self.ready = True
+            self._show_idle()
+        elif kind == "load_error":
+            self._status("인식 엔진을 불러오지 못했습니다", DOT_IDLE)
+            messagebox.showerror("말로 쓰는 키보드 PC", "인식 엔진을 불러오지 못했습니다.\n\n%s" % value)
+        elif kind == "toggle":
+            self.toggle_listen()
+        elif kind == "hold_start":
+            if not self.dictation.is_listening():
+                self.start("hold")
+        elif kind == "hold_end":
+            if self.mode == "hold":
+                self.stop()
+        elif kind == "state":
+            if value == "listening":
+                self._status("듣는 중…", DOT_LISTEN)
+            elif value == "speech":
+                self._status("듣는 중… 말소리가 들립니다", DOT_SPEECH)
+            elif value == "busy":
+                self._status("글자로 바꾸는 중…", DOT_BUSY)
+            elif value == "idle":
+                self.mode = None
+                if not self._flash_job:
+                    self._show_idle()
+                else:
+                    self.dot.itemconfigure(self.dot_id, fill=DOT_IDLE)
+        elif kind == "text":
+            self._output(value)
+        elif kind == "mic_error":
+            self.mode = None
+            self.btn_mic.configure(text="말하기", bg=KEY)
+            self._status("마이크를 열 수 없습니다. 설정에서 마이크를 확인해 주세요", DOT_IDLE)
+        elif kind == "slow":
+            self._flash_job and self.root.after_cancel(self._flash_job)
+            self._flash_job = self.root.after(6000, self._after_flash)
+            self.status.configure(text="인식이 느리면 설정에서 인식 방식을 '빠름'으로 바꿔 보세요")
+
+    def toggle_listen(self):
+        if self.dictation.is_listening():
+            self.stop()
+        else:
+            self.start("toggle")
+
+    def start(self, mode):
+        if not self.ready:
+            self._status("인식 엔진을 준비하는 중입니다. 잠시만 기다려 주세요…", DOT_BUSY)
+            return
+        self._close_popup()
+        self.last_out = ""
+        if self.dictation.start(self.cfg.get("mic") or None):
+            self.mode = mode
+            self.btn_mic.configure(text="멈춤", bg=LIVE)
+
+    def stop(self):
+        self.btn_mic.configure(text="말하기", bg=KEY)
+        self.dictation.stop()
+
+    def _output(self, raw):
+        if textproc.is_noise(raw):
+            return
+        out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
+        if not out:
+            return
+        if self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
+            out = " " + out
+        self._emit(out)
+        self.last_out = out
+        self._flash(out)
+
+    def _emit(self, text):
+        """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
+        if self.cfg["input_mode"] == "paste":
+            try:
+                old = self.root.clipboard_get()
+            except tk.TclError:
+                old = None
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            self.root.update()
+            winio.send_paste()
+            if old is not None:
+                self.root.after(500, lambda: (self.root.clipboard_clear(), self.root.clipboard_append(old)))
+        else:
+            winio.type_text(text, self.cfg["newline"])
+
+    # ───────────────────────── 문구 버튼 ─────────────────────────
+
+    def _close_popup(self):
+        if self.popup is not None and self.popup.winfo_exists():
+            self.popup.destroy()
+        self.popup = None
+
+    def toggle_phrases(self):
+        if self.popup is not None and self.popup.winfo_exists():
+            self._close_popup()
+            return
+        pop = tk.Toplevel(self.root)
+        pop.overrideredirect(True)
+        pop.attributes("-topmost", True)
+        pop.configure(bg=BG, padx=8, pady=8)
+        phrases = self.cfg["phrases"]
+        if not phrases:
+            tk.Label(pop, text="설정의 '문구'에서 자주 쓰는 문구를 등록하세요", bg=BG, fg=SUB, font=FONT).grid()
+        for i, (title, content) in enumerate(phrases):
+            name = (title or content).strip()
+            if len(name) > 10:
+                name = name[:9] + "…"
+            button = self._button(pop, name, lambda c=content: self._phrase(c), width=14)
+            button.grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
+        pop.update_idletasks()
+        x = self.root.winfo_x()
+        y = self.root.winfo_y() - pop.winfo_reqheight() - 6
+        if y < 0:
+            y = self.root.winfo_y() + self.root.winfo_height() + 6
+        pop.geometry("+%d+%d" % (x, y))
+        winio.make_noactivate(pop)
+        self.popup = pop
+
+    def _phrase(self, content):
+        self._close_popup()
+        self._emit(content)
+        self.last_out = content
+        self._flash(content)
+
+    # ───────────────────────── 설정 창 ─────────────────────────
+
+    def open_settings(self):
+        self._close_popup()
+        if self.settings is not None and self.settings.winfo_exists():
+            self.settings.lift()
+            self.settings.focus_force()
+            return
+        self.settings = SettingsWindow(self)
+
+    def apply_settings(self, new):
+        engine_changed = new["engine"] != self.cfg["engine"]
+        self.cfg.update(new)
+        store.save(self.cfg)
+        failed = self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"])
+        if engine_changed and not self.headless:
+            self.dictation.stop()
+            self.ready = False
+            self._status("인식 엔진을 바꾸는 중입니다…", DOT_BUSY)
+            self.dictation.load(self.cfg["engine"])
+        elif not self.dictation.is_listening():
+            self._show_idle()
+        if failed:
+            self._warn_hotkeys(failed)
+
+    def _warn_hotkeys(self, failed):
+        names = {"toggle": "켜고 끄는 단축키", "hold": "누르는 동안 단축키"}
+        messagebox.showwarning(
+            "말로 쓰는 키보드 PC",
+            "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
+            % ", ".join(names[f] for f in failed))
+
+    def quit(self):
+        self.hotkeys.stop()
+        self.dictation.stop()
+        self.root.destroy()
+
+
+def mic_names():
+    try:
+        import sounddevice as sd
+        api = sd.default.hostapi
+        api_name = sd.query_hostapis(api)["name"]
+        return ["%s, %s" % (d["name"], api_name) for d in sd.query_devices()
+                if d["max_input_channels"] > 0 and d["hostapi"] == api]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+class SettingsWindow(tk.Toplevel):
+    DEFAULT_MIC = "기본 마이크"
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("말로 쓰는 키보드 PC 설정")
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        book = ttk.Notebook(self)
+        book.pack(fill="both", expand=True, padx=10, pady=10)
+        self._tab_general(book)
+        self._tab_list(book, "문구", "phrases", ("버튼 이름", "입력될 문구"), multiline=True,
+                       hint="막대의 '문구'를 누르면 버튼으로 나옵니다. 버튼을 누르면 커서 자리에 바로 입력됩니다.")
+        self._tab_list(book, "교정 사전", "dict", ("잘못 인식되는 말", "바꿀 말"), multiline=False,
+                       hint="자주 틀리게 인식되는 말을 올바른 말로 자동으로 바꿉니다. 세 글자 이상이면 띄어쓰기가 달라도 찾아 바꿉니다.")
+        self._tab_about(book)
+        self.update_idletasks()
+        x = (self.winfo_screenwidth() - self.winfo_reqwidth()) // 2
+        y = (self.winfo_screenheight() - self.winfo_reqheight()) // 3
+        self.geometry("+%d+%d" % (max(0, x), max(0, y)))
+
+    # ── 일반 ──
+    def _tab_general(self, book):
+        cfg = self.app.cfg
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text="  일반  ")
+        tab.columnconfigure(1, weight=1)
+
+        self.hk = {}
+        rows = [("켜고 끄는 단축키", "hotkey_toggle"), ("누르는 동안 단축키", "hotkey_hold")]
+        for r, (label, key) in enumerate(rows):
+            ttk.Label(tab, text=label, width=18).grid(row=r, column=0, sticky="w", pady=6)
+            box = ttk.Frame(tab)
+            box.grid(row=r, column=1, sticky="w", pady=6)
+            vars_ = {}
+            for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
+                vars_[mod] = tk.BooleanVar(value=mod in cfg[key]["mods"])
+                ttk.Checkbutton(box, text=name, variable=vars_[mod], width=6).grid(row=0, column=c)
+            combo = ttk.Combobox(box, values=winio.KEY_NAMES, state="readonly", width=12)
+            combo.set(cfg[key]["key"])
+            combo.grid(row=0, column=3, padx=(8, 0))
+            self.hk[key] = (vars_, combo)
+
+        self.v_engine = tk.StringVar(value=cfg["engine"])
+        self._radio_row(tab, 2, "인식 방식", self.v_engine,
+                        (("accurate", "정확 (기본)"), ("fast", "빠름")))
+        self.v_input = tk.StringVar(value=cfg["input_mode"])
+        self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
+                        (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
+        self.v_newline = tk.StringVar(value=cfg["newline"])
+        self._radio_row(tab, 4, "줄바꿈 키", self.v_newline,
+                        (("enter", "Enter (기본)"), ("shift_enter", "Shift+Enter")))
+
+        ttk.Label(tab, text="말로 문장부호", width=18).grid(row=5, column=0, sticky="w", pady=6)
+        self.v_punct = tk.BooleanVar(value=bool(cfg["punct"]))
+        ttk.Checkbutton(tab, text="'마침표', '쉼표', '물음표', '느낌표', '줄바꿈', '문단바꿈'을 기호로 바꾸기",
+                        variable=self.v_punct).grid(row=5, column=1, sticky="w", pady=6)
+
+        ttk.Label(tab, text="마이크", width=18).grid(row=6, column=0, sticky="w", pady=6)
+        self.mic = ttk.Combobox(tab, values=[self.DEFAULT_MIC] + mic_names(), state="readonly", width=48)
+        self.mic.set(cfg.get("mic") or self.DEFAULT_MIC)
+        self.mic.grid(row=6, column=1, sticky="w", pady=6)
+
+        hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
+                "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
+                "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
+                "· 인식 방식 '빠름'은 조금 덜 정확하지만 오래된 PC에서도 빨리 됩니다.")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
+            row=7, column=0, columnspan=2, sticky="w", pady=(14, 10))
+
+        buttons = ttk.Frame(tab)
+        buttons.grid(row=8, column=0, columnspan=2, sticky="e")
+        ttk.Button(buttons, text="저장", width=10, command=self._save).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
+
+    def _radio_row(self, tab, row, label, var, options):
+        ttk.Label(tab, text=label, width=18).grid(row=row, column=0, sticky="w", pady=6)
+        box = ttk.Frame(tab)
+        box.grid(row=row, column=1, sticky="w", pady=6)
+        for c, (value, text) in enumerate(options):
+            ttk.Radiobutton(box, text=text, value=value, variable=var, width=18).grid(row=0, column=c, sticky="w")
+
+    def _save(self):
+        new = {}
+        for key, (vars_, combo) in self.hk.items():
+            new[key] = {"mods": [m for m in ("ctrl", "alt", "shift") if vars_[m].get()], "key": combo.get()}
+        if new["hotkey_toggle"] == new["hotkey_hold"]:
+            messagebox.showwarning("설정", "두 단축키를 서로 다르게 정해 주세요.", parent=self)
+            return
+        new["engine"] = self.v_engine.get()
+        new["input_mode"] = self.v_input.get()
+        new["newline"] = self.v_newline.get()
+        new["punct"] = bool(self.v_punct.get())
+        mic = self.mic.get()
+        new["mic"] = "" if mic == self.DEFAULT_MIC else mic
+        self.app.apply_settings(new)
+        messagebox.showinfo("설정", "저장했습니다.", parent=self)
+
+    # ── 문구 / 교정 사전 ──
+    def _tab_list(self, book, title, key, headings, multiline, hint):
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text="  %s  " % title)
+        ttk.Label(tab, text=hint, foreground="#5C6573", wraplength=560, justify="left").grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        tree = ttk.Treeview(tab, columns=("a", "b"), show="headings", height=11, selectmode="browse")
+        tree.heading("a", text=headings[0])
+        tree.heading("b", text=headings[1])
+        tree.column("a", width=170, anchor="w")
+        tree.column("b", width=330, anchor="w")
+        tree.grid(row=1, column=0, sticky="nsew")
+        side = ttk.Frame(tab)
+        side.grid(row=1, column=1, sticky="n", padx=(10, 0))
+
+        items = self.app.cfg[key]
+
+        def refresh(select=None):
+            tree.delete(*tree.get_children())
+            for i, (a, b) in enumerate(items):
+                tree.insert("", "end", iid=str(i), values=(a, b.replace("\n", " ↵ ")))
+            if select is not None and 0 <= select < len(items):
+                tree.selection_set(str(select))
+            store.save(self.app.cfg)
+
+        def current():
+            sel = tree.selection()
+            return int(sel[0]) if sel else None
+
+        def add():
+            self._edit_dialog(headings, multiline, None, lambda pair: (items.append(pair), refresh(len(items) - 1)))
+
+        def edit():
+            i = current()
+            if i is not None:
+                self._edit_dialog(headings, multiline, items[i],
+                                  lambda pair: (items.__setitem__(i, pair), refresh(i)))
+
+        def delete():
+            i = current()
+            if i is not None:
+                del items[i]
+                refresh(min(i, len(items) - 1))
+
+        def move(step):
+            i = current()
+            if i is None or not 0 <= i + step < len(items):
+                return
+            items[i], items[i + step] = items[i + step], items[i]
+            refresh(i + step)
+
+        for r, (text, command) in enumerate((("추가", add), ("수정", edit), ("삭제", delete),
+                                             ("위로", lambda: move(-1)), ("아래로", lambda: move(1)))):
+            ttk.Button(side, text=text, width=10, command=command).grid(row=r, column=0, pady=3)
+        tree.bind("<Double-1>", lambda e: edit())
+        refresh()
+
+    def _edit_dialog(self, headings, multiline, pair, on_save):
+        win = tk.Toplevel(self)
+        win.title("수정" if pair else "추가")
+        win.resizable(False, False)
+        win.attributes("-topmost", True)
+        win.transient(self)
+        body = ttk.Frame(win, padding=16)
+        body.pack()
+        ttk.Label(body, text=headings[0], width=16).grid(row=0, column=0, sticky="nw", pady=6)
+        first = ttk.Entry(body, width=46)
+        first.grid(row=0, column=1, sticky="w", pady=6)
+        ttk.Label(body, text=headings[1], width=16).grid(row=1, column=0, sticky="nw", pady=6)
+        if multiline:
+            second = tk.Text(body, width=46, height=5, font=FONT, relief="solid", borderwidth=1)
+        else:
+            second = ttk.Entry(body, width=46)
+        second.grid(row=1, column=1, sticky="w", pady=6)
+        if pair:
+            first.insert(0, pair[0])
+            second.insert("1.0" if multiline else 0, pair[1])
+
+        def save():
+            a = first.get().strip()
+            b = second.get("1.0", "end-1c") if multiline else second.get().strip()
+            if (multiline and not b.strip()) or (not multiline and not a):
+                messagebox.showwarning("입력", "'%s'을(를) 적어 주세요." % headings[1 if multiline else 0], parent=win)
+                return
+            win.destroy()
+            on_save([a, b])
+
+        buttons = ttk.Frame(body)
+        buttons.grid(row=2, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(buttons, text="저장", width=10, command=save).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="취소", width=10, command=win.destroy).grid(row=0, column=1, padx=4)
+        first.focus_set()
+
+    # ── 정보 ──
+    def _tab_about(self, book):
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text="  정보  ")
+        ttk.Label(tab, text="말로 쓰는 키보드 PC  %s" % VERSION, font=FONT_BOLD).grid(row=0, column=0, sticky="w")
+        text = ("개발자 노상엽\n\n"
+                "· 음성 인식은 이 PC 안에서만 이루어집니다. 인터넷을 쓰지 않습니다.\n"
+                "· 음성은 저장하지 않으며, 글자로 바꾼 뒤 바로 버립니다.\n"
+                "· 문구와 교정 사전, 설정은 이 PC의 사용자 폴더에만 저장됩니다.\n\n"
+                "쓰는 법\n"
+                "1. 글자를 넣을 프로그램에서 커서를 원하는 자리에 둡니다.\n"
+                "2. 켜고 끄는 단축키를 누르고 말합니다. 말을 잠시 멈출 때마다 글자가 들어갑니다.\n"
+                "3. 같은 단축키를 다시 누르면 끝납니다.\n"
+                "   짧게 말할 때는 '누르는 동안 단축키'를 누른 채 말하고 떼면 됩니다.\n\n"
+                "사용한 공개 소프트웨어: sherpa-onnx (Apache-2.0), OpenAI Whisper 모델 (MIT),\n"
+                "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT)")
+        ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
