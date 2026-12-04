@@ -41,6 +41,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private static final long IDLE_LIMIT_MS = 60_000L;
     private static final long FINISH_WAIT_MS = 2_000L;
     private static final long PUNCT_CYCLE_MS = 1_000L;
+    /** 말을 시작하기 전에는 조금 더 기다린다. */
+    private static final long FIRST_WORD_WAIT_MS = 8_000L;
 
     private static final int LANG_KO = 0, LANG_EN = 1;
     private static final int PAGE_LETTERS = 0, PAGE_SYM1 = 1, PAGE_SYM2 = 2;
@@ -100,6 +102,24 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private List<String[]> dict = new ArrayList<>();
     private boolean punct = true;
     private boolean continuous = true;
+    private int silenceMs = 2000;
+    private boolean heardAny;
+    private boolean speaking;
+
+    /** 말이 정해진 시간 동안 멈추면 마이크를 끈다. */
+    private final Runnable silenceCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!wantListening) return;
+            long quiet = SystemClock.elapsedRealtime() - lastHeardAt;
+            long limit = heardAny ? silenceMs : Math.max(silenceMs, FIRST_WORD_WAIT_MS);
+            if (silenceMs > 0 && !speaking && quiet >= limit) {
+                userStop();
+                return;
+            }
+            handler.postDelayed(this, 200);
+        }
+    };
 
     private final Runnable startRunnable = new Runnable() {
         @Override
@@ -216,6 +236,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         dict = Store.getList(this, Store.DICT);
         punct = Store.isPunct(this);
         continuous = Store.isContinuous(this);
+        silenceMs = Store.getSilenceMs(this);
     }
 
     // ───────────────────────── 위 줄: 마이크·문구·상태·설정 ─────────────────────────
@@ -936,12 +957,17 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         dict = Store.getList(this, Store.DICT);
         punct = Store.isPunct(this);
         continuous = Store.isContinuous(this);
+        silenceMs = Store.getSilenceMs(this);
         wantListening = true;
         errorStreak = 0;
+        heardAny = false;
+        speaking = false;
         lastHeardAt = SystemClock.elapsedRealtime();
         updateMic();
         setStatus(getString(R.string.kb_preparing));
         startSession();
+        handler.removeCallbacks(silenceCheck);
+        handler.postDelayed(silenceCheck, 200);
     }
 
     private void startSession() {
@@ -987,6 +1013,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 사용자가 마이크를 끔: 마지막 말까지 받아 적고 멈춘다. */
     private void userStop() {
         wantListening = false;
+        handler.removeCallbacks(silenceCheck);
         handler.removeCallbacks(startRunnable);
         updateMic();
         if (sessionActive && recognizer != null) {
@@ -1004,6 +1031,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 키보드가 닫히는 등 바로 멈춰야 할 때. */
     private void hardStop() {
         wantListening = false;
+        handler.removeCallbacks(silenceCheck);
         handler.removeCallbacks(startRunnable);
         handler.removeCallbacks(finishFallback);
         handler.removeCallbacks(backspaceRepeat);
@@ -1054,6 +1082,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void failStop(String message) {
         wantListening = false;
+        handler.removeCallbacks(silenceCheck);
         handler.removeCallbacks(startRunnable);
         handler.removeCallbacks(finishFallback);
         destroyRecognizer();
@@ -1075,6 +1104,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     @Override
     public void onBeginningOfSpeech() {
         lastHeardAt = SystemClock.elapsedRealtime();
+        speaking = true;
     }
 
     @Override
@@ -1091,6 +1121,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     @Override
     public void onEndOfSpeech() {
+        // 말이 끝난 때부터 조용한 시간을 잰다.
+        speaking = false;
+        lastHeardAt = SystemClock.elapsedRealtime();
     }
 
     @Override
@@ -1099,6 +1132,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         String text = firstResult(partialResults);
         if (text.isEmpty()) return;
         lastHeardAt = SystemClock.elapsedRealtime();
+        heardAny = true;
         showPartial(text);
     }
 
@@ -1108,7 +1142,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         sessionActive = false;
         String text = firstResult(results);
         if (text.isEmpty()) text = lastPartial;
-        if (!text.isEmpty()) lastHeardAt = SystemClock.elapsedRealtime();
+        speaking = false;
+        if (!text.isEmpty()) heardAny = true;
         if (!text.isEmpty() || composingVoice) commitFinal(text);
         errorStreak = 0;
         if (wantListening) setStatus(getString(R.string.kb_listening));
@@ -1119,6 +1154,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onError(int error) {
         if (!sessionActive) return;
         sessionActive = false;
+        speaking = false;
         if (composingVoice) commitFinal(lastPartial);
         if (!wantListening) {
             afterSession(null);
