@@ -2030,6 +2030,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         List<Character> jamos = new ArrayList<>();
         for (Elem e : seq) jamos.add(e.c);
         List<Hangul.Syllable> syl = Hangul.compose(jamos);
+        if (syl.size() <= 2 && !seq.isEmpty()) {
+            // 대부분의 키: 조합 글자 한 번만 보낸다 (앱과 주고받는 횟수를 줄여 바로 보이게).
+            ic.setComposingText(Hangul.text(syl), 1);
+            return;
+        }
         ic.beginBatchEdit();
         try {
             if (syl.size() > 2) {
