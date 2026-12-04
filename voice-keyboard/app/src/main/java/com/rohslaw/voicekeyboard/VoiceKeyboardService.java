@@ -419,6 +419,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     @Override
     public void onFinishInputView(boolean finishingInput) {
         hardStop();
+        if (kiwi != null) {
+            kiwi.release();
+            kiwi = null;
+        }
         commitAll();
         // 키를 누른 순간부터 글자를 보낼 때까지 걸린 시간 (설정에서 보여 줌)
         if (KeyboardView.latCount > 0) {
@@ -443,6 +447,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (words != null) words.save();
         if (feedbackThread != null) feedbackThread.quitSafely();
         if (spellSession != null) spellSession.close();
+        if (kiwi != null) kiwi.release();
         wordWorker.shutdown();
         super.onDestroy();
     }
@@ -2757,7 +2762,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                         @Override
                         public void run() {
                             if (gen != tapGen) return;
+                            fixWord = word;
+                            fixLeft = lLen;
+                            fixRight = rLen;
                             if (list.isEmpty()) {
+                                fixList = new ArrayList<>();
                                 if (fixShowing) {
                                     fixShowing = false;
                                     showMiddle();
@@ -2773,10 +2782,38 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                             showMiddle();
                         }
                     });
+                    askKiwiForTap(word, gen);
                 }
             });
         }
     };
+
+    /** 누른 낱말을 Kiwi에도 물어, 다른 후보가 있으면 덧붙인다. */
+    private void askKiwiForTap(final String word, final int gen) {
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                KiwiService.Client k = kiwiClient();
+                if (k == null) return;
+                k.check(word, 8000, new KiwiService.Client.Result() {
+                    @Override
+                    public void done(List<KiwiFix.Edit> edits, String error) {
+                        if (gen != tapGen || !word.equals(fixWord)) return;
+                        for (KiwiFix.Edit e : edits) {
+                            if (!kiwiAccept(e) || e.start != 0 || e.end != word.length()) continue;
+                            if (fixList.contains(e.fixed)) continue;
+                            List<String> l = new ArrayList<>(fixList);
+                            l.add(e.fixed);
+                            fixList = l;
+                            fixShowing = true;
+                            toolsShowing = false;
+                            showMiddle();
+                        }
+                    }
+                });
+            }
+        });
+    }
 
     private void showFixChips() {
         TextView label = chip(fixWord + " →", null);
@@ -2885,35 +2922,82 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (count == 0) {
-                            setStatus("✓ 고칠 곳을 찾지 못했습니다");
-                            handler.postDelayed(clearStatus, 2500);
-                            return;
-                        }
-                        InputConnection ic2 = getCurrentInputConnection();
-                        CharSequence now = ic2 == null ? null : ic2.getTextBeforeCursor(original.length() + 1, 0);
-                        if (now == null || !now.toString().endsWith(original)) {
-                            setStatus("그사이 글이 바뀌어 적용하지 않았습니다");
-                            handler.postDelayed(clearStatus, 3000);
-                            return;
-                        }
-                        lastEditAt = SystemClock.uptimeMillis();
-                        ic2.beginBatchEdit();
-                        ic2.deleteSurroundingText(original.length(), 0);
-                        ic2.commitText(fixed, 1);
-                        ic2.endBatchEdit();
-                        corrOriginal = original;
-                        corrReplaced = fixed;
-                        corrSep = "";
-                        corrActive = true;
-                        corrKind = 4;
-                        wordBufValid = false;
-                        setStatus("✓ " + count + "곳 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
-                        handler.postDelayed(clearStatus, 3500);
+                        afterOwnCheck(original, fixed, count);
                     }
                 });
             }
         });
+    }
+
+    /** 우리 규칙으로 고친 뒤, Kiwi(고급 교정)를 켰으면 한 번 더 보게 한다. */
+    private void afterOwnCheck(final String original, final String fixed, final int count) {
+        KiwiService.Client k = kiwiClient();
+        if (k == null) {
+            finishCheck(original, fixed, count);
+            return;
+        }
+        setStatus("✓ Kiwi로 한 번 더 보는 중…");
+        k.check(fixed, 25000, new KiwiService.Client.Result() {
+            @Override
+            public void done(List<KiwiFix.Edit> edits, String error) {
+                StringBuilder sb = new StringBuilder(fixed);
+                int added = 0;
+                // 뒤에서부터 바꿔야 앞쪽 자리가 어긋나지 않는다.
+                for (int i = edits.size() - 1; i >= 0; i--) {
+                    KiwiFix.Edit e = edits.get(i);
+                    if (!kiwiAccept(e)) continue;
+                    if (e.end > sb.length() || !sb.substring(e.start, e.end).equals(e.original)) continue;
+                    sb.replace(e.start, e.end, e.fixed);
+                    added++;
+                }
+                finishCheck(original, sb.toString(), count + added);
+            }
+        });
+    }
+
+    /** Kiwi가 고친 것 중 믿을 만한 것만: 오타 비용 1.5 이하이고, 우리 사전으로 봐도 고친 말이 더 자연스러울 때. */
+    private boolean kiwiAccept(KiwiFix.Edit e) {
+        if (e.cost > 1.5f || e.fixed.isEmpty()) return false;
+        Words wd = words;
+        if (wd == null) return true;
+        return wd.natural(e.fixed) - wd.natural(e.original) >= 0.5f;
+    }
+
+    private KiwiService.Client kiwi;
+
+    /** 고급 교정(Kiwi)을 켜고 모델을 내려받았을 때만. */
+    private KiwiService.Client kiwiClient() {
+        if (!Store.flagOn(this, "kiwi_on", false) || !KiwiService.modelReady(this)) return null;
+        if (kiwi == null) kiwi = new KiwiService.Client(this);
+        return kiwi;
+    }
+
+    private void finishCheck(String original, String fixed, int count) {
+        if (count == 0 || fixed.equals(original)) {
+            setStatus("✓ 고칠 곳을 찾지 못했습니다");
+            handler.postDelayed(clearStatus, 2500);
+            return;
+        }
+        InputConnection ic2 = getCurrentInputConnection();
+        CharSequence now = ic2 == null ? null : ic2.getTextBeforeCursor(original.length() + 1, 0);
+        if (now == null || !now.toString().endsWith(original)) {
+            setStatus("그사이 글이 바뀌어 적용하지 않았습니다");
+            handler.postDelayed(clearStatus, 3000);
+            return;
+        }
+        lastEditAt = SystemClock.uptimeMillis();
+        ic2.beginBatchEdit();
+        ic2.deleteSurroundingText(original.length(), 0);
+        ic2.commitText(fixed, 1);
+        ic2.endBatchEdit();
+        corrOriginal = original;
+        corrReplaced = fixed;
+        corrSep = "";
+        corrActive = true;
+        corrKind = 4;
+        wordBufValid = false;
+        setStatus("✓ " + count + "곳 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
+        handler.postDelayed(clearStatus, 3500);
     }
 
     private boolean voiceCommands = true;

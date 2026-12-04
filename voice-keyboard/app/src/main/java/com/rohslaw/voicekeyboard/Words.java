@@ -481,6 +481,12 @@ public final class Words {
         return out;
     }
 
+    /** 말이 얼마나 자연스러운지 (띄어쓰기는 빼고 봄). Kiwi 결과를 거를 때 쓴다. */
+    public float natural(String w) {
+        Speller s = speller;
+        return s == null ? 0f : s.score(w.replace(" ", ""));
+    }
+
     /** 같은 거리일 때 더 자연스러운 말을 고르는 점수. */
     private float naturalness(String w) {
         return speller == null ? 0f : speller.score(w);
@@ -603,6 +609,10 @@ public final class Words {
         if (best != null && hangul && !relaxed && !looksWrong(w)) {
             // 두세 글자 낱말은 손가락 위치나 내 습관이 뒷받침할 때(0.25 이하)만 고친다.
             float allowed = w.length() >= 5 ? 1f : w.length() >= 4 ? 0.5f : 0.25f;
+            // 옆 키 한 번 실수이고, 고친 말이 친 말보다 훨씬 자연스러우면(사전 점수 2.5 이상 차이) 짧은 낱말도 고친다
+            // (그련데 → 그런데, 확일 → 확인). 바른 말끼리(검사/감사, 멀어요/물어요)는 차이가 1 남짓이라 건드리지 않는다.
+            if (bestCost > allowed && bestCost <= 0.65f && speller != null
+                    && naturalness(best) - naturalness(w) >= 2.5f) allowed = bestCost;
             if (bestCost > allowed) best = null;
             // 1만큼 다를 때는 자모 하나가 빠지거나 더해진 경우만 (두 군데 바꿔 친 것은 다른 낱말일 때가 많다).
             if (best != null && bestCost > 0.5f) {
