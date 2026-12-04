@@ -14,6 +14,8 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Process;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
@@ -109,6 +111,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private int repeatDelay = 60;
     private String repeatAction = "";
     private Vibrator vibrator;
+    private boolean hasVibrator;
+    private final VibrationEffect[] effects = new VibrationEffect[4];
+    /** 진동·키 소리는 시스템에 묻고 기다리는 일이라 따로 돌려, 글자 입력과 키 그리기가 기다리지 않게 한다. */
+    private HandlerThread feedbackThread;
+    private Handler feedback;
+    /** 낱말 배우기를 글자 입력 뒤로 미룰 때, 끝에서 빼고 볼 글자 수(방금 넣은 띄어쓰기·문장부호). */
+    private int learnDrop;
     private AudioManager audio;
     private Words words;
     private ClipboardManager clipboard;
@@ -231,7 +240,25 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     @Override
     public void onCreate() {
         super.onCreate();
-        words = new Words(this);
+        feedbackThread = new HandlerThread("key-feedback", Process.THREAD_PRIORITY_DISPLAY);
+        feedbackThread.start();
+        feedback = new Handler(feedbackThread.getLooper());
+        // 추천 단어장은 뒤에서 불러와, 키보드가 처음 뜰 때 기다리지 않게 한다.
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Words loaded = new Words(app);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        words = loaded;
+                    }
+                });
+            }
+        }, "words-load").start();
+        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        hasVibrator = vibrator != null && vibrator.hasVibrator();
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) clipboard.addPrimaryClipChangedListener(clipListener);
@@ -350,6 +377,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         destroyRecognizer();
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(clipListener);
         if (words != null) words.save();
+        if (feedbackThread != null) feedbackThread.quitSafely();
         super.onDestroy();
     }
 
@@ -1172,9 +1200,23 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     /** 키 진동. 기본은 '약하게'로, 짧고 부드럽게 톡 하고 끝난다. */
     private void buzz() {
-        if (hapticLevel <= 0) return;
-        if (vibrator == null) vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        if (vibrator == null || !vibrator.hasVibrator()) return;
+        if (hapticLevel <= 0 || !hasVibrator || feedback == null) return;
+        int level = Math.min(3, hapticLevel);
+        if (effects[level] == null) effects[level] = makeEffect();
+        final VibrationEffect effect = effects[level];
+        if (effect == null) return;
+        feedback.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    vibrator.vibrate(effect);
+                } catch (RuntimeException ignored) {
+                }
+            }
+        });
+    }
+
+    private VibrationEffect makeEffect() {
         try {
             VibrationEffect effect;
             if (Build.VERSION.SDK_INT >= 29) {
@@ -1186,18 +1228,25 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 effect = VibrationEffect.createOneShot(hapticLevel == 1 ? 8 : hapticLevel == 2 ? 12 : 18,
                         VibrationEffect.DEFAULT_AMPLITUDE);
             }
-            vibrator.vibrate(effect);
-        } catch (RuntimeException ignored) {
+            return effect;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
     private void click(String action) {
-        if (!sound || audio == null) return;
+        if (!sound || audio == null || feedback == null) return;
         int fx = AudioManager.FX_KEYPRESS_STANDARD;
         if ("del".equals(action)) fx = AudioManager.FX_KEYPRESS_DELETE;
         else if ("space".equals(action)) fx = AudioManager.FX_KEYPRESS_SPACEBAR;
         else if ("enter".equals(action)) fx = AudioManager.FX_KEYPRESS_RETURN;
-        audio.playSoundEffect(fx, 0.5f);
+        final int effect = fx;
+        feedback.post(new Runnable() {
+            @Override
+            public void run() {
+                audio.playSoundEffect(effect, 0.5f);
+            }
+        });
     }
 
     /** 말하는 중에 키를 누르면, 말하던 구간을 확정하고 인식을 새로 시작한다 (글자 중복 방지). */
@@ -1213,7 +1262,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void scheduleAfterInput() {
         handler.removeCallbacks(afterInput);
         handler.removeCallbacks(autoShiftTask);
-        handler.postDelayed(autoShiftTask, 40);
+        // 영어 글자를 이어 칠 때는 문장 첫머리가 될 수 없으니, 입력칸 글을 묻지 않는다 (키마다 앱을 기다리지 않게).
+        if (autoCap && lang == LANG_EN && !lastAction.startsWith("k:")) handler.postDelayed(autoShiftTask, 40);
         // 빠르게 칠 때는 키 사이에 추천 단어·자동 대문자 계산을 하지 않고, 손이 잠깐 멈췄을 때 한 번만 한다.
         handler.postDelayed(afterInput, 220);
     }
@@ -1238,7 +1288,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             releaseShift();
         } else if (action.startsWith("t:")) {
             String t = action.substring(2);
-            if (t.length() == 1 && !Words.isWordChar(t.charAt(0))) learnCurrentWord();
+            if (t.length() == 1 && !Words.isWordChar(t.charAt(0))) learnWordLater(1);
             commitAll();
             if (ic != null) ic.commitText(t, 1);
             lastAction = action;
@@ -1274,7 +1324,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     }
                     break;
                 case "punct":
-                    learnCurrentWord();
+                    learnWordLater(1);
                     cjiPunct();
                     break;
                 case "shift":
@@ -1334,11 +1384,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void space(InputConnection ic) {
         long now = SystemClock.uptimeMillis();
         if (lang == LANG_KO && cjiLayout && page == PAGE_LETTERS && !seq.isEmpty() && !spaceOnce) {
-            learnCurrentWord();
+            learnWordLater(0);
             commitAll(); // 천지인: 글자 뒤 첫 띄어쓰기는 글자 확정
             return;
         }
-        learnCurrentWord();
+        learnWordLater(1);
         commitAll();
         if (ic == null) return;
         // 띄어쓰기를 빠르게 두 번 누르면 마침표와 띄어쓰기.
@@ -1518,6 +1568,34 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (ic == null) return;
         words.learn(Words.lastWord(ic.getTextBeforeCursor(30, 0)));
     }
+
+    /**
+     * 띄어쓰기·문장부호 때는 글자를 먼저 넣고 나서 낱말을 배운다 (입력칸 글을 묻느라 키가 늦지 않게).
+     * 바로 앞이 글자를 치던 중일 때만 배운다. drop은 그사이 넣은 글자 수다.
+     */
+    private void learnWordLater(int drop) {
+        if (!suggestOn || fieldNoLearn || words == null) return;
+        String a = lastAction;
+        boolean afterWord = a.startsWith("k:") || a.startsWith("st:") || a.startsWith("cji:") || a.startsWith("e:")
+                || "del".equals(a) || (a.startsWith("t:") && a.length() == 3 && Words.isWordChar(a.charAt(2)));
+        if (!afterWord) return;
+        learnDrop = drop;
+        handler.removeCallbacks(learnTask);
+        handler.post(learnTask);
+    }
+
+    private final Runnable learnTask = new Runnable() {
+        @Override
+        public void run() {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic == null || words == null) return;
+            CharSequence before = ic.getTextBeforeCursor(30 + learnDrop, 0);
+            if (before == null || before.length() < learnDrop) return;
+            CharSequence head = before.subSequence(0, before.length() - learnDrop);
+            if (learnDrop > 0 && before.length() > 0 && Words.isWordChar(before.charAt(before.length() - 1))) return;
+            words.learn(Words.lastWord(head));
+        }
+    };
 
     private void updateSuggestions() {
         List<String> next = new ArrayList<>();
