@@ -131,6 +131,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private String corrOriginal = "", corrReplaced = "", corrSep = "";
     /** 천지인에서 첫 띄어쓰기로 글자만 확정했을 때, 다음 띄어쓰기를 낱말 끝으로 본다. */
     private boolean pendingWordEnd, wordEndFromConfirm;
+    /** 방금 끝난 낱말과 그 뒤로 지운 글자 수: 지우고 다시 친 낱말에서 내 오타 고침을 배운다. */
+    private String lastEnded;
+    private int delsSinceEnd;
     private AudioManager audio;
     private Words words;
     private ClipboardManager clipboard;
@@ -353,6 +356,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         selectMode = false;
         toolsShowing = false;
         phrasesShowing = false;
+        lastEnded = null;
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         int variation = info == null ? 0 : info.inputType & InputType.TYPE_MASK_VARIATION;
         boolean secret = cls == InputType.TYPE_CLASS_TEXT && (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -1572,8 +1576,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void backspace() {
-        if (undoCorrection()) return;
+        if (undoCorrection()) {
+            lastEnded = null;
+            return;
+        }
         if (seq.isEmpty()) {
+            if (lastEnded != null) delsSinceEnd++;
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             lastAction = "del";
             scheduleAfterInput();
@@ -1678,6 +1686,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         String head = before.subSequence(0, before.length() - drop).toString();
         String word = Words.lastWord(head);
         if (word.isEmpty()) return;
+        if (lastEnded != null && words != null && delsSinceEnd >= 2 && delsSinceEnd <= lastEnded.length() + 1
+                && !word.equals(lastEnded)) {
+            words.addFix(lastEnded, word);
+        }
+        lastEnded = null;
+        delsSinceEnd = 0;
         String fix = null;
         int fixLen = 0;
         if (dictTyping) {
@@ -1715,6 +1729,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
         }
         if (suggestOn && words != null) words.learn(word);
+        lastEnded = word;
     }
 
     /** 고친 바로 뒤에 ⌫를 누르면 원래 친 대로 되돌리고, 그 낱말은 다시 고치지 않는다. */

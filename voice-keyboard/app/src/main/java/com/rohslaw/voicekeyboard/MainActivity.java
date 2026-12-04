@@ -255,8 +255,10 @@ public class MainActivity extends Activity {
                 Store.setAutoCorrect(MainActivity.this, checked);
             }
         });
-        hint("처음 치는 낱말이 자주 쓰던 낱말과 한 글자만 다르면 띄어쓰기·문장부호를 누를 때 고칩니다 (예: 안녀하세요 → 안녕하세요). "
-                + "고쳐진 바로 뒤에 ⌫를 누르면 원래대로 돌아가고 그 낱말은 다시 고치지 않습니다. 한글 3글자, 영어 4글자 이상만 고칩니다.");
+        hint("띄어쓰기·문장부호를 누를 때 고칩니다. ① 자주 틀리는 맞춤법(됬→됐, 할께→할게, 몇일→며칠 등) "
+                + "② 자주 쓰는 인사·업무 낱말과 한 글자만 다른 오타(안녀하세요→안녕하세요) "
+                + "③ 내가 지우고 다시 고쳐 친 오타는 기억해 두었다가 다음부터 바로 고칩니다. "
+                + "고쳐진 바로 뒤에 ⌫를 누르면 원래대로 돌아가고 그 낱말은 다시 고치지 않습니다.");
         toggle("용어 교정 사전을 타이핑에도 적용", Store.isDictTyping(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
