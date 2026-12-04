@@ -87,7 +87,7 @@ public class KeyboardView extends View {
     }
 
     private static final long LONG_PRESS_MS = 380;
-    private static final long FADE_MS = 140;
+    private static final long FADE_MS = 50;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>();

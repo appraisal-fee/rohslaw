@@ -273,9 +273,29 @@ public final class Store {
         sp(c).edit().putInt("haptic_level", v).putBoolean("haptic", v > 0).apply();
     }
 
-    /** 마이크 버튼 자리: 0 위 줄 왼쪽(기본), 1 위 줄 오른쪽, 2 스페이스바 옆, 3 숨기기(스페이스바 밀기로만). */
-    public static int getMicPos(Context c) { return sp(c).getInt("mic_pos", 0); }
-    public static void setMicPos(Context c, int v) { sp(c).edit().putInt("mic_pos", v).apply(); }
+    /** 자판이 실제로 쓰는 마이크 자리: 0 위 줄 왼쪽, 1 위 줄 오른쪽, 2 숫자키(!#1) 옆, 3 숨김(스페이스바 밀기로만). */
+    public static int getMicPos(Context c) { return isMicShown(c) ? getMicPlace(c) : 3; }
+
+    /** 설정에서 고른 마이크 자리: 0 위 줄 왼쪽(기본), 1 위 줄 오른쪽, 2 숫자키(!#1) 옆. */
+    public static int getMicPlace(Context c) {
+        int v = sp(c).getInt("mic_pos", 0);
+        return v >= 0 && v <= 2 ? v : 0;
+    }
+
+    public static void setMicPlace(Context c, int v) { sp(c).edit().putInt("mic_pos", v).apply(); }
+
+    /** 자판에 마이크 버튼을 보일지. 예전 '숨기기'를 골랐던 사람은 꺼진 상태로 이어진다. */
+    public static boolean isMicShown(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.contains("mic_show")) return p.getBoolean("mic_show", true);
+        return p.getInt("mic_pos", 0) != 3;
+    }
+
+    public static void setMicShown(Context c, boolean v) {
+        SharedPreferences.Editor e = sp(c).edit().putBoolean("mic_show", v);
+        if (sp(c).getInt("mic_pos", 0) == 3) e.putInt("mic_pos", 0);
+        e.apply();
+    }
 
     /** 한 손 모드: 0 끔, 1 왼손(왼쪽으로), 2 오른손(오른쪽으로). */
     public static int getOneHand(Context c) { return sp(c).getInt("one_hand", 0); }

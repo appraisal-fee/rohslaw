@@ -693,7 +693,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         r.add(enterLabel(), "enter", weight, true);
     }
 
-    /** 마이크 자리를 '스페이스바 옆'으로 고르면 자판 맨 아래 줄에 마이크 키를 둔다. */
+    /** 마이크 자리를 '숫자키(!#1) 옆'으로 고르면 자판 맨 아래 줄 숫자키 바로 옆에 마이크 키를 둔다. */
     private void micKeyIfAny(KeyboardView.Row r, float weight) {
         if (micPos != 2) return;
         micKeyOnBoard = r.add(wantListening ? "■" : "🎤", "mic", weight, true);
@@ -814,8 +814,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void bottomRow() {
         KeyboardView.Row r4 = row();
         key(r4, "!#1", 1.5f, true, "sym");
-        key(r4, ",", 1, false, "t:,");
         micKeyIfAny(r4, 1);
+        key(r4, ",", 1, false, "t:,");
         spaceBar(r4, micPos == 2 ? 4 : 5);
         key(r4, ".", 1, false, "t:.");
         enterKey(r4, 1.5f);
@@ -849,8 +849,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void symbolsBottom() {
         KeyboardView.Row r4 = row();
         key(r4, lang == LANG_KO ? "가" : "ABC", 1.5f, true, "letters");
-        key(r4, ",", 1, false, "t:,");
         micKeyIfAny(r4, 1);
+        key(r4, ",", 1, false, "t:,");
         spaceBar(r4, micPos == 2 ? 4 : 5);
         key(r4, ".", 1, false, "t:.");
         enterKey(r4, 1.5f);
@@ -1033,8 +1033,6 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private final KeyboardView.Listener keyListener = new KeyboardView.Listener() {
         @Override
         public void onPress(KeyboardView.Key k) {
-            buzz();
-            click(k.action);
             String a = k.action;
             if ("del".equals(a) || a.startsWith("nav:")) {
                 if ("del".equals(a)) {
@@ -1050,6 +1048,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             } else if (isCharAction(a)) {
                 onKey(a);
             }
+            // 글자를 먼저 넣고 나서 진동·소리를 낸다 (입력이 기다리지 않게).
+            buzz();
+            click(a);
         }
 
         @Override
@@ -1138,16 +1139,15 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (vibrator == null) vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (vibrator == null || !vibrator.hasVibrator()) return;
         try {
-            boolean amp = vibrator.hasAmplitudeControl();
             VibrationEffect effect;
-            if (hapticLevel == 1) {
-                effect = amp ? VibrationEffect.createOneShot(6, 35) : VibrationEffect.createOneShot(4, VibrationEffect.DEFAULT_AMPLITUDE);
-            } else if (hapticLevel == 2) {
-                effect = amp ? VibrationEffect.createOneShot(9, 80) : VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE);
-            } else if (Build.VERSION.SDK_INT >= 29) {
-                effect = VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+            if (Build.VERSION.SDK_INT >= 29) {
+                // 휴대폰에 미리 맞춰진 짧은 진동을 써서 누르는 즉시 딱 끝나게 한다.
+                int id = hapticLevel == 1 ? VibrationEffect.EFFECT_TICK
+                        : hapticLevel == 2 ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK;
+                effect = VibrationEffect.createPredefined(id);
             } else {
-                effect = VibrationEffect.createOneShot(14, VibrationEffect.DEFAULT_AMPLITUDE);
+                effect = VibrationEffect.createOneShot(hapticLevel == 1 ? 8 : hapticLevel == 2 ? 12 : 18,
+                        VibrationEffect.DEFAULT_AMPLITUDE);
             }
             vibrator.vibrate(effect);
         } catch (RuntimeException ignored) {
