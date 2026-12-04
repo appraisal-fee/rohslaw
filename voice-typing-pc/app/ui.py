@@ -4,7 +4,7 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 import engine
 import store
@@ -637,3 +637,40 @@ class SettingsWindow(tk.Toplevel):
                 "사용한 공개 소프트웨어: sherpa-onnx (Apache-2.0), OpenAI Whisper 모델 (MIT),\n"
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
+
+        sync = ttk.LabelFrame(tab, text="휴대폰과 주고받기", padding=10)
+        sync.grid(row=2, column=0, sticky="we", pady=(14, 0))
+        ttk.Label(sync, text=("휴대폰 '말로 쓰는 키보드'의 설정 > 백업 파일로 저장 파일을 불러오면 문구와 교정 사전을 더합니다.\n"
+                              "'휴대폰용 파일 저장'으로 만든 파일은 휴대폰의 백업 파일 불러오기로 읽을 수 있습니다."),
+                  foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        ttk.Button(sync, text="휴대폰 백업 불러오기", width=20, command=self._import_phone).grid(row=1, column=0, sticky="w", padx=(0, 8))
+        ttk.Button(sync, text="휴대폰용 파일 저장", width=20, command=self._export_phone).grid(row=1, column=1, sticky="w")
+
+    def _import_phone(self):
+        path = filedialog.askopenfilename(parent=self, title="휴대폰 백업 파일 고르기",
+                                          filetypes=[("백업 파일", "*.json"), ("모든 파일", "*.*")])
+        if not path:
+            return
+        try:
+            phrases, words = store.import_phone(path, self.app.cfg)
+            store.save(self.app.cfg)
+        except (OSError, ValueError) as e:
+            messagebox.showwarning("휴대폰과 주고받기", "불러오지 못했습니다.\n%s" % e, parent=self)
+            return
+        messagebox.showinfo("휴대폰과 주고받기", "문구 %d개, 교정 사전 %d개를 더했습니다." % (phrases, words), parent=self)
+        # 목록 탭을 새로 그리려고 설정 창을 다시 연다
+        self.destroy()
+        self.app.open_settings()
+
+    def _export_phone(self):
+        path = filedialog.asksaveasfilename(parent=self, title="휴대폰용 파일 저장", defaultextension=".json",
+                                            initialfile="말로쓰는키보드_PC.json",
+                                            filetypes=[("백업 파일", "*.json")])
+        if not path:
+            return
+        try:
+            store.export_phone(path, self.app.cfg)
+        except OSError as e:
+            messagebox.showwarning("휴대폰과 주고받기", "저장하지 못했습니다.\n%s" % e, parent=self)
+            return
+        messagebox.showinfo("휴대폰과 주고받기", "저장했습니다. 이 파일을 휴대폰으로 옮겨 '백업 파일 불러오기'로 여세요.", parent=self)
