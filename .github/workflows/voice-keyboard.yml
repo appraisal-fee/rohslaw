@@ -28,11 +28,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # 서명 키를 캐시에 보관해, 다음 빌드도 같은 키로 서명되게 한다 (덮어 설치 가능).
+      # 서명 키를 저장소 밖(Actions 캐시)에 보관해, 다음 빌드도 같은 키로 서명되게 한다 (덮어 설치 가능).
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: voice-keyboard-signing-key
+          path: voice-keyboard/keystore
+          key: voice-keyboard-release-key-v1
+
+      - name: 서명 키 준비
+        run: |
+          if [ ! -f keystore/release.jks ]; then
+            mkdir -p keystore
+            keytool -genkeypair -keystore keystore/release.jks -storetype PKCS12 -alias voicekeyboard \
+              -storepass voicekeyboard -keypass voicekeyboard -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=voice-keyboard"
+            echo "새 서명 키를 만들었습니다"
+          else
+            echo "보관된 서명 키를 씁니다"
+          fi
 
       - name: APK 만들기
         run: gradle assembleRelease --no-daemon
