@@ -261,6 +261,14 @@ public final class Store {
     public static boolean isStripHidden(Context c) { return flag(c, "strip_hide", true); }
     public static void setStripHidden(Context c, boolean v) { setFlag(c, "strip_hide", v); }
 
+    /** 오타 자동 교정 (자주 쓴 낱말과 한 글자만 다른 처음 보는 낱말을 고친다). */
+    public static boolean isAutoCorrect(Context c) { return flag(c, "autocorrect", true); }
+    public static void setAutoCorrect(Context c, boolean v) { setFlag(c, "autocorrect", v); }
+
+    /** 용어 교정 사전을 손으로 친 글에도 적용. */
+    public static boolean isDictTyping(Context c) { return flag(c, "dict_typing", true); }
+    public static void setDictTyping(Context c, boolean v) { setFlag(c, "dict_typing", v); }
+
     public static boolean isSuggest(Context c) { return flag(c, "suggest", true); }
     public static void setSuggest(Context c, boolean v) { setFlag(c, "suggest", v); }
     public static boolean isClipOn(Context c) { return flag(c, "clip_on", true); }

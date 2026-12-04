@@ -123,6 +123,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private boolean stripHidden;
     private View stripView;
     private boolean phrasesShowing;
+    /** 오타 교정·사전 교정. 바로 다음에 ⌫를 누르면 되돌린다. */
+    private boolean autoCorrect, dictTyping;
+    private final List<java.util.regex.Pattern> dictEnds = new ArrayList<>();
+    private final List<String> dictTos = new ArrayList<>();
+    private boolean corrActive;
+    private String corrOriginal = "", corrReplaced = "", corrSep = "";
+    /** 천지인에서 첫 띄어쓰기로 글자만 확정했을 때, 다음 띄어쓰기를 낱말 끝으로 본다. */
+    private boolean pendingWordEnd, wordEndFromConfirm;
     private AudioManager audio;
     private Words words;
     private ClipboardManager clipboard;
@@ -426,6 +434,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         suggestOn = Store.isSuggest(this);
         numbersOnTop = "numbers".equals(Store.getTopRow(this));
         dict = Store.getList(this, Store.DICT);
+        autoCorrect = Store.isAutoCorrect(this);
+        dictTyping = Store.isDictTyping(this);
+        dictEnds.clear();
+        dictTos.clear();
+        for (String[] pair : dict) {
+            java.util.regex.Pattern p = TextProcessor.endPattern(pair[0]);
+            if (p == null) continue;
+            dictEnds.add(p);
+            dictTos.add(pair[1] == null ? "" : pair[1]);
+        }
         punct = Store.isPunct(this);
         continuous = Store.isContinuous(this);
         silenceMs = Store.getSilenceMs(this);
@@ -1317,6 +1335,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void onKey(String action) {
+        corrActive = false;
+        wordEndFromConfirm = pendingWordEnd;
+        pendingWordEnd = false;
         beforeKey();
         lastCycled = false;
         InputConnection ic = getCurrentInputConnection();
@@ -1362,8 +1383,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     space(ic);
                     break;
                 case "enter":
-                    learnCurrentWord();
                     commitAll();
+                    if (!fieldNoLearn && isAfterWord()) wordEnd(0);
                     int act = enterAction(getCurrentInputEditorInfo());
                     if (act != EditorInfo.IME_ACTION_NONE && ic != null) {
                         ic.performEditorAction(act);
@@ -1432,8 +1453,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void space(InputConnection ic) {
         long now = SystemClock.uptimeMillis();
         if (lang == LANG_KO && cjiLayout && page == PAGE_LETTERS && !seq.isEmpty() && !spaceOnce) {
-            learnWordLater(0);
-            commitAll(); // 천지인: 글자 뒤 첫 띄어쓰기는 글자 확정
+            commitAll(); // 천지인: 글자 뒤 첫 띄어쓰기는 글자 확정 (낱말 끝 처리는 다음 띄어쓰기 때)
+            pendingWordEnd = true;
             return;
         }
         learnWordLater(1);
@@ -1551,6 +1572,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void backspace() {
+        if (undoCorrection()) return;
         if (seq.isEmpty()) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             lastAction = "del";
@@ -1622,28 +1644,97 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
      * 바로 앞이 글자를 치던 중일 때만 배운다. drop은 그사이 넣은 글자 수다.
      */
     private void learnWordLater(int drop) {
-        if (!suggestOn || fieldNoLearn || words == null) return;
-        String a = lastAction;
-        boolean afterWord = a.startsWith("k:") || a.startsWith("st:") || a.startsWith("cji:") || a.startsWith("e:")
-                || "del".equals(a) || (a.startsWith("t:") && a.length() == 3 && Words.isWordChar(a.charAt(2)));
-        if (!afterWord) return;
+        if (fieldNoLearn || !isAfterWord()) return;
         learnDrop = drop;
         handler.removeCallbacks(learnTask);
         handler.post(learnTask);
     }
 
+    /** 바로 앞이 낱말을 치던 중이었는지. */
+    private boolean isAfterWord() {
+        String a = lastAction;
+        return wordEndFromConfirm || a.startsWith("k:") || a.startsWith("st:") || a.startsWith("cji:") || a.startsWith("e:")
+                || "del".equals(a) || (a.startsWith("t:") && a.length() == 3 && Words.isWordChar(a.charAt(2)));
+    }
+
     private final Runnable learnTask = new Runnable() {
         @Override
         public void run() {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic == null || words == null) return;
-            CharSequence before = ic.getTextBeforeCursor(30 + learnDrop, 0);
-            if (before == null || before.length() < learnDrop) return;
-            CharSequence head = before.subSequence(0, before.length() - learnDrop);
-            if (learnDrop > 0 && before.length() > 0 && Words.isWordChar(before.charAt(before.length() - 1))) return;
-            words.learn(Words.lastWord(head));
+            wordEnd(learnDrop);
         }
     };
+
+    /**
+     * 낱말이 끝났을 때: 교정 사전 → 오타 교정 순으로 고치고, 고친 낱말을 배운다.
+     * drop은 낱말 뒤에 방금 넣은 띄어쓰기·문장부호 글자 수다.
+     */
+    private void wordEnd(int drop) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence before = ic.getTextBeforeCursor(40 + drop, 0);
+        if (before == null || before.length() <= drop) return;
+        String sep = before.subSequence(before.length() - drop, before.length()).toString();
+        if (drop > 0 && Words.isWordChar(sep.charAt(0))) return;
+        String head = before.subSequence(0, before.length() - drop).toString();
+        String word = Words.lastWord(head);
+        if (word.isEmpty()) return;
+        String fix = null;
+        int fixLen = 0;
+        if (dictTyping) {
+            for (int i = 0; i < dictEnds.size(); i++) {
+                java.util.regex.Matcher m = dictEnds.get(i).matcher(head);
+                if (!m.find()) continue;
+                int len = head.length() - m.start();
+                boolean boundary = m.start() == 0 || !Words.isWordChar(head.charAt(m.start() - 1));
+                if (boundary && len > fixLen) {
+                    fix = dictTos.get(i);
+                    fixLen = len;
+                }
+            }
+        }
+        if (fix == null && autoCorrect && words != null) {
+            String c = words.correct(word);
+            if (c != null) {
+                fix = c;
+                fixLen = word.length();
+            }
+        }
+        if (fix != null) {
+            String original = head.substring(head.length() - fixLen);
+            if (!fix.equals(original)) {
+                lastEditAt = SystemClock.uptimeMillis();
+                ic.beginBatchEdit();
+                ic.deleteSurroundingText(fixLen + drop, 0);
+                ic.commitText(fix + sep, 1);
+                ic.endBatchEdit();
+                corrOriginal = original;
+                corrReplaced = fix;
+                corrSep = sep;
+                corrActive = true;
+                word = Words.lastWord(fix);
+            }
+        }
+        if (suggestOn && words != null) words.learn(word);
+    }
+
+    /** 고친 바로 뒤에 ⌫를 누르면 원래 친 대로 되돌리고, 그 낱말은 다시 고치지 않는다. */
+    private boolean undoCorrection() {
+        if (!corrActive || !seq.isEmpty()) return false;
+        corrActive = false;
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return false;
+        String tail = corrReplaced + corrSep;
+        CharSequence before = ic.getTextBeforeCursor(tail.length(), 0);
+        if (before == null || !tail.equals(before.toString())) return false;
+        lastEditAt = SystemClock.uptimeMillis();
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(tail.length(), 0);
+        ic.commitText(corrOriginal + corrSep, 1);
+        ic.endBatchEdit();
+        if (words != null) words.accept(Words.lastWord(corrOriginal));
+        lastAction = "undo";
+        return true;
+    }
 
     private void updateSuggestions() {
         List<String> next = new ArrayList<>();
