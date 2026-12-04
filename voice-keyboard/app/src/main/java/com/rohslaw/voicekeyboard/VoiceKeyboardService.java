@@ -62,7 +62,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private static final int LANG_KO = 0, LANG_EN = 1;
     private static final int PAGE_LETTERS = 0, PAGE_SYM1 = 1, PAGE_SYM2 = 2,
-            PAGE_EMOJI = 3, PAGE_EDIT = 4, PAGE_CLIP = 5;
+            PAGE_EMOJI = 3, PAGE_EDIT = 4, PAGE_CLIP = 5, PAGE_NUM = 6, PAGE_CALC = 7;
+    /** 계산기에 친 식. */
+    private final StringBuilder calcExpr = new StringBuilder();
     private static final String CJI_PUNCT = ".,?!";
     private static final int[] ROW_DP = {46, 54, 62};
 
@@ -134,6 +136,19 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 방금 끝난 낱말과 그 뒤로 지운 글자 수: 지우고 다시 친 낱말에서 내 오타 고침을 배운다. */
     private String lastEnded;
     private int delsSinceEnd;
+    /** 교정 종류: 0 단축어, 1 사전, 2 오타, 3 날짜 (오타만 되돌릴 때 '지킨 낱말'로 남긴다). */
+    private int corrKind;
+    private List<String[]> shortcuts = new ArrayList<>();
+    private boolean date8;
+    /** 스페이스바를 길게 눌러 커서 옮기기, ⌫를 밀어 낱말 지우기. */
+    private boolean cursorMode;
+    private int cursorSteps;
+    private int delSwipeWords;
+    /** 지금 입력칸: 앱 이름, 숫자 칸 종류(0 숫자, 1 전화, 2 날짜·시간), 주소·비밀번호 칸인지. */
+    private String fieldPkg = "";
+    private int numKind;
+    private boolean fieldEnglish;
+    private int loadedDataVer = -1;
     private AudioManager audio;
     private Words words;
     private ClipboardManager clipboard;
@@ -259,7 +274,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         feedbackThread = new HandlerThread("key-feedback", Process.THREAD_PRIORITY_DISPLAY);
         feedbackThread.start();
         feedback = new Handler(feedbackThread.getLooper());
-        // 추천 단어장은 뒤에서 불러와, 키보드가 처음 뜰 때 기다리지 않게 한다.
+        reloadWords();
+        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        hasVibrator = vibrator != null && vibrator.hasVibrator();
+        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.addPrimaryClipChangedListener(clipListener);
+    }
+
+    /** 추천 단어장은 뒤에서 불러와, 키보드가 처음 뜰 때 기다리지 않게 한다. */
+    private void reloadWords() {
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             @Override
@@ -273,11 +297,6 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 });
             }
         }, "words-load").start();
-        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        hasVibrator = vibrator != null && vibrator.hasVibrator();
-        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.addPrimaryClipChangedListener(clipListener);
     }
 
     @Override
@@ -309,6 +328,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         keysHolder.setClipChildren(false);
         keysArea = new KeyboardView(ui);
         keysArea.setListener(keyListener);
+        keysArea.setTextScale(Store.keyTextScale(this));
         keysArea.setPreviewOn(previewOn);
         keysHolder.addView(keysArea, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -367,16 +387,25 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
         fieldNoLearn = secret || address || cls != InputType.TYPE_CLASS_TEXT;
         fieldCaps = cls == InputType.TYPE_CLASS_TEXT && !secret && !address;
+        fieldPkg = info == null || info.packageName == null ? "" : info.packageName;
+        fieldEnglish = secret || address;
+        int ver = Store.getDataVersion(this);
+        if (loadedDataVer >= 0 && ver != loadedDataVer) reloadWords();
+        loadedDataVer = ver;
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
                 || cls == InputType.TYPE_CLASS_DATETIME) {
-            page = PAGE_SYM1;
+            numKind = cls == InputType.TYPE_CLASS_PHONE ? 1 : cls == InputType.TYPE_CLASS_DATETIME ? 2 : 0;
+            page = PAGE_NUM;
         } else if (!restarting || page >= PAGE_EMOJI) {
             page = PAGE_LETTERS;
-            lang = Store.getLang(this);
+            // 주소·비밀번호 칸은 영어로, 아니면 그 앱에서 마지막에 쓴 언어로 시작한다.
+            int appLang = Store.getAppLang(this, fieldPkg);
+            lang = fieldEnglish ? LANG_EN : appLang >= 0 ? appLang : Store.getLang(this);
         }
         suggestions = new ArrayList<>();
         if (keysArea != null) {
             keysArea.setPreviewOn(previewOn);
+            keysArea.setTextScale(Store.keyTextScale(this));
             buildKeys();
             if (!wantListening) showIdle(null);
             scheduleAfterInput();
@@ -387,7 +416,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onFinishInputView(boolean finishingInput) {
         hardStop();
         commitAll();
-        if (words != null) words.save();
+        // 그사이 백업을 불러왔으면 예전 낱말장으로 덮어쓰지 않고 새로 읽는다.
+        if (Store.getDataVersion(this) != loadedDataVer) {
+            reloadWords();
+            loadedDataVer = Store.getDataVersion(this);
+        } else if (words != null) {
+            words.save();
+        }
         super.onFinishInputView(finishingInput);
     }
 
@@ -439,6 +474,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         numbersOnTop = "numbers".equals(Store.getTopRow(this));
         dict = Store.getList(this, Store.DICT);
         autoCorrect = Store.isAutoCorrect(this);
+        shortcuts = Store.getList(this, Store.SHORTCUTS);
+        date8 = Store.isDate8(this);
         dictTyping = Store.isDictTyping(this);
         dictEnds.clear();
         dictTos.clear();
@@ -600,6 +637,30 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             addTool("😊 이모티콘", PAGE_EMOJI);
             addTool("📋 클립보드", PAGE_CLIP);
             addTool("✎ 편집", PAGE_EDIT);
+            middleRow.addView(chip("🧮 계산기", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    commitAll();
+                    page = PAGE_CALC;
+                    buildKeys();
+                    showCalc();
+                }
+            }));
+            middleRow.addView(chip("📅 오늘", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    showMiddle();
+                    beforeKey();
+                    commitAll();
+                    InputConnection ic = getCurrentInputConnection();
+                    if (ic != null) ic.commitText(Store.fill("{오늘}"), 1);
+                    scheduleAfterInput();
+                }
+            }));
             middleRow.addView(chip(Store.getOneHand(this) == 0 ? "⇔ 한 손" : "⇔ 두 손", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -673,7 +734,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     beforeKey();
                     commitAll();
                     InputConnection ic = getCurrentInputConnection();
-                    if (ic != null) ic.commitText(p[1], 1);
+                    if (ic != null) ic.commitText(Store.fill(p[1]), 1);
                     if (phrasesShowing) {
                         phrasesShowing = false;
                         showMiddle();
@@ -777,6 +838,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             symbolsPage2();
         } else if (page == PAGE_EMOJI) {
             emojiPage();
+        } else if (page == PAGE_NUM) {
+            numPad();
+        } else if (page == PAGE_CALC) {
+            calcPad();
         } else if (page == PAGE_EDIT) {
             editPage();
         } else {
@@ -978,9 +1043,154 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         for (char c : chars.toCharArray()) key(r, String.valueOf(c), 1, false, "t:" + c);
     }
 
+    private boolean numFieldNow() {
+        EditorInfo info = getCurrentInputEditorInfo();
+        int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
+        return cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
+                || cls == InputType.TYPE_CLASS_DATETIME;
+    }
+
+    /** ⌫를 왼쪽으로 민 만큼 낱말 단위로 지운다 (누를 때 지운 한 글자에 이어서). */
+    private void deleteWords(int n) {
+        commitAll();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence before = ic.getTextBeforeCursor(400, 0);
+        if (before == null || before.length() == 0) return;
+        int i = before.length();
+        for (int w = 0; w < n && i > 0; w++) {
+            while (i > 0 && Character.isWhitespace(before.charAt(i - 1))) i--;
+            int start = i;
+            while (i > 0 && Words.isWordChar(before.charAt(i - 1))) i--;
+            if (i == start && i > 0) i--; // 문장부호 하나
+        }
+        int len = before.length() - i;
+        if (len <= 0) return;
+        lastEditAt = SystemClock.uptimeMillis();
+        ic.deleteSurroundingText(len, 0);
+        lastAction = "del";
+        scheduleAfterInput();
+    }
+
+    /** 계산기 자판: 식은 위 줄에 보이고, '넣기'로 결과를 입력칸에 넣는다. */
+    private void calcPad() {
+        String[][] grid = {
+                {"7", "8", "9", "÷", "⌫"},
+                {"4", "5", "6", "×", "C"},
+                {"1", "2", "3", "−", "( )"},
+                {"0", ".", "%", "+", "="},
+        };
+        String[][] act = {
+                {"7", "8", "9", "÷", "del"},
+                {"4", "5", "6", "×", "clr"},
+                {"1", "2", "3", "−", "par"},
+                {"0", ".", "%", "+", "eq"},
+        };
+        for (int r = 0; r < 4; r++) {
+            KeyboardView.Row row = row();
+            for (int c = 0; c < 5; c++) {
+                boolean digit = Character.isDigit(grid[r][c].charAt(0)) || ".".equals(grid[r][c]);
+                KeyboardView.Key k = row.add(grid[r][c], "c:" + act[r][c], 1, !digit);
+                k.textSp = 22;
+                if ("eq".equals(act[r][c])) k.accent = true;
+            }
+        }
+        KeyboardView.Row r5 = row();
+        r5.add(lang == LANG_KO ? "가" : "ABC", "c:back", 1, true);
+        r5.add("결과 넣기", "c:ins", 2, true).accent = true;
+        r5.add("식까지 넣기", "c:insall", 2, true);
+    }
+
+    private void showCalc() {
+        String expr = calcExpr.toString();
+        String result = Calc.eval(expr);
+        String text = expr.isEmpty() ? "🧮 계산기: 숫자를 눌러 식을 만드세요"
+                : "🧮 " + expr + (result != null && !result.equals(expr) ? "   = " + result : "");
+        setStatus(text);
+    }
+
+    private void calcKey(String a) {
+        String expr = calcExpr.toString();
+        switch (a) {
+            case "del":
+                if (calcExpr.length() > 0) calcExpr.setLength(calcExpr.length() - 1);
+                break;
+            case "clr":
+                calcExpr.setLength(0);
+                break;
+            case "par": {
+                int open = 0;
+                for (int i = 0; i < expr.length(); i++) {
+                    if (expr.charAt(i) == '(') open++;
+                    else if (expr.charAt(i) == ')') open--;
+                }
+                char last = expr.isEmpty() ? ' ' : expr.charAt(expr.length() - 1);
+                boolean afterValue = Character.isDigit(last) || last == ')' || last == '%';
+                calcExpr.append(open > 0 && afterValue ? ")" : afterValue ? "×(" : "(");
+                break;
+            }
+            case "eq": {
+                String r = Calc.eval(expr);
+                if (r != null) {
+                    calcExpr.setLength(0);
+                    calcExpr.append(r);
+                } else if (!expr.isEmpty()) {
+                    setStatus("🧮 식을 계산할 수 없습니다");
+                    return;
+                }
+                break;
+            }
+            case "ins":
+            case "insall": {
+                String r = Calc.eval(expr);
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null && !expr.isEmpty()) {
+                    String out = r == null ? expr : "insall".equals(a) && !r.equals(expr) ? expr + " = " + r : r;
+                    ic.commitText(out, 1);
+                }
+                break;
+            }
+            case "back":
+                page = PAGE_LETTERS;
+                buildKeys();
+                showMiddle();
+                return;
+            default:
+                // 연산 기호를 이어 누르면 앞의 기호를 바꾼다.
+                boolean op = "÷×−+".contains(a);
+                if (op && !expr.isEmpty() && "÷×−+".indexOf(expr.charAt(expr.length() - 1)) >= 0) {
+                    calcExpr.setLength(calcExpr.length() - 1);
+                }
+                if (op && expr.isEmpty() && !"−".equals(a)) break;
+                calcExpr.append(a);
+                break;
+        }
+        showCalc();
+    }
+
+    /** 숫자 칸 전용 큰 숫자판 (전화번호·금액·날짜). */
+    private void numPad() {
+        String extra = numKind == 1 ? "-" : numKind == 2 ? "-" : ",";
+        String last = numKind == 1 ? "+" : numKind == 2 ? ":" : ".";
+        String[][] rows = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}};
+        for (int i = 0; i < 3; i++) {
+            KeyboardView.Row r = row();
+            for (String d : rows[i]) key(r, d, 1, false, "t:" + d).textSp = 26;
+            if (i == 0) backspaceKey(r, 1);
+            else if (i == 1) key(r, extra, 1, true, "t:" + extra).textSp = 24;
+            else enterKey(r, 1);
+        }
+        KeyboardView.Row r4 = row();
+        key(r4, "!#1", 1, true, "sym");
+        key(r4, "0", 1, false, "t:0").textSp = 26;
+        key(r4, last, 1, true, "t:" + last).textSp = 24;
+        spaceBar(r4, 1);
+    }
+
     private void symbolsBottom() {
         KeyboardView.Row r4 = row();
-        key(r4, lang == LANG_KO ? "가" : "ABC", 1.5f, true, "letters");
+        if (numFieldNow()) key(r4, "123", 1.5f, true, "numpad");
+        else key(r4, lang == LANG_KO ? "가" : "ABC", 1.5f, true, "letters");
         micKeyIfAny(r4, 1);
         key(r4, ",", 1, false, "t:,");
         spaceBar(r4, micPos == 2 ? 4 : 5);
@@ -1073,7 +1283,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         final List<String> clips = Store.getStrings(this, "clips");
         TextView title = new TextView(ui);
         title.setText(Store.isClipOn(this)
-                ? "누르면 붙여넣기, 길게 누르면 지우기"
+                ? "누르면 붙여넣기 · 📌 고정 · ✕ 지우기"
                 : "클립보드 기록이 꺼져 있습니다 (앱 설정에서 켜기)");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         title.setTextColor(ui.getColor(R.color.kb_text_sub));
@@ -1091,48 +1301,87 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         clear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         head.addView(clear, new LinearLayout.LayoutParams(dp(92), dp(44)));
         list.addView(head);
-        if (clips.isEmpty()) {
+        final List<String> pins = Store.getStrings(this, "clip_pins");
+        clips.removeAll(pins);
+        if (clips.isEmpty() && pins.isEmpty()) {
             TextView empty = new TextView(ui);
-            empty.setText("복사한 글이 여기에 모입니다.");
+            empty.setText("복사한 글이 여기에 모입니다. 📌를 누르면 맨 위에 고정됩니다.");
             empty.setTextColor(ui.getColor(R.color.kb_text_sub));
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             empty.setGravity(Gravity.CENTER);
             list.addView(empty, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
         }
-        for (final String clip : clips) {
-            TextView item = new TextView(ui);
-            item.setText(clip.replace('\n', ' '));
-            item.setMaxLines(2);
-            item.setEllipsize(TextUtils.TruncateAt.END);
-            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            item.setTextColor(ui.getColor(R.color.kb_text));
-            item.setBackgroundResource(R.drawable.key_bg);
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(14), dp(8), dp(14), dp(8));
-            item.setMinHeight(dp(52));
-            item.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    buzz();
-                    commitAll();
-                    InputConnection ic = getCurrentInputConnection();
-                    if (ic != null) ic.commitText(clip, 1);
-                }
-            });
-            item.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View v) {
-                    List<String> now = Store.getStrings(VoiceKeyboardService.this, "clips");
-                    now.remove(clip);
-                    Store.setStrings(VoiceKeyboardService.this, "clips", now);
-                    buildClipPanel();
-                    return true;
-                }
-            });
-            list.addView(item, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
+        for (String clip : pins) list.addView(clipRow(clip, true));
+        for (String clip : clips) list.addView(clipRow(clip, false));
         clipPanel.addView(list);
+    }
+
+    /** 클립보드 한 줄: 누르면 붙여넣기, 📌 고정·풀기, ✕ 지우기. 고정한 글은 밀려나지 않는다. */
+    private View clipRow(final String clip, final boolean pinned) {
+        LinearLayout line = new LinearLayout(ui);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        TextView item = new TextView(ui);
+        item.setText((pinned ? "📌 " : "") + clip.replace('\n', ' '));
+        item.setMaxLines(2);
+        item.setEllipsize(TextUtils.TruncateAt.END);
+        item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        item.setTextColor(ui.getColor(R.color.kb_text));
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(14), dp(8), dp(8), dp(8));
+        item.setMinHeight(dp(52));
+        item.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                commitAll();
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) ic.commitText(clip, 1);
+            }
+        });
+        line.addView(item, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pin = stripButton(pinned ? "풀기" : "📌", pinned ? "고정 풀기" : "고정", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                List<String> pins = Store.getStrings(VoiceKeyboardService.this, "clip_pins");
+                List<String> clips = Store.getStrings(VoiceKeyboardService.this, "clips");
+                if (pinned) {
+                    pins.remove(clip);
+                    clips.remove(clip);
+                    clips.add(0, clip);
+                    while (clips.size() > MAX_CLIPS) clips.remove(clips.size() - 1);
+                } else {
+                    clips.remove(clip);
+                    pins.remove(clip);
+                    pins.add(0, clip);
+                    while (pins.size() > 20) pins.remove(pins.size() - 1);
+                }
+                Store.setStrings(VoiceKeyboardService.this, "clip_pins", pins);
+                Store.setStrings(VoiceKeyboardService.this, "clips", clips);
+                buildClipPanel();
+            }
+        });
+        pin.setTextSize(TypedValue.COMPLEX_UNIT_SP, pinned ? 13 : 17);
+        line.addView(pin, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView del = stripButton("✕", "지우기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                String key = pinned ? "clip_pins" : "clips";
+                List<String> now = Store.getStrings(VoiceKeyboardService.this, key);
+                now.remove(clip);
+                Store.setStrings(VoiceKeyboardService.this, key, now);
+                buildClipPanel();
+            }
+        });
+        line.addView(del, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        line.setBackgroundResource(R.drawable.key_bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(2), 0, dp(2));
+        line.setLayoutParams(lp);
+        return line;
     }
 
     /** 지금 클립보드에 있는 글을 기록에 더한다 (휴대폰 안에만 저장, 민감한 글로 표시된 것은 빼기). */
@@ -1150,6 +1399,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             if (t == null) return;
             String text = t.toString();
             if (text.trim().isEmpty() || text.length() > 5000) return;
+            if (Store.getStrings(this, "clip_pins").contains(text)) return;
             List<String> clips = Store.getStrings(this, "clips");
             clips.remove(text);
             clips.add(0, text);
@@ -1187,7 +1437,32 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
         @Override
         public void onDrag(KeyboardView.Key k, float dx) {
+            if ("del".equals(k.action)) {
+                int n = dx < -dp(28) ? 1 + (int) ((-dx - dp(28)) / dp(44)) : 0;
+                if (n > 0) handler.removeCallbacks(repeatRunnable);
+                if (n != delSwipeWords) {
+                    delSwipeWords = n;
+                    k.label = n == 0 ? "⌫" : "⌫ " + n;
+                    if (n > 0) buzz();
+                    keysArea.invalidate();
+                }
+                return;
+            }
             if (k != spaceKey) return;
+            if (cursorMode) {
+                int steps = (int) (dx / dp(13));
+                while (cursorSteps < steps) {
+                    editAction("nav:right");
+                    cursorSteps++;
+                    buzz();
+                }
+                while (cursorSteps > steps) {
+                    editAction("nav:left");
+                    cursorSteps--;
+                    buzz();
+                }
+                return;
+            }
             float threshold = dp(36);
             String label;
             if (dx > threshold) {
@@ -1205,6 +1480,15 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
         @Override
         public boolean onLongPress(KeyboardView.Key k) {
+            if (k == spaceKey) {
+                buzz();
+                commitAll();
+                cursorMode = true;
+                cursorSteps = 0;
+                k.label = "◀  커서 이동  ▶";
+                keysArea.invalidate();
+                return true;
+            }
             if ("menu".equals(k.action)) {
                 buzz();
                 pickKeyboard();
@@ -1234,6 +1518,21 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             String a = k.action;
             if ("del".equals(a) || a.startsWith("nav:")) {
                 handler.removeCallbacks(repeatRunnable);
+                if ("del".equals(a) && delSwipeWords > 0) {
+                    int n = delSwipeWords;
+                    delSwipeWords = 0;
+                    k.label = "⌫";
+                    keysArea.invalidate();
+                    if (!cancelled) deleteWords(n);
+                }
+                delSwipeWords = 0;
+                return;
+            }
+            if (k == spaceKey && cursorMode) {
+                cursorMode = false;
+                k.label = spaceText;
+                keysArea.invalidate();
+                scheduleAfterInput();
                 return;
             }
             if (k == spaceKey) {
@@ -1260,7 +1559,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 누르는 순간 바로 넣는 글자 키인지. */
     private static boolean isCharAction(String a) {
         return a.startsWith("k:") || a.startsWith("e:") || a.startsWith("t:") || a.startsWith("em:")
-                || a.startsWith("st:") || a.startsWith("cji:") || "punct".equals(a);
+                || a.startsWith("st:") || a.startsWith("cji:") || "punct".equals(a) || a.startsWith("c:");
     }
 
     /** 길게 누르기로 바꿀 때, 누르는 순간 넣었던 글자를 되돌린다. */
@@ -1348,6 +1647,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void onKey(String action) {
+        if (action.startsWith("c:")) {
+            calcKey(action.substring(2));
+            return;
+        }
         corrActive = false;
         wordEndFromConfirm = pendingWordEnd;
         pendingWordEnd = false;
@@ -1443,6 +1746,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 case "menu":
                     toggleMenu();
                     break;
+                case "numpad":
+                    page = PAGE_NUM;
+                    buildKeys();
+                    break;
                 case "mic":
                     commitAll();
                     toggleMic();
@@ -1526,6 +1833,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         commitAll();
         lang = lang == LANG_KO ? LANG_EN : LANG_KO;
         Store.setLang(this, lang);
+        if (!fieldEnglish) Store.setAppLang(this, fieldPkg, lang);
         page = PAGE_LETTERS;
         shift = 0;
         autoShifted = false;
@@ -1703,7 +2011,27 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         delsSinceEnd = 0;
         String fix = null;
         int fixLen = 0;
-        if (dictTyping) {
+        int kind = 1;
+        // 텍스트 단축어 (예: ㅇㄴㅎ → 안녕하세요.)
+        for (String[] sc : shortcuts) {
+            String key = sc[0] == null ? "" : sc[0].trim();
+            if (!key.isEmpty() && key.equalsIgnoreCase(word)) {
+                fix = Store.fill(sc[1]);
+                fixLen = word.length();
+                kind = 0;
+                break;
+            }
+        }
+        // 숫자 8자리 날짜 (예: 20240814 → 2024. 8. 14.)
+        if (fix == null && date8) {
+            String d = Store.eightDigitDate(word);
+            if (d != null) {
+                fix = d;
+                fixLen = word.length();
+                kind = 3;
+            }
+        }
+        if (fix == null && dictTyping) {
             for (int i = 0; i < dictEnds.size(); i++) {
                 java.util.regex.Matcher m = dictEnds.get(i).matcher(head);
                 if (!m.find()) continue;
@@ -1720,6 +2048,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             if (c != null) {
                 fix = c;
                 fixLen = word.length();
+                kind = 2;
             }
         }
         if (fix != null) {
@@ -1734,6 +2063,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 corrReplaced = fix;
                 corrSep = sep;
                 corrActive = true;
+                corrKind = kind;
                 word = Words.lastWord(fix);
             }
         }
@@ -1755,7 +2085,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         ic.deleteSurroundingText(tail.length(), 0);
         ic.commitText(corrOriginal + corrSep, 1);
         ic.endBatchEdit();
-        if (words != null) words.accept(Words.lastWord(corrOriginal));
+        if (words != null && corrKind == 2) words.accept(Words.lastWord(corrOriginal));
         lastAction = "undo";
         return true;
     }
