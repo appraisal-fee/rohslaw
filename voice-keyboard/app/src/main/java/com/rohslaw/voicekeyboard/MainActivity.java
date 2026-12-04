@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private LinearLayout box;
     private Row rowEnable;
     private Row rowMic;
+    private Row rowSwitch;
     private Row rowPick;
     private Row rowEngine;
     private Row rowPhrases;
@@ -67,6 +68,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
 
+        section("쓰는 법");
+        step("1. 카카오톡·문자에서 평소처럼 쓰던 키보드(삼성 키보드 등)로 입력합니다.");
+        step("2. 말로 입력할 때 화면 맨 아래의 키보드 모양 버튼을 눌러 '말로 쓰는 키보드'를 고릅니다.");
+        step("3. 키보드가 바뀌면 마이크가 바로 켜집니다. 그대로 말합니다.");
+        step("4. 마이크 키를 눌러 끄면 글이 확정되고, 쓰던 키보드로 자동으로 돌아갑니다.");
+
         section("사용 준비");
         rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
             @Override
@@ -80,15 +87,23 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
         });
-        rowPick = row("③ 키보드 전환", "선택", new View.OnClickListener() {
+        rowSwitch = row("③ 전환 버튼 켜기", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            }
+        });
+        rowSwitch.state.setText("화면 맨 아래 '내비게이션 바에 입력 방식 버튼 표시'를 켭니다");
+        rowPick = row("④ 시험해 보기", "선택", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (imm != null) imm.showInputMethodPicker();
             }
         });
-        hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 마이크를 허용한 뒤, ③에서 이 키보드를 고르면 됩니다. "
-                + "평소에는 알키보드를 쓰다가, 말로 입력할 때만 화면 아래 키보드 버튼으로 이 키보드를 고르면 됩니다.");
+        hint("③을 켜야 카카오톡·문자에서 키보드를 바꾸는 버튼이 화면 맨 아래에 나타납니다. "
+                + "④에서 이 키보드를 고른 뒤 아래 시험 입력 칸에서 말해 보세요. "
+                + "기본 키보드는 쓰던 키보드 그대로 두면 됩니다. 말이 끝나면 자동으로 돌아갑니다.");
 
         section("시험 입력");
         EditText test = new EditText(this);
@@ -99,14 +114,14 @@ public class MainActivity extends Activity {
         box.addView(test, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        section("알키보드와 함께 쓰기");
+        section("쓰던 키보드와 함께 쓰기");
         toggle("말이 끝나면 쓰던 키보드로 돌아가기", Store.isAutoReturn(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
                 Store.setAutoReturn(MainActivity.this, checked);
             }
         });
-        hint("마이크를 꺼서 받아쓰기를 마치면 알키보드 등 직전에 쓰던 키보드로 자동으로 돌아갑니다.");
+        hint("마이크를 꺼서 받아쓰기를 마치면 직전에 쓰던 키보드(삼성 키보드 등)로 자동으로 돌아갑니다.");
         toggle("키보드가 뜨면 바로 듣기", Store.isAutoStart(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -213,7 +228,9 @@ public class MainActivity extends Activity {
         if (rowEnable == null) return;
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
         mark(rowMic, hasMic(), "허용됨", "허용 필요");
-        mark(rowPick, isSelected(), "지금 이 키보드를 쓰는 중", "다른 키보드를 쓰는 중");
+        rowPick.state.setText(isSelected()
+                ? "지금: 말로 쓰는 키보드"
+                : "지금: 쓰던 키보드 (평소에는 이 상태가 맞습니다)");
         rowEngine.state.setText(engineLabel(Store.getEngine(this)));
         rowPhrases.state.setText(Store.getList(this, Store.PHRASES).size() + "개 등록됨");
         rowDict.state.setText(Store.getList(this, Store.DICT).size() + "개 등록됨");
@@ -353,6 +370,18 @@ public class MainActivity extends Activity {
         View line = new View(this);
         line.setBackgroundColor(getColor(R.color.app_line));
         box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+    }
+
+    private void step(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        view.setTextColor(0xFF1B1F26);
+        view.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        box.addView(view, lp);
     }
 
     private void hint(String text) {
