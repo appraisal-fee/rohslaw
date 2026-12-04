@@ -1,5 +1,6 @@
 """설정·문구·교정 사전을 이 PC 안에만 저장한다."""
 import copy
+import hashlib
 import json
 import os
 
@@ -13,17 +14,14 @@ DEFAULTS = {
     "mic": "",
     "pos": None,
     "phrases": [
-        ["병원명", "가톨릭대학교 부천성모병원"],
-        ["부서", "원무팀 법무Unit"],
-        ["인사", "안녕하세요. 가톨릭대학교 부천성모병원 원무팀 법무Unit입니다."],
+        ["인사", "안녕하세요."],
         ["회신", "확인 후 다시 연락드리겠습니다."],
+        ["부재", "지금은 통화가 어렵습니다. 끝나는 대로 연락드리겠습니다."],
         ["감사", "감사합니다."],
+        ["마무리", "좋은 하루 보내세요."],
     ],
-    "dict": [
-        ["부천 성모 병원", "부천성모병원"],
-        ["법무 유닛", "법무Unit"],
-        ["원무 팀", "원무팀"],
-    ],
+    "dict": [],
+    "cleaned_v3": True,
 }
 
 
@@ -38,8 +36,44 @@ def path():
     return os.path.join(_dir(), "settings.json")
 
 
+# 지워야 할 낱말(병원·개인 이름 등)의 지문. 내용 대신 지문만 둔다.
+PRIVATE_WORDS = {
+    "1d8a7bfb7ead30278ab0abc9cc4f4838db7af01c71ca9b2a8bf77573d729c528",
+    "1f5a0d3b085e0173a636cd58362fc65fd0928aa5eb83d3798e4f7751d7f52d42",
+    "299b856f8a5f06b746bee1d0bf6625e664326a1c85b3e1bca37817001d56a23c",
+    "45a07f39267ffa375d6ca6bd0c55b506e7a9d6f080233499e8334ced169e0ac5",
+    "4f4c2d79c47ca512edb75c4d51ffb30e338f4220a6ca9ab12f925ed22ef2308c",
+    "67568447fb0fb3806eabaefd09fa34fbe80e1fef263609a66498abf41decfb0f",
+    "9053a17540836fcdc1bb0c87890dfa50d444274899c22030606e997ac7c9a1f5",
+    "cc21e2f8fbf306fb5b7ea4f2d0d19ddde645fc972a32028e5402267571f27de9",
+}
+
+
+def has_private(text):
+    """글 안에 지워야 할 낱말(2~3글자)이 있는지 지문으로 확인한다. 띄어쓰기는 무시한다."""
+    t = "".join((text or "").split())
+    for n in (2, 3):
+        for i in range(len(t) - n + 1):
+            if hashlib.sha256(t[i:i + n].encode("utf-8")).hexdigest() in PRIVATE_WORDS:
+                return True
+    return False
+
+
+def _clean(data):
+    """예전 버전에서 저장된 병원·개인 정보 문구와 사전을 지우고 기본 인사말을 채운다."""
+    keep = lambda items: [x for x in items if not (has_private(x[0]) or has_private(x[1]))]
+    phrases = keep(data.get("phrases") or [])
+    have = {x[1] for x in phrases}
+    phrases += [list(x) for x in DEFAULTS["phrases"] if x[1] not in have]
+    data["phrases"] = phrases
+    data["dict"] = keep(data.get("dict") or [])
+    data["cleaned_v3"] = True
+    return data
+
+
 def load():
     data = copy.deepcopy(DEFAULTS)
+    saved = None
     try:
         with open(path(), encoding="utf-8") as f:
             saved = json.load(f)
@@ -49,6 +83,12 @@ def load():
                     data[k] = saved[k]
     except (OSError, ValueError):
         pass
+    if isinstance(saved, dict) and not saved.get("cleaned_v3"):
+        data = _clean(data)
+        try:
+            save(data)
+        except OSError:
+            pass
     return data
 
 

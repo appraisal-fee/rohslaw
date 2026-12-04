@@ -109,7 +109,7 @@ def uishot(out_dir):
     pump(0.8)
     winio.user32.SetForegroundWindow(winio.user32.GetParent(win.winfo_id()) or win.winfo_id())
     pump(0.5)
-    expected = "안녕하세요. 부천성모병원 원무팀 법무Unit입니다 123!\n둘째 줄"
+    expected = "안녕하세요. 회의 자료 확인 부탁드립니다 ABC 123!\n둘째 줄"
     winio.type_text(expected)
     pump(1.0)
     got = text.get("1.0", "end-1c")
