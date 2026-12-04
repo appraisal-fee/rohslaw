@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
     private Row rowLayout;
     private Row rowTop;
     private Row rowSilence;
+    private Row rowHeight;
+    private Row rowTheme;
+    private Row rowWords;
     private Row rowPick;
     private Row rowEngine;
     private Row rowPhrases;
@@ -74,7 +77,8 @@ public class MainActivity extends Activity {
         step("1. 아래 '사용 준비'에서 이 키보드를 켜고 기본 키보드로 정합니다. 천지인·쿼티 자판이 들어 있어 이것 하나로 씁니다.");
         step("2. 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기가 시작됩니다. 다시 밀거나 위 줄 마이크를 누르면 멈춥니다.");
         step("3. 스페이스바를 왼쪽에서 오른쪽으로 밀면 한글과 영어가 바뀝니다.");
-        step("4. 키보드 위 줄에는 자주 쓰는 문구나 숫자를 둘 수 있습니다(아래 '자판'에서 고름). ⚙를 길게 누르면 다른 키보드로 바꿉니다.");
+        step("4. 위 줄 ☰를 누르면 이모티콘·클립보드·편집·한 손 모드가 나옵니다. 치는 중에는 추천 단어가 뜹니다.");
+        step("5. 쿼티 글자 키를 길게 누르면 구석의 숫자·기호가 들어갑니다. ⚙를 길게 누르면 다른 키보드로 바꿉니다.");
 
         section("사용 준비");
         rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
@@ -135,6 +139,99 @@ public class MainActivity extends Activity {
                 Store.setHaptic(MainActivity.this, checked);
             }
         });
+        toggle("키를 누를 때 소리", Store.isSound(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setSound(MainActivity.this, checked);
+            }
+        });
+        toggle("누른 글자 크게 보기 (미리보기)", Store.isPreview(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setPreview(MainActivity.this, checked);
+            }
+        });
+        toggle("띄어쓰기 두 번으로 마침표", Store.isDoubleSpace(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setDoubleSpace(MainActivity.this, checked);
+            }
+        });
+        toggle("영어 문장 첫 글자 대문자", Store.isAutoCap(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoCap(MainActivity.this, checked);
+            }
+        });
+        hint("쿼티 자판의 글자 키를 길게 누르면 오른쪽 위에 작게 적힌 숫자·기호가 들어갑니다. "
+                + "천지인은 키를 길게 누르면 숫자가 들어갑니다.");
+
+        section("보기");
+        rowHeight = row("키보드 높이", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose("키보드 높이", new String[]{"낮게", "보통", "높게"}, Store.getHeight(MainActivity.this),
+                        new Pick() {
+                            @Override
+                            public void picked(int which) {
+                                Store.setHeight(MainActivity.this, which);
+                            }
+                        });
+            }
+        });
+        rowTheme = row("테마", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose("테마", new String[]{"휴대폰 설정 따라", "밝게", "어둡게"}, Store.getTheme(MainActivity.this),
+                        new Pick() {
+                            @Override
+                            public void picked(int which) {
+                                Store.setTheme(MainActivity.this, which);
+                            }
+                        });
+            }
+        });
+        Row oneHand = row("한 손 모드", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choose("한 손 모드", new String[]{"끔", "왼손 (왼쪽으로)", "오른손 (오른쪽으로)"},
+                        Store.getOneHand(MainActivity.this), new Pick() {
+                            @Override
+                            public void picked(int which) {
+                                Store.setOneHand(MainActivity.this, which);
+                            }
+                        });
+            }
+        });
+        oneHand.state.setText("키보드 위 줄 ☰ → '한 손'으로도 켜고 끕니다");
+
+        section("추천 단어와 클립보드");
+        toggle("추천 단어", Store.isSuggest(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setSuggest(MainActivity.this, checked);
+            }
+        });
+        hint("내가 친 단어를 이 휴대폰 안에만 기억해 두었다가, 치는 중에 위 줄에 추천합니다. "
+                + "추천 단어를 길게 누르면 그 단어를 잊습니다. 비밀번호·주소 칸에서는 배우지 않습니다.");
+        rowWords = row("배운 단어", "모두 지우기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new Words(MainActivity.this).clear();
+                Toast.makeText(MainActivity.this, "배운 단어를 모두 지웠습니다. 키보드를 다시 열면 적용됩니다",
+                        Toast.LENGTH_LONG).show();
+                refresh();
+            }
+        });
+        toggle("클립보드 기록", Store.isClipOn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setClipOn(MainActivity.this, checked);
+                if (!checked) Store.setStrings(MainActivity.this, "clips", new java.util.ArrayList<String>());
+            }
+        });
+        hint("복사한 글을 최근 20개까지 이 휴대폰 안에만 모아 둡니다. 키보드 위 줄 ☰ → '클립보드'에서 봅니다. "
+                + "끄면 모아 둔 기록도 지웁니다.");
 
         section("받아쓰기 옵션");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {
@@ -237,6 +334,9 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (rowEnable == null) return;
+        rowHeight.state.setText(new String[]{"낮게", "보통", "높게"}[Store.getHeight(this)]);
+        rowTheme.state.setText(new String[]{"휴대폰 설정 따라", "밝게", "어둡게"}[Store.getTheme(this)]);
+        rowWords.state.setText(new Words(this).size() + "개 기억 중");
         int ms = Store.getSilenceMs(this);
         rowSilence.state.setText(ms == 0 ? "끄지 않음 (1분 동안 말이 없으면 끔)" : (ms / 1000) + "초 동안 말이 없으면 끔");
         rowTop.state.setText("numbers".equals(Store.getTopRow(this)) ? "숫자 (1~0)" : "자주 쓰는 문구 (인사말 등)");
@@ -294,6 +394,25 @@ public class MainActivity extends Activity {
             if (cn.flattenToString().equals(flat)) return String.valueOf(info.loadLabel(getPackageManager()));
         }
         return "휴대폰 기본 엔진";
+    }
+
+    private interface Pick {
+        void picked(int which);
+    }
+
+    private void choose(String title, String[] labels, int checked, final Pick pick) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        pick.picked(which);
+                        dialog.dismiss();
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void chooseSilence() {

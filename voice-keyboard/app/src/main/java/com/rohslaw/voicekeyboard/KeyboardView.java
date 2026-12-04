@@ -5,10 +5,13 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.SparseArray;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,7 @@ import java.util.List;
 /**
  * 자판 전체를 한 화면에 직접 그린다. 키마다 화면 부품을 따로 만들지 않아 가볍고,
  * 여러 손가락을 동시에 받아 빠르게 칠 때도 놓치지 않는다. 키 사이 빈틈 없이 가장 가까운 키로 받는다.
+ * 누른 글자는 손가락 위로 크게 보여 주고(미리보기), 길게 누르면 구석에 적힌 숫자·기호를 넣는다.
  */
 public class KeyboardView extends View {
 
@@ -28,6 +32,10 @@ public class KeyboardView extends View {
         final boolean spacer;
         public boolean accent;
         public float textSp;
+        /** 키 오른쪽 위에 작게 적는 글자. 길게 누르면 이 글자가 들어간다. */
+        public String hint;
+        /** 미리보기 풍선을 띄울 키인지. */
+        public boolean preview;
         final RectF rect = new RectF();
         boolean pressed;
 
@@ -61,23 +69,42 @@ public class KeyboardView extends View {
 
         void onDrag(Key key, float dx);
 
+        /** 길게 눌렀을 때. 처리했으면 true(그러면 뗄 때 아무 일도 하지 않는다). */
+        boolean onLongPress(Key key);
+
         void onRelease(Key key, float dx, boolean cancelled);
     }
 
+    private final class Pointer {
+        Key key;
+        float x, y;
+        boolean moved;
+        boolean longDone;
+        Runnable longTask;
+    }
+
+    private static final long LONG_PRESS_MS = 380;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Row> rows = new ArrayList<>();
-    private final SparseArray<Key> down = new SparseArray<>();
-    private final SparseArray<float[]> downAt = new SparseArray<>();
+    private final SparseArray<Pointer> pointers = new SparseArray<>();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float inset;
     private final float radius;
+    private final int slop;
     private final int cKey, cFunc, cPressed, cText, cSub, cAccent;
     private Listener listener;
+    private boolean previewOn = true;
+    private Key previewKey;
 
     public KeyboardView(Context context) {
         super(context);
-        inset = dp(3);
-        radius = dp(7);
+        float density = context.getResources().getDisplayMetrics().density;
+        inset = 3 * density;
+        radius = 7 * density;
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
         cKey = context.getColor(R.color.kb_key);
         cFunc = context.getColor(R.color.kb_key_func);
         cPressed = context.getColor(R.color.kb_key_pressed);
@@ -86,11 +113,15 @@ public class KeyboardView extends View {
         cAccent = context.getColor(R.color.kb_accent);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        setHapticFeedbackEnabled(true);
+        shadow.setColor(0x33000000);
     }
 
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    public void setPreviewOn(boolean on) {
+        previewOn = on;
     }
 
     public Row newRow() {
@@ -99,11 +130,19 @@ public class KeyboardView extends View {
         return r;
     }
 
+    public int rowCount() {
+        return rows.size();
+    }
+
     /** 새 자판을 그리기 전에 비운다. 누르고 있던 키는 그대로 놓아준다. */
     public void clearRows() {
+        for (int i = 0; i < pointers.size(); i++) {
+            Pointer p = pointers.valueAt(i);
+            if (p.longTask != null) handler.removeCallbacks(p.longTask);
+        }
         rows.clear();
-        down.clear();
-        downAt.clear();
+        pointers.clear();
+        previewKey = null;
     }
 
     public void refresh() {
@@ -133,6 +172,8 @@ public class KeyboardView extends View {
         }
     }
 
+    // ───────────────────────── 그리기 ─────────────────────────
+
     @Override
     protected void onDraw(Canvas canvas) {
         for (Row r : rows) {
@@ -141,32 +182,60 @@ public class KeyboardView extends View {
                 fill.setColor(k.pressed ? cPressed : (k.func ? cFunc : cKey));
                 canvas.drawRoundRect(k.rect.left + inset, k.rect.top + inset,
                         k.rect.right - inset, k.rect.bottom - inset, radius, radius, fill);
-                drawLabel(canvas, k);
+                drawLabel(canvas, k, k.rect, 1f);
+                if (k.hint != null) drawHint(canvas, k);
             }
         }
+        if (previewOn && previewKey != null && previewKey.pressed) drawPreview(canvas, previewKey);
     }
 
-    private void drawLabel(Canvas canvas, Key k) {
-        float sp = k.textSp > 0 ? k.textSp : (k.func ? 15 : (k.label.length() > 1 ? 19 : 22));
-        text.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
+    private float sp(float v) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, getResources().getDisplayMetrics());
+    }
+
+    private void drawLabel(Canvas canvas, Key k, RectF box, float scale) {
+        float size = k.textSp > 0 ? k.textSp : (k.func ? 15 : (k.label.length() > 1 ? 19 : 22));
+        text.setTextSize(sp(size) * scale);
         text.setColor(k.accent ? cAccent : ("space".equals(k.action) ? cSub : cText));
         String[] lines = k.label.split("\n");
         float lineH = text.getFontSpacing();
-        float cy = k.rect.centerY() - (lines.length - 1) * lineH / 2f;
-        float maxW = k.rect.width() - inset * 4;
+        float cy = box.centerY() - (lines.length - 1) * lineH / 2f;
+        float maxW = box.width() - inset * 4;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
             float tw = text.measureText(line);
-            if (tw > maxW && tw > 0) {
-                float keep = text.getTextSize();
-                text.setTextSize(keep * maxW / tw);
-                canvas.drawText(line, k.rect.centerX(), cy + i * lineH - (text.ascent() + text.descent()) / 2f, text);
-                text.setTextSize(keep);
-            } else {
-                canvas.drawText(line, k.rect.centerX(), cy + i * lineH - (text.ascent() + text.descent()) / 2f, text);
-            }
+            float keep = text.getTextSize();
+            if (tw > maxW && tw > 0) text.setTextSize(keep * maxW / tw);
+            canvas.drawText(line, box.centerX(), cy + i * lineH - (text.ascent() + text.descent()) / 2f, text);
+            text.setTextSize(keep);
         }
     }
+
+    private void drawHint(Canvas canvas, Key k) {
+        text.setTextSize(sp(10));
+        text.setColor(cSub);
+        float x = k.rect.right - inset - sp(7);
+        float y = k.rect.top + inset + sp(12);
+        canvas.drawText(k.hint, x, y, text);
+    }
+
+    /** 누른 글자를 손가락 위로 크게 보여 준다 (위 줄과 겹쳐도 보이도록 바깥에 그린다). */
+    private void drawPreview(Canvas canvas, Key k) {
+        float w = Math.max(k.rect.width() * 1.25f, sp(46));
+        float h = k.rect.height() * 1.15f;
+        float cx = k.rect.centerX();
+        cx = Math.max(w / 2f, Math.min(cx, getWidth() - w / 2f));
+        RectF box = new RectF(cx - w / 2f, k.rect.top - h + inset * 2, cx + w / 2f, k.rect.top + inset * 2);
+        canvas.drawRoundRect(box.left, box.top + inset, box.right, box.bottom + inset, radius, radius, shadow);
+        fill.setColor(cKey);
+        canvas.drawRoundRect(box, radius, radius, fill);
+        boolean accent = k.accent;
+        k.accent = false;
+        drawLabel(canvas, k, box, 1.35f);
+        k.accent = accent;
+    }
+
+    // ───────────────────────── 터치 ─────────────────────────
 
     /** 닿은 자리에서 가장 가까운 키를 찾는다 (키 사이 틈에 닿아도 놓치지 않게). */
     private Key keyAt(float x, float y) {
@@ -199,24 +268,45 @@ public class KeyboardView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
                 int idx = e.getActionIndex();
-                int id = e.getPointerId(idx);
+                final int id = e.getPointerId(idx);
                 Key k = keyAt(e.getX(idx), e.getY(idx));
                 if (k == null) return true;
                 // 앞서 누르던 손가락이 있으면(빠르게 이어 칠 때) 그 키를 먼저 끝낸다.
                 if (action == MotionEvent.ACTION_POINTER_DOWN) releaseAllExcept(id, e);
-                down.put(id, k);
-                downAt.put(id, new float[]{e.getX(idx), e.getY(idx)});
+                final Pointer p = new Pointer();
+                p.key = k;
+                p.x = e.getX(idx);
+                p.y = e.getY(idx);
+                p.longTask = new Runnable() {
+                    @Override
+                    public void run() {
+                        if (pointers.get(id) != p || p.moved || listener == null) return;
+                        if (listener.onLongPress(p.key)) {
+                            p.longDone = true;
+                            previewKey = null;
+                            invalidate();
+                        }
+                    }
+                };
+                handler.postDelayed(p.longTask, LONG_PRESS_MS);
+                pointers.put(id, p);
                 k.pressed = true;
+                previewKey = k.preview ? k : null;
                 invalidate();
                 if (listener != null) listener.onPress(k);
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
                 for (int i = 0; i < e.getPointerCount(); i++) {
-                    int id = e.getPointerId(i);
-                    Key k = down.get(id);
-                    float[] at = downAt.get(id);
-                    if (k != null && at != null && listener != null) listener.onDrag(k, e.getX(i) - at[0]);
+                    Pointer p = pointers.get(e.getPointerId(i));
+                    if (p == null) continue;
+                    float dx = e.getX(i) - p.x;
+                    float dy = e.getY(i) - p.y;
+                    if (!p.moved && Math.hypot(dx, dy) > slop * 2) {
+                        p.moved = true;
+                        handler.removeCallbacks(p.longTask);
+                    }
+                    if (listener != null) listener.onDrag(p.key, dx);
                 }
                 return true;
             }
@@ -238,22 +328,18 @@ public class KeyboardView extends View {
     private void releaseAllExcept(int keepId, MotionEvent e) {
         for (int i = 0; i < e.getPointerCount(); i++) {
             int id = e.getPointerId(i);
-            if (id != keepId && down.get(id) != null) release(id, e.getX(i), false);
+            if (id != keepId && pointers.get(id) != null) release(id, e.getX(i), false);
         }
     }
 
     private void release(int id, float x, boolean cancelled) {
-        Key k = down.get(id);
-        float[] at = downAt.get(id);
-        down.remove(id);
-        downAt.remove(id);
-        if (k == null) return;
-        k.pressed = false;
+        Pointer p = pointers.get(id);
+        pointers.remove(id);
+        if (p == null) return;
+        handler.removeCallbacks(p.longTask);
+        p.key.pressed = false;
+        if (previewKey == p.key) previewKey = null;
         invalidate();
-        if (listener != null) listener.onRelease(k, at == null ? 0 : x - at[0], cancelled);
-    }
-
-    private float dp(float v) {
-        return v * getResources().getDisplayMetrics().density;
+        if (listener != null) listener.onRelease(p.key, x - p.x, cancelled || p.longDone);
     }
 }

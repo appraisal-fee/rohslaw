@@ -1,0 +1,174 @@
+package com.rohslaw.voicekeyboard;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 추천 단어: 내가 친 단어를 휴대폰 안에만 기억해 두었다가, 치는 중인 단어로 시작하는 단어를 많이 쓴 순서로 보여 준다.
+ * 한글은 자모 단위로 비교해 '안녀'처럼 덜 친 글자도 '안녕하세요'와 맞춘다.
+ */
+public final class Words {
+
+    private static final String FILE = "words";
+    private static final String KEY = "counts";
+    private static final int MAX_WORDS = 3000;
+    private static final int MAX_LEN = 20;
+
+    private final SharedPreferences sp;
+    private final Map<String, Integer> counts = new HashMap<>();
+    private int unsaved;
+
+    public Words(Context c) {
+        sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        try {
+            JSONObject o = new JSONObject(sp.getString(KEY, "{}"));
+            Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String w = it.next();
+                counts.put(w, o.optInt(w, 1));
+            }
+        } catch (JSONException ignored) {
+        }
+    }
+
+    /** 글자·숫자로만 된 낱말인지 (한글, 영문). */
+    public static boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || (c >= 0x3131 && c <= 0x318E) || (c >= 0xAC00 && c <= 0xD7A3);
+    }
+
+    /** 글 끝에서 치는 중인 낱말을 꺼낸다. */
+    public static String lastWord(CharSequence before) {
+        if (before == null) return "";
+        int i = before.length();
+        while (i > 0 && isWordChar(before.charAt(i - 1))) i--;
+        return before.subSequence(i, before.length()).toString();
+    }
+
+    public void learn(String word) {
+        if (word == null) return;
+        word = word.trim();
+        if (word.length() < 2 || word.length() > MAX_LEN) return;
+        for (int i = 0; i < word.length(); i++) if (!isWordChar(word.charAt(i))) return;
+        // 낱자만 있는 것(ㅋㅋ 등)과 숫자만 있는 것은 배우지 않는다.
+        boolean hasSyllableOrLatin = false;
+        boolean allDigits = true;
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if ((c >= 0xAC00 && c <= 0xD7A3) || Character.isLetter(c) && c < 0x3131) hasSyllableOrLatin = true;
+            if (!Character.isDigit(c)) allDigits = false;
+        }
+        if (!hasSyllableOrLatin || allDigits) return;
+        Integer n = counts.get(word);
+        counts.put(word, n == null ? 1 : n + 1);
+        if (counts.size() > MAX_WORDS) trim();
+        if (++unsaved >= 5) save();
+    }
+
+    /** 문장 하나에서 낱말들을 배운다 (말로 입력한 글 등). */
+    public void learnText(String text) {
+        if (text == null) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i <= text.length(); i++) {
+            char c = i < text.length() ? text.charAt(i) : ' ';
+            if (isWordChar(c)) {
+                sb.append(c);
+            } else if (sb.length() > 0) {
+                learn(sb.toString());
+                sb.setLength(0);
+            }
+        }
+    }
+
+    public List<String> suggest(String prefix, int max) {
+        List<String> out = new ArrayList<>();
+        if (prefix == null || prefix.isEmpty()) return out;
+        final String p = jamo(prefix.toLowerCase());
+        List<Map.Entry<String, Integer>> hits = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            String w = e.getKey();
+            if (w.length() <= prefix.length() && w.equalsIgnoreCase(prefix)) continue;
+            if (jamo(w.toLowerCase()).startsWith(p)) hits.add(e);
+        }
+        Collections.sort(hits, new Comparator<Map.Entry<String, Integer>>() {
+            @Override
+            public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                int c = b.getValue() - a.getValue();
+                return c != 0 ? c : a.getKey().length() - b.getKey().length();
+            }
+        });
+        for (int i = 0; i < hits.size() && out.size() < max; i++) out.add(hits.get(i).getKey());
+        return out;
+    }
+
+    public void forget(String word) {
+        if (counts.remove(word) != null) save();
+    }
+
+    public void clear() {
+        counts.clear();
+        save();
+    }
+
+    public int size() {
+        return counts.size();
+    }
+
+    public void save() {
+        unsaved = 0;
+        sp.edit().putString(KEY, new JSONObject(counts).toString()).apply();
+    }
+
+    private void trim() {
+        List<Map.Entry<String, Integer>> all = new ArrayList<>(counts.entrySet());
+        Collections.sort(all, new Comparator<Map.Entry<String, Integer>>() {
+            @Override
+            public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                return a.getValue() - b.getValue();
+            }
+        });
+        for (int i = 0; i < all.size() / 5; i++) counts.remove(all.get(i).getKey());
+    }
+
+    private static final String CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+    private static final String[] JUNG = {"ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅗㅏ", "ㅗㅐ", "ㅗㅣ", "ㅛ", "ㅜ",
+            "ㅜㅓ", "ㅜㅔ", "ㅜㅣ", "ㅠ", "ㅡ", "ㅡㅣ", "ㅣ"};
+    private static final String[] JONG = {"", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ",
+            "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"};
+
+    /** 한글 글자를 자모로 풀어 쓴다 ('안' → 'ㅇㅏㄴ'). 겹모음·겹받침도 나눈다. */
+    public static String jamo(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0xAC00 && c <= 0xD7A3) {
+                int v = c - 0xAC00;
+                sb.append(CHO.charAt(v / (21 * 28)));
+                sb.append(JUNG[(v / 28) % 21]);
+                sb.append(JONG[v % 28]);
+            } else {
+                switch (c) {
+                    case 'ㅘ': sb.append("ㅗㅏ"); break;
+                    case 'ㅙ': sb.append("ㅗㅐ"); break;
+                    case 'ㅚ': sb.append("ㅗㅣ"); break;
+                    case 'ㅝ': sb.append("ㅜㅓ"); break;
+                    case 'ㅞ': sb.append("ㅜㅔ"); break;
+                    case 'ㅟ': sb.append("ㅜㅣ"); break;
+                    case 'ㅢ': sb.append("ㅡㅣ"); break;
+                    default: sb.append(c);
+                }
+            }
+        }
+        return sb.toString();
+    }
+}

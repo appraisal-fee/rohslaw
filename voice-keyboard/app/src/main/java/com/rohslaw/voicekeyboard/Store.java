@@ -240,6 +240,56 @@ public final class Store {
         sp(c).edit().putInt(K_SILENCE, v).apply();
     }
 
+    // ── 입력 편의·보기 설정
+    private static boolean flag(Context c, String key, boolean def) {
+        return sp(c).getBoolean(key, def);
+    }
+
+    private static void setFlag(Context c, String key, boolean v) {
+        sp(c).edit().putBoolean(key, v).apply();
+    }
+
+    public static boolean isPreview(Context c) { return flag(c, "preview", true); }
+    public static void setPreview(Context c, boolean v) { setFlag(c, "preview", v); }
+    public static boolean isSound(Context c) { return flag(c, "sound", false); }
+    public static void setSound(Context c, boolean v) { setFlag(c, "sound", v); }
+    public static boolean isDoubleSpace(Context c) { return flag(c, "double_space", true); }
+    public static void setDoubleSpace(Context c, boolean v) { setFlag(c, "double_space", v); }
+    public static boolean isAutoCap(Context c) { return flag(c, "auto_cap", true); }
+    public static void setAutoCap(Context c, boolean v) { setFlag(c, "auto_cap", v); }
+    public static boolean isSuggest(Context c) { return flag(c, "suggest", true); }
+    public static void setSuggest(Context c, boolean v) { setFlag(c, "suggest", v); }
+    public static boolean isClipOn(Context c) { return flag(c, "clip_on", true); }
+    public static void setClipOn(Context c, boolean v) { setFlag(c, "clip_on", v); }
+
+    /** 한 손 모드: 0 끔, 1 왼손(왼쪽으로), 2 오른손(오른쪽으로). */
+    public static int getOneHand(Context c) { return sp(c).getInt("one_hand", 0); }
+    public static void setOneHand(Context c, int v) { sp(c).edit().putInt("one_hand", v).apply(); }
+
+    /** 키보드 높이: 0 낮게, 1 보통, 2 높게. */
+    public static int getHeight(Context c) { return sp(c).getInt("height", 1); }
+    public static void setHeight(Context c, int v) { sp(c).edit().putInt("height", v).apply(); }
+
+    /** 테마: 0 휴대폰 설정 따라, 1 밝게, 2 어둡게. */
+    public static int getTheme(Context c) { return sp(c).getInt("theme", 0); }
+    public static void setTheme(Context c, int v) { sp(c).edit().putInt("theme", v).apply(); }
+
+    public static List<String> getStrings(Context c, String key) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(sp(c).getString(key, "[]"));
+            for (int i = 0; i < arr.length(); i++) out.add(arr.optString(i, ""));
+        } catch (JSONException ignored) {
+        }
+        return out;
+    }
+
+    public static void setStrings(Context c, String key, List<String> list) {
+        JSONArray arr = new JSONArray();
+        for (String x : list) arr.put(x);
+        sp(c).edit().putString(key, arr.toString()).apply();
+    }
+
     /** 마지막에 쓴 언어: 0 한국어, 1 영어. */
     public static int getLang(Context c) {
         return sp(c).getInt(K_LANG, 0);
