@@ -1501,6 +1501,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void applySuggestion(String word) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
+        // 추천 단어는 손이 멈췄을 때만 새로 고치므로, 그 뒤에 더 친 글자와 맞지 않는 추천은 넣지 않고 새로 고친다.
+        String now = Words.lastWord(ic.getTextBeforeCursor(30, 0));
+        if (now.isEmpty() || !Words.jamo(word.toLowerCase()).startsWith(Words.jamo(now.toLowerCase()))) {
+            updateSuggestions();
+            return;
+        }
         beforeKey();
         lastEditAt = SystemClock.uptimeMillis();
         ic.beginBatchEdit();
