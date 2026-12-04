@@ -60,7 +60,7 @@ class App:
         self.dot = tk.Canvas(frame, width=14, height=14, bg=BG, highlightthickness=0)
         self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=DOT_IDLE, outline="")
         self.dot.grid(row=0, column=0, padx=(0, 8))
-        self.status = tk.Label(frame, text="", width=46, anchor="w", bg=BG, fg=FG, font=FONT)
+        self.status = tk.Label(frame, text="", width=58, anchor="w", bg=BG, fg=FG, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
         self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
         self.btn_mic.grid(row=0, column=2, padx=3)
@@ -109,14 +109,14 @@ class App:
 
     def _show_idle(self):
         self.btn_mic.configure(text="말하기", bg=KEY)
-        self._status("대기 중 · 켜고 끄기 %s · 누르는 동안 %s" % (
+        self._status("대기 중 · 켜고 끄기 %s · 누르고 말하기 %s" % (
             winio.hotkey_label(self.cfg["hotkey_toggle"]), winio.hotkey_label(self.cfg["hotkey_hold"])), DOT_IDLE)
 
     def _flash(self, text):
         """방금 넣은 글을 잠깐 보여 준다."""
         shown = text.replace("\n", "↵ ").strip()
-        if len(shown) > 30:
-            shown = "…" + shown[-29:]
+        if len(shown) > 36:
+            shown = "…" + shown[-35:]
         self.status.configure(text="입력함: " + shown)
         if self._flash_job:
             self.root.after_cancel(self._flash_job)
@@ -292,7 +292,7 @@ class App:
             self._warn_hotkeys(failed)
 
     def _warn_hotkeys(self, failed):
-        names = {"toggle": "켜고 끄는 단축키", "hold": "누르는 동안 단축키"}
+        names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -342,21 +342,21 @@ class SettingsWindow(tk.Toplevel):
         cfg = self.app.cfg
         tab = ttk.Frame(book, padding=16)
         book.add(tab, text="  일반  ")
-        tab.columnconfigure(1, weight=1)
+        for col in (1, 2, 3):
+            tab.columnconfigure(col, minsize=84)
+        tab.columnconfigure(4, minsize=150)
 
         self.hk = {}
-        rows = [("켜고 끄는 단축키", "hotkey_toggle"), ("누르는 동안 단축키", "hotkey_hold")]
+        rows = [("켜고 끄는 단축키", "hotkey_toggle"), ("누르고 말하기 단축키", "hotkey_hold")]
         for r, (label, key) in enumerate(rows):
-            ttk.Label(tab, text=label, width=18).grid(row=r, column=0, sticky="w", pady=6)
-            box = ttk.Frame(tab)
-            box.grid(row=r, column=1, sticky="w", pady=6)
+            ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
             vars_ = {}
             for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
                 vars_[mod] = tk.BooleanVar(value=mod in cfg[key]["mods"])
-                ttk.Checkbutton(box, text=name, variable=vars_[mod], width=6).grid(row=0, column=c)
-            combo = ttk.Combobox(box, values=winio.KEY_NAMES, state="readonly", width=12)
+                ttk.Checkbutton(tab, text=name, variable=vars_[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
+            combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
             combo.set(cfg[key]["key"])
-            combo.grid(row=0, column=3, padx=(8, 0))
+            combo.grid(row=r, column=4, sticky="w", pady=6)
             self.hk[key] = (vars_, combo)
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
@@ -369,34 +369,34 @@ class SettingsWindow(tk.Toplevel):
         self._radio_row(tab, 4, "줄바꿈 키", self.v_newline,
                         (("enter", "Enter (기본)"), ("shift_enter", "Shift+Enter")))
 
-        ttk.Label(tab, text="말로 문장부호", width=18).grid(row=5, column=0, sticky="w", pady=6)
+        ttk.Label(tab, text="말로 문장부호", width=20).grid(row=5, column=0, sticky="w", pady=6)
         self.v_punct = tk.BooleanVar(value=bool(cfg["punct"]))
         ttk.Checkbutton(tab, text="'마침표', '쉼표', '물음표', '느낌표', '줄바꿈', '문단바꿈'을 기호로 바꾸기",
-                        variable=self.v_punct).grid(row=5, column=1, sticky="w", pady=6)
+                        variable=self.v_punct).grid(row=5, column=1, columnspan=4, sticky="w", pady=6)
 
-        ttk.Label(tab, text="마이크", width=18).grid(row=6, column=0, sticky="w", pady=6)
-        self.mic = ttk.Combobox(tab, values=[self.DEFAULT_MIC] + mic_names(), state="readonly", width=48)
+        ttk.Label(tab, text="마이크", width=20).grid(row=6, column=0, sticky="w", pady=6)
+        self.mic = ttk.Combobox(tab, values=[self.DEFAULT_MIC] + mic_names(), state="readonly")
         self.mic.set(cfg.get("mic") or self.DEFAULT_MIC)
-        self.mic.grid(row=6, column=1, sticky="w", pady=6)
+        self.mic.grid(row=6, column=1, columnspan=4, sticky="we", pady=6)
 
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
                 "· 인식 방식 '빠름'은 조금 덜 정확하지만 오래된 PC에서도 빨리 됩니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
-            row=7, column=0, columnspan=2, sticky="w", pady=(14, 10))
+            row=7, column=0, columnspan=5, sticky="w", pady=(14, 10))
 
         buttons = ttk.Frame(tab)
-        buttons.grid(row=8, column=0, columnspan=2, sticky="e")
+        buttons.grid(row=8, column=0, columnspan=5, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     def _radio_row(self, tab, row, label, var, options):
-        ttk.Label(tab, text=label, width=18).grid(row=row, column=0, sticky="w", pady=6)
-        box = ttk.Frame(tab)
-        box.grid(row=row, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text=label, width=20).grid(row=row, column=0, sticky="w", pady=6)
         for c, (value, text) in enumerate(options):
-            ttk.Radiobutton(box, text=text, value=value, variable=var, width=18).grid(row=0, column=c, sticky="w")
+            # 첫 선택지는 열 1~2, 둘째 선택지는 열 3~4: 단축키 줄의 칸과 세로로 맞는다.
+            ttk.Radiobutton(tab, text=text, value=value, variable=var).grid(
+                row=row, column=1 + c * 2, columnspan=2, sticky="w", pady=6)
 
     def _save(self):
         new = {}
@@ -520,7 +520,7 @@ class SettingsWindow(tk.Toplevel):
                 "1. 글자를 넣을 프로그램에서 커서를 원하는 자리에 둡니다.\n"
                 "2. 켜고 끄는 단축키를 누르고 말합니다. 말을 잠시 멈출 때마다 글자가 들어갑니다.\n"
                 "3. 같은 단축키를 다시 누르면 끝납니다.\n"
-                "   짧게 말할 때는 '누르는 동안 단축키'를 누른 채 말하고 떼면 됩니다.\n\n"
+                "   짧게 말할 때는 '누르고 말하기 단축키'를 누른 채 말하고 떼면 됩니다.\n\n"
                 "사용한 공개 소프트웨어: sherpa-onnx (Apache-2.0), OpenAI Whisper 모델 (MIT),\n"
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))

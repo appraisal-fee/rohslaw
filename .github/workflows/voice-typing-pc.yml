@@ -31,6 +31,7 @@ jobs:
         run: python app/main.py --uishot shots
       - run: Get-Content shots/report.txt -Encoding utf8
       - name: 화면 그림을 임시(비공개 초안) 릴리스에 올리기
+        if: contains(github.event.head_commit.message, '[shots]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
