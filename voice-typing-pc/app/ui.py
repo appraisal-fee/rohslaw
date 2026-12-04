@@ -1,5 +1,8 @@
 """화면: 항상 위에 떠 있는 작은 막대와 설정 창."""
+import math
 import queue
+import threading
+import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -8,7 +11,7 @@ import store
 import textproc
 import winio
 
-VERSION = "1.0"
+VERSION = "1.1"
 FONT = ("맑은 고딕", 10)
 FONT_BOLD = ("맑은 고딕", 10, "bold")
 BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
@@ -317,10 +320,13 @@ def mic_names():
 
 class SettingsWindow(tk.Toplevel):
     DEFAULT_MIC = "기본 마이크"
+    TEST_SECONDS = 5
+    TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
 
     def __init__(self, app):
         super().__init__(app.root)
         self.app = app
+        self._test = None
         self.title("말로 쓰는 키보드 PC 설정")
         self.resizable(False, False)
         self.attributes("-topmost", True)
@@ -377,17 +383,26 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text="마이크", width=20).grid(row=6, column=0, sticky="w", pady=6)
         self.mic = ttk.Combobox(tab, values=[self.DEFAULT_MIC] + mic_names(), state="readonly")
         self.mic.set(cfg.get("mic") or self.DEFAULT_MIC)
-        self.mic.grid(row=6, column=1, columnspan=4, sticky="we", pady=6)
+        self.mic.grid(row=6, column=1, columnspan=3, sticky="we", pady=6, padx=(0, 8))
+        self.test_button = ttk.Button(tab, text="테스트", command=self._mic_test)
+        self.test_button.grid(row=6, column=4, sticky="we", pady=6)
+
+        ttk.Label(tab, text="마이크 테스트", width=20).grid(row=7, column=0, sticky="nw", pady=6)
+        self.meter = ttk.Progressbar(tab, maximum=100, value=0)
+        self.meter.grid(row=7, column=1, columnspan=4, sticky="we", pady=(10, 2))
+        self.test_text = ttk.Label(tab, text=self.TEST_IDLE, justify="left", wraplength=470)
+        self.test_text.grid(row=8, column=1, columnspan=4, sticky="w", pady=(0, 6))
 
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
-                "· 인식 방식 '빠름'은 조금 덜 정확하지만 오래된 PC에서도 빨리 됩니다.")
+                "· 인식 방식 '빠름'은 조금 덜 정확하지만 오래된 PC에서도 빨리 됩니다.\n"
+                "· 마이크를 바꾼 뒤에는 '저장'을 눌러야 적용됩니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
-            row=7, column=0, columnspan=5, sticky="w", pady=(14, 10))
+            row=9, column=0, columnspan=5, sticky="w", pady=(10, 10))
 
         buttons = ttk.Frame(tab)
-        buttons.grid(row=8, column=0, columnspan=5, sticky="e")
+        buttons.grid(row=10, column=0, columnspan=5, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
@@ -413,6 +428,104 @@ class SettingsWindow(tk.Toplevel):
         new["mic"] = "" if mic == self.DEFAULT_MIC else mic
         self.app.apply_settings(new)
         messagebox.showinfo("설정", "저장했습니다.", parent=self)
+
+    # ── 마이크 테스트 ──
+    def _mic_test(self):
+        """고른 마이크로 5초 동안 듣고, 소리 크기와 인식된 글을 보여 준다."""
+        if self._test is not None:
+            return
+        app = self.app
+        if app.dictation.is_listening():
+            app.stop()
+        name = self.mic.get()
+        audio = queue.Queue()
+        try:
+            stream, src = engine.open_mic("" if name == self.DEFAULT_MIC else name, audio)
+        except Exception:  # noqa: BLE001
+            self.meter.configure(value=0)
+            self.test_text.configure(text="이 마이크를 열 수 없습니다.\n다른 마이크를 고르거나, 마이크가 꽂혀 있는지 확인해 주세요.")
+            return
+        self._test = {"stream": stream, "src": src, "audio": audio, "chunks": [], "peak": 0.0,
+                      "start": time.time(), "result": None}
+        self.test_button.configure(state="disabled")
+        self._test_tick()
+
+    def _test_tick(self):
+        test = self._test
+        if test is None:
+            return
+        level = 0.0
+        try:
+            while True:
+                chunk = test["audio"].get_nowait()
+                test["chunks"].append(chunk)
+                if len(chunk):
+                    level = max(level, float(abs(chunk).max()))
+        except queue.Empty:
+            pass
+        test["peak"] = max(test["peak"], level)
+        # 소리 크기를 0~100으로: -50dB 이하는 0, 0dB는 100.
+        self.meter.configure(value=max(0.0, min(100.0, (20 * math.log10(level + 1e-6) + 50) * 2)))
+        left = self.TEST_SECONDS - (time.time() - test["start"])
+        if left > 0:
+            self.test_text.configure(text="지금 말해 보세요… %d초 남음\n막대가 움직이면 이 마이크로 소리가 들어오는 것입니다." % math.ceil(left))
+            self.after(50, self._test_tick)
+            return
+        self._close_test_stream()
+        self.meter.configure(value=0)
+        if test["peak"] < 0.02:
+            self._test_done("소리가 거의 들리지 않습니다.\n다른 마이크를 골라 다시 테스트해 보세요.")
+            return
+        rec = self.app.dictation.rec
+        if rec is None or not test["chunks"]:
+            self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n(인식 엔진을 준비하는 중이라 글자 확인은 건너뛰었습니다.)")
+            return
+        self.test_text.configure(text="소리가 들립니다.\n글자로 바꾸는 중…")
+
+        def work():
+            try:
+                import numpy as np
+                samples = engine.resample(np.concatenate(test["chunks"]), test["src"])
+                parts = [engine.recognize(rec, seg) for seg in engine.split_speech(engine.new_vad(), samples)]
+                test["result"] = " ".join(p for p in parts if p and not textproc.is_noise(p)) or ""
+            except Exception:  # noqa: BLE001
+                test["result"] = ""
+
+        threading.Thread(target=work, daemon=True).start()
+        self.after(100, self._test_wait)
+
+    def _test_wait(self):
+        test = self._test
+        if test is None:
+            return
+        if test["result"] is None:
+            self.after(100, self._test_wait)
+            return
+        if test["result"]:
+            shown = test["result"] if len(test["result"]) <= 60 else test["result"][:59] + "…"
+            self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n인식된 글: %s" % shown)
+        else:
+            self._test_done("소리는 들리지만 말을 알아듣지 못했습니다.\n마이크에 조금 더 가까이 대고 다시 테스트해 보세요.")
+
+    def _close_test_stream(self):
+        test = self._test
+        if test and test.get("stream") is not None:
+            try:
+                test["stream"].stop()
+                test["stream"].close()
+            except Exception:  # noqa: BLE001
+                pass
+            test["stream"] = None
+
+    def _test_done(self, message):
+        self._test = None
+        self.test_text.configure(text=message)
+        self.test_button.configure(state="normal")
+
+    def destroy(self):
+        self._close_test_stream()
+        self._test = None
+        super().destroy()
 
     # ── 문구 / 교정 사전 ──
     def _tab_list(self, book, title, key, headings, multiline, hint):

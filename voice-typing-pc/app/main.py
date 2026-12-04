@@ -90,6 +90,11 @@ def uishot(out_dir):
     for i, name in enumerate(("3-general", "4-phrases", "5-dict", "6-about")):
         book.select(i)
         shot(name)
+    # 마이크 테스트 단추: 빌드 서버에는 마이크가 없으므로 '열 수 없습니다' 안내가 나와야 한다.
+    book.select(0)
+    app.settings._mic_test()
+    shot("8-mictest")
+    report.append("마이크 테스트 안내: %r" % app.settings.test_text.cget("text"))
     app.settings.destroy()
 
     # 글자 넣기 시험: 입력 칸을 띄워 놓고 한글·영문·숫자·줄바꿈을 넣어 본다.

@@ -81,6 +81,31 @@ def _resample(x, src):
     return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
 
 
+def open_mic(device, audio):
+    """마이크를 열어 소리 조각을 audio 줄에 넣는다. (열린 장치, 실제 주파수)를 돌려준다."""
+    import sounddevice as sd
+    dev = device if device not in ("", None) else None
+
+    def callback(indata, frames, t, status):  # noqa: ARG001
+        audio.put(indata[:, 0].copy())
+
+    def start(rate):
+        stream = sd.InputStream(device=dev, samplerate=rate, channels=1, dtype="float32",
+                                blocksize=int(rate * 0.1), callback=callback)
+        stream.start()
+        return stream
+
+    try:
+        return start(RATE), RATE
+    except Exception:  # noqa: BLE001  16kHz를 못 여는 장치는 기본 주파수로 열어 바꿔 쓴다.
+        src = int(sd.query_devices(dev, "input")["default_samplerate"])
+        return start(src), src
+
+
+def resample(x, src):
+    return _resample(x, src)
+
+
 class Dictation:
     """받아쓰기 한 묶음을 맡는다. 결과는 on_event(kind, value)로 알린다.
 
@@ -127,20 +152,13 @@ class Dictation:
     def start(self, device=None):
         if self._listening or not self.is_ready():
             return False
-        import sounddevice as sd
         audio = queue.Queue()  # 받아쓰기 한 번마다 새 줄을 써서 앞 묶음과 섞이지 않게 한다.
-        dev = device if device not in ("", None) else None
-        src = RATE
         try:
-            self._stream = self._open(sd, dev, RATE, audio)
-        except Exception:  # noqa: BLE001  16kHz를 못 여는 장치는 기본 주파수로 열어 바꿔 쓴다.
-            try:
-                src = int(sd.query_devices(dev, "input")["default_samplerate"])
-                self._stream = self._open(sd, dev, src, audio)
-            except Exception as e:  # noqa: BLE001
-                self._stream = None
-                self.on_event("mic_error", str(e))
-                return False
+            self._stream, src = open_mic(device, audio)
+        except Exception as e:  # noqa: BLE001
+            self._stream = None
+            self.on_event("mic_error", str(e))
+            return False
         self._begin(audio, src)
         self.on_event("state", "listening")
         return True
@@ -150,14 +168,6 @@ class Dictation:
         self._session += 1
         self._listening = True
         threading.Thread(target=self._segment_loop, args=(src, audio, self._session), daemon=True).start()
-
-    def _open(self, sd, dev, rate, audio):
-        def cb(indata, frames, t, status):  # noqa: ARG001
-            audio.put(indata[:, 0].copy())
-        s = sd.InputStream(device=dev, samplerate=rate, channels=1, dtype="float32",
-                           blocksize=int(rate * 0.1), callback=cb)
-        s.start()
-        return s
 
     def stop(self):
         if not self._listening:
