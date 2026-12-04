@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -17,7 +19,6 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -51,7 +52,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     // ── 화면
-    private LinearLayout keysArea;
+    private KeyboardView keysArea;
     private TextView statusView;
     private HorizontalScrollView phraseScroll;
     private LinearLayout phraseRow;
@@ -62,7 +63,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private boolean numbersOnTop;
     private boolean statusShowing;
     private ImageView micIcon;
-    private TextView spaceKey;
+    private KeyboardView.Key spaceKey;
+    private String spaceText = "";
+    private int repeatDelay = 60;
+    private Vibrator vibrator;
 
     // ── 자판 상태
     private int lang = LANG_KO;
@@ -145,7 +149,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         @Override
         public void run() {
             backspace();
-            handler.postDelayed(this, 60);
+            // 길게 누를수록 빨리 지운다.
+            repeatDelay = Math.max(30, repeatDelay - 5);
+            handler.postDelayed(this, repeatDelay);
         }
     };
 
@@ -167,8 +173,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         root.setPadding(dp(3), dp(2), dp(3), dp(4));
 
         root.addView(buildStrip(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
-        keysArea = new LinearLayout(this);
-        keysArea.setOrientation(LinearLayout.VERTICAL);
+        keysArea = new KeyboardView(this);
+        keysArea.setListener(keyListener);
         root.addView(keysArea, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54) * 4));
         buildKeys();
         showIdle(null);
@@ -443,7 +449,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void buildKeys() {
         if (keysArea == null) return;
-        keysArea.removeAllViews();
+        keysArea.clearRows();
         spaceKey = null;
         if (page == PAGE_SYM1) {
             symbolsPage1();
@@ -456,120 +462,98 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         } else {
             englishQwerty();
         }
+        keysArea.refresh();
     }
 
-    private LinearLayout row() {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        keysArea.addView(r, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        return r;
+    private KeyboardView.Row row() {
+        return keysArea.newRow();
     }
 
-    private TextView key(LinearLayout r, String label, float weight, boolean func, final String action) {
-        TextView k = new TextView(this);
-        k.setText(label);
-        k.setGravity(Gravity.CENTER);
-        k.setTextColor(getColor(R.color.kb_text));
-        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, func ? 15 : (label.length() > 1 ? 19 : 22));
-        k.setBackgroundResource(func ? R.drawable.key_func_bg : R.drawable.key_bg);
-        k.setMaxLines(2);
-        k.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                tap(v);
-                onKey(action);
+    private KeyboardView.Key key(KeyboardView.Row r, String label, float weight, boolean func, String action) {
+        return r.add(label, action, weight, func);
+    }
+
+    private void backspaceKey(KeyboardView.Row r, float weight) {
+        r.add("⌫", "del", weight, true).textSp = 20;
+    }
+
+    private void enterKey(KeyboardView.Row r, float weight) {
+        r.add(enterLabel(), "enter", weight, true);
+    }
+
+    private void spaceBar(KeyboardView.Row r, float weight) {
+        spaceText = spaceLabel();
+        spaceKey = r.add(spaceText, "space", weight, false);
+        spaceKey.textSp = 13;
+    }
+
+    /** 키를 누르는 순간과 떼는 순간을 받는다. 글자 키는 누르는 순간 바로 들어가 반응이 빠르다. */
+    private final KeyboardView.Listener keyListener = new KeyboardView.Listener() {
+        @Override
+        public void onPress(KeyboardView.Key k) {
+            buzz();
+            String a = k.action;
+            if ("del".equals(a)) {
+                beforeKey();
+                backspace();
+                repeatDelay = 60;
+                handler.removeCallbacks(backspaceRepeat);
+                handler.postDelayed(backspaceRepeat, 400);
+            } else if (isCharAction(a)) {
+                onKey(a);
             }
-        });
-        r.addView(k, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight));
-        return k;
-    }
+        }
 
-    private void backspaceKey(LinearLayout r, float weight) {
-        TextView k = key(r, "⌫", weight, true, "del");
-        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        k.setOnClickListener(null);
-        k.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        v.setPressed(true);
-                        tap(v);
-                        beforeKey();
-                        backspace();
-                        handler.postDelayed(backspaceRepeat, 400);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        v.setPressed(false);
-                        handler.removeCallbacks(backspaceRepeat);
-                        return true;
-                    default:
-                        return true;
+        @Override
+        public void onDrag(KeyboardView.Key k, float dx) {
+            if (k != spaceKey) return;
+            float threshold = dp(36);
+            String label;
+            if (dx > threshold) {
+                label = lang == LANG_KO ? "English 로 바꾸기 ▶" : "한국어로 바꾸기 ▶";
+            } else if (dx < -threshold) {
+                label = wantListening ? "◀ 말하기 멈추기" : "◀ 말하기";
+            } else {
+                label = spaceText;
+            }
+            if (!label.equals(k.label)) {
+                k.label = label;
+                keysArea.invalidate();
+            }
+        }
+
+        @Override
+        public void onRelease(KeyboardView.Key k, float dx, boolean cancelled) {
+            String a = k.action;
+            if ("del".equals(a)) {
+                handler.removeCallbacks(backspaceRepeat);
+                return;
+            }
+            if (k == spaceKey) {
+                k.label = spaceText;
+                keysArea.invalidate();
+                if (cancelled) return;
+                float threshold = dp(36);
+                if (dx > threshold) {
+                    buzz();
+                    toggleLang();
+                } else if (dx < -threshold) {
+                    buzz();
+                    commitAll();
+                    toggleMic();
+                } else {
+                    onKey("space");
                 }
+                return;
             }
-        });
-    }
+            if (!cancelled && !isCharAction(a)) onKey(a);
+        }
+    };
 
-    private void enterKey(LinearLayout r, float weight) {
-        key(r, enterLabel(), weight, true, "enter");
-    }
-
-    private void spaceBar(LinearLayout r, float weight) {
-        final String label = spaceLabel();
-        final TextView k = key(r, label, weight, false, "space");
-        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        k.setTextColor(getColor(R.color.kb_text_sub));
-        k.setOnClickListener(null);
-        final float threshold = dp(36);
-        k.setOnTouchListener(new View.OnTouchListener() {
-            float downX;
-
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        downX = e.getRawX();
-                        v.setPressed(true);
-                        tap(v);
-                        return true;
-                    case MotionEvent.ACTION_MOVE: {
-                        float dx = e.getRawX() - downX;
-                        if (dx > threshold) {
-                            k.setText(lang == LANG_KO ? "English 로 바꾸기 ▶" : "한국어로 바꾸기 ▶");
-                        } else if (dx < -threshold) {
-                            k.setText(wantListening ? "◀ 말하기 멈추기" : "◀ 말하기");
-                        } else {
-                            k.setText(label);
-                        }
-                        return true;
-                    }
-                    case MotionEvent.ACTION_UP: {
-                        v.setPressed(false);
-                        float dx = e.getRawX() - downX;
-                        k.setText(label);
-                        if (dx > threshold) {
-                            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                            toggleLang();
-                        } else if (dx < -threshold) {
-                            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                            commitAll();
-                            toggleMic();
-                        } else {
-                            onKey("space");
-                        }
-                        return true;
-                    }
-                    case MotionEvent.ACTION_CANCEL:
-                        v.setPressed(false);
-                        k.setText(label);
-                        return true;
-                    default:
-                        return true;
-                }
-            }
-        });
-        spaceKey = k;
+    /** 누르는 순간 바로 넣는 글자 키인지. */
+    private static boolean isCharAction(String a) {
+        return a.startsWith("k:") || a.startsWith("e:") || a.startsWith("t:")
+                || a.startsWith("st:") || a.startsWith("cji:") || "punct".equals(a);
     }
 
     private String spaceLabel() {
@@ -598,22 +582,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void cheonjiin() {
-        LinearLayout r1 = row();
+        KeyboardView.Row r1 = row();
         key(r1, "ㅣ", 1, false, "st:I");
         key(r1, "ㆍ", 1, false, "st:A");
         key(r1, "ㅡ", 1, false, "st:U");
         backspaceKey(r1, 1);
-        LinearLayout r2 = row();
+        KeyboardView.Row r2 = row();
         key(r2, "ㄱㅋ", 1, false, "cji:0");
         key(r2, "ㄴㄹ", 1, false, "cji:1");
         key(r2, "ㄷㅌ", 1, false, "cji:2");
         enterKey(r2, 1);
-        LinearLayout r3 = row();
+        KeyboardView.Row r3 = row();
         key(r3, "ㅂㅍ", 1, false, "cji:3");
         key(r3, "ㅅㅎ", 1, false, "cji:4");
         key(r3, "ㅈㅊ", 1, false, "cji:5");
         key(r3, ".,?!", 1, false, "punct");
-        LinearLayout r4 = row();
+        KeyboardView.Row r4 = row();
         key(r4, "!#1", 1, true, "sym");
         key(r4, "ㅇㅁ", 1, false, "cji:6");
         spaceBar(r4, 2);
@@ -623,9 +607,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         boolean s = shift > 0;
         letterRow(s ? "ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖ" : "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", 0);
         letterRow("ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", 0.5f);
-        LinearLayout r3 = row();
-        key(r3, shift == 2 ? "⇪" : "⇧", 1.5f, true, "shift").setTextColor(
-                getColor(shift > 0 ? R.color.kb_accent : R.color.kb_text));
+        KeyboardView.Row r3 = row();
+        key(r3, shift == 2 ? "⇪" : "⇧", 1.5f, true, "shift").accent = shift > 0;
         for (char c : "ㅋㅌㅊㅍㅠㅜㅡ".toCharArray()) key(r3, String.valueOf(c), 1, false, "k:" + c);
         backspaceKey(r3, 1.5f);
         bottomRow();
@@ -635,9 +618,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         boolean up = shift > 0;
         letterRow(up ? "QWERTYUIOP" : "qwertyuiop", 0);
         letterRow(up ? "ASDFGHJKL" : "asdfghjkl", 0.5f);
-        LinearLayout r3 = row();
-        key(r3, shift == 2 ? "⇪" : "⇧", 1.5f, true, "shift").setTextColor(
-                getColor(shift > 0 ? R.color.kb_accent : R.color.kb_text));
+        KeyboardView.Row r3 = row();
+        key(r3, shift == 2 ? "⇪" : "⇧", 1.5f, true, "shift").accent = shift > 0;
         for (char c : (up ? "ZXCVBNM" : "zxcvbnm").toCharArray()) key(r3, String.valueOf(c), 1, false, "e:" + c);
         backspaceKey(r3, 1.5f);
         bottomRow();
@@ -645,15 +627,15 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     /** 글자 한 줄. 양옆 여백(side)을 두어 윗줄과 칸이 반 칸씩 엇갈리게 한다. */
     private void letterRow(String letters, float side) {
-        LinearLayout r = row();
-        if (side > 0) r.addView(new View(this), new LinearLayout.LayoutParams(0, 1, side));
+        KeyboardView.Row r = row();
+        if (side > 0) r.space(side);
         String prefix = lang == LANG_KO ? "k:" : "e:";
         for (char c : letters.toCharArray()) key(r, String.valueOf(c), 1, false, prefix + c);
-        if (side > 0) r.addView(new View(this), new LinearLayout.LayoutParams(0, 1, side));
+        if (side > 0) r.space(side);
     }
 
     private void bottomRow() {
-        LinearLayout r4 = row();
+        KeyboardView.Row r4 = row();
         key(r4, "!#1", 1.5f, true, "sym");
         key(r4, ",", 1, false, "t:,");
         spaceBar(r4, 5);
@@ -664,7 +646,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void symbolsPage1() {
         textRow("1234567890");
         textRow("@#₩%&*-+()");
-        LinearLayout r3 = row();
+        KeyboardView.Row r3 = row();
         key(r3, "1/2", 1.5f, true, "page2");
         for (char c : "!\"':;/?".toCharArray()) key(r3, String.valueOf(c), 1, false, "t:" + c);
         backspaceKey(r3, 1.5f);
@@ -674,7 +656,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void symbolsPage2() {
         textRow("~`|•√π÷×¶∆");
         textRow("£¥€$^°={}\\");
-        LinearLayout r3 = row();
+        KeyboardView.Row r3 = row();
         key(r3, "2/2", 1.5f, true, "page1");
         for (char c : "_[]<>♡…".toCharArray()) key(r3, String.valueOf(c), 1, false, "t:" + c);
         backspaceKey(r3, 1.5f);
@@ -682,12 +664,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void textRow(String chars) {
-        LinearLayout r = row();
+        KeyboardView.Row r = row();
         for (char c : chars.toCharArray()) key(r, String.valueOf(c), 1, false, "t:" + c);
     }
 
     private void symbolsBottom() {
-        LinearLayout r4 = row();
+        KeyboardView.Row r4 = row();
         key(r4, lang == LANG_KO ? "가" : "ABC", 1.5f, true, "letters");
         key(r4, ",", 1, false, "t:,");
         spaceBar(r4, 5);
@@ -698,7 +680,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     // ───────────────────────── 키 처리 ─────────────────────────
 
     private void tap(View v) {
-        if (haptic) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        buzz();
+    }
+
+    /** 짧고 또렷한 진동. 휴대폰의 '터치 진동' 설정과 상관없이 이 키보드의 진동 설정을 따른다. */
+    private void buzz() {
+        if (!haptic) return;
+        if (vibrator == null) vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK));
+            } else {
+                vibrator.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     /** 말하는 중에 키를 누르면, 말하던 구간을 확정하고 인식을 새로 시작한다 (글자 중복 방지). */
