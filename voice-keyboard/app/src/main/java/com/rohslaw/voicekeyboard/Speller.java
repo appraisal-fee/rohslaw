@@ -75,6 +75,22 @@ final class Speller {
         return !ok[n];
     }
 
+    /** 자주 쓰는(zipf ≥ 3) 형태소로 나눌 때 가장 적은 조각 수 (나눌 수 없으면 99). */
+    int cleanPieces(String w) {
+        int n = w.length();
+        int[] best = new int[n + 1];
+        Arrays.fill(best, 99);
+        best[0] = 0;
+        for (int i = 1; i <= n; i++) {
+            for (int j = Math.max(0, i - 10); j < i; j++) {
+                if (best[j] >= 99) continue;
+                Float p = logp.get(w.substring(j, i));
+                if (p != null && p + 9f >= 3f && best[j] + 1 < best[i]) best[i] = best[j] + 1;
+            }
+        }
+        return best[n];
+    }
+
     /** 두 글자 이상이고 자주 쓰는(zipf ≥ min) 형태소들: 앞부분(어간) 후보로 쓴다. */
     List<String> stems(float minZipf) {
         List<String> out = new ArrayList<>();

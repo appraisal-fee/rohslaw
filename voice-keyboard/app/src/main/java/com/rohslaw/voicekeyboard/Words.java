@@ -347,7 +347,7 @@ public final class Words {
                 if (e.getValue() <= pickN || !e.getKey().startsWith(pre)) continue;
                 String cand = e.getKey().substring(pre.length());
                 if (cand.equals(w) || Math.abs(cand.length() - w.length()) > 1) continue;
-                if (Typos.distance(jw0, jamo(cand), 0.5f, subFor(jw0, 0)) <= 0.5f) {
+                if (Typos.distance(jw0, jamo(cand), 0.5f, null) <= 0.5f) {
                     pick = cand;
                     pickN = e.getValue();
                 }
@@ -372,6 +372,50 @@ public final class Words {
 
     private String ctxPrev;
     private Speller.Touch ctxTouch;
+    /** 사용자가 낱말을 눌러 직접 물어볼 때는 조금 더 너그럽게 후보를 낸다. */
+    private boolean relaxed;
+    private final List<Object[]> alts = new ArrayList<>();
+
+    /** 누른 낱말에 대한 바른 말 후보 (최대 3개). 바른 말로 보이면 빈 목록. */
+    public synchronized List<String> suggestFor(String w, String prev) {
+        List<String> out = new ArrayList<>();
+        if (w == null || w.length() < 2 || w.length() > MAX_LEN) return out;
+        String first = correct(w, prev, null);
+        if (first != null) out.add(first);
+        relaxed = true;
+        alts.clear();
+        try {
+            ctxPrev = prev;
+            ctxTouch = null;
+            similar(w);
+        } finally {
+            relaxed = false;
+        }
+        // 가까운 순, 같으면 더 자연스러운 순. 친 말이 이미 자연스러우면 훨씬 더 자연스러운 후보만.
+        final boolean wrong = looksWrong(w);
+        final float base = naturalness(w);
+        Collections.sort(alts, new Comparator<Object[]>() {
+            @Override
+            public int compare(Object[] a, Object[] b) {
+                int c = Float.compare((Float) a[0], (Float) b[0]);
+                return c != 0 ? c : Float.compare(naturalness((String) b[1]), naturalness((String) a[1]));
+            }
+        });
+        for (Object[] a : alts) {
+            String cand = (String) a[1];
+            if (out.contains(cand) || cand.equals(w)) continue;
+            if (!wrong && naturalness(cand) - base < 1.5f) continue;
+            out.add(cand);
+            if (out.size() >= 3) break;
+        }
+        alts.clear();
+        if (speller != null && w.charAt(0) >= 0xAC00) {
+            String r = speller.correct(w, null, null);
+            if (r != null && !speller.hasUnknown(r) && !out.contains(r)) out.add(r);
+        }
+        while (out.size() > 3) out.remove(out.size() - 1);
+        return out;
+    }
 
     private String best;
     private float bestCost;
@@ -390,9 +434,10 @@ public final class Words {
         if (Math.abs(jc.length() - jw.length()) > 2) return;
         // 한글에서 자모 수가 다르면 마지막 글자(조사·어미 자리)는 같아야 한다.
         if (hangul && jc.length() != jw.length() && !jc.endsWith(tail)) return;
-        float c = Typos.distance(jw, jc, limit, subFor(jw, 0));
+        float c = Typos.distance(jw, jc, limit, curSub);
         if (c <= 0 || c > limit) return;
         c -= contextBonus(cand);
+        if (relaxed) alts.add(new Object[]{c, cand});
         if (c < bestCost || (c == bestCost && (n > bestCount
                 || (n == bestCount && best != null && naturalness(cand) > naturalness(best))))) {
             best = cand;
@@ -402,6 +447,8 @@ public final class Words {
     }
 
     private Map<Character, List<String>> stemIndex;
+    private final Map<Character, List<String>> stemNear = new HashMap<>();
+    private Typos.Sub curSub;
 
     /** 앞부분 후보: 기본 앞부분 + 큰 사전의 자주 쓰는 형태소 중, 첫 자모가 같거나 옆 키인 것만 (빠르게). */
     private List<String> stemList(String typedHeadJamo) {
@@ -416,11 +463,14 @@ public final class Words {
                 l.add(st);
             }
         }
-        List<String> out = new ArrayList<>();
         char f = typedHeadJamo.charAt(0);
+        List<String> cached = stemNear.get(f);
+        if (cached != null) return cached;
+        List<String> out = new ArrayList<>();
         for (Map.Entry<Character, List<String>> e : stemIndex.entrySet()) {
             if (e.getKey() == f || Typos.subCost(f, e.getKey()) <= 0.5f) out.addAll(e.getValue());
         }
+        stemNear.put(f, out);
         return out;
     }
 
@@ -438,7 +488,19 @@ public final class Words {
     /** 바꿔 친 값에 손가락 위치와 내 습관을 반영한다. offset은 비교하는 자모가 친 낱말에서 시작하는 자리. */
     private Typos.Sub subFor(String typedJamo, final int offset) {
         final Speller.Touch t = ctxTouch != null && ctxTouch.edge.length >= typedJamo.length() + offset ? ctxTouch : null;
-        final Map<String, Integer> ps = speller == null ? null : speller.pairs;
+        // 자주 헷갈린 자모 쌍(3번 이상)을 숫자 목록으로 (칸마다 글자열을 만들지 않게)
+        long[] hk = new long[0];
+        if (speller != null && !speller.pairs.isEmpty()) {
+            List<Long> keys = new ArrayList<>();
+            for (Map.Entry<String, Integer> e : speller.pairs.entrySet()) {
+                String k = e.getKey();
+                if (e.getValue() >= 3 && k.length() == 2) keys.add(((long) k.charAt(0) << 16) | k.charAt(1));
+            }
+            hk = new long[keys.size()];
+            for (int i = 0; i < hk.length; i++) hk[i] = keys.get(i);
+            Arrays.sort(hk);
+        }
+        final long[] habit = hk;
         return new Typos.Sub() {
             @Override
             public float cost(int i, char a, char b) {
@@ -449,9 +511,9 @@ public final class Words {
                     if (t.alt[k] == b) c = Math.min(c, 0.25f);
                     else if (t.edge[k] < 0.35f && c == 0.5f) c = 0.9f;
                 }
-                if (ps != null && c > 0) {
-                    Integer n = ps.get("" + a + b);
-                    if (n != null && n >= 3) c = Math.max(0.2f, c - 0.25f);
+                if (i == 0 && offset == 0) c += 0.15f; // 첫 자모를 잘못 치는 일은 드물다
+                if (habit.length > 0 && c > 0 && Arrays.binarySearch(habit, ((long) a << 16) | b) >= 0) {
+                    c = Math.max(0.2f, c - 0.25f);
                 }
                 return c;
             }
@@ -480,8 +542,14 @@ public final class Words {
                         || (speller != null && head.length() >= 2 && speller.zipf(head) >= 3.5f))) return null;
             }
         }
+        // 바른 말로 보이는 흔한 낱말(사전 형태소 둘 이하로 깔끔히 나뉨)은 더 찾지 않는다 (대부분의 낱말: 빠르게).
+        if (hangul && !relaxed && speller != null && ctxTouch == null && !looksWrong(w)) {
+            int pieces = speller.cleanPieces(w);
+            if (pieces <= 1 || (pieces == 2 && w.length() <= 3)) return null;
+        }
         String jw = jamo(key);
         int L = jw.length();
+        curSub = subFor(jw, 0);
         // 긴 낱말일수록 더 많이 틀려도 알아본다 (이웃 키 실수는 반만 셈).
         float limit = L < 6 ? 0.5f : L < 10 ? 1f : 2f;
         if (hangul && w.length() < 3) limit = Math.min(limit, 0.5f);
@@ -502,6 +570,7 @@ public final class Words {
                 String rest = w.substring(m);
                 if (!Typos.ENDINGS.contains(rest)) continue;
                 String jh = jamo(w.substring(0, m));
+                Typos.Sub headSub = subFor(jh, 0);
                 for (String stem : stemList(jh)) {
                     if (Math.abs(stem.length() - m) > 1) continue;
                     String js = jamoCache.get(stem);
@@ -509,9 +578,10 @@ public final class Words {
                         js = jamo(stem);
                         jamoCache.put(stem, js);
                     }
-                    float c = Typos.distance(jh, js, limit, subFor(jh, 0));
+                    float c = Typos.distance(jh, js, limit, headSub);
                     if (c <= 0 || c > limit) continue;
                     c -= contextBonus(stem + rest);
+                    if (relaxed) alts.add(new Object[]{c, stem + rest});
                     String cand = stem + rest;
                     if (c < bestCost || (c == bestCost && best != null && naturalness(cand) > naturalness(best))) {
                         best = cand;
@@ -523,7 +593,7 @@ public final class Words {
         }
         // 바른 낱말을 다른 바른 낱말로 바꾸지 않도록: 잘 안 쓰는 글자가 없으면
         // 네 글자 이상은 이웃 키 한 번 실수(0.5), 다섯 글자 이상은 한 군데 틀림(1)까지만 고친다 (멀어요→물어요 같은 오교정 방지).
-        if (best != null && hangul && !looksWrong(w)) {
+        if (best != null && hangul && !relaxed && !looksWrong(w)) {
             // 두세 글자 낱말은 손가락 위치나 내 습관이 뒷받침할 때(0.25 이하)만 고친다.
             float allowed = w.length() >= 5 ? 1f : w.length() >= 4 ? 0.5f : 0.25f;
             if (bestCost > allowed) best = null;

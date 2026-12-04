@@ -288,6 +288,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         new Thread(new Runnable() {
             @Override
             public void run() {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
                 final Words loaded = new Words(app);
                 handler.post(new Runnable() {
                     @Override
@@ -458,6 +459,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         // 키보드가 방금 글자를 바꾼 직후의 알림은 늦게 도착한 것일 수 있어 무시한다
         // (이를 손가락 이동으로 잘못 알면 조합이 끊겨 '이ㅆ', 'ㅇㅣ'처럼 글자가 떨어진다).
         if (SystemClock.uptimeMillis() - lastEditAt < 500) return;
+        if (newSelStart == newSelEnd && seq.isEmpty() && !fieldNoLearn && !wantListening && page == PAGE_LETTERS) {
+            handler.removeCallbacks(tapCheck);
+            handler.postDelayed(tapCheck, 150);
+        }
         if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
             if (seq.isEmpty()) {
                 prevWord = null;
@@ -588,7 +593,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 위 줄을 평소에 숨기는 설정이면, 말할 때·메뉴·문구·안내를 보일 때만 위 줄을 꺼낸다. */
     private void updateStripVisibility() {
         if (stripView == null) return;
-        boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing;
+        boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing || fixShowing;
         int v = show ? View.VISIBLE : View.GONE;
         if (stripView.getVisibility() != v) stripView.setVisibility(v);
     }
@@ -642,7 +647,20 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         middleRow.removeAllViews();
         middleScroll.scrollTo(0, 0);
         updateStripVisibility();
+        if (fixShowing && !toolsShowing) {
+            showFixChips();
+            return;
+        }
         if (toolsShowing) {
+            middleRow.addView(chip("✓ 맞춤법 검사", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    showMiddle();
+                    checkAll();
+                }
+            }));
             if (stripHidden) {
                 middleRow.addView(chip("💬 문구", new View.OnClickListener() {
                     @Override
@@ -668,7 +686,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     showCalc();
                 }
             }));
-            if (Store.isAiOn(this)) {
+            if (Store.isAiOn(this) && !Store.getAiKey(this).isEmpty()) {
                 middleRow.addView(chip("✨ AI 교정", new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -734,7 +752,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 c.setOnLongClickListener(new View.OnLongClickListener() {
                     @Override
                     public boolean onLongClick(View v) {
-                        words.forget(w);
+                        final Words wd = words;
+                        work(new Runnable() {
+                            @Override
+                            public void run() {
+                                wd.forget(w);
+                            }
+                        });
                         suggestions = new ArrayList<>();
                         setStatus("'" + w + "'을(를) 추천에서 지웠습니다");
                         handler.postDelayed(clearStatus, 1500);
@@ -1702,6 +1726,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             calcKey(action.substring(2));
             return;
         }
+        if (fixShowing) {
+            fixShowing = false;
+            showMiddle();
+        }
         corrActive = false;
         wordEndFromConfirm = pendingWordEnd;
         pendingWordEnd = false;
@@ -2203,6 +2231,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private int wordEndGen;
+    private int suggestGen;
     /** 바로 앞 낱말 (띄어쓰기로 이어졌을 때만; 문장부호·줄바꿈 뒤에는 없음). */
     private String prevWord;
 
@@ -2268,7 +2297,21 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     /** 낱말장 일(교정·배우기)은 순서대로 한 스레드에서 한다. */
-    private final java.util.concurrent.ExecutorService wordWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService wordWorker = java.util.concurrent.Executors.newSingleThreadExecutor(
+            new java.util.concurrent.ThreadFactory() {
+                @Override
+                public Thread newThread(final Runnable r) {
+                    Thread t = new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            // 글자 입력·화면 그리기가 늘 먼저 돌도록 낮은 우선순위로
+                            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                            r.run();
+                        }
+                    }, "word-worker");
+                    return t;
+                }
+            });
 
     private void work(Runnable r) {
         try {
@@ -2431,7 +2474,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         ic.deleteSurroundingText(tail.length(), 0);
         ic.commitText(corrOriginal + corrSep, 1);
         ic.endBatchEdit();
-        if (words != null && corrKind == 2) words.accept(Words.lastWord(corrOriginal));
+        if (words != null && corrKind == 2) {
+            final Words wd = words;
+            final String keep = Words.lastWord(corrOriginal);
+            work(new Runnable() {
+                @Override
+                public void run() {
+                    wd.accept(keep);
+                }
+            });
+        }
         lastAction = "undo";
         return true;
     }
@@ -2445,13 +2497,28 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         InputConnection ic = getCurrentInputConnection();
         if (suggestOn && !fieldNoLearn && !wantListening && page == PAGE_LETTERS && ic != null && words != null) {
             CharSequence b = ic.getTextBeforeCursor(30, 0);
-            String prefix = Words.lastWord(b);
-            if (!prefix.isEmpty()) {
-                next = words.suggest(prefix, 3);
-            } else if (prevWord != null && b != null && b.length() > 0 && b.charAt(b.length() - 1) == ' ') {
-                // 띄어 쓴 바로 뒤: 앞 낱말 다음에 자주 쓴 말을 미리 보여 준다.
-                next = words.next(prevWord, 3);
-            }
+            final String prefix = Words.lastWord(b);
+            final String prev = prevWord != null && prefix.isEmpty() && b != null && b.length() > 0
+                    && b.charAt(b.length() - 1) == ' ' ? prevWord : null;
+            final Words wd = words;
+            final int gen = ++suggestGen;
+            // 추천 계산은 따로 도는 스레드에서 (교정 중이어도 키보드가 기다리지 않게)
+            work(new Runnable() {
+                @Override
+                public void run() {
+                    final List<String> list = !prefix.isEmpty() ? wd.suggest(prefix, 3)
+                            : prev != null ? wd.next(prev, 3) : new ArrayList<String>();
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (gen != suggestGen || list.equals(suggestions)) return;
+                            suggestions = list;
+                            if (!statusShowing && !toolsShowing && !fixShowing) showMiddle();
+                        }
+                    });
+                }
+            });
+            return;
         }
         if (next.equals(suggestions)) return;
         suggestions = next;
@@ -2645,6 +2712,205 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         handler.postDelayed(clearStatus, 3500);
     }
 
+    // ───────── 낱말을 누르면 바른 말 추천 ─────────
+
+    private boolean fixShowing;
+    private String fixWord = "";
+    private int fixLeft, fixRight;
+    private List<String> fixList = new ArrayList<>();
+    private int tapGen;
+
+    /** 글 속 낱말을 눌러 커서가 그 안(또는 끝)에 오면, 그 낱말이 틀린 꼴일 때 위 줄에 바른 말을 보여 준다. */
+    private final Runnable tapCheck = new Runnable() {
+        @Override
+        public void run() {
+            InputConnection ic = getCurrentInputConnection();
+            final Words wd = words;
+            if (ic == null || wd == null || !seq.isEmpty()) return;
+            CharSequence b = ic.getTextBeforeCursor(30, 0);
+            CharSequence a = ic.getTextAfterCursor(30, 0);
+            String left = Words.lastWord(b);
+            int r = 0;
+            while (a != null && r < a.length() && Words.isWordChar(a.charAt(r))) r++;
+            final String right = a == null ? "" : a.subSequence(0, r).toString();
+            final String word = left + right;
+            if (word.length() < 2 || (right.isEmpty() && b != null && b.length() > 0
+                    && !Words.isWordChar(b.charAt(b.length() - 1)))) {
+                if (fixShowing) {
+                    fixShowing = false;
+                    showMiddle();
+                }
+                return;
+            }
+            final int lLen = left.length(), rLen = right.length();
+            final int gen = ++tapGen;
+            work(new Runnable() {
+                @Override
+                public void run() {
+                    final List<String> list = wd.suggestFor(word, null);
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (gen != tapGen) return;
+                            if (list.isEmpty()) {
+                                if (fixShowing) {
+                                    fixShowing = false;
+                                    showMiddle();
+                                }
+                                return;
+                            }
+                            fixWord = word;
+                            fixLeft = lLen;
+                            fixRight = rLen;
+                            fixList = list;
+                            fixShowing = true;
+                            toolsShowing = false;
+                            showMiddle();
+                        }
+                    });
+                }
+            });
+        }
+    };
+
+    private void showFixChips() {
+        TextView label = chip(fixWord + " →", null);
+        label.setTextColor(ui.getColor(R.color.kb_text_sub));
+        label.setBackgroundResource(0);
+        middleRow.addView(label);
+        for (final String s : fixList) {
+            middleRow.addView(chip("✓ " + s, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    applyTapFix(s);
+                }
+            }));
+        }
+        middleRow.addView(chip("✕", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                fixShowing = false;
+                showMiddle();
+            }
+        }));
+    }
+
+    private void applyTapFix(String s) {
+        InputConnection ic = getCurrentInputConnection();
+        fixShowing = false;
+        if (ic == null) {
+            showMiddle();
+            return;
+        }
+        CharSequence b = ic.getTextBeforeCursor(fixLeft, 0);
+        CharSequence a = ic.getTextAfterCursor(fixRight, 0);
+        String now = (b == null ? "" : b.toString()) + (a == null ? "" : a.toString());
+        if (now.equals(fixWord)) {
+            lastEditAt = SystemClock.uptimeMillis();
+            ic.beginBatchEdit();
+            ic.deleteSurroundingText(fixLeft, fixRight);
+            ic.commitText(s, 1);
+            ic.endBatchEdit();
+            corrOriginal = fixWord;
+            corrReplaced = s;
+            corrSep = "";
+            corrActive = fixRight == 0;
+            corrKind = 5;
+            wordBufValid = false;
+            final Words wd = words;
+            final String typo = fixWord;
+            if (wd != null) work(new Runnable() {
+                @Override
+                public void run() {
+                    wd.addFix(typo, s);
+                    wd.recordCorrection(typo, s);
+                }
+            });
+        }
+        showMiddle();
+    }
+
+    // ───────── ✓ 맞춤법 검사: 인터넷 없이 커서 앞 글 전체를 고친다 ─────────
+
+    private void checkAll() {
+        commitAll();
+        InputConnection ic = getCurrentInputConnection();
+        final Words wd = words;
+        if (ic == null || wd == null) return;
+        CharSequence b = ic.getTextBeforeCursor(1500, 0);
+        final String original = b == null ? "" : b.toString();
+        if (original.trim().isEmpty()) {
+            setStatus("고칠 글이 없습니다");
+            handler.postDelayed(clearStatus, 2000);
+            return;
+        }
+        setStatus("✓ 맞춤법을 보는 중…");
+        work(new Runnable() {
+            @Override
+            public void run() {
+                StringBuilder out = new StringBuilder();
+                int changed = 0;
+                String prev = null;
+                int i = 0, n = original.length();
+                while (i < n) {
+                    char c = original.charAt(i);
+                    if (!Words.isWordChar(c)) {
+                        out.append(c);
+                        if (c != ' ') prev = null;
+                        i++;
+                        continue;
+                    }
+                    int j = i;
+                    while (j < n && Words.isWordChar(original.charAt(j))) j++;
+                    String w = original.substring(i, j);
+                    String fix = wd.correct(w, prev, null);
+                    if (fix != null && !fix.equals(w)) {
+                        out.append(fix);
+                        changed++;
+                        prev = Words.lastWord(fix);
+                    } else {
+                        out.append(w);
+                        prev = w;
+                    }
+                    i = j;
+                }
+                final String fixed = out.toString();
+                final int count = changed;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (count == 0) {
+                            setStatus("✓ 고칠 곳을 찾지 못했습니다");
+                            handler.postDelayed(clearStatus, 2500);
+                            return;
+                        }
+                        InputConnection ic2 = getCurrentInputConnection();
+                        CharSequence now = ic2 == null ? null : ic2.getTextBeforeCursor(original.length() + 1, 0);
+                        if (now == null || !now.toString().endsWith(original)) {
+                            setStatus("그사이 글이 바뀌어 적용하지 않았습니다");
+                            handler.postDelayed(clearStatus, 3000);
+                            return;
+                        }
+                        lastEditAt = SystemClock.uptimeMillis();
+                        ic2.beginBatchEdit();
+                        ic2.deleteSurroundingText(original.length(), 0);
+                        ic2.commitText(fixed, 1);
+                        ic2.endBatchEdit();
+                        corrOriginal = original;
+                        corrReplaced = fixed;
+                        corrSep = "";
+                        corrActive = true;
+                        corrKind = 4;
+                        wordBufValid = false;
+                        setStatus("✓ " + count + "곳 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
+                        handler.postDelayed(clearStatus, 3500);
+                    }
+                });
+            }
+        });
+    }
+
     private boolean voiceCommands = true;
     /** 말로 마지막에 넣은 글 (방금 거 지워 용). */
     private String lastVoiceOut = "";
@@ -2760,7 +3026,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 lastVoiceOut = (space ? " " : "") + out;
                 ic.commitText(lastVoiceOut, 1);
                 wordBufValid = false;
-                if (suggestOn && !fieldNoLearn && words != null) words.learnText(out);
+                if (suggestOn && !fieldNoLearn && words != null) {
+                    final Words wd = words;
+                    final String said = out;
+                    work(new Runnable() {
+                        @Override
+                        public void run() {
+                            wd.learnText(said);
+                        }
+                    });
+                }
             }
         }
         composingVoice = false;

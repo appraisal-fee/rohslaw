@@ -118,17 +118,34 @@ final class Typos {
 
     // ───────── 이웃 키: 옆 키를 잘못 누른 오타는 반만 틀린 것으로 본다 ─────────
 
-    private static final java.util.Map<Character, float[]> POS = new java.util.HashMap<>();
-    private static final java.util.Set<String> NEAR = new HashSet<>();
+    // 글자마다 번호를 매겨 표로 찾는다 (키마다 새 글자열·상자를 만들지 않아 빠르고 메모리 정리가 없음).
+    private static final byte[] IDX = new byte[0x3200];
+    private static final float[] PX = new float[128], PY = new float[128];
+    private static final boolean[] HAS_POS = new boolean[128];
+    private static final boolean[][] NEARB = new boolean[128][128];
+    private static int idxCount = 1;
+
+    private static int idx(char c) {
+        if (c >= IDX.length) return 0;
+        if (IDX[c] == 0 && idxCount < 127) IDX[c] = (byte) idxCount++;
+        return IDX[c];
+    }
 
     static {
+        for (char c = 'ㄱ'; c <= 'ㅣ'; c++) idx(c);
+        for (char c = 'a'; c <= 'z'; c++) idx(c);
         // 쿼티(두벌식·영문) 키 위치: 윗줄 가운데 i+0.5, 가운뎃줄 j+1, 아랫줄 k+2 (반 칸씩 엇갈림)
         String[][] rows = {{"ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "ㅋㅌㅊㅍㅠㅜㅡ"},
                 {"qwertyuiop", "asdfghjkl", "zxcvbnm"}};
         float[] off = {0.5f, 1f, 2f};
         for (String[] layout : rows) {
             for (int r = 0; r < 3; r++) {
-                for (int i = 0; i < layout[r].length(); i++) POS.put(layout[r].charAt(i), new float[]{i + off[r], r});
+                for (int i = 0; i < layout[r].length(); i++) {
+                    int k = idx(layout[r].charAt(i));
+                    PX[k] = i + off[r];
+                    PY[k] = r;
+                    HAS_POS[k] = true;
+                }
             }
         }
         // 쌍자음·ㅒㅖ는 Shift를 놓친 것: 홑자모와 이웃
@@ -142,20 +159,20 @@ final class Typos {
 
     private static void near(String... pairs) {
         for (String p : pairs) {
-            NEAR.add(p);
-            NEAR.add(new StringBuilder(p).reverse().toString());
+            int a = idx(p.charAt(0)), b = idx(p.charAt(1));
+            NEARB[a][b] = true;
+            NEARB[b][a] = true;
         }
     }
 
     /** 두 자모를 바꿔 친 값: 같으면 0, 이웃 키·같은 키면 0.5, 아니면 1. */
     static float subCost(char a, char b) {
         if (a == b) return 0f;
-        if (NEAR.contains("" + a + b)) return 0.5f;
-        float[] pa = POS.get(a), pb = POS.get(b);
-        if (pa != null && pb != null && Math.abs(pa[1] - pb[1]) <= 1 && Math.abs(pa[0] - pb[0]) <= 1.01f) {
-            boolean sameScript = (a < 128) == (b < 128);
-            if (sameScript) return 0.5f;
-        }
+        int ia = a < IDX.length ? IDX[a] : 0, ib = b < IDX.length ? IDX[b] : 0;
+        if (ia == 0 || ib == 0) return 1f;
+        if (NEARB[ia][ib]) return 0.5f;
+        if (HAS_POS[ia] && HAS_POS[ib] && Math.abs(PY[ia] - PY[ib]) <= 1 && Math.abs(PX[ia] - PX[ib]) <= 1.01f
+                && (a < 128) == (b < 128)) return 0.5f;
         return 1f;
     }
 
@@ -168,29 +185,45 @@ final class Typos {
         return distance(a, b, limit, null);
     }
 
+    /** 스레드마다 한 번 만든 줄 세 개를 돌려 쓴다. */
+    private static final ThreadLocal<float[][]> ROWS = new ThreadLocal<float[][]>() {
+        @Override
+        protected float[][] initialValue() {
+            return new float[3][64];
+        }
+    };
+
     /** 자모 글 사이의 오타 거리 (이웃 키 반값, 빠짐·더함·자리바꿈 1). limit을 넘으면 일찍 그만둔다. */
     static float distance(String a, String b, float limit, Sub sub) {
         int la = a.length(), lb = b.length();
         if (Math.abs(la - lb) > limit) return limit + 1;
-        float[][] d = new float[la + 1][lb + 1];
-        for (int i = 0; i <= la; i++) d[i][0] = i;
-        for (int j = 0; j <= lb; j++) d[0][j] = j;
+        float[][] rows = ROWS.get();
+        if (lb + 1 > rows[0].length) {
+            rows = new float[3][lb + 16];
+            ROWS.set(rows);
+        }
+        float[] pp = rows[0], p = rows[1], cur = rows[2];
+        for (int j = 0; j <= lb; j++) p[j] = j;
         for (int i = 1; i <= la; i++) {
-            float rowMin = Float.MAX_VALUE;
+            cur[0] = i;
+            float rowMin = cur[0];
+            char ca = a.charAt(i - 1);
             for (int j = 1; j <= lb; j++) {
-                float v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1);
-                char ca = a.charAt(i - 1), cb = b.charAt(j - 1);
+                char cb = b.charAt(j - 1);
+                float v = Math.min(p[j] + 1, cur[j - 1] + 1);
                 float sc = ca == cb ? 0f : sub != null ? sub.cost(i - 1, ca, cb) : subCost(ca, cb);
-                v = Math.min(v, d[i - 1][j - 1] + sc);
-                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
-                    v = Math.min(v, d[i - 2][j - 2] + 1);
-                }
-                d[i][j] = v;
+                v = Math.min(v, p[j - 1] + sc);
+                if (i > 1 && j > 1 && ca == b.charAt(j - 2) && a.charAt(i - 2) == cb) v = Math.min(v, pp[j - 2] + 1);
+                cur[j] = v;
                 if (v < rowMin) rowMin = v;
             }
             if (rowMin > limit) return limit + 1;
+            float[] t = pp;
+            pp = p;
+            p = cur;
+            cur = t;
         }
-        return d[la][lb];
+        return p[lb];
     }
 
     /** 일상·업무에서 자주 쓰는 말의 앞부분(어간). 뒤에 붙는 끝말(ENDINGS)은 그대로 두고 앞부분만 고친다. */
@@ -264,6 +297,11 @@ final class Typos {
             "사랑해", "보고싶어", "고마워", "미안해", "괜찮아", "알았어", "그래요", "좋아요", "좋습니다", "어디야",
             "뭐해", "언제", "어디", "누구", "무엇", "얼마", "얼마나", "도착했어", "출발했어", "기다려", "기다릴게",
             "갈게요", "할게요", "줄게요", "볼게요", "올게요", "먹을게요", "할게", "갈게", "줄게", "볼게",
+            "배고파", "배고파요", "배고프다", "아파", "아파요", "바빠", "바빠요", "기뻐", "기뻐요", "슬퍼", "슬퍼요",
+            "예뻐", "예뻐요", "나빠", "나빠요", "써요", "꺼요", "커요", "몰라", "몰라요", "달라", "달라요", "불러", "불러요",
+            "들어", "들어요", "걸어", "걸어요", "추워", "추워요", "더워", "더워요", "어려워", "어려워요", "쉬워", "쉬워요",
+            "무거워", "가벼워", "귀여워", "고마워", "고마워요", "반가워", "반가워요", "미안해", "미안해요", "뭐해", "뭐해요",
+            "글자", "글씨", "오타", "맞춤법",
             // 영어
             "thank", "thanks", "please", "hello", "sorry", "meeting", "schedule", "tomorrow", "today", "yesterday",
             "morning", "afternoon", "evening", "because", "which", "their", "there", "where", "would", "could",
