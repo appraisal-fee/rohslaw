@@ -88,6 +88,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private final List<Elem> seq = new ArrayList<>();
     private String lastAction = "";
     private long lastPunctAt;
+    /** 키보드가 마지막으로 글자를 바꾼 때. 이 직후에 오는 커서 알림은 키보드 자신이 바꾼 것이다. */
+    private long lastEditAt;
     private int punctIndex;
 
     // ── 음성 인식
@@ -220,6 +222,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                                   int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
         // 손가락으로 커서를 옮기면 조합 중이던 글자를 확정한다.
+        // 키보드가 방금 글자를 바꾼 직후의 알림은 늦게 도착한 것일 수 있어 무시한다
+        // (이를 손가락 이동으로 잘못 알면 조합이 끊겨 '이ㅆ', 'ㅇㅣ'처럼 글자가 떨어진다).
+        if (SystemClock.uptimeMillis() - lastEditAt < 500) return;
         if (!seq.isEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             seq.clear();
             lastAction = "";
@@ -870,28 +875,35 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void render() {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
+        lastEditAt = SystemClock.uptimeMillis();
         List<Character> jamos = new ArrayList<>();
         for (Elem e : seq) jamos.add(e.c);
         List<Hangul.Syllable> syl = Hangul.compose(jamos);
-        if (syl.size() > 2) {
-            int keepFrom = syl.get(syl.size() - 2).start;
-            StringBuilder done = new StringBuilder();
-            for (Hangul.Syllable s : syl) {
-                if (s.start >= keepFrom) break;
-                done.append(s.text);
+        ic.beginBatchEdit();
+        try {
+            if (syl.size() > 2) {
+                int keepFrom = syl.get(syl.size() - 2).start;
+                StringBuilder done = new StringBuilder();
+                for (Hangul.Syllable x : syl) {
+                    if (x.start >= keepFrom) break;
+                    done.append(x.text);
+                }
+                ic.commitText(done.toString(), 1);
+                seq.subList(0, keepFrom).clear();
+                jamos.subList(0, keepFrom).clear();
+                syl = Hangul.compose(jamos);
             }
-            ic.commitText(done.toString(), 1);
-            seq.subList(0, keepFrom).clear();
-            jamos.subList(0, keepFrom).clear();
-            syl = Hangul.compose(jamos);
+            ic.setComposingText(Hangul.text(syl), 1);
+            if (seq.isEmpty()) ic.finishComposingText();
+        } finally {
+            ic.endBatchEdit();
         }
-        ic.setComposingText(Hangul.text(syl), 1);
-        if (seq.isEmpty()) ic.finishComposingText();
     }
 
     /** 조합 중인 글자를 모두 확정한다. */
     private void commitAll() {
         if (seq.isEmpty()) return;
+        lastEditAt = SystemClock.uptimeMillis();
         seq.clear();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.finishComposingText();
