@@ -33,6 +33,15 @@ final class Typos {
             {"^서슴치", "서슴지"}, {"^삼가하", "삼가"},
             {"^할려고", "하려고"}, {"^갈려고", "가려고"}, {"^볼려고", "보려고"}, {"^올려고", "오려고"},
             {"^줄려고", "주려고"}, {"^먹을려고", "먹으려고"},
+            // 문법: 되/돼, 안/않, 이었/이였, -고요, 띄어 써야 하는 말
+            {"돼었", "되었"}, {"돼고$", "되고"}, {"돼는", "되는"}, {"돼면$", "되면"}, {"돼니", "되니"},
+            {"돼지만", "되지만"}, {"됀", "된"}, {"됄", "될"},
+            {"^않해", "안 해"}, {"^않하", "안 하"}, {"^않가", "안 가"}, {"^않와", "안 와"}, {"^않먹", "안 먹"},
+            {"^않보", "안 보"}, {"^않갈", "안 갈"}, {"^않할", "안 할"}, {"^않줘", "안 줘"},
+            {"지안(?=[아았고는을으])", "지 않"},
+            {"이였", "이었"}, {"아니예요", "아니에요"}, {"아니였", "아니었"},
+            {"구요$", "고요"}, {"^바래요$", "바라요"}, {"^바랬", "바랐"},
+            {"것같", "것 같"}, {"거같", "거 같"}, {"^수(있|없)", "수 $1"},
             {"^thier$", "their"}, {"^recieve", "receive"}, {"^seperate", "separate"}, {"^definately$", "definitely"},
             {"^untill$", "until"}, {"^occured$", "occurred"}, {"^tommorow$", "tomorrow"}, {"^tommorrow$", "tomorrow"},
             {"^accomodate", "accommodate"}, {"^wich$", "which"}, {"^becuase$", "because"}, {"^beleive", "believe"},
@@ -42,6 +51,58 @@ final class Typos {
 
     static {
         for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]);
+    }
+
+    /** 받침 있는 말 뒤 / 없는 말 뒤에 오는 조사 짝 (긴 것부터). */
+    private static final String[][] PARTICLES = {
+            {"이에요", "예요"}, {"이라고", "라고"}, {"이랑", "랑"}, {"으로", "로"},
+            {"을", "를"}, {"은", "는"}, {"과", "와"}, {"이", "가"},
+    };
+
+    /**
+     * 문법: 받침에 맞지 않는 조사를 고친다 (책를 → 책을, 학생와 → 학생과, 사과은 → 사과는, 서울으로 → 서울로).
+     * 앞말이 사전의 두 글자 이상 낱말일 때만 고치고, 낱말 전체가 사전에 있으면(가을·사과 등) 건드리지 않는다.
+     */
+    static String particles(String w, Speller sp) {
+        if (sp == null || w.length() < 3 || sp.contains(w)) return null;
+        for (String[] p : PARTICLES) {
+            for (int k = 0; k < 2; k++) {
+                String part = p[k];
+                if (!w.endsWith(part)) continue;
+                String stem = w.substring(0, w.length() - part.length());
+                if (stem.length() < 2) return null;
+                char last = stem.charAt(stem.length() - 1);
+                if (last < 0xAC00 || last > 0xD7A3) return null;
+                int jong = (last - 0xAC00) % 28;
+                String want = "으로".equals(p[0]) ? (jong == 0 || jong == 8 ? "로" : "으로") : jong != 0 ? p[0] : p[1];
+                if (want.equals(part)) return null;
+                if ("이".equals(part)) return null; // '이'는 다른 뜻(서술·이름 끝)일 때가 많아 고치지 않는다
+                if (jong == 20) return null; // ㅆ받침(했·었·겠): 움직임 말의 끝이라 조사가 아니다 (기다렸는)
+                if (sp.zipf(stem) < 3.5f) return null;
+                return stem + want;
+            }
+        }
+        return null;
+    }
+
+    /** 띄어 써야 하는 말: ㄹ받침 뒤의 '수 있/없', '때', '거(꺼)', '것' (할수있다 → 할 수 있다). */
+    static String spacing(String w) {
+        StringBuilder sb = null;
+        for (int i = 0; i + 1 < w.length(); i++) {
+            char c = w.charAt(i);
+            if (c < 0xAC00 || c > 0xD7A3 || (c - 0xAC00) % 28 != 8) continue;
+            String rest = w.substring(i + 1);
+            String add = null;
+            if (rest.startsWith("수있") || rest.startsWith("수없")) add = " 수 " + rest.substring(1);
+            else if (rest.startsWith("때") && rest.length() <= 3) add = " " + rest;
+            else if (rest.startsWith("꺼")) add = " 거" + rest.substring(1);
+            else if (rest.startsWith("것") && rest.length() <= 4) add = " " + rest;
+            if (add != null) {
+                sb = new StringBuilder(w.substring(0, i + 1)).append(add);
+                break;
+            }
+        }
+        return sb == null ? null : sb.toString();
     }
 
     /** 맞춤법 규칙과 'ㄹ께 → ㄹ게'를 적용한다. 바뀐 것이 없으면 null. */
@@ -59,7 +120,7 @@ final class Typos {
                     s = fixed;
                     lower = s.toLowerCase();
                 } else {
-                    s = m.replaceAll(Matcher.quoteReplacement(RULES[i][1]));
+                    s = m.replaceAll(RULES[i][1]);
                 }
             }
         }

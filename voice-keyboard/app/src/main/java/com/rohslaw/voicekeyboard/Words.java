@@ -335,6 +335,13 @@ public final class Words {
         if (mine != null) return mine;
         String spelled = Typos.spell(w);
         if (spelled != null) return spelled;
+        // 문법: 조사 받침 맞추기, 띄어 써야 하는 말
+        String gram = Typos.particles(w, speller);
+        if (gram != null) return gram;
+        if (w.charAt(0) >= 0xAC00 && (speller == null || !speller.contains(w))) {
+            String sp = Typos.spacing(w);
+            if (sp != null) return sp;
+        }
         ctxPrev = prev;
         ctxTouch = touch;
         // 문맥: 앞 낱말 뒤에 자주 쓴 말과 옆 키 하나 차이이고, 친 말은 그 자리에 써 본 적이 없으면 그 말로 (검사/감사 같은 바른 말끼리도).
