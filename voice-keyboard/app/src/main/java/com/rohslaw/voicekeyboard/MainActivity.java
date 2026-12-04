@@ -158,6 +158,22 @@ public class MainActivity extends Activity {
         });
         hint("끄면 삼성 천지인처럼 글자 뒤 첫 띄어쓰기는 글자 확정, 두 번째가 띄어쓰기입니다. "
                 + "같은 자음을 이어 쓸 때(예: ㅋㅋ)는 사이에 띄어쓰기를 한 번 누르면 됩니다.");
+        toggle("내 손버릇에 맞추기", Store.flagOn(this, "touch_bias_on", true), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "touch_bias_on", checked);
+            }
+        });
+        hint("키마다 내가 늘 누르는 자리(가운데보다 조금 아래 등)를 배워, 옆 키를 누른 것으로 잘못 보는 일을 줄입니다. "
+                + "키를 15번쯤 누른 뒤부터 적용되고, 누르자마자 ⌫로 지운 것은 배우지 않습니다.");
+        row("손버릇 초기화", "초기화", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Store.setFlagOn(MainActivity.this, "touch_bias_reset", true);
+                Store.setText(MainActivity.this, "touch_bias", "");
+                Toast.makeText(MainActivity.this, "손버릇 기록을 지웠습니다", Toast.LENGTH_SHORT).show();
+            }
+        }).state.setText("배운 누름 자리를 지우고 처음부터 다시 배웁니다");
         rowLatency = row("키보드 반응 시간", "새로 보기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -307,6 +323,15 @@ public class MainActivity extends Activity {
                     }
                 });
         hint("이 키보드로 못 고친 낱말을 휴대폰에 깔린 맞춤법 검사기(있을 때만)에 한 번 더 물어봅니다. 휴대폰 안에서만 처리됩니다.");
+        toggle("보안 모드", Store.flagOn(this, "secure", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "secure", checked);
+            }
+        });
+        hint("켜면 낱말 배우기·클립보드 기록·문구 사용 기록을 멈춰, 환자 정보 같은 글이 휴대폰에 남지 않습니다. "
+                + "교정은 그대로 됩니다. 키보드 ☰ → 🔒 보안 모드로도 켜고 끌 수 있고, 켜져 있으면 스페이스바에 🔒가 보입니다.");
+        hint("☰ → ✓ 맞춤법 검사는 한 번에 고치고, ✓ 하나씩 검사는 고칠 곳마다 '바꾸기·건너뛰기'를 고릅니다.");
         Row habits = row("자주 내는 오타", "보기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -489,7 +514,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        openFile.state.setText("저장해 둔 백업 파일로 모두 되돌립니다");
+        openFile.state.setText("저장해 둔 백업으로 되돌립니다. PC 프로그램에서 저장한 파일을 열면 문구·사전을 더합니다");
         Row backup = row("백업", "복사", new View.OnClickListener() {
             @Override
             public void onClick(View v) {

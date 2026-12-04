@@ -359,6 +359,20 @@ public final class Store {
                 p.getFloat("lat_avg", 0), p.getLong("lat_max", 0), n);
     }
 
+    public static String getText(Context c, String key) { return sp(c).getString(key, ""); }
+    public static void setText(Context c, String key, String v) { sp(c).edit().putString(key, v).apply(); }
+
+    /** 앱마다 문구를 쓴 횟수: 그 앱에서 자주 쓴 문구를 앞에 보여 준다. */
+    public static int phraseUse(Context c, String pkg, String text) {
+        return c.getSharedPreferences("phrase_use", Context.MODE_PRIVATE).getInt(pkg + "\t" + text, 0);
+    }
+
+    public static void addPhraseUse(Context c, String pkg, String text) {
+        SharedPreferences p = c.getSharedPreferences("phrase_use", Context.MODE_PRIVATE);
+        String k = pkg + "\t" + text;
+        p.edit().putInt(k, p.getInt(k, 0) + 1).apply();
+    }
+
     public static boolean flagOn(Context c, String key, boolean def) {
         return flag(c, key, def);
     }
@@ -559,6 +573,12 @@ public final class Store {
             if (!"voice-keyboard".equals(o.optString("app"))) return false;
             List<String[]> phrases = fromJson(o.getJSONArray("phrases").toString());
             List<String[]> dict = fromJson(o.getJSONArray("dict").toString());
+            if ("pc".equals(o.optString("from"))) {
+                // PC 프로그램에서 만든 파일: 문구·교정 사전을 지금 것에 더한다 (같은 것은 건너뜀)
+                setList(c, PHRASES, merge(getList(c, PHRASES), phrases));
+                setList(c, DICT, merge(getList(c, DICT), dict));
+                return true;
+            }
             JSONObject settings = o.optJSONObject("settings");
             if (settings != null) {
                 SharedPreferences.Editor ed = sp(c).edit();
@@ -603,6 +623,16 @@ public final class Store {
         } catch (JSONException e) {
             return false;
         }
+    }
+
+    private static List<String[]> merge(List<String[]> have, List<String[]> more) {
+        List<String[]> out = new ArrayList<>(have);
+        for (String[] m : more) {
+            boolean dup = false;
+            for (String[] h : have) if (h[0].equals(m[0]) && h[1].equals(m[1])) { dup = true; break; }
+            if (!dup) out.add(m);
+        }
+        return out;
     }
 
     private static String toJson(List<String[]> list) {

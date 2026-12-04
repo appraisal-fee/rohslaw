@@ -481,6 +481,35 @@ public final class Words {
         return out;
     }
 
+    /**
+     * 글 전체에 틀린 꼴로만 쓰이는 맞춤법·조사·띄어쓰기 규칙을 적용한다 (말로 입력한 글용).
+     * 비슷한 낱말로 바꾸는 오타 교정은 하지 않는다 (음성 인식은 오타가 아니라 받아쓴 말이라서).
+     */
+    public String grammarText(String text) {
+        if (text == null || text.isEmpty()) return text;
+        StringBuilder out = new StringBuilder(text.length() + 8);
+        int i = 0, n = text.length();
+        while (i < n) {
+            char c = text.charAt(i);
+            if (!isWordChar(c)) {
+                out.append(c);
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j < n && isWordChar(text.charAt(j))) j++;
+            String w = text.substring(i, j);
+            String fix = kept.contains(w) ? null : Typos.spell(w);
+            if (fix == null && w.charAt(0) >= 0xAC00) {
+                fix = Typos.particles(w, speller);
+                if (fix == null && (speller == null || !speller.contains(w))) fix = Typos.spacing(w);
+            }
+            out.append(fix != null ? fix : w);
+            i = j;
+        }
+        return out.toString();
+    }
+
     /** 말이 얼마나 자연스러운지 (띄어쓰기는 빼고 봄). Kiwi 결과를 거를 때 쓴다. */
     public float natural(String w) {
         Speller s = speller;
@@ -558,7 +587,13 @@ public final class Words {
         // 바른 말로 보이는 흔한 낱말(사전 형태소 둘 이하로 깔끔히 나뉨)은 더 찾지 않는다 (대부분의 낱말: 빠르게).
         if (hangul && !relaxed && speller != null && ctxTouch == null && !looksWrong(w)) {
             int pieces = speller.cleanPieces(w);
-            if (pieces <= 1 || (pieces == 2 && w.length() <= 3)) return null;
+            if (pieces <= 1) return null;
+            // 흔한 앞말 + 흔한 끝말(조사·어미)로 깔끔히 나뉘면 바른 말 (회의+는, 감사+합니다). 진단+셔 같은 건 더 본다.
+            if (pieces == 2) {
+                for (int m = 1; m < w.length(); m++) {
+                    if (Typos.ENDINGS.contains(w.substring(m)) && speller.zipf(w.substring(0, m)) >= 3f) return null;
+                }
+            }
         }
         String jw = jamo(key);
         int L = jw.length();
