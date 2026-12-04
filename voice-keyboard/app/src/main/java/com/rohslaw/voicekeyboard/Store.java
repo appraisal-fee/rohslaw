@@ -27,6 +27,10 @@ public final class Store {
     private static final String K_READY = "ready";
     private static final String K_CLEANED = "cleaned_v2";
     private static final String K_OVERLAY = "overlay_on";
+    private static final String K_KO_LAYOUT = "ko_layout";
+    private static final String K_SPACE_ONCE = "space_once";
+    private static final String K_HAPTIC = "haptic";
+    private static final String K_LANG = "lang";
     private static final String K_OVERLAY_RIGHT = "overlay_right";
     private static final String K_OVERLAY_GAP = "overlay_gap";
 
@@ -139,6 +143,41 @@ public final class Store {
 
     public static void setAutoStart(Context c, boolean v) {
         sp(c).edit().putBoolean(K_AUTO_START, v).apply();
+    }
+
+    /** 한글 자판: "cji"(천지인) 또는 "qwerty"(두벌식 쿼티). */
+    public static String getKoLayout(Context c) {
+        return sp(c).getString(K_KO_LAYOUT, "cji");
+    }
+
+    public static void setKoLayout(Context c, String v) {
+        sp(c).edit().putString(K_KO_LAYOUT, v).apply();
+    }
+
+    /** 천지인에서 글자 뒤 띄어쓰기를 한 번에 바로 띄울지 (끄면 첫 번째는 글자 확정). */
+    public static boolean isSpaceOnce(Context c) {
+        return sp(c).getBoolean(K_SPACE_ONCE, false);
+    }
+
+    public static void setSpaceOnce(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_SPACE_ONCE, v).apply();
+    }
+
+    public static boolean isHaptic(Context c) {
+        return sp(c).getBoolean(K_HAPTIC, true);
+    }
+
+    public static void setHaptic(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_HAPTIC, v).apply();
+    }
+
+    /** 마지막에 쓴 언어: 0 한국어, 1 영어. */
+    public static int getLang(Context c) {
+        return sp(c).getInt(K_LANG, 0);
+    }
+
+    public static void setLang(Context c, int v) {
+        sp(c).edit().putInt(K_LANG, v).apply();
     }
 
     public static boolean isOverlayOn(Context c) {
