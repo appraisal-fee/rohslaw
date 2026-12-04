@@ -146,17 +146,25 @@ public class MainActivity extends Activity {
                 });
             }
         });
+        toggle("자판에 마이크 버튼 보이기", Store.isMicShown(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setMicShown(MainActivity.this, checked);
+                refresh();
+            }
+        });
         rowMicPos = row("마이크 버튼 자리", "변경", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                choose("마이크 버튼 자리", MIC_LABELS, Store.getMicPos(MainActivity.this), new Pick() {
+                choose("마이크 버튼 자리", MIC_LABELS, Store.getMicPlace(MainActivity.this), new Pick() {
                     @Override
                     public void picked(int which) {
-                        Store.setMicPos(MainActivity.this, which);
+                        Store.setMicPlace(MainActivity.this, which);
                     }
                 });
             }
         });
+        hint("마이크 버튼을 꺼도 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기를 쓸 수 있습니다.");
         toggle("키를 누를 때 소리", Store.isSound(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -353,7 +361,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         if (rowEnable == null) return;
         rowHaptic.state.setText(HAPTIC_LABELS[Store.getHapticLevel(this)]);
-        rowMicPos.state.setText(MIC_LABELS[Store.getMicPos(this)]);
+        rowMicPos.state.setText(Store.isMicShown(this) ? MIC_LABELS[Store.getMicPlace(this)] : "꺼짐");
         rowHeight.state.setText(new String[]{"낮게", "보통", "높게"}[Store.getHeight(this)]);
         rowTheme.state.setText(new String[]{"휴대폰 설정 따라", "밝게", "어둡게"}[Store.getTheme(this)]);
         rowWords.state.setText(new Words(this).size() + "개 기억 중");
@@ -417,7 +425,7 @@ public class MainActivity extends Activity {
     }
 
     private static final String[] HAPTIC_LABELS = {"끔", "약하게 (기본)", "보통", "강하게"};
-    private static final String[] MIC_LABELS = {"위 줄 왼쪽 (기본)", "위 줄 오른쪽", "스페이스바 옆", "숨기기 (스페이스바 밀기로만)"};
+    private static final String[] MIC_LABELS = {"위 줄 왼쪽 (기본)", "위 줄 오른쪽", "숫자키(!#1) 옆"};
 
     private interface Pick {
         void picked(int which);
