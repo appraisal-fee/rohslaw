@@ -7,6 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -39,8 +40,20 @@ public final class Words {
     /** 되돌리기로 지킨 낱말: 다시는 고치지 않는다. */
     private final java.util.Set<String> kept = new java.util.HashSet<>();
 
+    /** 큰 한국어 사전(형태소 빈도)과 그 앞부분 목록. 없으면 기본 규칙만 쓴다. */
+    private Speller speller;
+    private String[] dictStems = new String[0];
+    /** 앞 낱말 → 다음 낱말 횟수 ("앞\t다음"): 문맥 교정과 다음 낱말 추천에 쓴다. */
+    private final Map<String, Integer> bigrams = new HashMap<>();
+    /** 교정한 기록 (틀린 꼴 → 고친 꼴, 횟수): 설정의 '자주 내는 오타'. */
+    private final Map<String, Integer> history = new HashMap<>();
+
     public Words(Context c) {
         sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        try (java.io.InputStream in = c.getAssets().open("ko_morph.txt")) {
+            attach(Speller.load(in));
+        } catch (Exception ignored) {
+        }
         try {
             JSONObject o = new JSONObject(sp.getString(KEY, "{}"));
             Iterator<String> it = o.keys();
@@ -59,11 +72,151 @@ public final class Words {
             }
             org.json.JSONArray k = new org.json.JSONArray(sp.getString("kept", "[]"));
             for (int i = 0; i < k.length(); i++) kept.add(k.optString(i));
+            readCounts(sp.getString("bigrams", "{}"), bigrams);
+            readCounts(sp.getString("history", "{}"), history);
+            if (speller != null) readCounts(sp.getString("pairs", "{}"), speller.pairs);
         } catch (JSONException ignored) {
         }
         for (String w : Typos.BASE) jamoCache.put(w, jamo(w.toLowerCase()));
         // 처음 추천할 때 3,000낱말을 한꺼번에 푸느라 멈칫하지 않게, 불러올 때 미리 풀어 둔다.
         for (String w : counts.keySet()) jamoCache.put(w, jamo(w.toLowerCase()));
+    }
+
+    private static void readCounts(String json, Map<String, Integer> into) throws JSONException {
+        JSONObject o = new JSONObject(json);
+        Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            into.put(k, o.optInt(k, 1));
+        }
+    }
+
+    /** 사전을 붙이고, 기본 낱말·앞부분·끝말도 사전에 더한다. */
+    void attach(Speller s) {
+        for (String w : Typos.BASE) if (w.charAt(0) >= 0xAC00) s.add(w, 5f);
+        for (String w : Typos.STEMS) s.add(w, 5f);
+        for (String w : Typos.ENDINGS) if (!w.isEmpty() && w.charAt(0) >= 0xAC00) s.add(w, 5f);
+        s.index();
+        List<String> st = s.stems(4.3f);
+        dictStems = st.toArray(new String[0]);
+        for (String w : dictStems) jamoCache.put(w, jamo(w));
+        speller = s;
+    }
+
+    /** 낱말이 틀린 꼴로 보이는지: 사전으로 나눌 수 없거나 잘 안 쓰는 글자가 섞였을 때. */
+    /** 지금까지 친 자모 뒤에 이 자모가 오는 것이 얼마나 자연스러운지 (보이지 않는 키 크기 조절용). */
+    float continuation(String typedJamo, char next) {
+        Speller s = speller;
+        return s == null ? 0f : s.continuation(typedJamo, next);
+    }
+
+    boolean looksWrong(String w) {
+        if (Typos.hasRareSyllable(w)) return true;
+        return speller != null && speller.hasUnknown(w);
+    }
+
+    // ───────── 문맥: 앞 낱말 → 다음 낱말 ─────────
+
+    public synchronized void learnPair(String prev, String word) {
+        if (prev == null || word == null || prev.isEmpty() || word.isEmpty()) return;
+        if (prev.length() > MAX_LEN || word.length() > MAX_LEN) return;
+        String k = prev + "\t" + word;
+        Integer n = bigrams.get(k);
+        bigrams.put(k, n == null ? 1 : n + 1);
+        if (bigrams.size() > 6000) trimMap(bigrams);
+    }
+
+    synchronized int pair(String prev, String word) {
+        if (prev == null || word == null) return 0;
+        Integer n = bigrams.get(prev + "\t" + word);
+        return n == null ? 0 : n;
+    }
+
+    /** 앞 낱말 뒤에 자주 온 낱말 (다음 낱말 추천). */
+    public synchronized List<String> next(String prev, int max) {
+        List<String> out = new ArrayList<>();
+        if (prev == null || prev.isEmpty()) return out;
+        String p = prev + "\t";
+        List<Map.Entry<String, Integer>> hits = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : bigrams.entrySet()) {
+            if (e.getKey().startsWith(p) && e.getValue() >= 2) hits.add(e);
+        }
+        Collections.sort(hits, new Comparator<Map.Entry<String, Integer>>() {
+            @Override
+            public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                return b.getValue() - a.getValue();
+            }
+        });
+        for (int i = 0; i < hits.size() && out.size() < max; i++) out.add(hits.get(i).getKey().substring(p.length()));
+        return out;
+    }
+
+    private static void trimMap(Map<String, Integer> m) {
+        List<Map.Entry<String, Integer>> all = new ArrayList<>(m.entrySet());
+        Collections.sort(all, new Comparator<Map.Entry<String, Integer>>() {
+            @Override
+            public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                return a.getValue() - b.getValue();
+            }
+        });
+        for (int i = 0; i < all.size() / 5; i++) m.remove(all.get(i).getKey());
+    }
+
+    // ───────── 내 오타 습관 ─────────
+
+    /** 고친 기록을 남기고, 바꿔 친 자모 쌍을 세어 다음부터 그 실수를 더 쉽게 고친다. */
+    public synchronized void recordCorrection(String typo, String fixed) {
+        if (typo == null || fixed == null || typo.equals(fixed)) return;
+        String k = typo + "\t" + fixed;
+        Integer n = history.get(k);
+        history.put(k, n == null ? 1 : n + 1);
+        if (history.size() > 300) trimMap(history);
+        if (speller != null) {
+            String a = jamo(typo), b = jamo(fixed);
+            if (a.length() == b.length()) {
+                for (int i = 0; i < a.length(); i++) {
+                    if (a.charAt(i) != b.charAt(i)) {
+                        String p = "" + a.charAt(i) + b.charAt(i);
+                        Integer c = speller.pairs.get(p);
+                        speller.pairs.put(p, c == null ? 1 : c + 1);
+                    }
+                }
+            }
+        }
+        if (++unsaved >= 20) save();
+    }
+
+    /** 자주 내는 오타: "틀린 꼴 → 고친 꼴 (n번)" 목록과 헷갈리는 자모 쌍. */
+    public synchronized List<String> habits(int max) {
+        List<String> out = new ArrayList<>();
+        List<Map.Entry<String, Integer>> all = new ArrayList<>(history.entrySet());
+        Collections.sort(all, new Comparator<Map.Entry<String, Integer>>() {
+            @Override
+            public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                return b.getValue() - a.getValue();
+            }
+        });
+        for (int i = 0; i < all.size() && out.size() < max; i++) {
+            String[] p = all.get(i).getKey().split("\t");
+            if (p.length == 2) out.add(p[0] + " → " + p[1] + "  (" + all.get(i).getValue() + "번)");
+        }
+        if (speller != null && !speller.pairs.isEmpty()) {
+            List<Map.Entry<String, Integer>> ps = new ArrayList<>(speller.pairs.entrySet());
+            Collections.sort(ps, new Comparator<Map.Entry<String, Integer>>() {
+                @Override
+                public int compare(Map.Entry<String, Integer> a, Map.Entry<String, Integer> b) {
+                    return b.getValue() - a.getValue();
+                }
+            });
+            StringBuilder sb = new StringBuilder("헷갈리는 자모: ");
+            for (int i = 0; i < ps.size() && i < 6; i++) {
+                String k = ps.get(i).getKey();
+                if (i > 0) sb.append(", ");
+                sb.append(k.charAt(0)).append("→").append(k.charAt(1)).append(" ").append(ps.get(i).getValue()).append("번");
+            }
+            out.add(sb.toString());
+        }
+        return out;
     }
 
     /** 글자·숫자로만 된 낱말인지 (한글, 영문). */
@@ -79,7 +232,7 @@ public final class Words {
         return before.subSequence(i, before.length()).toString();
     }
 
-    public void learn(String word) {
+    public synchronized void learn(String word) {
         if (word == null) return;
         word = word.trim();
         if (word.length() < 2 || word.length() > MAX_LEN) return;
@@ -100,7 +253,7 @@ public final class Words {
     }
 
     /** 문장 하나에서 낱말들을 배운다 (말로 입력한 글 등). */
-    public void learnText(String text) {
+    public synchronized void learnText(String text) {
         if (text == null) return;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i <= text.length(); i++) {
@@ -114,7 +267,7 @@ public final class Words {
         }
     }
 
-    public List<String> suggest(String prefix, int max) {
+    public synchronized List<String> suggest(String prefix, int max) {
         List<String> out = new ArrayList<>();
         if (prefix == null || prefix.isEmpty()) return out;
         final String p = jamo(prefix.toLowerCase());
@@ -141,7 +294,7 @@ public final class Words {
     }
 
     /** 되돌리기로 지킨 낱말은 다시 고치지 않도록 '아는 낱말'로 올린다. */
-    public void accept(String word) {
+    public synchronized void accept(String word) {
         if (word == null || word.isEmpty()) return;
         Integer n = counts.get(word);
         counts.put(word, Math.max(n == null ? 0 : n, 2));
@@ -151,7 +304,7 @@ public final class Words {
     }
 
     /** 방금 친 낱말을 지우고 한 글자 다르게 다시 쳤을 때, 그 고침을 기억한다. */
-    public void addFix(String typo, String fixed) {
+    public synchronized void addFix(String typo, String fixed) {
         if (typo == null || fixed == null || typo.equals(fixed) || kept.contains(typo)) return;
         if (typo.length() < 2 || typo.length() > MAX_LEN || fixed.length() > MAX_LEN) return;
         if (edit1(jamo(typo.toLowerCase()), jamo(fixed.toLowerCase())) < 0) return;
@@ -172,13 +325,53 @@ public final class Words {
      * 한글에서 자모가 빠지거나 더해진 경우는 마지막 글자(조사·어미 자리)가 아닐 때만 고친다.
      */
     public String correct(String w) {
+        return correct(w, null, null);
+    }
+
+    /** prev: 바로 앞 낱말(문맥), touch: 자모마다 손가락이 닿은 위치 정보. */
+    public synchronized String correct(String w, String prev, Speller.Touch touch) {
         if (w == null || w.isEmpty() || w.length() > MAX_LEN || kept.contains(w)) return null;
         String mine = fixes.get(w);
         if (mine != null) return mine;
         String spelled = Typos.spell(w);
         if (spelled != null) return spelled;
-        return similar(w);
+        ctxPrev = prev;
+        ctxTouch = touch;
+        // 문맥: 앞 낱말 뒤에 자주 쓴 말과 옆 키 하나 차이이고, 친 말은 그 자리에 써 본 적이 없으면 그 말로 (검사/감사 같은 바른 말끼리도).
+        if (prev != null && pair(prev, w) == 0) {
+            String jw0 = jamo(w);
+            String pre = prev + "\t";
+            String pick = null;
+            int pickN = 2;
+            for (Map.Entry<String, Integer> e : bigrams.entrySet()) {
+                if (e.getValue() <= pickN || !e.getKey().startsWith(pre)) continue;
+                String cand = e.getKey().substring(pre.length());
+                if (cand.equals(w) || Math.abs(cand.length() - w.length()) > 1) continue;
+                if (Typos.distance(jw0, jamo(cand), 0.5f, subFor(jw0, 0)) <= 0.5f) {
+                    pick = cand;
+                    pickN = e.getValue();
+                }
+            }
+            if (pick != null) return pick;
+        }
+        String s = similar(w);
+        if (s == null && speller != null && looksWrong(w) && w.charAt(0) >= 0xAC00) {
+            // 규칙으로 못 찾았고 틀린 꼴로 보이면, 큰 사전으로 가장 그럴듯한 말을 찾는다.
+            final String p = prev;
+            String r = speller.correct(w, touch, p == null ? null : new Speller.Bonus() {
+                @Override
+                public float of(String word) {
+                    int n = pair(p, word);
+                    return n > 0 ? 0.7f * (float) Math.log10(1 + n) : 0f;
+                }
+            });
+            if (r != null && !speller.hasUnknown(r)) s = r;
+        }
+        return s;
     }
+
+    private String ctxPrev;
+    private Speller.Touch ctxTouch;
 
     private String best;
     private float bestCost;
@@ -197,13 +390,72 @@ public final class Words {
         if (Math.abs(jc.length() - jw.length()) > 2) return;
         // 한글에서 자모 수가 다르면 마지막 글자(조사·어미 자리)는 같아야 한다.
         if (hangul && jc.length() != jw.length() && !jc.endsWith(tail)) return;
-        float c = Typos.distance(jw, jc, limit);
+        float c = Typos.distance(jw, jc, limit, subFor(jw, 0));
         if (c <= 0 || c > limit) return;
-        if (c < bestCost || (c == bestCost && n > bestCount)) {
+        c -= contextBonus(cand);
+        if (c < bestCost || (c == bestCost && (n > bestCount
+                || (n == bestCount && best != null && naturalness(cand) > naturalness(best))))) {
             best = cand;
             bestCost = c;
             bestCount = n;
         }
+    }
+
+    private Map<Character, List<String>> stemIndex;
+
+    /** 앞부분 후보: 기본 앞부분 + 큰 사전의 자주 쓰는 형태소 중, 첫 자모가 같거나 옆 키인 것만 (빠르게). */
+    private List<String> stemList(String typedHeadJamo) {
+        if (stemIndex == null) {
+            stemIndex = new HashMap<>();
+            java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>(Typos.STEMS);
+            all.addAll(Arrays.asList(dictStems));
+            for (String st : all) {
+                char f = jamo(st).charAt(0);
+                List<String> l = stemIndex.get(f);
+                if (l == null) stemIndex.put(f, l = new ArrayList<>());
+                l.add(st);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        char f = typedHeadJamo.charAt(0);
+        for (Map.Entry<Character, List<String>> e : stemIndex.entrySet()) {
+            if (e.getKey() == f || Typos.subCost(f, e.getKey()) <= 0.5f) out.addAll(e.getValue());
+        }
+        return out;
+    }
+
+    /** 같은 거리일 때 더 자연스러운 말을 고르는 점수. */
+    private float naturalness(String w) {
+        return speller == null ? 0f : speller.score(w);
+    }
+
+    /** 앞 낱말 뒤에 자주 온 말이면 조금 더 가깝게 본다. */
+    private float contextBonus(String cand) {
+        int n = pair(ctxPrev, cand);
+        return n >= 2 ? Math.min(0.5f, 0.25f * n / 2f) : 0f;
+    }
+
+    /** 바꿔 친 값에 손가락 위치와 내 습관을 반영한다. offset은 비교하는 자모가 친 낱말에서 시작하는 자리. */
+    private Typos.Sub subFor(String typedJamo, final int offset) {
+        final Speller.Touch t = ctxTouch != null && ctxTouch.edge.length >= typedJamo.length() + offset ? ctxTouch : null;
+        final Map<String, Integer> ps = speller == null ? null : speller.pairs;
+        return new Typos.Sub() {
+            @Override
+            public float cost(int i, char a, char b) {
+                float c = Typos.subCost(a, b);
+                if (c >= 1f && (a >= 'ㅏ') != (b >= 'ㅏ') && a >= 'ㄱ' && b >= 'ㄱ') c = 1.5f;
+                if (t != null) {
+                    int k = i + offset;
+                    if (t.alt[k] == b) c = Math.min(c, 0.25f);
+                    else if (t.edge[k] < 0.35f && c == 0.5f) c = 0.9f;
+                }
+                if (ps != null && c > 0) {
+                    Integer n = ps.get("" + a + b);
+                    if (n != null && n >= 3) c = Math.max(0.2f, c - 0.25f);
+                }
+                return c;
+            }
+        };
     }
 
     private String similar(String w) {
@@ -224,7 +476,8 @@ public final class Words {
             for (int m = 1; m <= w.length(); m++) {
                 String head = w.substring(0, m);
                 if (Typos.ENDINGS.contains(w.substring(m)) && (Typos.STEMS.contains(head) || Typos.BASE.contains(head)
-                        || (counts.containsKey(head) && counts.get(head) >= 2))) return null;
+                        || (counts.containsKey(head) && counts.get(head) >= 2)
+                        || (speller != null && head.length() >= 2 && speller.zipf(head) >= 3.5f))) return null;
             }
         }
         String jw = jamo(key);
@@ -249,28 +502,30 @@ public final class Words {
                 String rest = w.substring(m);
                 if (!Typos.ENDINGS.contains(rest)) continue;
                 String jh = jamo(w.substring(0, m));
-                for (String stem : Typos.STEMS) {
+                for (String stem : stemList(jh)) {
                     if (Math.abs(stem.length() - m) > 1) continue;
                     String js = jamoCache.get(stem);
                     if (js == null) {
                         js = jamo(stem);
                         jamoCache.put(stem, js);
                     }
-                    float c = Typos.distance(jh, js, limit);
-                    if (c < bestCost || (c == bestCost && 2 > bestCount)) {
-                        if (c > 0) {
-                            best = stem + rest;
-                            bestCost = c;
-                            bestCount = 2;
-                        }
+                    float c = Typos.distance(jh, js, limit, subFor(jh, 0));
+                    if (c <= 0 || c > limit) continue;
+                    c -= contextBonus(stem + rest);
+                    String cand = stem + rest;
+                    if (c < bestCost || (c == bestCost && best != null && naturalness(cand) > naturalness(best))) {
+                        best = cand;
+                        bestCost = c;
+                        bestCount = 2;
                     }
                 }
             }
         }
         // 바른 낱말을 다른 바른 낱말로 바꾸지 않도록: 잘 안 쓰는 글자가 없으면
         // 네 글자 이상은 이웃 키 한 번 실수(0.5), 다섯 글자 이상은 한 군데 틀림(1)까지만 고친다 (멀어요→물어요 같은 오교정 방지).
-        if (best != null && hangul && !Typos.hasRareSyllable(w)) {
-            float allowed = w.length() >= 5 ? 1f : w.length() >= 4 ? 0.5f : 0f;
+        if (best != null && hangul && !looksWrong(w)) {
+            // 두세 글자 낱말은 손가락 위치나 내 습관이 뒷받침할 때(0.25 이하)만 고친다.
+            float allowed = w.length() >= 5 ? 1f : w.length() >= 4 ? 0.5f : 0.25f;
             if (bestCost > allowed) best = null;
             // 1만큼 다를 때는 자모 하나가 빠지거나 더해진 경우만 (두 군데 바꿔 친 것은 다른 낱말일 때가 많다).
             if (best != null && bestCost > 0.5f) {
@@ -301,12 +556,15 @@ public final class Words {
         return -1;
     }
 
-    public void forget(String word) {
+    public synchronized void forget(String word) {
         if (counts.remove(word) != null) save();
     }
 
-    public void clear() {
+    public synchronized void clear() {
         counts.clear();
+        bigrams.clear();
+        history.clear();
+        if (speller != null) speller.pairs.clear();
         fixes.clear();
         kept.clear();
         save();
@@ -316,17 +574,23 @@ public final class Words {
         return counts.size();
     }
 
-    public void save() {
+    public synchronized void save() {
         unsaved = 0;
         final Map<String, Integer> snapshot = new HashMap<>(counts);
         final Map<String, String> fixSnap = new HashMap<>(fixes);
         final List<String> keptSnap = new ArrayList<>(kept);
+        final Map<String, Integer> bigramSnap = new HashMap<>(bigrams);
+        final Map<String, Integer> historySnap = new HashMap<>(history);
+        final Map<String, Integer> pairSnap = speller == null ? new HashMap<String, Integer>() : new HashMap<>(speller.pairs);
         IO.execute(new Runnable() {
             @Override
             public void run() {
                 sp.edit().putString(KEY, new JSONObject(snapshot).toString())
                         .putString("fixes", new JSONObject(fixSnap).toString())
                         .putString("kept", new org.json.JSONArray(keptSnap).toString())
+                        .putString("bigrams", new JSONObject(bigramSnap).toString())
+                        .putString("history", new JSONObject(historySnap).toString())
+                        .putString("pairs", new JSONObject(pairSnap).toString())
                         .commit();
             }
         });

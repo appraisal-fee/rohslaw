@@ -78,6 +78,9 @@ public class KeyboardView extends View {
         /** 길게 눌렀을 때. 처리했으면 true(그러면 뗄 때 아무 일도 하지 않는다). */
         boolean onLongPress(Key key);
 
+        /** 두 키 경계 가까이 눌렀을 때 어느 키로 볼지 (다음에 올 글자를 짐작해 고른다). */
+        Key prefer(Key hit, Key other, float edge);
+
         void onRelease(Key key, float dx, boolean cancelled);
     }
 
@@ -323,6 +326,15 @@ public class KeyboardView extends View {
                 final int id = e.getPointerId(idx);
                 Key k = keyAt(e.getX(idx), e.getY(idx));
                 if (k == null) return true;
+                measureTouch(k, e.getX(idx), e.getY(idx));
+                if (listener != null && touchAlt != null && touchEdge >= 0.55f) {
+                    Key pick = listener.prefer(k, touchAlt, touchEdge);
+                    if (pick != null && pick != k) {
+                        touchAlt = k;
+                        touchEdge = 1f - touchEdge * 0.5f;
+                        k = pick;
+                    }
+                }
                 // 앞서 누르던 손가락이 있으면(빠르게 이어 칠 때) 그 키를 먼저 끝낸다.
                 if (action == MotionEvent.ACTION_POINTER_DOWN) releaseAllExcept(id, e);
                 final Pointer p = new Pointer();
@@ -346,6 +358,13 @@ public class KeyboardView extends View {
                 previewKey = k.preview ? k : null;
                 invalidate();
                 if (listener != null) listener.onPress(k);
+                // 손가락이 닿은 때(e.getEventTime)부터 글자를 보내기까지 걸린 시간을 잰다.
+                long took = SystemClock.uptimeMillis() - e.getEventTime();
+                if (took >= 0 && took < 2000) {
+                    latSum += took;
+                    latCount++;
+                    if (took > latMax) latMax = took;
+                }
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
@@ -374,6 +393,33 @@ public class KeyboardView extends View {
             }
             default:
                 return true;
+        }
+    }
+
+    /** 마지막으로 누른 자리: 키 가장자리에 얼마나 가까웠는지(0 가운데~1 가장자리)와 가장 가까운 다른 키. */
+    public static long latSum, latMax;
+    public static int latCount;
+    public float touchEdge;
+    public Key touchAlt;
+
+    private void measureTouch(Key k, float x, float y) {
+        RectF r = k.rect;
+        float ex = Math.abs(x - r.centerX()) / Math.max(1f, r.width() / 2f);
+        float ey = Math.abs(y - r.centerY()) / Math.max(1f, r.height() / 2f);
+        touchEdge = Math.min(1f, Math.max(ex, ey * 0.8f));
+        touchAlt = null;
+        float best = Float.MAX_VALUE;
+        for (Row row : rows) {
+            for (Key o : row.keys) {
+                if (o == k || o.spacer) continue;
+                float dx = Math.max(Math.max(o.rect.left - x, 0), x - o.rect.right);
+                float dy = Math.max(Math.max(o.rect.top - y, 0), y - o.rect.bottom);
+                float d = dx * dx + dy * dy;
+                if (d < best) {
+                    best = d;
+                    touchAlt = o;
+                }
+            }
         }
     }
 

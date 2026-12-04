@@ -377,6 +377,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         toolsShowing = false;
         phrasesShowing = false;
         lastEnded = null;
+        prevWord = null;
+        resetTyped();
+        wordBufValid = false;
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         int variation = info == null ? 0 : info.inputType & InputType.TYPE_MASK_VARIATION;
         boolean secret = cls == InputType.TYPE_CLASS_TEXT && (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -416,6 +419,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onFinishInputView(boolean finishingInput) {
         hardStop();
         commitAll();
+        // 키를 누른 순간부터 글자를 보낼 때까지 걸린 시간 (설정에서 보여 줌)
+        if (KeyboardView.latCount > 0) {
+            Store.saveLatency(this, KeyboardView.latSum / (float) KeyboardView.latCount, KeyboardView.latMax,
+                    KeyboardView.latCount);
+        }
         // 그사이 백업을 불러왔으면 예전 낱말장으로 덮어쓰지 않고 새로 읽는다.
         if (Store.getDataVersion(this) != loadedDataVer) {
             reloadWords();
@@ -433,6 +441,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(clipListener);
         if (words != null) words.save();
         if (feedbackThread != null) feedbackThread.quitSafely();
+        if (spellSession != null) spellSession.close();
+        wordWorker.shutdown();
         super.onDestroy();
     }
 
@@ -448,6 +458,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         // 키보드가 방금 글자를 바꾼 직후의 알림은 늦게 도착한 것일 수 있어 무시한다
         // (이를 손가락 이동으로 잘못 알면 조합이 끊겨 '이ㅆ', 'ㅇㅣ'처럼 글자가 떨어진다).
         if (SystemClock.uptimeMillis() - lastEditAt < 500) return;
+        if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
+            if (seq.isEmpty()) {
+                prevWord = null;
+                resetTyped();
+                wordBufValid = false;
+            }
+        }
         // 손가락으로 커서를 옮기면 조합 중이던 글자를 확정한다.
         if (!seq.isEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             seq.clear();
@@ -476,6 +493,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         autoCorrect = Store.isAutoCorrect(this);
         shortcuts = Store.getList(this, Store.SHORTCUTS);
         date8 = Store.isDate8(this);
+        correctionNotice = Store.flagOn(this, "notice_fix", true);
+        systemSpell = Store.flagOn(this, "system_spell", true);
+        voiceCommands = Store.flagOn(this, "voice_cmd", true);
         dictTyping = Store.isDictTyping(this);
         dictEnds.clear();
         dictTos.clear();
@@ -648,6 +668,17 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     showCalc();
                 }
             }));
+            if (Store.isAiOn(this)) {
+                middleRow.addView(chip("✨ AI 교정", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        buzz();
+                        toolsShowing = false;
+                        showMiddle();
+                        aiCorrect();
+                    }
+                }));
+            }
             middleRow.addView(chip("📅 오늘", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -658,6 +689,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     commitAll();
                     InputConnection ic = getCurrentInputConnection();
                     if (ic != null) ic.commitText(Store.fill("{오늘}"), 1);
+                    wordBufValid = false;
                     scheduleAfterInput();
                 }
             }));
@@ -735,6 +767,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     commitAll();
                     InputConnection ic = getCurrentInputConnection();
                     if (ic != null) ic.commitText(Store.fill(p[1]), 1);
+                    wordBufValid = false;
                     if (phrasesShowing) {
                         phrasesShowing = false;
                         showMiddle();
@@ -1147,6 +1180,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 if (ic != null && !expr.isEmpty()) {
                     String out = r == null ? expr : "insall".equals(a) && !r.equals(expr) ? expr + " = " + r : r;
                     ic.commitText(out, 1);
+                    wordBufValid = false;
                 }
                 break;
             }
@@ -1337,6 +1371,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 commitAll();
                 InputConnection ic = getCurrentInputConnection();
                 if (ic != null) ic.commitText(clip, 1);
+                wordBufValid = false;
             }
         });
         line.addView(item, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -1436,6 +1471,20 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
 
         @Override
+        public KeyboardView.Key prefer(KeyboardView.Key hit, KeyboardView.Key other, float edge) {
+            Words wd = words;
+            if (wd == null || lang != LANG_KO || cjiLayout || page != PAGE_LETTERS || !typedLogValid) return hit;
+            if (hit.action == null || other.action == null || !hit.action.startsWith("k:") || !other.action.startsWith("k:")) return hit;
+            String sofar = typedJamo.toString();
+            if (sofar.isEmpty()) return hit;
+            float a = wd.continuation(sofar, hit.action.charAt(2));
+            float b = wd.continuation(sofar, other.action.charAt(2));
+            // 경계에 가까울수록, 다른 키 쪽이 훨씬 자연스러울 때만 그 키로 본다.
+            float need = 2.5f - (edge - 0.55f) * 2f;
+            return b >= a + need ? other : hit;
+        }
+
+        @Override
         public void onDrag(KeyboardView.Key k, float dx) {
             if ("del".equals(k.action)) {
                 int n = dx < -dp(28) ? 1 + (int) ((-dx - dp(28)) / dp(44)) : 0;
@@ -1507,6 +1556,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             commitAll();
             InputConnection ic = getCurrentInputConnection();
             if (ic != null) ic.commitText(k.hint, 1);
+            if (Words.isWordChar(k.hint.charAt(0))) wordBuf.append(k.hint);
+            else wordBufValid = false;
             lastAction = "hint";
             if (shift == 1) releaseShift();
             scheduleAfterInput();
@@ -1658,22 +1709,31 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         lastCycled = false;
         InputConnection ic = getCurrentInputConnection();
         if (action.startsWith("st:")) {
+            typedLogValid = false;
             cjiStroke(action.charAt(3));
         } else if (action.startsWith("cji:")) {
+            typedLogValid = false;
             cjiConsonant(action.charAt(4) - '0');
         } else if (action.startsWith("k:")) {
+            logTouch(action);
             seq.add(new Elem(action.charAt(2)));
             lastAction = action;
             render();
             releaseShift();
         } else if (action.startsWith("e:")) {
+            logTouch(action);
             commitAll();
             if (ic != null) ic.commitText(action.substring(2), 1);
+            wordBuf.append(action.substring(2));
             lastAction = action;
             releaseShift();
         } else if (action.startsWith("t:")) {
             String t = action.substring(2);
-            if (t.length() == 1 && !Words.isWordChar(t.charAt(0))) learnWordLater(1);
+            if (t.length() == 1 && !Words.isWordChar(t.charAt(0))) learnWordLater(1, t);
+            if (t.length() == 1 && Words.isWordChar(t.charAt(0))) {
+                commitAll();
+                wordBuf.append(t);
+            }
             commitAll();
             if (ic != null) ic.commitText(t, 1);
             lastAction = action;
@@ -1700,7 +1760,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     break;
                 case "enter":
                     commitAll();
-                    if (!fieldNoLearn && isAfterWord()) wordEnd(0);
+                    if (!fieldNoLearn && isAfterWord()) {
+                        pendingTouch = touchFor("");
+                        wordEnd(0, true);
+                    }
+                    prevWord = null;
                     int act = enterAction(getCurrentInputEditorInfo());
                     if (act != EditorInfo.IME_ACTION_NONE && ic != null) {
                         ic.performEditorAction(act);
@@ -1709,7 +1773,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     }
                     break;
                 case "punct":
-                    learnWordLater(1);
+                    learnWordLater(1, "punct".equals(lastAction) ? null : String.valueOf(CJI_PUNCT.charAt(0)));
                     cjiPunct();
                     break;
                 case "shift":
@@ -1767,6 +1831,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
             if (!"punct".equals(action)) lastAction = action;
         }
+        // 낱말을 끊는 키(띄어쓰기·엔터·문장부호·이모티콘 등) 뒤에는 기록을 새로 시작한다.
+        // Shift·기호 전환처럼 낱말 중간에 누를 수 있는 키는 그대로 둔다.
+        boolean breaks = "space".equals(action) || "enter".equals(action) || "punct".equals(action)
+                || action.startsWith("em:") || action.startsWith("ed:")
+                || (action.startsWith("t:") && !(action.length() == 3 && Words.isWordChar(action.charAt(2))));
+        if (breaks && !pendingWordEnd) resetTyped();
         scheduleAfterInput();
     }
 
@@ -1777,7 +1847,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             pendingWordEnd = true;
             return;
         }
-        learnWordLater(1);
+        learnWordLater(1, " ");
         commitAll();
         if (ic == null) return;
         // 띄어쓰기를 빠르게 두 번 누르면 마침표와 띄어쓰기.
@@ -1899,10 +1969,18 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
         if (seq.isEmpty()) {
             if (lastEnded != null) delsSinceEnd++;
+            if (typedJamo.length() > 0) typedLogValid = false;
+            prevWord = null;
+            if (wordBuf.length() > 0) wordBuf.setLength(wordBuf.length() - 1);
+            else wordBufValid = false;
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             lastAction = "del";
             scheduleAfterInput();
             return;
+        }
+        if (!typedLog.isEmpty()) {
+            typedLog.remove(typedLog.size() - 1);
+            typedJamo.setLength(Math.max(0, typedJamo.length() - 1));
         }
         Elem last = seq.get(seq.size() - 1);
         if (last.strokes != null && last.strokes.length() > 1) {
@@ -1934,6 +2012,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     done.append(x.text);
                 }
                 ic.commitText(done.toString(), 1);
+                wordBuf.append(done);
                 seq.subList(0, keepFrom).clear();
                 jamos.subList(0, keepFrom).clear();
                 syl = Hangul.compose(jamos);
@@ -1949,6 +2028,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void commitAll() {
         if (seq.isEmpty()) return;
         lastEditAt = SystemClock.uptimeMillis();
+        wordBuf.append(composingText());
         seq.clear();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.finishComposingText();
@@ -1969,8 +2049,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
      * 바로 앞이 글자를 치던 중일 때만 배운다. drop은 그사이 넣은 글자 수다.
      */
     private void learnWordLater(int drop) {
+        learnWordLater(drop, null);
+    }
+
+    /** sep: 낱말 뒤에 넣을 글자를 알면 넘긴다 (그러면 입력칸 글을 묻지 않아 기다림이 없다). */
+    private void learnWordLater(int drop, String sep) {
         if (fieldNoLearn || !isAfterWord()) return;
         learnDrop = drop;
+        pendingTouch = touchFor("");
+        pendingWord = wordBufValid ? wordBuf.toString() + composingText() : null;
+        pendingSep = sep;
         handler.removeCallbacks(learnTask);
         handler.post(learnTask);
     }
@@ -1994,21 +2082,51 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
      * drop은 낱말 뒤에 방금 넣은 띄어쓰기·문장부호 글자 수다.
      */
     private void wordEnd(int drop) {
+        wordEnd(drop, false);
+    }
+
+    /**
+     * sync: 엔터처럼 바로 뒤에 보내기가 이어질 때는 기다렸다가 고친다.
+     * 아니면 오타 교정(시간이 걸리는 일)은 따로 도는 스레드에서 하고, 끝나면 그때 글이 그대로일 때만 고친다.
+     */
+    private void wordEnd(int drop, boolean sync) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
-        CharSequence before = ic.getTextBeforeCursor(40 + drop, 0);
-        if (before == null || before.length() <= drop) return;
-        String sep = before.subSequence(before.length() - drop, before.length()).toString();
-        if (drop > 0 && Words.isWordChar(sep.charAt(0))) return;
-        String head = before.subSequence(0, before.length() - drop).toString();
-        String word = Words.lastWord(head);
+        String known = pendingWord, knownSep = pendingSep;
+        pendingWord = null;
+        pendingSep = null;
+        String sep, head, word;
+        boolean needText = dictTyping && !dictEnds.isEmpty();
+        if (known != null && !known.isEmpty() && (knownSep != null || drop == 0) && !needText
+                && Words.lastWord(known).equals(known)) {
+            // 키보드가 직접 친 낱말: 입력칸 글을 다시 묻지 않는다 (앱을 기다리지 않아 키가 늦어지지 않음).
+            sep = drop == 0 ? "" : knownSep;
+            head = known;
+            word = known;
+        } else {
+            CharSequence before = ic.getTextBeforeCursor(40 + drop, 0);
+            if (before == null || before.length() <= drop) return;
+            sep = before.subSequence(before.length() - drop, before.length()).toString();
+            if (drop > 0 && Words.isWordChar(sep.charAt(0))) return;
+            head = before.subSequence(0, before.length() - drop).toString();
+            word = Words.lastWord(head);
+        }
         if (word.isEmpty()) return;
-        if (lastEnded != null && words != null && delsSinceEnd >= 2 && delsSinceEnd <= lastEnded.length() + 1
+        final Words wd = words;
+        if (lastEnded != null && wd != null && delsSinceEnd >= 2 && delsSinceEnd <= lastEnded.length() + 1
                 && !word.equals(lastEnded)) {
-            words.addFix(lastEnded, word);
+            final String a = lastEnded, b = word;
+            work(new Runnable() {
+                @Override
+                public void run() {
+                    wd.addFix(a, b);
+                }
+            });
         }
         lastEnded = null;
         delsSinceEnd = 0;
+        final Speller.Touch touch = pendingTouch;
+        pendingTouch = null;
         String fix = null;
         int fixLen = 0;
         int kind = 1;
@@ -2043,33 +2161,261 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 }
             }
         }
-        if (fix == null && autoCorrect && words != null) {
-            String c = words.correct(word);
-            if (c != null) {
-                fix = c;
-                fixLen = word.length();
-                kind = 2;
-            }
-        }
         if (fix != null) {
             String original = head.substring(head.length() - fixLen);
-            if (!fix.equals(original)) {
-                lastEditAt = SystemClock.uptimeMillis();
-                ic.beginBatchEdit();
-                ic.deleteSurroundingText(fixLen + drop, 0);
-                ic.commitText(fix + sep, 1);
-                ic.endBatchEdit();
-                corrOriginal = original;
-                corrReplaced = fix;
-                corrSep = sep;
-                corrActive = true;
-                corrKind = kind;
-                word = Words.lastWord(fix);
-            }
+            applyFix(original, fix, sep, kind);
+            afterWordEnd(Words.lastWord(fix), sep);
+            return;
         }
-        if (suggestOn && words != null) words.learn(word);
-        lastEnded = word;
+        if (!autoCorrect || wd == null) {
+            afterWordEnd(word, sep);
+            return;
+        }
+        final String prev = prevWord;
+        if (sync) {
+            String c = wd.correct(word, prev, touch);
+            if (c != null) applyFix(word, c, sep, 2);
+            else askSystemSpell(word, sep);
+            afterWordEnd(c != null ? Words.lastWord(c) : word, sep);
+            return;
+        }
+        final String w0 = word, sep0 = sep;
+        final int gen = ++wordEndGen;
+        work(new Runnable() {
+            @Override
+            public void run() {
+                final String c = wd.correct(w0, prev, touch);
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        String result = w0;
+                        if (c != null && gen == wordEndGen && stillEndsWith(w0 + sep0)) {
+                            applyFix(w0, c, sep0, 2);
+                            result = Words.lastWord(c);
+                        } else if (c == null && gen == wordEndGen) {
+                            askSystemSpell(w0, sep0);
+                        }
+                        afterWordEnd(result, sep0);
+                    }
+                });
+            }
+        });
     }
+
+    private int wordEndGen;
+    /** 바로 앞 낱말 (띄어쓰기로 이어졌을 때만; 문장부호·줄바꿈 뒤에는 없음). */
+    private String prevWord;
+
+    private boolean stillEndsWith(String tail) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || !seq.isEmpty()) return false;
+        CharSequence b = ic.getTextBeforeCursor(tail.length() + 1, 0);
+        if (b == null) return false;
+        String s = b.toString();
+        if (!s.endsWith(tail)) return false;
+        // 앞 글자까지 같은 낱말에 붙어 있으면(더 긴 낱말의 끝) 아니다.
+        int i = s.length() - tail.length() - 1;
+        return i < 0 || !Words.isWordChar(s.charAt(i));
+    }
+
+    /** 친 말(original)을 고친 말(fix)로 바꾼다. 바로 뒤 ⌫로 되돌릴 수 있게 기억하고 스페이스바에 잠깐 알린다. */
+    private void applyFix(String original, String fix, String sep, int kind) {
+        if (fix.equals(original)) return;
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        lastEditAt = SystemClock.uptimeMillis();
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(original.length() + sep.length(), 0);
+        ic.commitText(fix + sep, 1);
+        ic.endBatchEdit();
+        corrOriginal = original;
+        corrReplaced = fix;
+        corrSep = sep;
+        corrActive = true;
+        corrKind = kind;
+        if (kind == 1 || kind == 2) {
+            final Words wd = words;
+            final String a = original, b = fix;
+            if (wd != null) work(new Runnable() {
+                @Override
+                public void run() {
+                    wd.recordCorrection(a, b);
+                }
+            });
+        }
+        if (correctionNotice) {
+            String o = original.length() > 8 ? original.substring(0, 8) + "…" : original;
+            String f = fix.length() > 10 ? fix.substring(0, 10) + "…" : fix;
+            showSpaceNote(o + " → " + f + "   ⌫ 되돌리기");
+        }
+    }
+
+    /** 낱말이 끝난 뒤: 배우기, 앞 낱말과의 짝 배우기, 다음 낱말을 위해 기억. */
+    private void afterWordEnd(final String word, String sep) {
+        final Words wd = words;
+        final String prev = prevWord;
+        if (wd != null && suggestOn && !word.isEmpty()) {
+            work(new Runnable() {
+                @Override
+                public void run() {
+                    wd.learn(word);
+                    wd.learnPair(prev, word);
+                }
+            });
+        }
+        lastEnded = word.isEmpty() ? null : word;
+        prevWord = " ".equals(sep) && !word.isEmpty() ? word : null;
+    }
+
+    /** 낱말장 일(교정·배우기)은 순서대로 한 스레드에서 한다. */
+    private final java.util.concurrent.ExecutorService wordWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private void work(Runnable r) {
+        try {
+            wordWorker.execute(r);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    // ───────── 고침 알림: 스페이스바에 잠깐 ─────────
+
+    private boolean correctionNotice = true;
+    private boolean spaceNoteOn;
+
+    private final Runnable clearSpaceNote = new Runnable() {
+        @Override
+        public void run() {
+            if (spaceNoteOn && spaceKey != null && keysArea != null) {
+                spaceKey.label = spaceText;
+                keysArea.invalidate();
+            }
+            spaceNoteOn = false;
+        }
+    };
+
+    private void showSpaceNote(String text) {
+        if (spaceKey == null || keysArea == null) return;
+        spaceKey.label = text;
+        spaceNoteOn = true;
+        keysArea.invalidate();
+        handler.removeCallbacks(clearSpaceNote);
+        handler.postDelayed(clearSpaceNote, 2500);
+    }
+
+    // ───────── 손가락 위치 기록 (쿼티 한글) ─────────
+
+    /** 지금 치는 낱말의 자모마다: 키 가장자리에 얼마나 가까웠는지와 가장 가까운 다른 키의 자모. */
+    private final List<float[]> typedLog = new ArrayList<>();
+    private boolean typedLogValid = true;
+
+    private Speller.Touch pendingTouch;
+    private final StringBuilder typedJamo = new StringBuilder();
+
+    /** 지금까지 기록한 손가락 위치를 꺼내고 기록을 비운다. */
+    private Speller.Touch touchFor(String unused) {
+        if (!typedLogValid || typedLog.isEmpty()) {
+            resetTyped();
+            return null;
+        }
+        float[] edge = new float[typedLog.size()];
+        char[] alt = new char[typedLog.size()];
+        for (int i = 0; i < typedLog.size(); i++) {
+            edge[i] = typedLog.get(i)[0];
+            alt[i] = (char) typedLog.get(i)[1];
+        }
+        resetTyped();
+        return new Speller.Touch(edge, alt);
+    }
+
+    private void resetTyped() {
+        typedLog.clear();
+        typedJamo.setLength(0);
+        typedLogValid = true;
+        wordBuf.setLength(0);
+        wordBufValid = true;
+    }
+
+    /** 지금 치는 낱말 (키보드가 직접 넣은 글자로 모음): 낱말 끝에서 입력칸을 다시 묻지 않으려고. */
+    private final StringBuilder wordBuf = new StringBuilder();
+    private boolean wordBufValid;
+    private String pendingWord, pendingSep;
+
+    private String composingText() {
+        if (seq.isEmpty()) return "";
+        List<Character> jamos = new ArrayList<>();
+        for (Elem e : seq) jamos.add(e.c);
+        return Hangul.text(Hangul.compose(jamos));
+    }
+
+    /** 글자 키를 눌렀을 때 손가락 위치를 기록한다. */
+    private void logTouch(String action) {
+        if (keysArea == null) return;
+        char c = action.charAt(action.length() - 1);
+        if (action.startsWith("e:")) c = Character.toLowerCase(c);
+        KeyboardView.Key alt = keysArea.touchAlt;
+        char a = 0;
+        if (alt != null && alt.action != null && (alt.action.startsWith("k:") || alt.action.startsWith("e:"))) {
+            a = alt.action.charAt(alt.action.length() - 1);
+            if (alt.action.startsWith("e:")) a = Character.toLowerCase(a);
+        }
+        typedLog.add(new float[]{keysArea.touchEdge, a});
+        typedJamo.append(c);
+    }
+
+    // ───────── 휴대폰 맞춤법 검사기 (있으면) ─────────
+
+    private android.view.textservice.SpellCheckerSession spellSession;
+    private boolean systemSpell = true;
+    private String spellWord, spellSep;
+
+    private void askSystemSpell(String word, String sep) {
+        if (!systemSpell || words == null || !words.looksWrong(word)) return;
+        try {
+            if (spellSession == null) {
+                android.view.textservice.TextServicesManager tsm = (android.view.textservice.TextServicesManager)
+                        getSystemService(Context.TEXT_SERVICES_MANAGER_SERVICE);
+                if (tsm == null) return;
+                spellSession = tsm.newSpellCheckerSession(null, java.util.Locale.KOREAN, spellListener, false);
+                if (spellSession == null) {
+                    systemSpell = false;
+                    return;
+                }
+            }
+            spellWord = word;
+            spellSep = sep;
+            spellSession.getSentenceSuggestions(new android.view.textservice.TextInfo[]{
+                    new android.view.textservice.TextInfo(word)}, 3);
+        } catch (RuntimeException e) {
+            systemSpell = false;
+        }
+    }
+
+    private final android.view.textservice.SpellCheckerSession.SpellCheckerSessionListener spellListener =
+            new android.view.textservice.SpellCheckerSession.SpellCheckerSessionListener() {
+                @Override
+                public void onGetSuggestions(android.view.textservice.SuggestionsInfo[] results) {
+                }
+
+                @Override
+                public void onGetSentenceSuggestions(android.view.textservice.SentenceSuggestionsInfo[] results) {
+                    final String w = spellWord, sep = spellSep;
+                    if (results == null || results.length == 0 || results[0] == null || w == null) return;
+                    android.view.textservice.SentenceSuggestionsInfo r = results[0];
+                    if (r.getSuggestionsCount() == 0) return;
+                    android.view.textservice.SuggestionsInfo si = r.getSuggestionsInfoAt(0);
+                    if (si == null || si.getSuggestionsCount() <= 0) return;
+                    int attrs = si.getSuggestionsAttributes();
+                    if ((attrs & android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO) == 0) return;
+                    final String fix = si.getSuggestionAt(0);
+                    if (fix == null || fix.isEmpty() || fix.equals(w) || fix.contains(" ") && fix.length() > w.length() + 4) return;
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (stillEndsWith(w + sep)) applyFix(w, fix, sep, 2);
+                        }
+                    });
+                }
+            };
 
     /** 고친 바로 뒤에 ⌫를 누르면 원래 친 대로 되돌리고, 그 낱말은 다시 고치지 않는다. */
     private boolean undoCorrection() {
@@ -2098,8 +2444,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
         InputConnection ic = getCurrentInputConnection();
         if (suggestOn && !fieldNoLearn && !wantListening && page == PAGE_LETTERS && ic != null && words != null) {
-            String prefix = Words.lastWord(ic.getTextBeforeCursor(30, 0));
-            if (!prefix.isEmpty()) next = words.suggest(prefix, 3);
+            CharSequence b = ic.getTextBeforeCursor(30, 0);
+            String prefix = Words.lastWord(b);
+            if (!prefix.isEmpty()) {
+                next = words.suggest(prefix, 3);
+            } else if (prevWord != null && b != null && b.length() > 0 && b.charAt(b.length() - 1) == ' ') {
+                // 띄어 쓴 바로 뒤: 앞 낱말 다음에 자주 쓴 말을 미리 보여 준다.
+                next = words.next(prevWord, 3);
+            }
         }
         if (next.equals(suggestions)) return;
         suggestions = next;
@@ -2111,7 +2463,23 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         // 추천 단어는 손이 멈췄을 때만 새로 고치므로, 그 뒤에 더 친 글자와 맞지 않는 추천은 넣지 않고 새로 고친다.
-        String now = Words.lastWord(ic.getTextBeforeCursor(30, 0));
+        CharSequence nowText = ic.getTextBeforeCursor(30, 0);
+        String now = Words.lastWord(nowText);
+        if (now.isEmpty() && seq.isEmpty() && nowText != null && nowText.length() > 0
+                && nowText.charAt(nowText.length() - 1) == ' ') {
+            // 다음 낱말 추천: 그대로 넣고 한 칸 띄운다.
+            beforeKey();
+            lastEditAt = SystemClock.uptimeMillis();
+            ic.commitText(word + " ", 1);
+            resetTyped();
+            afterWordEnd(word, " ");
+            lastAction = "suggest";
+            lastSpaceAt = SystemClock.uptimeMillis();
+            suggestions = new ArrayList<>();
+            showMiddle();
+            scheduleAfterInput();
+            return;
+        }
         if (now.isEmpty() || !Words.jamo(word.toLowerCase()).startsWith(Words.jamo(now.toLowerCase()))) {
             updateSuggestions();
             return;
@@ -2128,10 +2496,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             String typed = Words.lastWord(ic.getTextBeforeCursor(30, 0));
             if (!typed.isEmpty()) ic.deleteSurroundingText(typed.length(), 0);
             ic.commitText(word + " ", 1);
+            resetTyped();
         } finally {
             ic.endBatchEdit();
         }
-        words.learn(word);
+        afterWordEnd(word, " ");
         lastAction = "suggest";
         lastSpaceAt = SystemClock.uptimeMillis();
         suggestions = new ArrayList<>();
@@ -2145,6 +2514,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         commitAll();
+        wordBufValid = false;
+        prevWord = null;
         int meta = selectMode ? KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON : 0;
         int ctrl = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
         switch (action) {
@@ -2194,8 +2565,188 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         ic.setComposingText((segNeedSpace ? " " : "") + partial, 1);
     }
 
+    // ───────── AI 교정 (설정에서 켰을 때만, ☰ → ✨ AI 교정) ─────────
+
+    private boolean aiBusy;
+
+    /** 커서 앞의 글을 AI에 보내 오타·맞춤법만 고친 글로 바꾼다. 바로 뒤 ⌫로 되돌린다. */
+    private void aiCorrect() {
+        if (aiBusy) return;
+        final String key = Store.getAiKey(this);
+        if (key.isEmpty()) {
+            setStatus("설정 > AI 교정에서 API 키를 먼저 넣어 주세요");
+            handler.postDelayed(clearStatus, 3000);
+            return;
+        }
+        commitAll();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence b = ic.getTextBeforeCursor(1500, 0);
+        final String original = b == null ? "" : b.toString();
+        if (original.trim().isEmpty()) {
+            setStatus("고칠 글이 없습니다");
+            handler.postDelayed(clearStatus, 2000);
+            return;
+        }
+        aiBusy = true;
+        setStatus("✨ AI가 고치는 중…");
+        final String model = Store.aiModelId(this);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String fixed = null, error = null;
+                try {
+                    fixed = AiClient.correct(key, model, original);
+                } catch (Exception e) {
+                    error = e.getMessage();
+                }
+                final String f = fixed, err = error;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        aiBusy = false;
+                        applyAi(original, f, err);
+                    }
+                });
+            }
+        }, "ai-correct").start();
+    }
+
+    private void applyAi(String original, String fixed, String error) {
+        if (fixed == null) {
+            setStatus("AI 교정 실패: " + (error == null ? "알 수 없는 오류" : error));
+            handler.postDelayed(clearStatus, 4000);
+            return;
+        }
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence b = ic == null ? null : ic.getTextBeforeCursor(original.length() + 1, 0);
+        if (b == null || !b.toString().endsWith(original)) {
+            setStatus("그사이 글이 바뀌어 적용하지 않았습니다");
+            handler.postDelayed(clearStatus, 3000);
+            return;
+        }
+        if (fixed.equals(original)) {
+            setStatus("✨ 고칠 곳이 없습니다");
+            handler.postDelayed(clearStatus, 2500);
+            return;
+        }
+        lastEditAt = SystemClock.uptimeMillis();
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(original.length(), 0);
+        ic.commitText(fixed, 1);
+        ic.endBatchEdit();
+        corrOriginal = original;
+        corrReplaced = fixed;
+        corrSep = "";
+        corrActive = true;
+        corrKind = 4;
+        wordBufValid = false;
+        setStatus("✨ AI가 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
+        handler.postDelayed(clearStatus, 3500);
+    }
+
+    private boolean voiceCommands = true;
+    /** 말로 마지막에 넣은 글 (방금 거 지워 용). */
+    private String lastVoiceOut = "";
+
+    private static final java.util.regex.Pattern CMD_UNDO = java.util.regex.Pattern.compile(
+            "^(방금|마지막|조금 전)\\s*(말|거|것|문장|내용)?\\s*(지워|지우기|삭제|취소|없애)\\s*(줘|주세요|해 ?줘|해)?[.!]?$");
+    private static final java.util.regex.Pattern CMD_WORD = java.util.regex.Pattern.compile(
+            "^(한\\s*)?(단어|낱말)\\s*(지워|삭제)\\s*(줘|주세요)?[.!]?$");
+    private static final java.util.regex.Pattern CMD_REPLACE = java.util.regex.Pattern.compile(
+            "^(.{1,20}?)\\s*(을|를)\\s*(.{1,30}?)\\s*(으로|로)\\s*(바꿔|고쳐|수정해|변경해)\\s*(줘|주세요)?[.!]?$");
+
+    private boolean isVoiceCommand(String raw) {
+        if (!voiceCommands || raw == null) return false;
+        String t = raw.trim();
+        return CMD_UNDO.matcher(t).matches() || CMD_WORD.matcher(t).matches() || CMD_REPLACE.matcher(t).matches();
+    }
+
+    /** 말로 한 고치기 명령을 처리한다. 명령이었으면 true. */
+    private boolean voiceCommand(String raw, InputConnection ic) {
+        if (!voiceCommands || raw == null) return false;
+        String t = raw.trim();
+        java.util.regex.Matcher m;
+        if (CMD_UNDO.matcher(t).matches()) {
+            CharSequence b = ic.getTextBeforeCursor(Math.max(1, lastVoiceOut.length()), 0);
+            if (!lastVoiceOut.isEmpty() && b != null && b.toString().equals(lastVoiceOut)) {
+                ic.deleteSurroundingText(lastVoiceOut.length(), 0);
+                lastVoiceOut = "";
+                setStatus("방금 말한 것을 지웠습니다");
+            } else {
+                setStatus("지울 말을 찾지 못했습니다");
+            }
+            return true;
+        }
+        if (CMD_WORD.matcher(t).matches()) {
+            deleteWords(1);
+            setStatus("낱말 하나를 지웠습니다");
+            return true;
+        }
+        m = CMD_REPLACE.matcher(t);
+        if (m.matches()) {
+            String from = m.group(1).trim(), to = m.group(3).trim();
+            CharSequence b = ic.getTextBeforeCursor(1000, 0);
+            String text = b == null ? "" : b.toString();
+            int idx = text.lastIndexOf(from);
+            if (idx < 0) idx = text.replace(" ", "").isEmpty() ? -1 : indexIgnoringSpaces(text, from);
+            if (idx >= 0) {
+                String tail = text.substring(idx);
+                int fromLen = from.length();
+                if (!tail.startsWith(from)) fromLen = spanIgnoringSpaces(tail, from);
+                String newTail = to + tail.substring(fromLen);
+                lastEditAt = SystemClock.uptimeMillis();
+                ic.beginBatchEdit();
+                ic.deleteSurroundingText(tail.length(), 0);
+                ic.commitText(newTail, 1);
+                wordBufValid = false;
+                ic.endBatchEdit();
+                setStatus("'" + from + "' → '" + to + "' 바꿨습니다");
+            } else {
+                setStatus("'" + from + "'을(를) 찾지 못했습니다");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** 띄어쓰기를 무시하고 찾은 자리 (말로는 띄어쓰기가 다르게 들어오기 쉬움). */
+    private static int indexIgnoringSpaces(String text, String word) {
+        String w = word.replace(" ", "");
+        if (w.isEmpty()) return -1;
+        for (int i = text.length() - 1; i >= 0; i--) {
+            if (spanIgnoringSpaces(text.substring(i), w) > 0) return i;
+        }
+        return -1;
+    }
+
+    private static int spanIgnoringSpaces(String s, String word) {
+        String w = word.replace(" ", "");
+        int j = 0, i = 0;
+        while (i < s.length() && j < w.length()) {
+            char c = s.charAt(i);
+            if (c == ' ' && j > 0) {
+                i++;
+                continue;
+            }
+            if (c != w.charAt(j)) return 0;
+            i++;
+            j++;
+        }
+        return j == w.length() ? i : 0;
+    }
+
     private void commitFinal(String raw) {
         InputConnection ic = getCurrentInputConnection();
+        if (ic != null && isVoiceCommand(raw)) {
+            // 화면에 보이던 받아쓰기 글을 먼저 지우고 명령을 실행한다.
+            if (composingVoice) ic.commitText("", 1);
+            composingVoice = false;
+            lastPartial = "";
+            voiceCommand(raw, ic);
+            handler.postDelayed(clearStatus, 2500);
+            return;
+        }
         String out = TextProcessor.apply(raw, dict, punct);
         if (ic != null) {
             if (!composingVoice) {
@@ -2206,7 +2757,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 if (composingVoice) ic.commitText("", 1);
             } else {
                 boolean space = segNeedSpace && !TextProcessor.startsAttached(out);
-                ic.commitText((space ? " " : "") + out, 1);
+                lastVoiceOut = (space ? " " : "") + out;
+                ic.commitText(lastVoiceOut, 1);
+                wordBufValid = false;
                 if (suggestOn && !fieldNoLearn && words != null) words.learnText(out);
             }
         }

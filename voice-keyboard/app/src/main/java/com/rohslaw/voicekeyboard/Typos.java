@@ -104,7 +104,8 @@ final class Typos {
             "칸칼캐캔캠커컨컬컴컵컷케켓켜켰코콘콜콤콩쾌쿠쿨퀴크큰클큼키킨킬킹타탁탄탈탑탓탔탕태택탠탬터턱턴털텅테텍텐텔템토톡톤톨톰통" +
             "퇴투툭툰툴툼퉁튀튜트특튼틀틈티틱틴틸팀팅파팍판팔팜팝팠팡패팩팬퍼퍽펀펄페펜펠펴편펼평폐포폭폰폴폼표푸푹푼풀품풍퓨프픈플픔" +
             "피픽핀필핏핑하학한할함합핫항해핵핸햄햇했행향허헌헐험헛헤헬혀혁현혈혐협혔형혜호혹혼홀홈홍화확환활황회획횟효후훈훌훨휘휴흉" +
-            "흐흑흔흘흙흠흡흥흩희흰히힌힐힘힙";
+            "흐흑흔흘흙흠흡흥흩희흰히힌힐힘힙" +
+            "잖넹쟤걔봬뵀왠쬐찐짱쩔셩뎅쫌넵잼쌤";
 
     /** 낱말에 잘 안 쓰는 글자가 섞였는지 (있으면 오타로 보고 조금 더 과감하게 고친다). */
     static boolean hasRareSyllable(String w) {
@@ -158,8 +159,17 @@ final class Typos {
         return 1f;
     }
 
-    /** 자모 글 사이의 오타 거리 (이웃 키 반값, 빠짐·더함·자리바꿈 1). limit을 넘으면 일찍 그만둔다. */
+    /** 바꿔 친 값을 자리마다 다르게 줄 때 (손가락 위치·내 습관). i는 a 쪽 자리. */
+    interface Sub {
+        float cost(int i, char a, char b);
+    }
+
     static float distance(String a, String b, float limit) {
+        return distance(a, b, limit, null);
+    }
+
+    /** 자모 글 사이의 오타 거리 (이웃 키 반값, 빠짐·더함·자리바꿈 1). limit을 넘으면 일찍 그만둔다. */
+    static float distance(String a, String b, float limit, Sub sub) {
         int la = a.length(), lb = b.length();
         if (Math.abs(la - lb) > limit) return limit + 1;
         float[][] d = new float[la + 1][lb + 1];
@@ -169,7 +179,9 @@ final class Typos {
             float rowMin = Float.MAX_VALUE;
             for (int j = 1; j <= lb; j++) {
                 float v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1);
-                v = Math.min(v, d[i - 1][j - 1] + subCost(a.charAt(i - 1), b.charAt(j - 1)));
+                char ca = a.charAt(i - 1), cb = b.charAt(j - 1);
+                float sc = ca == cb ? 0f : sub != null ? sub.cost(i - 1, ca, cb) : subCost(ca, cb);
+                v = Math.min(v, d[i - 1][j - 1] + sc);
                 if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
                     v = Math.min(v, d[i - 2][j - 2] + 1);
                 }
