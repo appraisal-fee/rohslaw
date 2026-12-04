@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             }
         });
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 마이크를 허용한 뒤, ③에서 이 키보드를 고르면 됩니다. "
-                + "글자를 칠 때는 키보드의 '한글 키보드' 키로 쓰던 키보드로 돌아갑니다.");
+                + "평소에는 알키보드를 쓰다가, 말로 입력할 때만 화면 아래 키보드 버튼으로 이 키보드를 고르면 됩니다.");
 
         section("시험 입력");
         EditText test = new EditText(this);
@@ -98,6 +98,23 @@ public class MainActivity extends Activity {
         test.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.addView(test, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        section("알키보드와 함께 쓰기");
+        toggle("말이 끝나면 쓰던 키보드로 돌아가기", Store.isAutoReturn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoReturn(MainActivity.this, checked);
+            }
+        });
+        hint("마이크를 꺼서 받아쓰기를 마치면 알키보드 등 직전에 쓰던 키보드로 자동으로 돌아갑니다.");
+        toggle("키보드가 뜨면 바로 듣기", Store.isAutoStart(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoStart(MainActivity.this, checked);
+            }
+        });
+        hint("이 키보드로 바꾸는 즉시 마이크가 켜져, 마이크 키를 따로 누르지 않아도 됩니다. "
+                + "비밀번호 칸에서는 자동으로 켜지지 않습니다.");
 
         section("받아쓰기 옵션");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {

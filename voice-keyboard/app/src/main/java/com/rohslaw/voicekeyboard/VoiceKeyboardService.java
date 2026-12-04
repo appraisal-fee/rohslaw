@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -53,6 +54,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private String lastPartial = "";
     private long lastHeardAt;
     private int errorStreak;
+    private boolean stoppedByUser;
 
     private List<String[]> dict = new ArrayList<>();
     private boolean punct = true;
@@ -73,6 +75,25 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 cancelSession();
             }
             showIdle(null);
+            autoReturn();
+        }
+    };
+
+    /** 말이 끝난 뒤 쓰던 키보드(알키보드 등)로 돌아간다. */
+    private final Runnable returnRunnable = new Runnable() {
+        @Override
+        public void run() {
+            switchKeyboard(false);
+        }
+    };
+
+    /** 키보드가 뜨자마자 듣기 시작한다. */
+    private final Runnable autoStartRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (wantListening || !isInputViewShown()) return;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+            toggleMic();
         }
     };
 
@@ -142,7 +163,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             @Override
             public void onClick(View v) {
                 tap(v);
-                switchKeyboard();
+                switchKeyboard(true);
             }
         });
         switchKey.setOnLongClickListener(new View.OnLongClickListener() {
@@ -187,6 +208,26 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         loadData();
         updateKeys();
         if (!wantListening) showIdle(null);
+        handler.removeCallbacks(autoStartRunnable);
+        if (!restarting && !wantListening && Store.isAutoStart(this) && isSpeakable(info)) {
+            handler.postDelayed(autoStartRunnable, 350);
+        }
+    }
+
+    /** 비밀번호 칸처럼 말로 입력하면 안 되는 곳에서는 자동으로 듣지 않는다. */
+    private boolean isSpeakable(EditorInfo info) {
+        if (info == null) return false;
+        int cls = info.inputType & InputType.TYPE_MASK_CLASS;
+        if (cls != InputType.TYPE_CLASS_TEXT) return false;
+        int variation = info.inputType & InputType.TYPE_MASK_VARIATION;
+        return variation != InputType.TYPE_TEXT_VARIATION_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+    }
+
+    private void autoReturn() {
+        handler.removeCallbacks(returnRunnable);
+        if (Store.isAutoReturn(this)) handler.postDelayed(returnRunnable, 300);
     }
 
     @Override
@@ -367,6 +408,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             return;
         }
         if (sessionActive) cancelSession();
+        handler.removeCallbacks(returnRunnable);
+        stoppedByUser = false;
         wantListening = true;
         errorStreak = 0;
         lastHeardAt = SystemClock.elapsedRealtime();
@@ -418,6 +461,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 사용자가 마이크를 끔: 마지막 말까지 받아 적고 멈춘다. */
     private void userStop() {
         wantListening = false;
+        stoppedByUser = true;
         handler.removeCallbacks(startRunnable);
         updateKeys();
         if (sessionActive && recognizer != null) {
@@ -429,12 +473,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             handler.postDelayed(finishFallback, FINISH_WAIT_MS);
         } else {
             showIdle(null);
+            autoReturn();
         }
     }
 
     /** 키보드가 닫히는 등 즉시 멈춰야 할 때. */
     private void hardStop() {
         wantListening = false;
+        stoppedByUser = false;
+        handler.removeCallbacks(returnRunnable);
+        handler.removeCallbacks(autoStartRunnable);
         handler.removeCallbacks(startRunnable);
         handler.removeCallbacks(finishFallback);
         handler.removeCallbacks(backspaceRepeat);
@@ -468,16 +516,20 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         handler.removeCallbacks(finishFallback);
         if (!wantListening) {
             showIdle(null);
+            if (stoppedByUser) autoReturn();
             return;
         }
         if (!continuous) {
             wantListening = false;
             showIdle(idleMessage);
+            // 받아 적은 말이 있을 때만 돌아간다. 아무 말도 못 들었으면 다시 누를 수 있게 남는다.
+            if (idleMessage == null) autoReturn();
             return;
         }
         if (SystemClock.elapsedRealtime() - lastHeardAt > IDLE_LIMIT_MS) {
             wantListening = false;
             showIdle(getString(R.string.kb_idle_timeout));
+            autoReturn();
             return;
         }
         handler.postDelayed(startRunnable, 120);
@@ -583,6 +635,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         wantListening = false;
         handler.removeCallbacks(startRunnable);
         handler.removeCallbacks(finishFallback);
+        handler.removeCallbacks(returnRunnable);
         destroyRecognizer();
         showIdle(message);
     }
@@ -605,7 +658,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     @SuppressWarnings("deprecation")
-    private void switchKeyboard() {
+    private void switchKeyboard(boolean pickerIfFailed) {
         boolean switched = false;
         try {
             if (Build.VERSION.SDK_INT >= 28) {
@@ -618,6 +671,6 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
         } catch (RuntimeException ignored) {
         }
-        if (!switched) showPicker();
+        if (!switched && pickerIfFailed) showPicker();
     }
 }
