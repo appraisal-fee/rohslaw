@@ -22,4 +22,5 @@
 - 연명의료 현장 길라잡이(전공의·인턴용 연명의료결정 절차 안내·케이스 기록·서식·가족 범위, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/lst-guide/ (`lst-guide/` 폴더, 홈 화면 설치 가능) — 내용은 `lst-guide/content.js`만 고치고 `sw.js`의 VERSION을 바꿈. 특정 병원 명칭·로고·연락처와 병원별 내규는 넣지 않음
 - 의료분쟁 대응 및 교육앱(유형별 체크리스트·사건 대응·교육자료, 판례 DB 제외, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/dispute/ (`dispute/` 폴더, 홈 화면 설치 가능) — 이용 코드(1일~영구)를 넣어야 열림. 코드는 별도 발생기에서 만듦. 앱이 바뀌면 `dispute/` 파일을 교체하고 `dispute/sw.js`의 캐시 이름을 올림
 - 원무팀 커피 주문(이름+비밀번호 로그인, 장소별 회차·열기/마감 예약·취합, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/coffee/ (`coffee/` 폴더, 홈 화면 설치 가능) — 주문 저장은 관리자 구글 시트(앱스스크립트 서버 `coffee/server-Code.gs`), 서버 주소는 `coffee/config.json`의 apiUrl. 화면이 바뀌면 `coffee/index.html`을 교체하고 `coffee/sw.js`의 CACHE 번호를 올림. 설치는 `coffee/설치안내.md`
+- 말로 쓰는 키보드 내려받기(PC용 오프라인 음성 입력 + 안드로이드 음성 키보드): https://appraisal-fee.github.io/rohslaw/voice-typing/ (`voice-typing/` 폴더) — 단추가 Releases의 최신 파일(`voice-typing-pc-v*`, `voice-keyboard-v*`)을 스스로 찾아 가리킴. 소스는 `voice-typing-pc`, `voice-keyboard` 브랜치
 - 개발자: 노상엽

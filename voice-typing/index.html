@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>말로 쓰는 키보드 내려받기</title>
+<style>
+:root{
+  --bg:#EEF1F5; --paper:#FFFFFF; --ink:#1B1F26; --ink2:#3D4552; --muted:#5C6573; --line:#DDE1E7;
+  --accent:#1F5FBF; --accent-hover:#184C99; --soft:#E8F0FC; --warn:#8A5A00; --warn-soft:#FFF4D6;
+  --sans:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+}
+*{box-sizing:border-box;word-break:keep-all}
+html,body{margin:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto;padding:36px 20px 48px}
+h1{font-size:28px;margin:0 0 6px;letter-spacing:-.5px}
+.lead{color:var(--muted);margin:0 0 28px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:26px 28px;margin-bottom:20px}
+.card h2{font-size:20px;margin:0 0 4px}
+.card .sub{color:var(--muted);margin:0 0 18px}
+.dl{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;background:var(--soft);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.dl .meta{color:var(--ink2)}
+.dl .meta b{color:var(--ink)}
+.dl .meta small{display:block;color:var(--muted);font-size:13px}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:12px 22px;white-space:nowrap;text-align:center;min-width:160px}
+.btn:hover{background:var(--accent-hover)}
+table{width:100%;border-collapse:collapse;margin:4px 0 16px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-top:1px solid var(--line)}
+th{width:150px;color:var(--muted);font-weight:600;white-space:nowrap}
+ol{margin:0 0 16px;padding-left:22px}
+ol li{margin:4px 0}
+kbd{font-family:inherit;font-size:13px;background:#F3F5F8;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px}
+.note{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px}
+.note p{margin:0}
+.note p+p{margin-top:6px}
+h3{font-size:16px;margin:20px 0 8px}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details img{display:block;width:100%;max-width:540px;margin:14px auto 0;border:1px solid var(--line);border-radius:12px}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
+@media (max-width:600px){
+  .dl{grid-template-columns:1fr}
+  .btn{width:100%}
+  th{width:110px}
+  .card{padding:20px 18px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>말로 쓰는 키보드</h1>
+  <p class="lead">말하면 글자로 적어 주는 프로그램입니다. PC용과 휴대폰용을 여기서 내려받을 수 있습니다.</p>
+
+  <section class="card" id="pc">
+    <h2>PC용 (윈도우)</h2>
+    <p class="sub">단축키를 누르고 말하면, 지금 커서가 있는 자리(한글·엑셀·메신저 등)에 글자가 들어갑니다.</p>
+
+    <div class="dl">
+      <div class="meta">
+        <b id="pc-name">말로 쓰는 키보드 PC 1.1.4</b>
+        <small id="pc-info">voice-typing-pc.zip · 약 900MB</small>
+      </div>
+      <a class="btn" id="pc-link" href="https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.4/voice-typing-pc.zip">PC용 내려받기</a>
+    </div>
+
+    <table>
+      <tr><th>필요한 것</th><td>윈도우 10 또는 11 (64비트), 마이크</td></tr>
+      <tr><th>인터넷</th><td>내려받을 때만 필요합니다. 음성 인식은 PC 안에서만 하고 음성은 저장하지 않습니다.</td></tr>
+      <tr><th>켜고 끄기</th><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd></td></tr>
+      <tr><th>누르고 말하기</th><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Z</kbd> (누른 채 말하고 떼면 입력)</td></tr>
+    </table>
+
+    <h3>설치와 첫 실행</h3>
+    <ol>
+      <li>위 단추로 zip 파일을 내려받습니다. 파일이 커서 몇 분 걸릴 수 있습니다.</li>
+      <li>zip 파일을 오른쪽 단추로 눌러 <b>압축 풀기</b>를 합니다. 폴더를 통째로 바탕 화면이나 문서에 둡니다.</li>
+      <li>폴더 안의 <b>말로쓰는키보드PC.exe</b>를 실행합니다. 화면 아래쪽에 작은 검은 막대가 나타납니다.</li>
+      <li>막대의 <b>설정</b>에서 마이크를 고르고 <b>테스트</b>를 눌러 5초 동안 말해 봅니다. 인식된 글이 맞게 나오면 <b>저장</b>을 누릅니다.</li>
+      <li>글자를 넣을 곳에 커서를 두고 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>를 누른 뒤 말합니다.</li>
+    </ol>
+
+    <div class="note">
+      <p>'Windows의 PC 보호' 창이 뜨면 <b>추가 정보</b> → <b>실행</b>을 누릅니다. 개인이 만든 프로그램이라 나오는 안내입니다.</p>
+      <p>새 버전으로 바꿀 때는 예전 폴더를 지우고 새로 압축을 풀면 됩니다. 문구·교정 사전·설정은 그대로 남습니다.</p>
+    </div>
+  </section>
+
+  <section class="card" id="phone">
+    <h2>휴대폰용 (안드로이드)</h2>
+    <p class="sub">카카오톡·문자에서 키보드를 잠깐 바꿔 말로 입력하고, 말이 끝나면 쓰던 키보드로 돌아갑니다.</p>
+
+    <div class="dl">
+      <div class="meta">
+        <b id="ph-name">말로 쓰는 키보드 1.0.3</b>
+        <small id="ph-info">voice-keyboard.apk · 갤럭시 등 안드로이드 8 이상</small>
+      </div>
+      <a class="btn" id="ph-link" href="https://github.com/appraisal-fee/rohslaw/releases/download/voice-keyboard-v1.0.3/voice-keyboard.apk">휴대폰용 내려받기</a>
+    </div>
+
+    <p>휴대폰 브라우저에서 이 페이지를 열어 내려받으세요. 설치한 뒤 앱을 열면 준비 단계가 차례로 나옵니다.</p>
+    <details>
+      <summary>휴대폰 설치 방법 그림으로 보기</summary>
+      <img src="phone-guide.png" alt="휴대폰 설치 방법: 내려받기, 설치 허용, 키보드 사용 설정, 마이크 권한, 전환 버튼 켜기, 시험해 보기, 키보드 버튼으로 바꾸기, 말하고 마이크 끄기">
+    </details>
+  </section>
+
+  <p class="foot">개발자 노상엽</p>
+</div>
+
+<script>
+// 새 버전이 나오면 단추가 최신 파일을 가리키도록 한다. 확인하지 못하면 위에 적힌 버전을 그대로 쓴다.
+(function () {
+  var targets = [
+    { prefix: 'voice-typing-pc-v', asset: 'voice-typing-pc.zip', link: 'pc-link', name: 'pc-name', info: 'pc-info',
+      title: '말로 쓰는 키보드 PC ', extra: '' },
+    { prefix: 'voice-keyboard-v', asset: 'voice-keyboard.apk', link: 'ph-link', name: 'ph-name', info: 'ph-info',
+      title: '말로 쓰는 키보드 ', extra: ' · 갤럭시 등 안드로이드 8 이상' }
+  ];
+  function size(bytes) {
+    var mb = bytes / 1048576;
+    return mb >= 100 ? '약 ' + Math.round(mb / 100) * 100 + 'MB' : (mb < 1 ? Math.round(bytes / 1024) + 'KB' : mb.toFixed(1) + 'MB');
+  }
+  try {
+    fetch('https://api.github.com/repos/appraisal-fee/rohslaw/releases?per_page=60')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) {
+        targets.forEach(function (t) {
+          var best = null;
+          (list || []).forEach(function (rel) {
+            if (rel.draft || rel.prerelease || !rel.tag_name || rel.tag_name.indexOf(t.prefix) !== 0) return;
+            var a = (rel.assets || []).filter(function (x) { return x.name === t.asset; })[0];
+            if (!a) return;
+            if (!best || rel.created_at > best.rel.created_at) best = { rel: rel, asset: a };
+          });
+          if (!best) return;
+          var ver = best.rel.tag_name.slice(t.prefix.length);
+          document.getElementById(t.link).href = best.asset.browser_download_url;
+          document.getElementById(t.name).textContent = t.title + ver;
+          document.getElementById(t.info).textContent = t.asset + ' · ' + size(best.asset.size) + t.extra;
+        });
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
