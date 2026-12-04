@@ -127,6 +127,15 @@ public class MainActivity extends Activity {
                 chooseTopRow();
             }
         });
+        toggle("키보드 위 줄 늘 보이기", !Store.isStripHidden(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setStripHidden(MainActivity.this, !checked);
+            }
+        });
+        hint("끄면(기본) 키보드 위 줄은 숨어 있다가 말할 때와 ☰를 누를 때만 나옵니다. "
+                + "이때 마이크는 숫자키(!#1) 옆에, ☰는 숫자 줄 끝이나 숫자키 옆에 있고, 인사말은 ☰ → 💬 문구에서 넣습니다. "
+                + "추천 단어는 위 줄을 늘 보이게 했을 때만 나옵니다."); 
         toggle("천지인: 띄어쓰기 한 번에 바로 띄우기", Store.isSpaceOnce(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {

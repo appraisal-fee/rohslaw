@@ -257,6 +257,10 @@ public final class Store {
     public static void setDoubleSpace(Context c, boolean v) { setFlag(c, "double_space", v); }
     public static boolean isAutoCap(Context c) { return flag(c, "auto_cap", true); }
     public static void setAutoCap(Context c, boolean v) { setFlag(c, "auto_cap", v); }
+    /** 키보드 위 줄(마이크·추천·문구 줄)을 평소에 숨길지. 기본은 숨김: 말할 때와 ☰를 열 때만 나온다. */
+    public static boolean isStripHidden(Context c) { return flag(c, "strip_hide", true); }
+    public static void setStripHidden(Context c, boolean v) { setFlag(c, "strip_hide", v); }
+
     public static boolean isSuggest(Context c) { return flag(c, "suggest", true); }
     public static void setSuggest(Context c, boolean v) { setFlag(c, "suggest", v); }
     public static boolean isClipOn(Context c) { return flag(c, "clip_on", true); }
