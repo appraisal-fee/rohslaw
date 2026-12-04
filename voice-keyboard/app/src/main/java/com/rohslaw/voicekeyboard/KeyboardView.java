@@ -2,6 +2,7 @@ package com.rohslaw.voicekeyboard;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.Build;
 import android.os.SystemClock;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -196,17 +197,66 @@ public class KeyboardView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        // 빠르게: 키 전체 그림은 한 번 기록해 두고(글자·배치가 바뀔 때만 다시), 누를 때는 누른 키만 덧그린다.
+        if (Build.VERSION.SDK_INT >= 29 && canvas.isHardwareAccelerated()) {
+            int sig = signature();
+            if (baseNode == null || sig != baseSig || !baseNode.hasDisplayList()) {
+                if (baseNode == null) baseNode = new android.graphics.RenderNode("keys");
+                baseNode.setPosition(0, 0, getWidth(), getHeight());
+                Canvas rc = baseNode.beginRecording();
+                drawKeys(rc, false);
+                baseNode.endRecording();
+                baseSig = sig;
+            }
+            canvas.drawRenderNode(baseNode);
+            for (Row r : rows) {
+                for (Key k : r.keys) {
+                    if (k.spacer || (!k.pressed && k.releasedAt == 0)) continue;
+                    drawKey(canvas, k, keyColor(k));
+                }
+            }
+        } else {
+            drawKeys(canvas, true);
+        }
+        if (previewOn && previewKey != null && previewKey.pressed) drawPreview(canvas, previewKey);
+    }
+
+    private android.graphics.RenderNode baseNode;
+    private int baseSig;
+
+    private void drawKeys(Canvas canvas, boolean dynamic) {
         for (Row r : rows) {
             for (Key k : r.keys) {
                 if (k.spacer) continue;
-                fill.setColor(keyColor(k));
-                canvas.drawRoundRect(k.rect.left + inset, k.rect.top + inset,
-                        k.rect.right - inset, k.rect.bottom - inset, radius, radius, fill);
-                drawLabel(canvas, k, k.rect, 1f);
-                if (k.hint != null) drawHint(canvas, k);
+                drawKey(canvas, k, dynamic ? keyColor(k) : (k.func ? cFunc : cKey));
             }
         }
-        if (previewOn && previewKey != null && previewKey.pressed) drawPreview(canvas, previewKey);
+    }
+
+    private void drawKey(Canvas canvas, Key k, int color) {
+        fill.setColor(color);
+        canvas.drawRoundRect(k.rect.left + inset, k.rect.top + inset,
+                k.rect.right - inset, k.rect.bottom - inset, radius, radius, fill);
+        drawLabel(canvas, k, k.rect, 1f);
+        if (k.hint != null) drawHint(canvas, k);
+    }
+
+    /** 키 그림이 바뀌었는지 알아보는 값 (글자·위치·색·크기). */
+    private int signature() {
+        int h = getWidth() * 31 + getHeight();
+        h = h * 31 + Float.floatToIntBits(textScale);
+        h = h * 31 + cKey + cFunc * 7;
+        for (Row r : rows) {
+            for (Key k : r.keys) {
+                h = h * 31 + (k.label == null ? 0 : k.label.hashCode());
+                h = h * 31 + (k.hint == null ? 0 : k.hint.hashCode());
+                h = h * 31 + (k.accent ? 1 : 0) + (k.func ? 2 : 0) + (k.spacer ? 4 : 0);
+                h = h * 31 + Float.floatToIntBits(k.textSp);
+                h = h * 31 + Float.floatToIntBits(k.rect.left) + Float.floatToIntBits(k.rect.top) * 3
+                        + Float.floatToIntBits(k.rect.right) * 7;
+            }
+        }
+        return h;
     }
 
     /** 누른 키는 바로 어두워지고, 손을 떼면 짧게 서서히 원래 색으로 돌아간다 (딱딱하지 않게). */
@@ -293,7 +343,101 @@ public class KeyboardView extends View {
     // ───────────────────────── 터치 ─────────────────────────
 
     /** 닿은 자리에서 가장 가까운 키를 찾는다 (키 사이 틈에 닿아도 놓치지 않게). */
+    // ───────── 내 손버릇 맞춤: 키마다 늘 누르던 자리(가운데에서 얼마나 비껴 누르는지)를 배워 판정에 반영 ─────────
+
+    /** 키 동작 → {가로 치우침, 세로 치우침 (키 크기 대비), 횟수}. */
+    private final java.util.HashMap<String, float[]> bias = new java.util.HashMap<>();
+    public boolean biasOn = true;
+    private String pendAction;
+    private float pendDx, pendDy;
+    private static final int BIAS_MIN = 15;
+
+    private static boolean learnable(String a) {
+        return a != null && (a.startsWith("k:") || a.startsWith("e:") || a.startsWith("cji:") || a.startsWith("st:")
+                || (a.startsWith("t:") && a.length() == 3));
+    }
+
+    /** 누른 자리를 기록한다. 바로 다음에 ⌫가 오면 오타였던 것이라 버린다. */
+    private void learnTouch(Key k, float x, float y) {
+        if ("del".equals(k.action)) {
+            pendAction = null;
+            return;
+        }
+        if (pendAction != null) {
+            float[] b = bias.get(pendAction);
+            if (b == null) bias.put(pendAction, b = new float[3]);
+            float a = b[2] < 20 ? 1f / (b[2] + 1) : 0.05f;
+            b[0] += (pendDx - b[0]) * a;
+            b[1] += (pendDy - b[1]) * a;
+            b[2] = Math.min(b[2] + 1, 10000);
+            pendAction = null;
+        }
+        if (!learnable(k.action)) return;
+        pendAction = k.action;
+        pendDx = (x - k.rect.centerX()) / Math.max(1f, k.rect.width());
+        pendDy = (y - k.rect.centerY()) / Math.max(1f, k.rect.height());
+    }
+
+    /** 손버릇을 반영한 판정: 주변 키들 가운데, 그 키를 늘 누르던 자리에 가장 가까운 키. */
+    private Key biasedKeyAt(float x, float y, Key raw) {
+        if (!biasOn || bias.isEmpty() || raw == null || !learnable(raw.action)) return raw;
+        Key best = raw;
+        float bestScore = score(raw, x, y);
+        for (Row r : rows) {
+            for (Key k : r.keys) {
+                if (k == raw || k.spacer || !learnable(k.action)) continue;
+                float w = k.rect.width(), h = k.rect.height();
+                if (x < k.rect.left - w * 0.4f || x > k.rect.right + w * 0.4f
+                        || y < k.rect.top - h * 0.4f || y > k.rect.bottom + h * 0.4f) continue;
+                float s = score(k, x, y);
+                if (s < bestScore) {
+                    bestScore = s;
+                    best = k;
+                }
+            }
+        }
+        return best;
+    }
+
+    private float score(Key k, float x, float y) {
+        float dx = 0, dy = 0;
+        float[] b = bias.get(k.action);
+        if (b != null && b[2] >= BIAS_MIN) {
+            dx = Math.max(-0.3f, Math.min(0.3f, b[0]));
+            dy = Math.max(-0.3f, Math.min(0.3f, b[1]));
+        }
+        float ex = (x - (k.rect.centerX() + dx * k.rect.width())) / Math.max(1f, k.rect.width() / 2f);
+        float ey = (y - (k.rect.centerY() + dy * k.rect.height())) / Math.max(1f, k.rect.height() / 2f);
+        return ex * ex + ey * ey;
+    }
+
+    public String exportBias() {
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, float[]> e : bias.entrySet()) {
+            float[] b = e.getValue();
+            sb.append(e.getKey()).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\n');
+        }
+        return sb.toString();
+    }
+
+    public void importBias(String s) {
+        bias.clear();
+        if (s == null) return;
+        for (String line : s.split("\n")) {
+            String[] p = line.split("\t");
+            if (p.length != 4) continue;
+            try {
+                bias.put(p[0], new float[]{Float.parseFloat(p[1]), Float.parseFloat(p[2]), Float.parseFloat(p[3])});
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
     private Key keyAt(float x, float y) {
+        return biasedKeyAt(x, y, rawKeyAt(x, y));
+    }
+
+    private Key rawKeyAt(float x, float y) {
         if (rows.isEmpty()) return null;
         Row row = null;
         for (Row r : rows) {
@@ -324,6 +468,7 @@ public class KeyboardView extends View {
             case MotionEvent.ACTION_POINTER_DOWN: {
                 int idx = e.getActionIndex();
                 final int id = e.getPointerId(idx);
+                if (Build.VERSION.SDK_INT >= 30) requestUnbufferedDispatch(e);
                 Key k = keyAt(e.getX(idx), e.getY(idx));
                 if (k == null) return true;
                 measureTouch(k, e.getX(idx), e.getY(idx));
@@ -335,6 +480,7 @@ public class KeyboardView extends View {
                         k = pick;
                     }
                 }
+                learnTouch(k, e.getX(idx), e.getY(idx));
                 // 앞서 누르던 손가락이 있으면(빠르게 이어 칠 때) 그 키를 먼저 끝낸다.
                 if (action == MotionEvent.ACTION_POINTER_DOWN) releaseAllExcept(id, e);
                 final Pointer p = new Pointer();

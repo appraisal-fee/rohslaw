@@ -42,6 +42,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -329,6 +331,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         keysHolder.setClipChildren(false);
         keysArea = new KeyboardView(ui);
         keysArea.setListener(keyListener);
+        keysArea.importBias(Store.getText(this, "touch_bias"));
+        keysArea.biasOn = Store.flagOn(this, "touch_bias_on", true);
         keysArea.setTextScale(Store.keyTextScale(this));
         keysArea.setPreviewOn(previewOn);
         keysHolder.addView(keysArea, new FrameLayout.LayoutParams(
@@ -410,6 +414,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (keysArea != null) {
             keysArea.setPreviewOn(previewOn);
             keysArea.setTextScale(Store.keyTextScale(this));
+            keysArea.biasOn = Store.flagOn(this, "touch_bias_on", true);
+            if (Store.flagOn(this, "touch_bias_reset", false)) {
+                keysArea.importBias("");
+                Store.setFlagOn(this, "touch_bias_reset", false);
+            }
             buildKeys();
             if (!wantListening) showIdle(null);
             scheduleAfterInput();
@@ -424,6 +433,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             kiwi = null;
         }
         commitAll();
+        if (keysArea != null) {
+            Store.setText(this, "touch_bias", keysArea.exportBias());
+        }
         // 키를 누른 순간부터 글자를 보낼 때까지 걸린 시간 (설정에서 보여 줌)
         if (KeyboardView.latCount > 0) {
             Store.saveLatency(this, KeyboardView.latSum / (float) KeyboardView.latCount, KeyboardView.latMax,
@@ -503,6 +515,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         autoCorrect = Store.isAutoCorrect(this);
         shortcuts = Store.getList(this, Store.SHORTCUTS);
         date8 = Store.isDate8(this);
+        secureMode = Store.flagOn(this, "secure", false);
         correctionNotice = Store.flagOn(this, "notice_fix", true);
         systemSpell = Store.flagOn(this, "system_spell", true);
         voiceCommands = Store.flagOn(this, "voice_cmd", true);
@@ -598,7 +611,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 위 줄을 평소에 숨기는 설정이면, 말할 때·메뉴·문구·안내를 보일 때만 위 줄을 꺼낸다. */
     private void updateStripVisibility() {
         if (stripView == null) return;
-        boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing || fixShowing;
+        boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing || fixShowing || reviewShowing;
         int v = show ? View.VISIBLE : View.GONE;
         if (stripView.getVisibility() != v) stripView.setVisibility(v);
     }
@@ -652,6 +665,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         middleRow.removeAllViews();
         middleScroll.scrollTo(0, 0);
         updateStripVisibility();
+        if (reviewShowing && !toolsShowing) {
+            showReviewChips();
+            return;
+        }
         if (fixShowing && !toolsShowing) {
             showFixChips();
             return;
@@ -663,7 +680,24 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     buzz();
                     toolsShowing = false;
                     showMiddle();
-                    checkAll();
+                    checkAll(false);
+                }
+            }));
+            middleRow.addView(chip("✓ 하나씩 검사", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    showMiddle();
+                    checkAll(true);
+                }
+            }));
+            middleRow.addView(chip(secureMode ? "🔓 보안 모드 끄기" : "🔒 보안 모드", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    setSecure(!secureMode);
                 }
             }));
             if (stripHidden) {
@@ -786,7 +820,17 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }));
             return;
         }
-        for (final String[] p : phrases) {
+        // 이 앱에서 자주 쓴 문구를 앞으로 (카톡은 카톡대로, 문자·메일은 그대로)
+        final java.util.Map<String, Integer> use = new java.util.HashMap<>();
+        for (String[] p : phrases) use.put(p[1], Store.phraseUse(this, fieldPkg, p[1]));
+        List<String[]> ordered = new ArrayList<>(phrases);
+        Collections.sort(ordered, new Comparator<String[]>() {
+            @Override
+            public int compare(String[] a, String[] b) {
+                return use.get(b[1]) - use.get(a[1]);
+            }
+        });
+        for (final String[] p : ordered) {
             String title = p[0].trim().isEmpty() ? p[1] : p[0];
             middleRow.addView(chip(title, new View.OnClickListener() {
                 @Override
@@ -797,6 +841,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     InputConnection ic = getCurrentInputConnection();
                     if (ic != null) ic.commitText(Store.fill(p[1]), 1);
                     wordBufValid = false;
+                    if (!secureMode) Store.addPhraseUse(VoiceKeyboardService.this, fieldPkg, p[1]);
                     if (phrasesShowing) {
                         phrasesShowing = false;
                         showMiddle();
@@ -964,7 +1009,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private String spaceLabel() {
-        return "◀말하기   " + (lang == LANG_KO ? "한국어" : "English") + "   한/영▶";
+        return (secureMode ? "🔒 " : "◀말하기   ") + (lang == LANG_KO ? "한국어" : "English") + "   한/영▶";
     }
 
     private String enterLabel() {
@@ -1463,7 +1508,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             if (t == null) return;
             String text = t.toString();
             if (text.trim().isEmpty() || text.length() > 5000) return;
-            if (Store.getStrings(this, "clip_pins").contains(text)) return;
+            if (secureMode || Store.getStrings(this, "clip_pins").contains(text)) return;
             List<String> clips = Store.getStrings(this, "clips");
             clips.remove(text);
             clips.add(0, text);
@@ -1735,6 +1780,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             fixShowing = false;
             showMiddle();
         }
+        if (reviewShowing) reviewShowing = false;
         corrActive = false;
         wordEndFromConfirm = pendingWordEnd;
         pendingWordEnd = false;
@@ -2151,7 +2197,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
         if (word.isEmpty()) return;
         final Words wd = words;
-        if (lastEnded != null && wd != null && delsSinceEnd >= 2 && delsSinceEnd <= lastEnded.length() + 1
+        if (lastEnded != null && wd != null && !secureMode && delsSinceEnd >= 2 && delsSinceEnd <= lastEnded.length() + 1
                 && !word.equals(lastEnded)) {
             final String a = lastEnded, b = word;
             work(new Runnable() {
@@ -2272,7 +2318,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         corrSep = sep;
         corrActive = true;
         corrKind = kind;
-        if (kind == 1 || kind == 2) {
+        if ((kind == 1 || kind == 2) && !secureMode) {
             final Words wd = words;
             final String a = original, b = fix;
             if (wd != null) work(new Runnable() {
@@ -2293,7 +2339,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void afterWordEnd(final String word, String sep) {
         final Words wd = words;
         final String prev = prevWord;
-        if (wd != null && suggestOn && !word.isEmpty()) {
+        if (wd != null && suggestOn && !secureMode && !word.isEmpty()) {
             work(new Runnable() {
                 @Override
                 public void run() {
@@ -2875,7 +2921,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     // ───────── ✓ 맞춤법 검사: 인터넷 없이 커서 앞 글 전체를 고친다 ─────────
 
-    private void checkAll() {
+    /**
+     * 커서 앞 글 전체를 검사한다. review면 고칠 곳을 하나씩 보여 주고 고르게 한다.
+     * 우리 규칙으로 찾은 곳 + (켰으면) Kiwi가 찾은 곳을 합친다.
+     */
+    private void checkAll(final boolean review) {
         commitAll();
         InputConnection ic = getCurrentInputConnection();
         final Words wd = words;
@@ -2891,14 +2941,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         work(new Runnable() {
             @Override
             public void run() {
-                StringBuilder out = new StringBuilder();
-                int changed = 0;
+                final List<KiwiFix.Edit> edits = new ArrayList<>();
                 String prev = null;
                 int i = 0, n = original.length();
                 while (i < n) {
                     char c = original.charAt(i);
                     if (!Words.isWordChar(c)) {
-                        out.append(c);
                         if (c != ' ') prev = null;
                         i++;
                         continue;
@@ -2908,49 +2956,53 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     String w = original.substring(i, j);
                     String fix = wd.correct(w, prev, null);
                     if (fix != null && !fix.equals(w)) {
-                        out.append(fix);
-                        changed++;
+                        edits.add(new KiwiFix.Edit(i, j, w, fix, 0));
                         prev = Words.lastWord(fix);
                     } else {
-                        out.append(w);
                         prev = w;
                     }
                     i = j;
                 }
-                final String fixed = out.toString();
-                final int count = changed;
                 handler.post(new Runnable() {
                     @Override
                     public void run() {
-                        afterOwnCheck(original, fixed, count);
+                        withKiwi(original, edits, review);
                     }
                 });
             }
         });
     }
 
-    /** 우리 규칙으로 고친 뒤, Kiwi(고급 교정)를 켰으면 한 번 더 보게 한다. */
-    private void afterOwnCheck(final String original, final String fixed, final int count) {
+    /** Kiwi를 켰으면 원문을 한 번 더 보게 하고, 우리 결과와 겹치지 않는 고침만 더한다. */
+    private void withKiwi(final String original, final List<KiwiFix.Edit> own, final boolean review) {
         KiwiService.Client k = kiwiClient();
         if (k == null) {
-            finishCheck(original, fixed, count);
+            startApply(original, own, review);
             return;
         }
         setStatus("✓ Kiwi로 한 번 더 보는 중…");
-        k.check(fixed, 25000, new KiwiService.Client.Result() {
+        k.check(original, 25000, new KiwiService.Client.Result() {
             @Override
             public void done(List<KiwiFix.Edit> edits, String error) {
-                StringBuilder sb = new StringBuilder(fixed);
-                int added = 0;
-                // 뒤에서부터 바꿔야 앞쪽 자리가 어긋나지 않는다.
-                for (int i = edits.size() - 1; i >= 0; i--) {
-                    KiwiFix.Edit e = edits.get(i);
+                List<KiwiFix.Edit> all = new ArrayList<>(own);
+                for (KiwiFix.Edit e : edits) {
                     if (!kiwiAccept(e)) continue;
-                    if (e.end > sb.length() || !sb.substring(e.start, e.end).equals(e.original)) continue;
-                    sb.replace(e.start, e.end, e.fixed);
-                    added++;
+                    boolean overlap = false;
+                    for (KiwiFix.Edit o : own) {
+                        if (e.start < o.end && o.start < e.end) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                    if (!overlap) all.add(e);
                 }
-                finishCheck(original, sb.toString(), count + added);
+                Collections.sort(all, new Comparator<KiwiFix.Edit>() {
+                    @Override
+                    public int compare(KiwiFix.Edit a, KiwiFix.Edit b) {
+                        return a.start - b.start;
+                    }
+                });
+                startApply(original, all, review);
             }
         });
     }
@@ -2970,6 +3022,128 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (!Store.flagOn(this, "kiwi_on", false) || !KiwiService.modelReady(this)) return null;
         if (kiwi == null) kiwi = new KiwiService.Client(this);
         return kiwi;
+    }
+
+    private static String applyEdits(String text, List<KiwiFix.Edit> edits) {
+        StringBuilder sb = new StringBuilder(text);
+        for (int i = edits.size() - 1; i >= 0; i--) {
+            KiwiFix.Edit e = edits.get(i);
+            if (e.end <= sb.length() && sb.substring(e.start, e.end).equals(e.original)) sb.replace(e.start, e.end, e.fixed);
+        }
+        return sb.toString();
+    }
+
+    private void startApply(String original, List<KiwiFix.Edit> edits, boolean review) {
+        if (edits.isEmpty()) {
+            setStatus("✓ 고칠 곳을 찾지 못했습니다");
+            handler.postDelayed(clearStatus, 2500);
+            return;
+        }
+        if (!review) {
+            finishCheck(original, applyEdits(original, edits), edits.size());
+            return;
+        }
+        reviewOriginal = original;
+        reviewText = original;
+        reviewEdits = edits;
+        reviewIndex = 0;
+        reviewDelta = 0;
+        reviewDone = 0;
+        reviewShowing = true;
+        statusShowing = false;
+        showMiddle();
+    }
+
+    // ───────── 하나씩 검사: 고칠 곳마다 바꿀지 고른다 ─────────
+
+    private boolean reviewShowing;
+    private String reviewOriginal = "", reviewText = "";
+    private List<KiwiFix.Edit> reviewEdits = new ArrayList<>();
+    private int reviewIndex, reviewDelta, reviewDone;
+
+    private void showReviewChips() {
+        if (reviewIndex >= reviewEdits.size()) {
+            endReview();
+            return;
+        }
+        final KiwiFix.Edit e = reviewEdits.get(reviewIndex);
+        TextView label = chip((reviewIndex + 1) + "/" + reviewEdits.size() + "  " + e.original + " →", null);
+        label.setTextColor(ui.getColor(R.color.kb_text_sub));
+        label.setBackgroundResource(0);
+        middleRow.addView(label);
+        middleRow.addView(chip("✓ " + e.fixed, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                reviewApply(e);
+            }
+        }));
+        middleRow.addView(chip("건너뛰기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                reviewIndex++;
+                showMiddle();
+            }
+        }));
+        middleRow.addView(chip("나머지 모두", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                while (reviewIndex < reviewEdits.size() && reviewShowing) reviewApply(reviewEdits.get(reviewIndex));
+            }
+        }));
+        middleRow.addView(chip("✕", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                endReview();
+            }
+        }));
+    }
+
+    private void reviewApply(KiwiFix.Edit e) {
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence now = ic == null ? null : ic.getTextBeforeCursor(reviewText.length() + 1, 0);
+        if (now == null || !now.toString().endsWith(reviewText)) {
+            reviewShowing = false;
+            setStatus("그사이 글이 바뀌어 검사를 멈췄습니다");
+            handler.postDelayed(clearStatus, 3000);
+            return;
+        }
+        int s0 = e.start + reviewDelta, e0 = e.end + reviewDelta;
+        if (e0 > reviewText.length() || !reviewText.substring(s0, e0).equals(e.original)) {
+            reviewIndex++;
+            showMiddle();
+            return;
+        }
+        String next = reviewText.substring(0, s0) + e.fixed + reviewText.substring(e0);
+        lastEditAt = SystemClock.uptimeMillis();
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(reviewText.length() - s0, 0);
+        ic.commitText(next.substring(s0), 1);
+        ic.endBatchEdit();
+        reviewDelta += e.fixed.length() - e.original.length();
+        reviewText = next;
+        reviewIndex++;
+        reviewDone++;
+        wordBufValid = false;
+        showMiddle();
+    }
+
+    private void endReview() {
+        boolean wasShowing = reviewShowing;
+        reviewShowing = false;
+        if (wasShowing && reviewDone > 0) {
+            corrOriginal = reviewOriginal;
+            corrReplaced = reviewText;
+            corrSep = "";
+            corrActive = true;
+            corrKind = 4;
+            setStatus("✓ " + reviewDone + "곳 고쳤습니다 · 바로 ⌫를 누르면 모두 되돌립니다");
+            handler.postDelayed(clearStatus, 3500);
+        } else {
+            showMiddle();
+        }
     }
 
     private void finishCheck(String original, String fixed, int count) {
@@ -2998,6 +3172,23 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         wordBufValid = false;
         setStatus("✓ " + count + "곳 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
         handler.postDelayed(clearStatus, 3500);
+    }
+
+    // ───────── 보안 모드: 배우기·클립보드 기록·문구 사용 기록을 멈춘다 (환자 정보 등을 쓸 때) ─────────
+
+    private boolean secureMode;
+
+    private void setSecure(boolean on) {
+        secureMode = on;
+        Store.setFlagOn(this, "secure", on);
+        spaceText = spaceLabel();
+        if (spaceKey != null && keysArea != null) {
+            spaceKey.label = spaceText;
+            keysArea.invalidate();
+        }
+        setStatus(on ? "🔒 보안 모드: 이 휴대폰에 낱말·클립보드를 남기지 않습니다" : "🔓 보안 모드를 껐습니다");
+        handler.postDelayed(clearStatus, 3000);
+        showMiddle();
     }
 
     private boolean voiceCommands = true;
@@ -3103,6 +3294,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             return;
         }
         String out = TextProcessor.apply(raw, dict, punct);
+        // 말로 입력한 글에도 맞춤법·띄어쓰기·조사 교정 (되요→돼요, 할수있다→할 수 있다 등)
+        if (autoCorrect && words != null) out = words.grammarText(out);
         if (ic != null) {
             if (!composingVoice) {
                 commitAll();
@@ -3115,7 +3308,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 lastVoiceOut = (space ? " " : "") + out;
                 ic.commitText(lastVoiceOut, 1);
                 wordBufValid = false;
-                if (suggestOn && !fieldNoLearn && words != null) {
+                if (suggestOn && !fieldNoLearn && !secureMode && words != null) {
                     final Words wd = words;
                     final String said = out;
                     work(new Runnable() {
