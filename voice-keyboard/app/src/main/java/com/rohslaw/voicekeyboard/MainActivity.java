@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private LinearLayout box;
     private Row rowEnable;
     private Row rowMic;
+    private Row rowA11y;
     private Row rowSwitch;
     private Row rowPick;
     private Row rowEngine;
@@ -69,67 +70,61 @@ public class MainActivity extends Activity {
         setContentView(scroll);
 
         section("쓰는 법");
-        step("1. 카카오톡·문자에서 평소처럼 쓰던 키보드(삼성 키보드 등)로 입력합니다.");
-        step("2. 말로 입력할 때 화면 맨 아래의 키보드 모양 버튼을 눌러 '말로 쓰는 키보드'를 고릅니다.");
-        step("3. 키보드가 바뀌면 마이크가 바로 켜집니다. 그대로 말합니다.");
-        step("4. 마이크 키를 눌러 끄면 글이 확정되고, 쓰던 키보드로 자동으로 돌아갑니다.");
+        step("1. 카카오톡·문자에서 입력칸을 누르면, 쓰던 키보드(삼성 천지인 등) 위에 파란 마이크 버튼이 함께 나타납니다.");
+        step("2. 마이크 버튼을 누르고 말합니다. 말한 글이 입력칸에 바로 들어갑니다.");
+        step("3. 마이크 버튼을 다시 누르면 멈춥니다.");
+        step("4. 마이크 버튼을 길게 누르면 자주 쓰는 문구가 나옵니다. 끌면 버튼을 옮길 수 있습니다.");
 
         section("사용 준비");
-        rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
-            }
-        });
-        rowMic = row("② 마이크 권한", "허용", new View.OnClickListener() {
+        rowMic = row("① 마이크 권한", "허용", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
         });
-        rowSwitch = row("③ 전환 버튼 켜기", "열기", new View.OnClickListener() {
+        rowA11y = row("② 떠 있는 마이크 켜기", "열기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             }
         });
-        rowSwitch.state.setText("화면 맨 아래 '내비게이션 바에 입력 방식 버튼 표시'를 켭니다");
-        rowPick = row("④ 시험해 보기", "선택", new View.OnClickListener() {
+        hint("'열기'를 누른 뒤 '설치된 앱' → '말로 쓰는 키보드 · 떠 있는 마이크'를 켭니다. "
+                + "삼성이 '휴대전화를 제어할 수 있다'는 경고를 보여 주는데, 이 앱은 마이크 버튼을 띄우고 "
+                + "입력칸에 글을 넣는 데에만 쓰며 인터넷 권한이 없어 어떤 내용도 밖으로 보내지 않습니다.");
+        Row restricted = row("스위치가 눌리지 않을 때", "앱 정보", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.showInputMethodPicker();
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
             }
         });
-        hint("③을 켜야 카카오톡·문자에서 키보드를 바꾸는 버튼이 화면 맨 아래에 나타납니다. "
-                + "④에서 이 키보드를 고른 뒤 아래 시험 입력 칸에서 말해 보세요. "
-                + "기본 키보드는 쓰던 키보드 그대로 두면 됩니다. 말이 끝나면 자동으로 돌아갑니다.");
+        restricted.state.setText("앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'을 누른 뒤 ②를 다시 합니다");
 
         section("시험 입력");
         EditText test = new EditText(this);
-        test.setHint("여기를 눌러 말로 입력해 보세요");
+        test.setHint("여기를 누르면 키보드 위에 마이크 버튼이 나타납니다");
         test.setMinLines(3);
         test.setGravity(Gravity.TOP | Gravity.START);
         test.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.addView(test, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        section("쓰던 키보드와 함께 쓰기");
-        toggle("말이 끝나면 쓰던 키보드로 돌아가기", Store.isAutoReturn(this), new CompoundButton.OnCheckedChangeListener() {
+        section("떠 있는 마이크");
+        toggle("키보드 위에 마이크 버튼 보이기", Store.isOverlayOn(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setAutoReturn(MainActivity.this, checked);
+                Store.setOverlayOn(MainActivity.this, checked);
             }
         });
-        hint("마이크를 꺼서 받아쓰기를 마치면 직전에 쓰던 키보드(삼성 키보드 등)로 자동으로 돌아갑니다.");
-        toggle("키보드가 뜨면 바로 듣기", Store.isAutoStart(this), new CompoundButton.OnCheckedChangeListener() {
+        hint("잠시 안 보이게 하려면 끄면 됩니다. 비밀번호 칸에서는 나타나지 않습니다.");
+        Row position = row("버튼 위치", "처음대로", new View.OnClickListener() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setAutoStart(MainActivity.this, checked);
+            public void onClick(View v) {
+                Store.resetOverlayPosition(MainActivity.this);
+                Toast.makeText(MainActivity.this, "버튼 위치를 처음대로 되돌렸습니다", Toast.LENGTH_SHORT).show();
             }
         });
-        hint("이 키보드로 바꾸는 즉시 마이크가 켜져, 마이크 키를 따로 누르지 않아도 됩니다. "
-                + "비밀번호 칸에서는 자동으로 켜지지 않습니다.");
+        position.state.setText("키보드 오른쪽 위로 되돌립니다");
 
         section("받아쓰기 옵션");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {
@@ -184,6 +179,41 @@ public class MainActivity extends Activity {
         });
         restore.state.setText("복사해 둔 백업으로 되돌립니다");
 
+        section("키보드로 바꿔 쓰기 (필요할 때만)");
+        hint("떠 있는 마이크가 글자를 넣지 못하는 앱에서는, 이 앱을 키보드로 바꿔 쓸 수 있습니다.");
+        rowEnable = row("키보드 사용 설정", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            }
+        });
+        rowSwitch = row("전환 버튼 켜기", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            }
+        });
+        rowSwitch.state.setText("'내비게이션 바에 입력 방식 버튼 표시'를 켭니다");
+        rowPick = row("키보드 바꾸기", "선택", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+            }
+        });
+        toggle("말이 끝나면 쓰던 키보드로 돌아가기", Store.isAutoReturn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoReturn(MainActivity.this, checked);
+            }
+        });
+        toggle("키보드가 뜨면 바로 듣기", Store.isAutoStart(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setAutoStart(MainActivity.this, checked);
+            }
+        });
+
         TextView footer = new TextView(this);
         footer.setGravity(Gravity.CENTER);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -226,6 +256,7 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (rowEnable == null) return;
+        mark(rowA11y, isA11yOn(), "켜져 있음", "꺼져 있음");
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
         mark(rowMic, hasMic(), "허용됨", "허용 필요");
         rowPick.state.setText(isSelected()
@@ -246,6 +277,17 @@ public class MainActivity extends Activity {
         if (imm == null) return false;
         for (InputMethodInfo info : imm.getEnabledInputMethodList()) {
             if (getPackageName().equals(info.getPackageName())) return true;
+        }
+        return false;
+    }
+
+    private boolean isA11yOn() {
+        String list = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (list == null) return false;
+        String me = new ComponentName(this, MicOverlayService.class).flattenToString();
+        String shortMe = new ComponentName(this, MicOverlayService.class).flattenToShortString();
+        for (String item : list.split(":")) {
+            if (item.equalsIgnoreCase(me) || item.equalsIgnoreCase(shortMe)) return true;
         }
         return false;
     }
