@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">말로 쓰는 키보드</string>
-    <string name="a11y_label">말로 쓰는 키보드 · 떠 있는 마이크</string>
-    <string name="a11y_description">삼성 키보드 등 쓰던 키보드가 뜰 때 그 위에 마이크 버튼을 띄우고, 말한 내용을 지금 누른 입력칸에 넣는 데에만 씁니다. 화면 내용을 저장하거나 밖으로 보내지 않으며, 이 앱에는 인터넷 권한이 없습니다.</string>
     <string name="kb_idle">마이크를 누르고 말씀하세요</string>
     <string name="kb_preparing">준비 중…</string>
     <string name="kb_listening">듣는 중…</string>
