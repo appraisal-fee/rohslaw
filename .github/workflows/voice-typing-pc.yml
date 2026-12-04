@@ -1,0 +1,68 @@
+name: 말로 쓰는 키보드 PC 빌드
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-pc/**'
+      - '.github/workflows/voice-typing-pc.yml'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: voice-typing-pc
+
+jobs:
+  ui-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: 화면·글자 넣기·단축키 시험
+        run: python app/main.py --uishot shots
+      - run: Get-Content shots/report.txt -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-shots
+          path: voice-typing-pc/shots
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: voice-typing-pc/models
+          key: voice-typing-models-v1
+      - name: 인식 모델 받기
+        run: python fetch_models.py
+      - name: 실행 파일 만들기
+        run: python build.py
+      - name: 실행 파일 자가 점검
+        run: |
+          $p = Start-Process -FilePath "dist\VoiceTyping\VoiceTyping.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: voice-typing-pc/selftest.txt
+      - name: zip으로 묶기
+        run: python build.py --zip-only
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "voice-typing-pc-v1.0.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag voice-typing-pc.zip --title "말로 쓰는 키보드 PC 1.0.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 exe를 실행하세요. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false

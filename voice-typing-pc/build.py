@@ -1,0 +1,76 @@
+"""윈도우 실행 파일을 만들고 zip으로 묶는다 (GitHub Actions 윈도우 빌드에서 실행)."""
+import os
+import subprocess
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DIST = os.path.join(HERE, "dist", "VoiceTyping")
+FOLDER = "말로쓰는키보드PC"
+EXE = "말로쓰는키보드PC.exe"
+
+GUIDE = """말로 쓰는 키보드 PC
+
+단축키를 누르고 말하면, 지금 커서가 있는 자리에 글자가 들어갑니다.
+음성 인식은 이 PC 안에서만 이루어지며 인터넷을 쓰지 않습니다. 음성은 저장하지 않습니다.
+
+[시작]
+1. 이 폴더를 통째로 원하는 곳(예: 바탕 화면, 문서)에 둡니다. 폴더 안의 파일을 따로 떼어 내면 실행되지 않습니다.
+2. '말로쓰는키보드PC.exe'를 실행합니다. 화면 아래쪽에 작은 검은 막대가 나타납니다.
+3. 막대에 '대기 중'이 보이면 준비가 끝난 것입니다. 처음에는 준비에 10~30초쯤 걸릴 수 있습니다.
+
+[쓰는 법]
+1. 글자를 넣을 프로그램(한글, 엑셀, 메신저 등)에서 커서를 원하는 자리에 둡니다.
+2. Ctrl+Alt+Space 를 누르고 말합니다. 말을 잠시 멈출 때마다 글자가 들어갑니다.
+3. Ctrl+Alt+Space 를 다시 누르면 끝납니다.
+   짧게 말할 때는 Ctrl+Alt+Z 를 누른 채 말하고 떼면 됩니다.
+4. 막대의 '문구'를 누르면 자주 쓰는 문구 버튼이 나옵니다.
+
+[말로 문장부호 넣기]
+"마침표", "쉼표", "물음표", "느낌표", "줄바꿈", "문단바꿈"
+
+[안 될 때]
+- 글자가 들어가지 않는 프로그램: 설정 > 글자 넣는 방식을 '붙여넣기'로 바꿉니다.
+- 관리자 권한으로 실행된 프로그램에는 글자를 넣을 수 없습니다.
+- 인식이 느릴 때: 설정 > 인식 방식을 '빠름'으로 바꿉니다.
+- 단축키가 듣지 않을 때: 설정에서 다른 단축키로 바꿉니다.
+- 마이크가 안 잡힐 때: 설정 > 마이크에서 쓰는 마이크를 고릅니다.
+
+막대는 끌어서 옮길 수 있고, '닫기'를 누르면 프로그램이 끝납니다.
+
+개발자 노상엽
+"""
+
+
+def main():
+    subprocess.check_call([
+        sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
+        "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
+        "--add-data", "models" + os.pathsep + "models", os.path.join("app", "main.py"),
+    ], cwd=HERE)
+    if len(sys.argv) > 1 and sys.argv[1] == "--zip":
+        make_zip()
+
+
+def make_zip():
+    out = os.path.join(HERE, "voice-typing-pc.zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+        z.writestr(FOLDER + "/사용법.txt", GUIDE.replace("\n", "\r\n"))
+        for base, _dirs, files in os.walk(DIST):
+            for name in files:
+                full = os.path.join(base, name)
+                rel = os.path.relpath(full, DIST).replace(os.sep, "/")
+                if rel == "VoiceTyping.exe":
+                    rel = EXE
+                # 자가 점검에만 쓰는 시험 음성은 넣지 않는다.
+                if rel.endswith("whisper-small/0.wav"):
+                    continue
+                z.write(full, FOLDER + "/" + rel)
+    print("zip 완료: %.0f MB" % (os.path.getsize(out) / 1048576), flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--zip-only":
+        make_zip()
+    else:
+        main()
