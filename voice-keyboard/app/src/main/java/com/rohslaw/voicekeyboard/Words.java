@@ -180,6 +180,32 @@ public final class Words {
         return similar(w);
     }
 
+    private String best;
+    private float bestCost;
+    private int bestCount;
+
+    /** 통째 낱말 후보 하나를 견주어, 더 가까우면(같으면 더 자주 쓴 것) 고른다. */
+    private void consider(String cand, int n, String w, String jw, boolean hangul, String tail, float limit, String unused) {
+        if (cand.equalsIgnoreCase(w) || Math.abs(cand.length() - w.length()) > 2) return;
+        char c0 = cand.charAt(0);
+        if ((c0 >= 0xAC00 && c0 <= 0xD7A3) != hangul) return;
+        String jc = jamoCache.get(cand);
+        if (jc == null) {
+            jc = jamo(cand.toLowerCase());
+            jamoCache.put(cand, jc);
+        }
+        if (Math.abs(jc.length() - jw.length()) > 2) return;
+        // 한글에서 자모 수가 다르면 마지막 글자(조사·어미 자리)는 같아야 한다.
+        if (hangul && jc.length() != jw.length() && !jc.endsWith(tail)) return;
+        float c = Typos.distance(jw, jc, limit);
+        if (c <= 0 || c > limit) return;
+        if (c < bestCost || (c == bestCost && n > bestCount)) {
+            best = cand;
+            bestCost = c;
+            bestCount = n;
+        }
+    }
+
     private String similar(String w) {
         boolean hangul = true, latin = true;
         for (int i = 0; i < w.length(); i++) {
@@ -187,49 +213,69 @@ public final class Words {
             if (!(c >= 0xAC00 && c <= 0xD7A3)) hangul = false;
             if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) latin = false;
         }
-        if (hangul ? w.length() < 3 : (!latin || w.length() < 4)) return null;
+        if (hangul ? w.length() < 2 : (!latin || w.length() < 4)) return null;
         String key = latin ? w.toLowerCase() : w;
         Integer seen = counts.get(w);
         Integer seenLower = counts.get(key);
         if ((seen != null && seen >= 2) || (seenLower != null && seenLower >= 2)) return null;
         if (Typos.BASE.contains(w) || Typos.BASE.contains(key)) return null;
-        String jw = jamo(key);
-        int lastStart = hangul ? jamo(w.substring(0, w.length() - 1)).length() : Integer.MAX_VALUE;
-        String best = null;
-        int bestCount = 2;
-        for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            int n = e.getValue();
-            if (n <= bestCount) continue;
-            String cand = e.getKey();
-            if (Math.abs(cand.length() - w.length()) > 1 || cand.equalsIgnoreCase(w)) continue;
-            char c0 = cand.charAt(0);
-            boolean candHangul = c0 >= 0xAC00 && c0 <= 0xD7A3;
-            if (candHangul != hangul) continue;
-            String jc = jamoCache.get(cand);
-            if (jc == null) {
-                jc = jamo(cand.toLowerCase());
-                jamoCache.put(cand, jc);
+        // 바른 앞부분 + 바른 끝말이면 맞게 친 것이다.
+        if (hangul) {
+            for (int m = 1; m <= w.length(); m++) {
+                String head = w.substring(0, m);
+                if (Typos.ENDINGS.contains(w.substring(m)) && (Typos.STEMS.contains(head) || Typos.BASE.contains(head)
+                        || (counts.containsKey(head) && counts.get(head) >= 2))) return null;
             }
-            if (Math.abs(jc.length() - jw.length()) > 1) continue;
-            int pos = edit1(jw, jc);
-            if (pos < 0) continue;
-            if (hangul && jc.length() != jw.length() && pos >= lastStart) continue;
-            best = cand;
-            bestCount = n;
         }
-        // 기본 낱말장: 배운 낱말에서 못 찾았을 때 '세 번 쓴 낱말'처럼 본다.
-        if (best == null) {
-            for (String cand : Typos.BASE) {
-                if (Math.abs(cand.length() - w.length()) > 1 || counts.containsKey(cand)) continue;
-                char c0 = cand.charAt(0);
-                if ((c0 >= 0xAC00 && c0 <= 0xD7A3) != hangul) continue;
-                String jc = jamoCache.get(cand);
-                if (jc == null || Math.abs(jc.length() - jw.length()) > 1) continue;
-                int pos = edit1(jw, jc);
-                if (pos < 0) continue;
-                if (hangul && jc.length() != jw.length() && pos >= lastStart) continue;
-                best = cand;
-                break;
+        String jw = jamo(key);
+        int L = jw.length();
+        // 긴 낱말일수록 더 많이 틀려도 알아본다 (이웃 키 실수는 반만 셈).
+        float limit = L < 6 ? 0.5f : L < 10 ? 1f : 2f;
+        if (hangul && w.length() < 3) limit = Math.min(limit, 0.5f);
+        String tail = hangul ? jamo(w.substring(w.length() - 1)) : "";
+        best = null;
+        bestCost = limit + 0.01f;
+        bestCount = 0;
+        // 1) 배운 낱말(3번 이상)과 기본 낱말장의 통째 낱말
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (e.getValue() >= 3) consider(e.getKey(), e.getValue(), w, jw, hangul, tail, limit, null);
+        }
+        for (String cand : Typos.BASE) {
+            if (!counts.containsKey(cand)) consider(cand, 3, w, jw, hangul, tail, limit, null);
+        }
+        // 2) 앞부분 + 끝말: '괨탄은듯' → 괜찮 + 은듯
+        if (hangul) {
+            for (int m = 1; m <= w.length(); m++) {
+                String rest = w.substring(m);
+                if (!Typos.ENDINGS.contains(rest)) continue;
+                String jh = jamo(w.substring(0, m));
+                for (String stem : Typos.STEMS) {
+                    if (Math.abs(stem.length() - m) > 1) continue;
+                    String js = jamoCache.get(stem);
+                    if (js == null) {
+                        js = jamo(stem);
+                        jamoCache.put(stem, js);
+                    }
+                    float c = Typos.distance(jh, js, limit);
+                    if (c < bestCost || (c == bestCost && 2 > bestCount)) {
+                        if (c > 0) {
+                            best = stem + rest;
+                            bestCost = c;
+                            bestCount = 2;
+                        }
+                    }
+                }
+            }
+        }
+        // 바른 낱말을 다른 바른 낱말로 바꾸지 않도록: 잘 안 쓰는 글자가 없으면
+        // 네 글자 이상은 이웃 키 한 번 실수(0.5), 다섯 글자 이상은 한 군데 틀림(1)까지만 고친다 (멀어요→물어요 같은 오교정 방지).
+        if (best != null && hangul && !Typos.hasRareSyllable(w)) {
+            float allowed = w.length() >= 5 ? 1f : w.length() >= 4 ? 0.5f : 0f;
+            if (bestCost > allowed) best = null;
+            // 1만큼 다를 때는 자모 하나가 빠지거나 더해진 경우만 (두 군데 바꿔 친 것은 다른 낱말일 때가 많다).
+            if (best != null && bestCost > 0.5f) {
+                String jb = jamo(best);
+                if (jb.length() == jw.length() || edit1(jw, jb) < 0) best = null;
             }
         }
         if (best != null && latin && Character.isUpperCase(w.charAt(0)) && !Character.isUpperCase(best.charAt(0))) {
