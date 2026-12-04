@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private Row rowEnable;
     private Row rowMic;
     private Row rowA11y;
-    private Row rowSwitch;
+    private Row rowLayout;
     private Row rowPick;
     private Row rowEngine;
     private Row rowPhrases;
@@ -70,61 +70,64 @@ public class MainActivity extends Activity {
         setContentView(scroll);
 
         section("쓰는 법");
-        step("1. 카카오톡·문자에서 입력칸을 누르면, 쓰던 키보드(삼성 천지인 등) 위에 파란 마이크 버튼이 함께 나타납니다.");
-        step("2. 마이크 버튼을 누르고 말합니다. 말한 글이 입력칸에 바로 들어갑니다.");
-        step("3. 마이크 버튼을 다시 누르면 멈춥니다.");
-        step("4. 마이크 버튼을 길게 누르면 자주 쓰는 문구가 나옵니다. 끌면 버튼을 옮길 수 있습니다.");
+        step("1. 아래 '사용 준비'에서 이 키보드를 켜고 기본 키보드로 정합니다. 천지인·쿼티 자판이 들어 있어 이것 하나로 씁니다.");
+        step("2. 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기가 시작됩니다. 다시 밀거나 위 줄 마이크를 누르면 멈춥니다.");
+        step("3. 스페이스바를 왼쪽에서 오른쪽으로 밀면 한글과 영어가 바뀝니다.");
+        step("4. 위 줄에는 자주 쓰는 문구가 있습니다. ⚙를 길게 누르면 다른 키보드로 바꿀 수 있습니다.");
 
         section("사용 준비");
-        rowMic = row("① 마이크 권한", "허용", new View.OnClickListener() {
+        rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            }
+        });
+        rowPick = row("② 기본 키보드로 정하기", "선택", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+            }
+        });
+        rowMic = row("③ 마이크 권한", "허용", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
         });
-        rowA11y = row("② 떠 있는 마이크 켜기", "열기", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-        hint("'열기'를 누른 뒤 '설치된 앱' → '말로 쓰는 키보드 · 떠 있는 마이크'를 켭니다. "
-                + "삼성이 '휴대전화를 제어할 수 있다'는 경고를 보여 주는데, 이 앱은 마이크 버튼을 띄우고 "
-                + "입력칸에 글을 넣는 데에만 쓰며 인터넷 권한이 없어 어떤 내용도 밖으로 보내지 않습니다.");
-        Row restricted = row("스위치가 눌리지 않을 때", "앱 정보", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", getPackageName(), null)));
-            }
-        });
-        restricted.state.setText("앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'을 누른 뒤 ②를 다시 합니다");
+        hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
+                + "삼성 키보드로 돌아가려면 키보드의 ⚙를 길게 누르세요.");
 
         section("시험 입력");
         EditText test = new EditText(this);
-        test.setHint("여기를 누르면 키보드 위에 마이크 버튼이 나타납니다");
+        test.setHint("여기를 눌러 자판과 말하기를 시험해 보세요");
         test.setMinLines(3);
         test.setGravity(Gravity.TOP | Gravity.START);
         test.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.addView(test, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        section("떠 있는 마이크");
-        toggle("키보드 위에 마이크 버튼 보이기", Store.isOverlayOn(this), new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setOverlayOn(MainActivity.this, checked);
-            }
-        });
-        hint("잠시 안 보이게 하려면 끄면 됩니다. 비밀번호 칸에서는 나타나지 않습니다.");
-        Row position = row("버튼 위치", "처음대로", new View.OnClickListener() {
+        section("자판");
+        rowLayout = row("한글 자판", "변경", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Store.resetOverlayPosition(MainActivity.this);
-                Toast.makeText(MainActivity.this, "버튼 위치를 처음대로 되돌렸습니다", Toast.LENGTH_SHORT).show();
+                chooseLayout();
             }
         });
-        position.state.setText("키보드 오른쪽 위로 되돌립니다");
+        toggle("천지인: 띄어쓰기 한 번에 바로 띄우기", Store.isSpaceOnce(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setSpaceOnce(MainActivity.this, checked);
+            }
+        });
+        hint("끄면 삼성 천지인처럼 글자 뒤 첫 띄어쓰기는 글자 확정, 두 번째가 띄어쓰기입니다. "
+                + "같은 자음을 이어 쓸 때(예: ㅋㅋ)는 사이에 띄어쓰기를 한 번 누르면 됩니다.");
+        toggle("키를 누를 때 진동", Store.isHaptic(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setHaptic(MainActivity.this, checked);
+            }
+        });
 
         section("받아쓰기 옵션");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {
@@ -179,40 +182,38 @@ public class MainActivity extends Activity {
         });
         restore.state.setText("복사해 둔 백업으로 되돌립니다");
 
-        section("키보드로 바꿔 쓰기 (필요할 때만)");
-        hint("떠 있는 마이크가 글자를 넣지 못하는 앱에서는, 이 앱을 키보드로 바꿔 쓸 수 있습니다.");
-        rowEnable = row("키보드 사용 설정", "열기", new View.OnClickListener() {
+        section("다른 키보드와 함께 쓸 때 (선택)");
+        hint("이 키보드 대신 삼성 키보드를 쓰면서 말로도 입력하고 싶을 때만 켭니다. "
+                + "삼성 키보드가 뜨면 그 위에 마이크 버튼이 함께 나타납니다. 접근성 권한이 필요합니다.");
+        rowA11y = row("떠 있는 마이크 켜기", "열기", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             }
         });
-        rowSwitch = row("전환 버튼 켜기", "열기", new View.OnClickListener() {
+        Row restricted = row("스위치가 눌리지 않을 때", "앱 정보", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
             }
         });
-        rowSwitch.state.setText("'내비게이션 바에 입력 방식 버튼 표시'를 켭니다");
-        rowPick = row("키보드 바꾸기", "선택", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.showInputMethodPicker();
-            }
-        });
-        toggle("말이 끝나면 쓰던 키보드로 돌아가기", Store.isAutoReturn(this), new CompoundButton.OnCheckedChangeListener() {
+        restricted.state.setText("앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'");
+        toggle("키보드 위에 마이크 버튼 보이기", Store.isOverlayOn(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setAutoReturn(MainActivity.this, checked);
+                Store.setOverlayOn(MainActivity.this, checked);
             }
         });
-        toggle("키보드가 뜨면 바로 듣기", Store.isAutoStart(this), new CompoundButton.OnCheckedChangeListener() {
+        hint("잠시 안 보이게 하려면 끄면 됩니다. 비밀번호 칸에서는 나타나지 않습니다.");
+        Row position = row("버튼 위치", "처음대로", new View.OnClickListener() {
             @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                Store.setAutoStart(MainActivity.this, checked);
+            public void onClick(View v) {
+                Store.resetOverlayPosition(MainActivity.this);
+                Toast.makeText(MainActivity.this, "버튼 위치를 처음대로 되돌렸습니다", Toast.LENGTH_SHORT).show();
             }
         });
+        position.state.setText("키보드 오른쪽 위로 되돌립니다");
 
         TextView footer = new TextView(this);
         footer.setGravity(Gravity.CENTER);
@@ -257,11 +258,10 @@ public class MainActivity extends Activity {
     private void refresh() {
         if (rowEnable == null) return;
         mark(rowA11y, isA11yOn(), "켜져 있음", "꺼져 있음");
+        rowLayout.state.setText("qwerty".equals(Store.getKoLayout(this)) ? "쿼티 (두벌식)" : "천지인");
         mark(rowEnable, isEnabled(), "사용 중", "꺼져 있음");
         mark(rowMic, hasMic(), "허용됨", "허용 필요");
-        rowPick.state.setText(isSelected()
-                ? "지금: 말로 쓰는 키보드"
-                : "지금: 쓰던 키보드 (평소에는 이 상태가 맞습니다)");
+        mark(rowPick, isSelected(), "기본 키보드로 쓰는 중", "다른 키보드를 쓰는 중");
         rowEngine.state.setText(engineLabel(Store.getEngine(this)));
         rowPhrases.state.setText(Store.getList(this, Store.PHRASES).size() + "개 등록됨");
         rowDict.state.setText(Store.getList(this, Store.DICT).size() + "개 등록됨");
@@ -323,6 +323,24 @@ public class MainActivity extends Activity {
             if (cn.flattenToString().equals(flat)) return String.valueOf(info.loadLabel(getPackageManager()));
         }
         return "휴대폰 기본 엔진";
+    }
+
+    private void chooseLayout() {
+        final String[] values = {"cji", "qwerty"};
+        String[] labels = {"천지인", "쿼티 (두벌식)"};
+        int checked = "qwerty".equals(Store.getKoLayout(this)) ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle("한글 자판")
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Store.setKoLayout(MainActivity.this, values[which]);
+                        dialog.dismiss();
+                        refresh();
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void chooseEngine() {
