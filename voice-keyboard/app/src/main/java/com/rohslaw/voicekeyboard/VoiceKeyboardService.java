@@ -82,6 +82,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private boolean toolsShowing;
     private List<String> suggestions = new ArrayList<>();
     private int builtTheme = -1, builtHeight = -1, builtOneHand = -1, builtMicPos = -1;
+    private String builtTopRow = "";
 
     // ── 자판 상태
     private int lang = LANG_KO;
@@ -243,6 +244,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         builtHeight = Store.getHeight(this);
         builtOneHand = Store.getOneHand(this);
         builtMicPos = Store.getMicPos(this);
+        builtTopRow = Store.getTopRow(this);
         Configuration conf = new Configuration(getResources().getConfiguration());
         if (builtTheme != 0) {
             int night = builtTheme == 2 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
@@ -298,7 +300,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         super.onStartInputView(info, restarting);
         loadPrefs();
         if (keysArea != null && (Store.getTheme(this) != builtTheme || Store.getHeight(this) != builtHeight
-                || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos)) {
+                || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos
+                || !Store.getTopRow(this).equals(builtTopRow))) {
             setInputView(onCreateInputView());
         }
         seq.clear();
@@ -435,33 +438,37 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         strip.addView(middle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        strip.addView(stripButton("☰", "도구", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                buzz();
-                toolsShowing = !toolsShowing;
-                showMiddle();
-            }
-        }), new LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT));
-        TextView gear = stripButton("⚙", "설정", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                buzz();
-                openSettings();
-            }
-        });
-        gear.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.showInputMethodPicker();
-                return true;
-            }
-        });
-        strip.addView(gear, new LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT));
+        if (!numbersOnTop) {
+            TextView menu = stripButton("☰", "메뉴", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toggleMenu();
+                }
+            });
+            menu.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    pickKeyboard();
+                    return true;
+                }
+            });
+            strip.addView(menu, new LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT));
+        }
         if (micPos == 1) strip.addView(mic, new LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.MATCH_PARENT));
         updateMic();
         return strip;
+    }
+
+    /** ☰ 메뉴 열고 닫기. 설정도 이 안에 있다. */
+    private void toggleMenu() {
+        toolsShowing = !toolsShowing;
+        showMiddle();
+    }
+
+    private void pickKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showInputMethodPicker();
     }
 
     private TextView stripButton(String label, String description, View.OnClickListener listener) {
@@ -513,6 +520,24 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     toolsShowing = false;
                     Store.setOneHand(VoiceKeyboardService.this, Store.getOneHand(VoiceKeyboardService.this) == 0 ? 2 : 0);
                     setInputView(onCreateInputView());
+                }
+            }));
+            middleRow.addView(chip("⚙ 설정", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    showMiddle();
+                    openSettings();
+                }
+            }));
+            middleRow.addView(chip("⌨ 키보드 바꾸기", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    showMiddle();
+                    pickKeyboard();
                 }
             }));
             return;
@@ -740,6 +765,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void numberRow() {
         KeyboardView.Row r = row();
         for (char c : "1234567890".toCharArray()) key(r, String.valueOf(c), 1, false, "t:" + c);
+        r.add("☰", "menu", 1.1f, true).textSp = 18;
     }
 
     private void cheonjiin() {
@@ -1079,6 +1105,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
         @Override
         public boolean onLongPress(KeyboardView.Key k) {
+            if ("menu".equals(k.action)) {
+                buzz();
+                pickKeyboard();
+                return true;
+            }
             if (k.hint == null || !isCharAction(k.action)) return false;
             buzz();
             undoLastChar();
@@ -1276,6 +1307,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     page = PAGE_LETTERS;
                     selectMode = false;
                     buildKeys();
+                    break;
+                case "menu":
+                    toggleMenu();
                     break;
                 case "mic":
                     commitAll();

@@ -79,8 +79,8 @@ public class MainActivity extends Activity {
         step("1. 아래 '사용 준비'에서 이 키보드를 켜고 기본 키보드로 정합니다. 천지인·쿼티 자판이 들어 있어 이것 하나로 씁니다.");
         step("2. 스페이스바를 오른쪽에서 왼쪽으로 밀면 말하기가 시작됩니다. 다시 밀거나 위 줄 마이크를 누르면 멈춥니다.");
         step("3. 스페이스바를 왼쪽에서 오른쪽으로 밀면 한글과 영어가 바뀝니다.");
-        step("4. 위 줄 ☰를 누르면 이모티콘·클립보드·편집·한 손 모드가 나옵니다. 치는 중에는 추천 단어가 뜹니다.");
-        step("5. 쿼티 글자 키를 길게 누르면 구석의 숫자·기호가 들어갑니다. ⚙를 길게 누르면 다른 키보드로 바꿉니다.");
+        step("4. ☰를 누르면 이모티콘·클립보드·편집·한 손·설정이 나옵니다. 숫자 줄을 켜면 ☰는 숫자 0 옆에 있습니다.");
+        step("5. 쿼티 글자 키를 길게 누르면 구석의 숫자·기호가 들어갑니다. ☰를 길게 누르면 다른 키보드로 바꿉니다.");
 
         section("사용 준비");
         rowEnable = row("① 키보드 사용 설정", "열기", new View.OnClickListener() {
@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
             }
         });
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
-                + "삼성 키보드로 돌아가려면 키보드의 ⚙를 길게 누르세요.");
+                + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
 
         section("시험 입력");
         EditText test = new EditText(this);
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
                         });
             }
         });
-        oneHand.state.setText("키보드 위 줄 ☰ → '한 손'으로도 켜고 끕니다");
+        oneHand.state.setText("키보드 ☰ → '한 손'으로도 켜고 끕니다");
 
         section("추천 단어와 클립보드");
         toggle("추천 단어", Store.isSuggest(this), new CompoundButton.OnCheckedChangeListener() {
@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
                 if (!checked) Store.setStrings(MainActivity.this, "clips", new java.util.ArrayList<String>());
             }
         });
-        hint("복사한 글을 최근 20개까지 이 휴대폰 안에만 모아 둡니다. 키보드 위 줄 ☰ → '클립보드'에서 봅니다. "
+        hint("복사한 글을 최근 20개까지 이 휴대폰 안에만 모아 둡니다. 키보드 ☰ → '클립보드'에서 봅니다. "
                 + "끄면 모아 둔 기록도 지웁니다.");
 
         section("받아쓰기 옵션");
