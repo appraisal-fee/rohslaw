@@ -28,6 +28,8 @@ public final class Words {
     private final SharedPreferences sp;
     private final Map<String, Integer> counts = new HashMap<>();
     private int unsaved;
+    /** 낱말마다 자모로 푼 결과를 기억해, 글자를 칠 때마다 다시 풀지 않게 한다. */
+    private final java.util.HashMap<String, String> jamoCache = new java.util.HashMap<>();
 
     public Words(Context c) {
         sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -98,7 +100,12 @@ public final class Words {
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
             String w = e.getKey();
             if (w.length() <= prefix.length() && w.equalsIgnoreCase(prefix)) continue;
-            if (jamo(w.toLowerCase()).startsWith(p)) hits.add(e);
+            String jw = jamoCache.get(w);
+            if (jw == null) {
+                jw = jamo(w.toLowerCase());
+                jamoCache.put(w, jw);
+            }
+            if (jw.startsWith(p)) hits.add(e);
         }
         Collections.sort(hits, new Comparator<Map.Entry<String, Integer>>() {
             @Override

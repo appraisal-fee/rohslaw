@@ -192,8 +192,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private final Runnable afterInput = new Runnable() {
         @Override
         public void run() {
-            autoShift();
             updateSuggestions();
+        }
+    };
+
+    private final Runnable autoShiftTask = new Runnable() {
+        @Override
+        public void run() {
+            autoShift();
         }
     };
 
@@ -1175,7 +1181,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void scheduleAfterInput() {
         handler.removeCallbacks(afterInput);
-        handler.postDelayed(afterInput, 40);
+        handler.removeCallbacks(autoShiftTask);
+        handler.postDelayed(autoShiftTask, 40);
+        // 빠르게 칠 때는 키 사이에 추천 단어·자동 대문자 계산을 하지 않고, 손이 잠깐 멈췄을 때 한 번만 한다.
+        handler.postDelayed(afterInput, 220);
     }
 
     private void onKey(String action) {
