@@ -87,7 +87,7 @@ def uishot(out_dir):
     app.toggle_phrases()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "4-phrases", "5-dict", "6-about")):
+    for i, name in enumerate(("3-general", "4-phrases", "5-dict", "6-medical", "7-about")):
         book.select(i)
         shot(name)
     # 마이크 테스트 단추: 빌드 서버에는 마이크가 없으므로 '열 수 없습니다' 안내가 나와야 한다.
@@ -95,6 +95,9 @@ def uishot(out_dir):
     app.settings._mic_test()
     shot("8-mictest")
     report.append("마이크 테스트 안내: %r" % app.settings.test_text.cget("text"))
+    import medterms
+    sample = "에이치티엔 디엠 과거력, 씨티 상 알오 폐렴. 혈압 120에 80, 아스피린 100밀리그램 큐디"
+    report.append("의학용어: %s → %s" % (sample, medterms.Pack().apply(sample)))
     app.settings.destroy()
 
     # 글자 넣기 시험: 입력 칸을 띄워 놓고 한글·영문·숫자·줄바꿈을 넣어 본다.
