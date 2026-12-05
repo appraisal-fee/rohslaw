@@ -63,6 +63,7 @@ def download_rows(pk):
         print("내려받기 주소를 찾지 못했습니다:", pk)
         return None
     url = "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=%s&fileDetailSn=%s" % found
+    print("  내려받기:", pk, found)
     try:
         raw, ctype = get(url)
     except Exception as e:  # noqa: BLE001
@@ -82,7 +83,9 @@ def download_rows(pk):
     else:
         print("글자 인코딩을 알 수 없습니다:", ctype, raw[:80])
         return None
-    return list(csv.reader(io.StringIO(text)))
+    rows = list(csv.reader(io.StringIO(text)))
+    print("  %s: %d줄, %d바이트" % (pk, len(rows), len(raw)))
+    return rows
 
 
 def kcd():
@@ -122,7 +125,8 @@ def drugs():
             if i < len(r):
                 # '타이레놀정500밀리그램(아세트아미노펜)' → 앞의 한글 덩어리 '타이레놀정', 괄호 안 '아세트아미노펜'
                 for w in re.findall(r"[가-힣]{3,}", r[i]):
-                    words.add(w)
+                    if w not in ("밀리그램", "마이크로그램", "그램", "밀리리터", "킬로그램", "국제단위"):
+                        words.add(w)
     os.makedirs(DATA, exist_ok=True)
     with open(os.path.join(DATA, "drug_names.txt"), "w", encoding="utf-8") as f:
         f.write("# 출처: 국민건강보험공단_약가DB기본 (공공데이터포털, 이용허락범위 제한 없음)\n")
