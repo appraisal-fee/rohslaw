@@ -214,6 +214,29 @@ def uishot(out_dir):
     pump(0.2)
     quiet = watch.poll()
     report.append("입력 중 잠시 멈춤 감지: 이 프로그램 입력 %s, 사용자 입력 %s, 쉴 때 %s" % (own, user, quiet))
+
+    # 마우스를 계속 움직이면 2초 뒤부터 센다 (잠깐 움직인 것은 세지 않는다).
+    def wiggle(seconds):
+        first = None
+        start = time.monotonic()
+        step = 6
+        while time.monotonic() - start < seconds:
+            item = winio.INPUT()
+            item.type = 0  # INPUT_MOUSE
+            item.u.mi = winio.MOUSEINPUT(step, 0, 0, 0x0001, 0, 0)  # MOUSEEVENTF_MOVE
+            winio._send([item])
+            winio.last_send = 0.0
+            step = -step
+            pump(0.1)
+            if watch.poll(True, 2.0) and first is None:
+                first = time.monotonic() - start
+        return first
+    watch.reset()
+    watch.poll(True, 2.0)
+    short = wiggle(1.0)
+    pump(0.8)
+    long_ = wiggle(3.0)
+    report.append("마우스 움직임 감지: 1초 움직임 %r, 3초 움직임에서 처음 센 때 %r초" % (short, long_ and round(long_, 1)))
     win.destroy()
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.

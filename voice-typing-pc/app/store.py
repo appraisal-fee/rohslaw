@@ -25,7 +25,7 @@ DEFAULTS = {
     "preview": True,            # 말하는 중 미리보기
     "auto_pause": True,         # 키보드·마우스를 쓰면 마이크 잠시 멈춤
     "pause_secs": 2,            # 손을 뗀 뒤 다시 듣기까지 (초)
-    "pause_moves": False,       # 마우스를 움직이기만 해도 멈춤
+    "pause_move_2s": True,      # 마우스를 2초 넘게 계속 움직이면 멈춤
     "shared_path": "",          # 공유폴더의 공용 문구·서식 파일
     # 서식: 줄 끝이 ':'인 줄이 칸이 된다.
     "templates": [
