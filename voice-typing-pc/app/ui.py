@@ -643,10 +643,10 @@ class SettingsWindow(tk.Toplevel):
         ttk.Checkbutton(tab, text="의학용어 모드 (의무기록용)", variable=self.v_medical, command=toggle).grid(
             row=0, column=0, columnspan=3, sticky="w")
         ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어·단위를 의무기록에서 쓰는 꼴로 바꿉니다.\n"
-                             "예) 에이치티엔 디엠 → HTN DM,  씨티 → CT,  알오 폐렴 → R/O 폐렴,  "
-                             "혈압 120에 80 → 혈압 120/80,  100밀리그램 큐디 → 100mg qd\n"
+                             "  예)  에이치티엔 디엠 → HTN DM      씨티 → CT      알오 폐렴 → R/O 폐렴\n"
+                             "        혈압 120에 80 → 혈압 120/80      100밀리그램 큐디 → 100mg qd\n"
                              "용어 팩은 프로그램에 들어 있어 인터넷 없이 쓰고, 바꾸고 싶은 말은 '교정 사전'에 더하면 됩니다."),
-                  foreground="#5C6573", justify="left", wraplength=600).grid(
+                  foreground="#5C6573", justify="left").grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
 
         pack = self.app.medpack()
@@ -711,8 +711,10 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(sync, text=("휴대폰 '말로 쓰는 키보드'의 설정 > 백업 파일로 저장 파일을 불러오면 문구와 교정 사전을 더합니다.\n"
                               "'휴대폰용 파일 저장'으로 만든 파일은 휴대폰의 백업 파일 불러오기로 읽을 수 있습니다."),
                   foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
-        ttk.Button(sync, text="휴대폰 백업 불러오기", width=20, command=self._import_phone).grid(row=1, column=0, sticky="w", padx=(0, 8))
-        ttk.Button(sync, text="휴대폰용 파일 저장", width=20, command=self._export_phone).grid(row=1, column=1, sticky="w")
+        row = ttk.Frame(sync)
+        row.grid(row=1, column=0, columnspan=2, sticky="w")
+        ttk.Button(row, text="휴대폰 백업 불러오기", width=20, command=self._import_phone).grid(row=0, column=0, padx=(0, 8))
+        ttk.Button(row, text="휴대폰용 파일 저장", width=20, command=self._export_phone).grid(row=0, column=1)
 
     def _import_phone(self):
         path = filedialog.askopenfilename(parent=self, title="휴대폰 백업 파일 고르기",
