@@ -2255,26 +2255,28 @@ class SettingsWindow(tk.Toplevel):
                   foreground="#5C6573").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
 
         def tree(parent, title, cols):
-            t = ttk.Treeview(parent, columns=[c for c, _w in cols], show="headings", height=12, selectmode="browse")
+            t = ttk.Treeview(parent, columns=[c for c, _w in cols], show="headings", height=11, selectmode="browse")
             for (c, w), head in zip(cols, title):
-                t.heading(c, text=head)
+                t.heading(c, text=head, anchor="w")
                 t.column(c, width=w, anchor="w")
             return t
-        self.bar_on = tree(tab, ("막대에 있는 단추",), [("n", 170)])
-        self.bar_on.grid(row=1, column=0, sticky="ns")
+        ttk.Label(tab, text="막대에 있는 단추 (위 = 왼쪽)").grid(row=1, column=0, sticky="w", pady=(0, 4))
+        ttk.Label(tab, text="넣을 수 있는 단추").grid(row=1, column=2, sticky="w", pady=(0, 4))
+        self.bar_on = tree(tab, ("단추",), [("n", 170)])
+        self.bar_on.grid(row=2, column=0, sticky="ns")
         mid = ttk.Frame(tab)
-        mid.grid(row=1, column=1, sticky="n", padx=12, pady=(30, 0))
+        mid.grid(row=2, column=1, sticky="n", padx=12, pady=(30, 0))
         for r, (text, command) in enumerate((("← 넣기", self._bar_add), ("빼기 →", self._bar_remove),
                                              ("위로", lambda: self._bar_move(-1)), ("아래로", lambda: self._bar_move(1)))):
             ttk.Button(mid, text=text, width=10, command=command).grid(row=r, column=0, pady=4)
-        self.bar_off = tree(tab, ("넣을 수 있는 단추", "하는 일"), [("n", 90), ("d", 300)])
-        self.bar_off.grid(row=1, column=2, sticky="ns")
+        self.bar_off = tree(tab, ("단추", "하는 일"), [("n", 80), ("d", 310)])
+        self.bar_off.grid(row=2, column=2, sticky="ns")
         self.bar_on.bind("<Double-1>", lambda e: self._bar_remove())
         self.bar_off.bind("<Double-1>", lambda e: self._bar_add())
         ttk.Label(tab, text="'설정'은 늘 막대에 둡니다. 막대를 마우스 오른쪽 단추로 눌러도 설정이 열립니다.",
-                  foreground="#5C6573").grid(row=2, column=0, columnspan=3, sticky="w", pady=(10, 10))
+                  foreground="#5C6573").grid(row=3, column=0, columnspan=3, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=3, column=0, columnspan=3, sticky="e")
+        buttons.grid(row=4, column=0, columnspan=3, sticky="e")
         for c, (text, command) in enumerate((("처음대로", self._bar_reset), ("저장", self._bar_save), ("닫기", self.destroy))):
             ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
         self._bar_keys = list(self.app.bar_keys())
