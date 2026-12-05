@@ -141,8 +141,8 @@ class Collector:
                 return True
         return False
 
-    def feed(self, text):
-        """말 한 마디. 차트에 적을 것이 있었으면 True."""
+    def feed(self, text, role=None):
+        """말 한 마디. 차트에 적을 것이 있었으면 True. role이 'doctor'이면 그 말의 수는 앞 질문의 답으로 보지 않는다."""
         t = (text or "").strip()
         if not t:
             return False
@@ -160,7 +160,7 @@ class Collector:
                 elif question or not nums:
                     if key not in self.pending:
                         self.pending.append(key)
-        elif self.pending:
+        elif self.pending and role != "doctor":
             nums = numbers(t)
             if nums:
                 # 가장 최근에 물은 항목부터 맞춰 본다 (답은 보통 바로 앞 질문에 대한 것).

@@ -24,6 +24,7 @@ def selftest(out_path):
     """포장된 exe가 제대로 도는지 스스로 점검한다 (빌드 서버에서 실행)."""
     lines, ok = [], True
     try:
+        import numpy as np
         import engine
         audio = _read_wav(os.path.join(engine.model_dir(), "whisper-small", "0.wav"))
         segments = engine.split_speech(engine.new_vad(), audio)
@@ -53,6 +54,15 @@ def selftest(out_path):
         ok = ok and fixed == "학생과 같이 할게요"
         import updater
         lines.append("빌드 번호: %d" % updater.current_build())
+        sp = engine.Speakers()
+        if sp.available() and segments:
+            allsp = np.concatenate(segments)
+            half = len(allsp) // 2
+            a, b = sp.embed(allsp[:half]), sp.embed(allsp[half:])
+            lines.append("화자 구분 모델: 같은 사람 두 구간 비슷한 정도 %.2f" % engine.similarity(a, b))
+        else:
+            lines.append("화자 구분 모델: 없음")
+            ok = False
         import medterms
         d = medterms.diseases()
         lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
@@ -240,6 +250,27 @@ def uishot(out_dir):
     app._output("요약 넣기")
     pump(1.2)
     report.append("대화 요약 넣기: %r" % text.get("1.0", "end-1c"))
+
+    # 화자 구분: 등록한 목소리(의사)와 다른 목소리(환자)를 꾸며서 나눠 적는지 본다.
+    import numpy as np
+    import store
+    rng = np.random.default_rng(1)
+    doc, pat = rng.normal(size=192), rng.normal(size=192)
+    unit = lambda v: (v / np.linalg.norm(v)).astype(np.float32)
+    store.save_voice(unit(doc))
+    text.delete("1.0", "end")
+    app.last_out = ""
+    app._output("대화 요약")
+    for who, said in (("d", "어디가 불편해서 오셨어요?"), ("p", "어제부터 머리가 아파요"), ("d", "혈압이 얼마예요?"),
+                      ("p", "백이십에 팔십이요"), ("d", "체온 재 볼게요 삼십칠 점 이 도네요"), ("p", "열이 좀 있나요?")):
+        app.events.put(("speaker", unit((doc if who == "d" else pat) + rng.normal(size=192) * 0.4)))
+        app.events.put(("text", said))
+        pump(0.15)
+    shot("9e-speakers")
+    app._output("대화 넣기")
+    pump(1.2)
+    report.append("화자별 대화 넣기: %r" % text.get("1.0", "end-1c"))
+    store.clear_voice()
 
     # 키보드·마우스 쓰면 잠시 멈춤: 이 프로그램이 보낸 키는 세지 않고, 사람이 친 키(로 꾸민 것)는 센다.
     watch = winio.ActivityWatch()
