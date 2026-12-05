@@ -178,6 +178,7 @@ def _dist(a, b, limit):
 
 _PARTICLE = re.compile(r"(으로|에서|에게|이나|이며|이고|이다|입니다|이에요|예요|과|와|은|는|이|가|을|를|의|로|에|도|만)$")
 _HANGUL_WORD = re.compile(r"[가-힣]{3,}")
+_DISEASE_END = set("염증병암종통양애상절핵혈색착열출군괴증환독")
 
 
 class Diseases:
@@ -216,11 +217,13 @@ class Diseases:
             common = {}
         if word in common:
             return None
-        limit = 1 if len(word) <= 4 else 2
+        limit = 1
         jw = _jamo(word)
         best, tie = None, False
         bd = limit + 1
         for w in set(self.index.get((len(word), word[0]), []) + self.index.get((len(word), "$" + word[-1]), [])):
+            if w[-1] not in _DISEASE_END:
+                continue   # 질병 이름처럼 끝나는 낱말(…염, …증, …병 등)로만 바꾼다
             d = _dist(jw, _jamo(w), limit)
             if d < bd:
                 best, bd, tie = w, d, False

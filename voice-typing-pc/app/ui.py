@@ -1894,7 +1894,8 @@ class SettingsWindow(tk.Toplevel):
         mine.grid(row=3, column=0, columnspan=3, sticky="we", pady=(8, 0))
         for c, (text, command) in enumerate((("엑셀·CSV 불러오기", self._import_med), ("양식 파일 만들기", self._med_template),
                                              ("공용 용어 파일", self._pick_med_shared), ("내 용어 비우기", self._clear_med))):
-            ttk.Button(mine, text=text, width=18, command=command).grid(row=0, column=c, padx=(0 if c == 0 else 4, 0))
+            mine.columnconfigure(c, weight=1, uniform="med")
+            ttk.Button(mine, text=text, command=command).grid(row=0, column=c, sticky="we", padx=(0 if c == 0 else 6, 0))
 
         tree = ttk.Treeview(tab, columns=("a", "b", "c"), show="headings", height=8, selectmode="none")
         tree.heading("a", text="들리는 말")
