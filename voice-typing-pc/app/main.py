@@ -118,6 +118,16 @@ def uishot(out_dir):
     report.append("막대 흐리게: 꺼짐 투명도→켜짐 %s, 글자색 %s" % (app.root.attributes("-alpha"), app.status.cget("fg")))
     app.dictation.is_listening = real
     pump(0.2)
+    # 막대 단추 바꾸기: '지우기'·'상병'을 넣고 '기록'을 빼 본다.
+    app.cfg["bar_buttons"] = ["mode", "mic", "undo", "phrases", "disease", "settings", "close"]
+    app.layout_bar()
+    pump(0.2)
+    shot("1d-bar-custom")
+    report.append("막대 단추 바꾸기: %r" % [w.cget("text") for w in sorted(
+        (b for b in app.bar_btns.values() if b.winfo_ismapped()), key=lambda b: b.grid_info().get("column", 0))])
+    app.cfg["bar_buttons"] = list(ui.BAR_DEFAULT)
+    app.layout_bar()
+    pump(0.2)
     app.toggle_mode()
     shot("1b-bar-talk")
     report.append("모드 단추: 대화 모드 열림 %s" % (app.summary is not None))
@@ -132,7 +142,7 @@ def uishot(out_dir):
     app.settings.destroy()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "4-phrases", "4b-templates", "5-dict",
+    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "3f-bar", "4-phrases", "4b-templates", "5-dict",
                               "6-medical", "6b-move", "7-about")):
         book.select(i)
         shot(name)
