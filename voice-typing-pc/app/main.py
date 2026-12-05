@@ -53,6 +53,9 @@ def selftest(out_path):
         ok = ok and fixed == "학생과 같이 할게요"
         import updater
         lines.append("빌드 번호: %d" % updater.current_build())
+        import medterms
+        d = medterms.diseases()
+        lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
     except Exception as e:  # noqa: BLE001
         import traceback
         ok = False
@@ -112,6 +115,21 @@ def uishot(out_dir):
     import grammar
     sample = "회의는 됬습니다 내일 연락드릴께요 학생와 같이 할수있다 몇일"
     report.append("맞춤법: %s → %s" % (sample, grammar.fix_text(sample)))
+    import medterms
+    import tabular
+    if medterms.diseases().count() == 0:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        import tools_fetch_kcd
+        tools_fetch_kcd.main()
+        medterms._JA = None
+    sample = "급성 위장엄으로 내원, 상기도감엄 의심, 추간판탈출징"
+    report.append("질병명 %d개: %s → %s" % (medterms.diseases().count(), sample, medterms.Pack().apply(sample)))
+    tmp = os.path.join(os.environ.get("TEMP", "."), "med_template.csv")
+    tabular.write_template(tmp)
+    report.append("의학용어 양식 읽기: %r" % tabular.read_pairs(tmp)[:3])
+    app.cfg["med_terms"] = [["엔지튜브", "L-tube"]]
+    report.append("내 용어: %s" % app.medpack().apply("엔지튜브 삽입함, 씨티 촬영"))
+    app.cfg["med_terms"] = []
     import numfmt
     sample = "이천이십육 년 십이월 오일, 20261205, 삼만 오천 원, 공일공 일이삼사 오육칠팔, 칠십 프로, 이 일은 사 개"
     report.append("날짜·숫자: %s → %s" % (sample, numfmt.apply(sample, "dot")))

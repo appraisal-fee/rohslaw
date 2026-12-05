@@ -72,6 +72,8 @@ def write_build_number():
 
 def main():
     write_build_number()
+    # 질병명 목록 (건강보험심사평가원 상병마스터, 공공누리 제1유형). 받지 못해도 빌드는 계속한다.
+    subprocess.call([sys.executable, os.path.join(HERE, "tools_fetch_kcd.py")])
     subprocess.check_call([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",

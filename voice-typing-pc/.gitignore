@@ -6,3 +6,4 @@ __pycache__/
 *.spec
 *.zip
 app/_build.py
+app/data/kcd_names.txt
