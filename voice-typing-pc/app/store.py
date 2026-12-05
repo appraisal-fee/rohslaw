@@ -11,6 +11,7 @@ DEFAULTS = {
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter
     "punct": True,
+    "medical": False,           # 의학용어 모드 (의무기록용 약어·단위 바꾸기)
     "mic": "",
     "pos": None,
     "phrases": [
@@ -23,6 +24,10 @@ DEFAULTS = {
     "dict": [],
     "cleaned_v3": True,
 }
+
+
+def data_dir():
+    return _dir()
 
 
 def _dir():

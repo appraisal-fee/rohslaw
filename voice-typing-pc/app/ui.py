@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import engine
+import medterms
 import store
 import textproc
 import winio
@@ -206,6 +207,8 @@ class App:
         if textproc.is_noise(raw):
             return
         out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
+        if self.cfg.get("medical"):
+            out = self.medpack().apply(out)
         if not out:
             return
         if self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
@@ -231,6 +234,12 @@ class App:
             winio.type_text(text, self.cfg["newline"])
 
     # ───────────────────────── 문구 버튼 ─────────────────────────
+
+    def medpack(self):
+        """의학용어 팩 (처음 쓸 때 한 번 읽는다)."""
+        if getattr(self, "_medpack", None) is None:
+            self._medpack = medterms.Pack(store.data_dir())
+        return self._medpack
 
     def _close_popup(self):
         if self.popup is not None and self.popup.winfo_exists():
@@ -337,6 +346,7 @@ class SettingsWindow(tk.Toplevel):
                        hint="막대의 '문구'를 누르면 버튼으로 나옵니다. 버튼을 누르면 커서 자리에 바로 입력됩니다.")
         self._tab_list(book, "교정 사전", "dict", ("잘못 인식되는 말", "바꿀 말"), multiline=False,
                        hint="자주 틀리게 인식되는 말을 올바른 말로 자동으로 바꿉니다. 세 글자 이상이면 띄어쓰기가 달라도 찾아 바꿉니다.")
+        self._tab_medical(book)
         self._tab_about(book)
         self.update_idletasks()
         x = (self.winfo_screenwidth() - self.winfo_reqwidth()) // 2
@@ -619,6 +629,64 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="저장", width=10, command=save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="취소", width=10, command=win.destroy).grid(row=0, column=1, padx=4)
         first.focus_set()
+
+    # ── 의학용어 ──
+    def _tab_medical(self, book):
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text="  의학용어  ")
+        self.v_medical = tk.BooleanVar(value=bool(self.app.cfg.get("medical")))
+
+        def toggle():
+            self.app.cfg["medical"] = bool(self.v_medical.get())
+            store.save(self.app.cfg)
+
+        ttk.Checkbutton(tab, text="의학용어 모드 (의무기록용)", variable=self.v_medical, command=toggle).grid(
+            row=0, column=0, columnspan=3, sticky="w")
+        ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어·단위를 의무기록에서 쓰는 꼴로 바꿉니다.\n"
+                             "예) 에이치티엔 디엠 → HTN DM,  씨티 → CT,  알오 폐렴 → R/O 폐렴,  "
+                             "혈압 120에 80 → 혈압 120/80,  100밀리그램 큐디 → 100mg qd\n"
+                             "용어 팩은 프로그램에 들어 있어 인터넷 없이 쓰고, 바꾸고 싶은 말은 '교정 사전'에 더하면 됩니다."),
+                  foreground="#5C6573", justify="left", wraplength=600).grid(
+            row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
+
+        pack = self.app.medpack()
+        self.med_info = ttk.Label(tab, text="", width=34)
+        self.med_info.grid(row=2, column=0, sticky="w")
+        ttk.Button(tab, text="최신 용어 팩 받기", width=18, command=self._update_medical).grid(row=2, column=1, sticky="e", padx=4)
+        ttk.Button(tab, text="의무기록 문구 넣기", width=18, command=self._add_record_phrases).grid(row=2, column=2, sticky="e", padx=4)
+
+        tree = ttk.Treeview(tab, columns=("a", "b"), show="headings", height=10, selectmode="none")
+        tree.heading("a", text="들리는 말")
+        tree.heading("b", text="바뀌는 말")
+        tree.column("a", width=380, anchor="w")
+        tree.column("b", width=200, anchor="w")
+        tree.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(10, 0))
+        self.med_tree = tree
+        self._fill_medical(pack)
+
+    def _fill_medical(self, pack):
+        self.med_info.config(text="용어 팩: %s · 약어 %d개" % (pack.version, pack.count()))
+        self.med_tree.delete(*self.med_tree.get_children())
+        for spoken, abbr in pack.abbr:
+            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr))
+
+    def _update_medical(self):
+        pack = self.app.medpack()
+        try:
+            added = pack.update()
+        except Exception as e:  # noqa: BLE001
+            messagebox.showwarning("의학용어", "용어 팩을 받지 못했습니다 (인터넷 연결을 확인하세요).\n%s" % e, parent=self)
+            return
+        self._fill_medical(pack)
+        messagebox.showinfo("의학용어", "최신 용어 팩(%s)을 받았습니다. 새 약어 %d개." % (pack.version, added), parent=self)
+
+    def _add_record_phrases(self):
+        have = {tuple(x) for x in self.app.cfg["phrases"]}
+        new = [list(x) for x in medterms.RECORD_PHRASES if tuple(x) not in have]
+        self.app.cfg["phrases"] += new
+        store.save(self.app.cfg)
+        messagebox.showinfo("의학용어", "의무기록 문구 %d개를 문구에 더했습니다 (SOAP, 주호소, 현병력, 과거력, 활력징후 등).\n"
+                            "설정 창을 다시 열면 문구 탭에 보입니다." % len(new), parent=self)
 
     # ── 정보 ──
     def _tab_about(self, book):
