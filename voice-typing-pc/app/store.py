@@ -15,6 +15,21 @@ DEFAULTS = {
     "update_check": True,       # 새 버전 알림
     # 프로그램별 자동 설정: [실행 파일·창 제목에 들어간 말, 의학용어(on/off/""), 넣는 방식(type/paste/""), 줄바꿈(enter/shift_enter/"")]
     "app_rules": [["kakaotalk.exe", "", "", "shift_enter"]],
+    "learn": True,              # 확인 창에서 고친 말 배우기
+    "learned": {},
+    "numfmt": True,             # 날짜·숫자 정리
+    "date_fmt": "dot",          # korean / dot / dash / compact
+    "log_today": False,         # 오늘 넣은 글 목록 (메모리에만)
+    "agc": True,                # 음량 자동 조절
+    "denoise": False,           # 잡음 줄이기
+    "preview": True,            # 말하는 중 미리보기
+    "shared_path": "",          # 공유폴더의 공용 문구·서식 파일
+    # 서식: 줄 끝이 ':'인 줄이 칸이 된다.
+    "templates": [
+        ["SOAP", "S:\nO:\nA:\nP:"],
+        ["초진", "주호소:\n현병력:\n과거력:\n활력징후:\n진단:\n계획:"],
+        ["경과", "경과:\n검사:\n계획:"],
+    ],
     "recent_apps": [],
     "engine": "accurate",       # accurate(정확) / fast(빠름)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
@@ -142,5 +157,44 @@ def import_phone(file_path, data):
 def export_phone(file_path, data):
     """휴대폰 앱의 '백업 파일 불러오기'로 읽을 수 있는 파일로 저장한다 (문구·교정 사전만)."""
     obj = {"from": "pc", "phrases": _pairs(data.get("phrases")), "dict": _pairs(data.get("dict"))}
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=2)
+
+
+# ── 설정 통째로 옮기기 (다른 PC·다른 직원) ──
+MOVE_SKIP = ("pos", "recent_apps", "cleaned_v3", "learned")
+MERGE_KEYS = ("phrases", "dict", "templates", "app_rules")
+
+
+def export_all(file_path, data):
+    obj = {"kind": "malo-keyboard-pc-settings"}
+    obj.update({k: v for k, v in data.items() if k not in MOVE_SKIP})
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=2)
+
+
+def import_all(file_path, data):
+    """설정은 가져온 것으로 바꾸고, 문구·사전·서식·프로그램별 설정은 지금 것에 더한다. 더한 항목 수를 돌려준다."""
+    with open(file_path, encoding="utf-8-sig") as f:
+        obj = json.load(f)
+    if not isinstance(obj, dict) or obj.get("kind") != "malo-keyboard-pc-settings":
+        raise ValueError("말로 쓰는 키보드 PC 설정 파일이 아닙니다")
+    added = 0
+    for k in DEFAULTS:
+        if k in MOVE_SKIP or k not in obj:
+            continue
+        if k in MERGE_KEYS:
+            have = {tuple(x) for x in data.get(k) or []}
+            new = [list(x) for x in obj[k] or [] if isinstance(x, (list, tuple)) and tuple(x) not in have]
+            data[k] = list(data.get(k) or []) + new
+            added += len(new)
+        elif isinstance(obj[k], type(DEFAULTS[k])) or DEFAULTS[k] is None:
+            data[k] = obj[k]
+    return added
+
+
+def export_shared(file_path, data):
+    """공유폴더에 둘 공용 문구·서식 파일을 만든다."""
+    obj = {"kind": "malo-keyboard-pc-shared", "phrases": _pairs(data.get("phrases")), "templates": _pairs(data.get("templates"))}
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)

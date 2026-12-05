@@ -37,6 +37,10 @@ def selftest(out_path):
             texts = [engine.recognize(rec, s) for s in segments]
             lines.append("%s: 불러오기 %.1f초, 인식 %.1f초, 결과 %r" % (kind, loaded, time.time() - t, " / ".join(texts)))
             ok = ok and any(texts)
+            t = time.time()
+            cleaned = [engine.recognize(rec, engine.prepare(s, True, True)) for s in segments]
+            lines.append("%s + 음량 조절·잡음 줄이기: 인식 %.1f초, 결과 %r" % (kind, time.time() - t, " / ".join(cleaned)))
+            ok = ok and any(cleaned)
         import sounddevice as sd
         lines.append("소리 장치 라이브러리: %s, 입력 장치 %d개" % (
             sd.get_portaudio_version()[1], sum(1 for d in sd.query_devices() if d["max_input_channels"] > 0)))
@@ -93,7 +97,8 @@ def uishot(out_dir):
     app.toggle_phrases()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "3b-extra", "3c-apps", "4-phrases", "5-dict", "6-medical", "7-about")):
+    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "4-phrases", "4b-templates", "5-dict",
+                              "6-medical", "6b-move", "7-about")):
         book.select(i)
         shot(name)
     # 마이크 테스트 단추: 빌드 서버에는 마이크가 없으므로 '열 수 없습니다' 안내가 나와야 한다.
@@ -107,6 +112,9 @@ def uishot(out_dir):
     import grammar
     sample = "회의는 됬습니다 내일 연락드릴께요 학생와 같이 할수있다 몇일"
     report.append("맞춤법: %s → %s" % (sample, grammar.fix_text(sample)))
+    import numfmt
+    sample = "이천이십육 년 십이월 오일, 20261205, 삼만 오천 원, 공일공 일이삼사 오육칠팔, 칠십 프로, 이 일은 사 개"
+    report.append("날짜·숫자: %s → %s" % (sample, numfmt.apply(sample, "dot")))
     app.settings._app_dialog(None, lambda r: None)
     shot("3d-appdialog")
     app.settings.destroy()
@@ -137,7 +145,7 @@ def uishot(out_dir):
     app._output("내일 회의 자료를 보내 드릴께요")
     app._output("확인 부탁드립니다")
     shot("9-confirm")
-    app._confirm_insert()
+    app._editor_insert()
     pump(1.2)
     report.append("확인 창 넣기: %r" % text.get("1.0", "end-1c"))
     app.cfg["confirm"] = False
@@ -154,6 +162,42 @@ def uishot(out_dir):
     app._output("방금 거 지워")
     pump(0.6)
     report.append("말로 고치기: 바꾸기 뒤 %r, 지우기 뒤 %r" % (after_replace, text.get("1.0", "end-1c")))
+
+    # 말로 키 누르기: '다음 칸'은 Tab, '엔터'는 줄바꿈
+    text.delete("1.0", "end")
+    winio.focus_window(app.target)
+    pump(0.3)
+    for said in ("가나", "다음 칸", "다라", "엔터", "마바"):
+        app._output(said)
+        pump(0.4)
+    report.append("말로 키 누르기: %r" % text.get("1.0", "end-1c"))
+
+    # 서식 창: SOAP 칸마다 말하고 '넣기'
+    text.delete("1.0", "end")
+    app.log_today = True
+    app.cfg["log_today"] = True
+    app.open_template("SOAP", "S:\nO:\nA:\nP:")
+    for said in ("두통이 사흘째 있습니다", "다음 칸", "혈압 120에 80", "다음 칸", "긴장성 두통", "다음 칸", "타이레놀 처방"):
+        app._output(said)
+        pump(0.2)
+    shot("9b-template")
+    app._output("넣기")
+    pump(1.2)
+    report.append("서식 넣기: %r" % text.get("1.0", "end-1c"))
+
+    # 고친 말 배우기: 확인 창에서 같은 말을 두 번 고치면 교정 사전에 더해진다.
+    app.cfg["confirm"] = True
+    for _ in range(2):
+        app._output("엑스레이 검사를 했습니다")
+        app.editor.set(app.editor.get().replace("엑스레이", "X-ray"))
+        app._editor_insert()
+        pump(0.8)
+    app.cfg["confirm"] = False
+    report.append("고친 말 배우기: 사전 %r" % ([x for x in app.cfg["dict"] if x[1] == "X-ray"],))
+
+    app.toggle_log()
+    shot("9c-log")
+    app.toggle_log()
     win.destroy()
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
