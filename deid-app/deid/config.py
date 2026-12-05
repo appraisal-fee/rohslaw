@@ -8,7 +8,7 @@ import os
 from .detect import CATEGORIES
 
 APP_NAME = "의무기록 비식별 도우미"
-APP_VER = "1.0.0"
+APP_VER = "1.1.0"
 DEVELOPER = "노상엽"
 
 
@@ -18,6 +18,8 @@ def app_dir() -> str:
     os.makedirs(d, exist_ok=True)
     return d
 
+
+MASK_COLORS = {"검정": (0, 0, 0), "남색": (30, 58, 110), "회색": (110, 116, 128), "흰색": (255, 255, 255)}
 
 BUILTIN_PRESETS = {
     "법원 제출용": {
@@ -48,6 +50,8 @@ DEFAULTS = {
     "out_mode": "same",  # same: 원본 폴더 안 '비식별' 폴더 / pick: 직접 고른 폴더
     "out_dir": "",
     "mask_color": "검정",
+    "mask_style": "색 상자",  # 색 상자 / 마크
+    "mark_file": "",
     "user_presets": {},
     "always_words": [],  # [[항목, 단어]]
     "never_words": [],  # [단어]
@@ -86,4 +90,10 @@ class Settings:
         return p
 
     def mask_rgb(self):
-        return (255, 255, 255) if self.data.get("mask_color") == "흰색" else (0, 0, 0)
+        return MASK_COLORS.get(self.data.get("mask_color"), (0, 0, 0))
+
+    def mark_path(self):
+        p = self.data.get("mark_file") or ""
+        if self.data.get("mask_style") == "마크" and p and os.path.exists(p):
+            return p
+        return None

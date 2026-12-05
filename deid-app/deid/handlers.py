@@ -1,4 +1,10 @@
-"""파일 형식별로 글을 꺼내고, 바꾸고, 가린다."""
+"""파일 형식별로 글을 꺼내고, 바꾸고, 가린다.
+
+속도를 위해
+- 쪽·파일 단위 작업은 engine.py 가 여러 CPU 코어에 나눠 돌린다(여기 함수들은 그대로 다른 프로세스에서 불린다).
+- 글자 PDF 쪽은 그림·도형이 있을 때만 도장·바코드를 찾고, 낮은 해상도로 본다.
+- 무거운 원본(열린 PDF, 그림, 압축 안의 파일)은 들고 다니지 않고 필요할 때 다시 연다.
+"""
 from __future__ import annotations
 
 import io
@@ -24,30 +30,39 @@ LEGACY = {".hwp": ".hwpx", ".doc": ".docx", ".xls": ".xlsx", ".ppt": ".pptx"}
 PDF_EXT = {".pdf"}
 SUPPORTED = TEXT_EXT | IMAGE_EXT | ZIP_EXT | PDF_EXT | set(LEGACY)
 
-OCR_DPI = 200
+OCR_DPI = 200  # 스캔 쪽 글자 인식 해상도
+VIS_DPI = 100  # 글자 PDF 쪽 도장·바코드 찾기 해상도
 KFONT = pymupdf.Font("korea")
+_REDACT_LINE_NONE = getattr(pymupdf, "PDF_REDACT_LINE_ART_NONE", 0)
+
+_TMP = None
 
 
 def session_tmp() -> str:
     global _TMP
-    try:
-        return _TMP
-    except NameError:
+    if _TMP is None or not os.path.isdir(_TMP):
         _TMP = tempfile.mkdtemp(prefix="deid_")
-        return _TMP
+    return _TMP
+
+
+def tmp_dir(opts) -> str:
+    d = opts.get("tmp") if opts else None
+    if d:
+        os.makedirs(d, exist_ok=True)
+        return d
+    return session_tmp()
 
 
 def cleanup_tmp():
     global _TMP
-    try:
+    if _TMP:
         shutil.rmtree(_TMP, ignore_errors=True)
-        del _TMP
-    except NameError:
-        pass
+    _TMP = None
 
 
-# ── 그림 위에 그리기 ─────────────────────────────────
+# ── 마크·글꼴 ────────────────────────────────────────
 _font_cache: dict[int, ImageFont.FreeTypeFont] = {}
+_mark_cache: dict[str, tuple] = {}
 
 
 def pil_font(size: int):
@@ -67,6 +82,28 @@ def pil_font(size: int):
     return _font_cache[size]
 
 
+def load_mark(path: str | None):
+    """(PIL RGBA 그림, PNG 바이트) 또는 None"""
+    if not path or not os.path.exists(path):
+        return None
+    key = f"{path}|{os.path.getmtime(path)}"
+    if key not in _mark_cache:
+        im = Image.open(path).convert("RGBA")
+        bbox = im.getchannel("A").getbbox()
+        if bbox:
+            im = im.crop(bbox)
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        _mark_cache.clear()
+        _mark_cache[key] = (im, buf.getvalue())
+    return _mark_cache[key]
+
+
+def _fit(mw, mh, bw, bh, ratio=0.86):
+    s = min(bw * ratio / mw, bh * ratio / mh)
+    return max(int(mw * s), 1), max(int(mh * s), 1)
+
+
 @dataclass
 class Hit:
     rect: tuple  # 원래 단위(PDF는 pt, 그림은 px)
@@ -82,55 +119,79 @@ class VBox:
 
 
 def draw_on_image(img: Image.Image, hits: list[Hit], boxes: list[VBox], scale: float = 1.0,
-                  mask_color=(0, 0, 0)) -> Image.Image:
+                  mask_color=(0, 0, 0), mark_path: str | None = None) -> Image.Image:
     """scale: 원래 단위 → 이 그림 픽셀"""
     out = img.convert("RGB").copy()
     d = ImageDraw.Draw(out)
+    mark = load_mark(mark_path)
+
+    def stamp(x0, y0, x1, y1, ratio=0.86):
+        if not mark:
+            return
+        mi = mark[0]
+        w, h = _fit(mi.width, mi.height, x1 - x0, y1 - y0, ratio)
+        if w < 3 or h < 3:
+            return
+        m = mi.resize((w, h), Image.LANCZOS)
+        out.paste(m, (int(x0 + (x1 - x0 - w) / 2), int(y0 + (y1 - y0 - h) / 2)), m)
+
     for b in boxes:
         if b.enabled:
             x0, y0, x1, y1 = [v * scale for v in b.rect]
             d.rectangle([x0, y0, x1, y1], fill=mask_color)
+            stamp(x0, y0, x1, y1)
     for h in hits:
         x0, y0, x1, y1 = [v * scale for v in h.rect]
         if h.method == "전체 가림":
             d.rectangle([x0, y0, x1, y1], fill=mask_color)
+            stamp(x0, y0, x1, y1)
             continue
         d.rectangle([x0, y0, x1, y1], fill=(255, 255, 255))
         hh = max(y1 - y0, 6)
+        tx = x0
+        if mark:
+            sw = min(hh * 0.85, (x1 - x0) * 0.4)
+            d.rectangle([x0, y0, x0 + sw, y1], fill=mask_color)
+            stamp(x0, y0, x0 + sw, y1, 0.9)
+            tx = x0 + sw + hh * 0.06
         size = hh * 0.82
         f = pil_font(size)
         tw = d.textlength(h.rep, font=f)
-        if tw > (x1 - x0) * 1.15 and tw > 0:
-            size = max(size * (x1 - x0) * 1.15 / tw, 6)
+        room = (x1 - tx) * 1.02  # 옆 글자를 덮지 않도록 칸 안에 맞춘다
+        if tw > room > 0:
+            size = max(size * room / tw, 6)
             f = pil_font(size)
-        d.text((x0, y0 + (hh - size) / 2 - size * 0.1), h.rep, fill=(20, 20, 20), font=f)
+        d.text((tx, y0 + (hh - size) / 2 - size * 0.1), h.rep, fill=(20, 20, 20), font=f)
     return out
 
 
 # ── 보이는 쪽(그림·PDF 쪽) ─────────────────────────────
 class VPage:
-    def __init__(self, label: str, render, native_size, ocr_lines=None, text_page=False):
+    def __init__(self, label: str, src: tuple, native_size, lines=None, text_page=False, text=""):
         self.label = label
-        self._render = render  # (zoom) → PIL 그림 ; zoom = 픽셀/원래단위
+        self.src = src  # ("pdf", 쪽) / ("img", 장) / ("media", 이름)
         self.native_size = native_size
-        self.lines = ocr_lines or []  # [(낱말, rect)] 줄 목록, 원래 단위
+        self.lines = lines or []  # [(낱말, rect)] 줄 목록, 원래 단위 (스캔 쪽만)
         self.text_page = text_page
+        self.text = text  # 글자 PDF 쪽의 글 (찾을 값 거르기용)
         self.boxes: list[VBox] = []
-        self.searcher = None  # PDF 글자 쪽: 값 → rect 목록
+        self.owner = None
 
     def render(self, zoom: float) -> Image.Image:
-        return self._render(zoom)
+        return self.owner.render_src(self.src, zoom)
 
     def hits(self, mapping: dict) -> list[Hit]:
         out = []
-        if self.searcher:
-            seen = set()
-            for k in sorted(mapping, key=len, reverse=True):
-                for r in self.searcher(k):
+        if self.text_page:
+            ctext = compact(self.text)
+            keys = [k for k in mapping if k and (k in self.text or compact(k) in ctext)]
+            seen = []
+            for k in sorted(keys, key=len, reverse=True):
+                for r in self.owner.search(self.src[1], k):
                     key = tuple(round(v, 1) for v in r)
                     if any(_overlap(key, s) for s in seen):
                         continue
-                    seen.add(key)
+                    seen.append(key)
                     rep, _, m = mapping[k]
                     out.append(Hit(key, rep, m))
         if self.lines:
@@ -147,22 +208,25 @@ def _overlap(a, b):
     return a[0] < b[2] - 0.5 and b[0] < a[2] - 0.5 and a[1] < b[3] - 0.5 and b[1] < a[3] - 0.5
 
 
-def detect_visual(img: Image.Image, scale: float, lines, opts) -> list[VBox]:
-    """img 픽셀 → 원래 단위로 바꾸어 돌려준다."""
+def detect_visual(img: Image.Image | None, scale: float, lines, opts) -> list[VBox]:
+    """img 픽셀 → 원래 단위로 바꾸어 돌려준다. img 가 없으면 서명 자리만 찾는다."""
     boxes = []
-    if opts.get("visual", True):
+    if not opts.get("visual", True):
+        return boxes
+    if img is not None:
         for r in visual.find_stamps(img):
             boxes.append(VBox("stamp", tuple(v / scale for v in r)))
         for r in visual.find_codes(img):
             boxes.append(VBox("barcode", tuple(v / scale for v in r)))
-        for r in visual.find_signatures(lines):
-            boxes.append(VBox("signature", r))
+    for r in visual.find_signatures(lines):
+        boxes.append(VBox("signature", r))
     return boxes
 
 
 # ── 문서 공통 ────────────────────────────────────────
 class Document:
     kind = ""
+    _heavy: tuple = ()  # 다른 프로세스로 넘길 때 빼는 무거운 속성
 
     def __init__(self, path: str):
         self.path = path
@@ -173,7 +237,21 @@ class Document:
         self.notes: list[str] = []
         self.ocr_used = False
 
-    # 하위 클래스가 구현
+    def __getstate__(self):
+        st = self.__dict__.copy()
+        for k in self._heavy:
+            st.pop(k, None)
+        return st
+
+    def __setstate__(self, st):
+        self.__dict__.update(st)
+        for vp in self.vpages:
+            vp.owner = self
+
+    def adopt(self):
+        for vp in self.vpages:
+            vp.owner = self
+
     def load(self, opts, progress=None):
         raise NotImplementedError
 
@@ -183,8 +261,16 @@ class Document:
     def preview_text(self) -> str:
         return self.text
 
-    def out_ext(self):
-        return self.ext
+    def render_src(self, src, zoom):
+        raise NotImplementedError
+
+    def release(self):
+        for k in self._heavy:
+            self.__dict__.pop(k, None)
+
+    @property
+    def page_units(self) -> int:
+        return 1
 
 
 def _say(progress, msg):
@@ -217,41 +303,78 @@ class TextDocument(Document):
 
 
 # ── 그림 파일 ─────────────────────────────────────────
+def _resize(im, z):
+    return im if z == 1 else im.resize((max(int(im.width * z), 1), max(int(im.height * z), 1)), Image.BILINEAR)
+
+
+def image_frame_count(path) -> int:
+    with Image.open(path) as im:
+        return getattr(im, "n_frames", 1)
+
+
+def _read_frame(path, i) -> Image.Image:
+    with Image.open(path) as im:
+        im.seek(i)
+        return im.convert("RGB")
+
+
+def analyze_image_frames(path, idxs, opts):
+    """(다른 프로세스에서도 불림) 그림 장마다 글자 인식·자동 상자"""
+    res = []
+    for i in idxs:
+        fr = _read_frame(path, i)
+        lines = ocr.recognize(fr) if not opts.get("no_ocr") else []
+        boxes = detect_visual(_resize(fr, 0.5) if max(fr.size) > 2400 else fr,
+                              0.5 if max(fr.size) > 2400 else 1.0, lines, opts)
+        res.append({"i": i, "size": fr.size, "lines": lines, "boxes": boxes,
+                    "text": "\n".join(" ".join(w for w, _ in ln) for ln in lines)})
+    return res
+
+
 class ImageDocument(Document):
     kind = "그림"
+    _heavy = ("_frames",)
 
-    def load(self, opts, progress=None):
-        im = Image.open(self.path)
-        self.frames = []
-        try:
-            i = 0
-            while True:
-                im.seek(i)
-                self.frames.append(im.convert("RGB").copy())
-                i += 1
-        except EOFError:
-            pass
+    def frame(self, i):
+        fr = self.__dict__.setdefault("_frames", {})
+        if i not in fr:
+            if len(fr) > 4:
+                fr.clear()
+            fr[i] = _read_frame(self.path, i)
+        return fr[i]
+
+    @property
+    def page_units(self):
+        return image_frame_count(self.path)
+
+    def load(self, opts, progress=None, results=None):
+        if results is None:
+            results = analyze_image_frames(self.path, range(image_frame_count(self.path)), opts)
+        self.assemble(results)
+
+    def assemble(self, results):
         texts = []
-        for i, fr in enumerate(self.frames):
-            _say(progress, f"{self.name} · {i + 1}/{len(self.frames)}쪽 글자 인식")
-            lines = ocr.recognize(fr) if not opts.get("no_ocr") else []
-            self.ocr_used = self.ocr_used or bool(lines)
-            vp = VPage(f"{i + 1}쪽", (lambda z, fr=fr: fr if z == 1 else fr.resize(
-                (max(int(fr.width * z), 1), max(int(fr.height * z), 1)))), fr.size, lines)
-            vp.boxes = detect_visual(fr, 1.0, lines, opts)
+        for r in sorted(results, key=lambda r: r["i"]):
+            vp = VPage(f"{r['i'] + 1}쪽", ("img", r["i"]), r["size"], r["lines"])
+            vp.boxes = r["boxes"]
+            vp.owner = self
             self.vpages.append(vp)
-            texts.append("\n".join(" ".join(w for w, _ in ln) for ln in lines))
+            texts.append(r["text"])
+            self.ocr_used = self.ocr_used or bool(r["lines"])
         self.text = "\n".join(texts)
         if not ocr.available():
             self.notes.append("글자 인식을 쓸 수 없어 미리보기에서 직접 가려야 합니다.")
 
+    def render_src(self, src, zoom):
+        return _resize(self.frame(src[1]), zoom)
+
     def save(self, mapping, out_path, opts):
         color = tuple(opts.get("mask_color", (0, 0, 0)))
         outs, n = [], 0
-        for fr, vp in zip(self.frames, self.vpages):
+        for vp in self.vpages:
             hits = vp.hits(mapping)
             n += len(hits)
-            outs.append(draw_on_image(fr, hits, vp.boxes, 1.0, color))
+            outs.append(draw_on_image(self.frame(vp.src[1]), hits, vp.boxes, 1.0, color, opts.get("mark")))
         ext = self.ext
         if ext in (".jpg", ".jpeg"):
             outs[0].save(out_path, "JPEG", quality=95)
@@ -265,86 +388,15 @@ class ImageDocument(Document):
 
 
 # ── PDF ───────────────────────────────────────────────
-class PdfDocument(Document):
-    kind = "PDF"
-
-    def load(self, opts, progress=None):
-        self.doc = pymupdf.open(self.path)
-        if self.doc.needs_pass:
+def pdf_page_count(path) -> int:
+    with pymupdf.open(path) as d:
+        if d.needs_pass:
             raise ValueError("비밀번호가 걸린 PDF입니다. 비밀번호를 푼 뒤 다시 올려 주세요.")
-        texts = []
-        scanned = 0
-        N = len(self.doc)
-        for i, page in enumerate(self.doc):
-            _say(progress, f"{self.name} · {i + 1}/{N}쪽 읽는 중")
-            t = page.get_text()
-            is_scan = opts.get("force_ocr") or (len(t.strip()) < 25 and bool(page.get_images()))
+        return len(d)
 
-            def render(z, pno=i):
-                pix = self.doc[pno].get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False)
-                return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
-            z = OCR_DPI / 72
-            img = render(z)
-            lines = []
-            if is_scan:
-                scanned += 1
-                _say(progress, f"{self.name} · {i + 1}/{N}쪽 글자 인식")
-                px_lines = ocr.recognize(img) if not opts.get("no_ocr") else []
-                lines = [[(w, tuple(v / z for v in r)) for w, r in ln] for ln in px_lines]
-                self.ocr_used = self.ocr_used or bool(lines)
-                t = "\n".join(" ".join(w for w, _ in ln) for ln in lines)
-                word_lines = lines
-            else:
-                word_lines = _pdf_word_lines(page)
-            vp = VPage(f"{i + 1}쪽", render, (page.rect.width, page.rect.height), lines, text_page=not is_scan)
-            if not is_scan:
-                vp.searcher = (lambda k, pno=i: [tuple(r) for r in self.doc[pno].search_for(k)])
-            vp.boxes = detect_visual(img, z, word_lines, opts)
-            self.vpages.append(vp)
-            texts.append(t)
-            del img
-        self.text = "\n".join(texts)
-        if scanned and not ocr.available():
-            self.notes.append("스캔된 쪽이 있으나 글자 인식을 쓸 수 없어 미리보기에서 직접 가려야 합니다.")
-
-    def save(self, mapping, out_path, opts):
-        color = tuple(c / 255 for c in opts.get("mask_color", (0, 0, 0)))
-        doc = pymupdf.open(self.path)
-        n = 0
-        for pno, (page, vp) in enumerate(zip(doc, self.vpages)):
-            for a in list(page.annots() or []):
-                page.delete_annot(a)
-            hits = vp.hits(mapping)
-            n += len(hits)
-            for b in vp.boxes:
-                if b.enabled:
-                    page.add_redact_annot(pymupdf.Rect(b.rect), fill=color)
-            for h in hits:
-                fill = color if h.method == "전체 가림" else (1, 1, 1)
-                page.add_redact_annot(pymupdf.Rect(h.rect), fill=fill)
-            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS)
-            texts = [h for h in hits if h.method != "전체 가림"]
-            if texts:
-                page.insert_font(fontname="kr", fontbuffer=KFONT.buffer)
-                for h in texts:
-                    r = pymupdf.Rect(h.rect)
-                    size = max(r.height * 0.8, 3)
-                    tl = KFONT.text_length(h.rep, size)
-                    if tl > r.width * 1.15 and tl > 0:
-                        size = max(size * r.width * 1.15 / tl, 3)
-                    page.insert_text((r.x0, r.y1 - r.height * 0.22), h.rep, fontname="kr",
-                                     fontsize=size, color=(0.08, 0.08, 0.08))
-        toc = doc.get_toc(simple=True)
-        if toc:
-            doc.set_toc([[lv, replace_text(t, mapping)[0], p] for lv, t, p in toc])
-        for name in list(doc.embfile_names()):
-            doc.embfile_del(name)
-        doc.set_metadata({})
-        doc.del_xml_metadata()
-        doc.save(out_path, garbage=4, deflate=True, clean=True)
-        doc.close()
-        return n
+def _pix_to_pil(pix):
+    return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
 
 def _pdf_word_lines(page):
@@ -352,6 +404,229 @@ def _pdf_word_lines(page):
     for x0, y0, x1, y1, w, b, ln, _ in page.get_text("words"):
         lines.setdefault((b, ln), []).append((w, (x0, y0, x1, y1)))
     return list(lines.values())
+
+
+def analyze_pdf_pages(path, pnos, opts):
+    """(다른 프로세스에서도 불림) 쪽마다 글·스캔 여부·글자 인식·자동 상자"""
+    res = []
+    with pymupdf.open(path) as doc:
+        for pno in pnos:
+            page = doc[pno]
+            t = page.get_text()
+            has_img = bool(page.get_images())
+            is_scan = opts.get("force_ocr") or (len(t.strip()) < 25 and has_img)
+            lines = []
+            if is_scan:
+                z = OCR_DPI / 72
+                img = _pix_to_pil(page.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False))
+                px = ocr.recognize(img) if not opts.get("no_ocr") else []
+                lines = [[(w, tuple(v / z for v in r)) for w, r in ln] for ln in px]
+                t = "\n".join(" ".join(w for w, _ in ln) for ln in lines)
+                boxes = detect_visual(img, z, lines, opts)
+            else:
+                word_lines = _pdf_word_lines(page)
+                img, z = None, VIS_DPI / 72
+                if opts.get("visual", True):
+                    busy = has_img
+                    if not busy:
+                        try:
+                            busy = len(page.get_cdrawings()) > 25
+                        except Exception:  # noqa: BLE001
+                            busy = True
+                    if busy:
+                        img = _pix_to_pil(page.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False))
+                boxes = detect_visual(img, z, word_lines, opts)
+            res.append({"pno": pno, "text": t, "scan": is_scan, "lines": lines, "boxes": boxes,
+                        "size": (page.rect.width, page.rect.height)})
+    return res
+
+
+def apply_pdf_page(page, vp, mapping, opts, mark_xref: list):
+    """쪽 하나에 가림을 적용한다. 바꾼 곳 수를 돌려준다."""
+    color = tuple(c / 255 for c in opts.get("mask_color", (0, 0, 0)))
+    mark = load_mark(opts.get("mark"))
+    for a in list(page.annots() or []):
+        page.delete_annot(a)
+    hits = vp.hits(mapping)
+    boxes = [b for b in vp.boxes if b.enabled]
+    if not hits and not boxes:
+        return 0
+    for b in boxes:
+        page.add_redact_annot(pymupdf.Rect(b.rect), fill=color)
+    for h in hits:
+        fill = color if h.method == "전체 가림" else (1, 1, 1)
+        page.add_redact_annot(pymupdf.Rect(h.rect), fill=fill)
+    has_img = bool(page.get_images())
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS if has_img else pymupdf.PDF_REDACT_IMAGE_NONE,
+                          graphics=_REDACT_LINE_NONE)
+
+    marks: list[pymupdf.Rect] = []  # 마크 자리
+    squares: list[pymupdf.Rect] = []  # 글자 앞 작은 색 칸
+
+    def put_mark(r: pymupdf.Rect, ratio=0.86):
+        if not mark or r.width < 2 or r.height < 2:
+            return
+        mi = mark[0]
+        w, h = _fit(mi.width, mi.height, r.width, r.height, ratio)
+        rr = pymupdf.Rect(r.x0 + (r.width - w) / 2, r.y0 + (r.height - h) / 2, 0, 0)
+        rr.x1, rr.y1 = rr.x0 + w, rr.y0 + h
+        marks.append(rr)
+
+    for b in boxes:
+        put_mark(pymupdf.Rect(b.rect))
+    texts = []
+    for h in hits:
+        if h.method == "전체 가림":
+            put_mark(pymupdf.Rect(h.rect))
+        else:
+            texts.append(h)
+    if texts:
+        tw = pymupdf.TextWriter(page.rect, color=(0.08, 0.08, 0.08))
+        for h in texts:
+            r = pymupdf.Rect(h.rect)
+            x = r.x0
+            if mark:
+                sw = min(r.height * 0.85, r.width * 0.4)
+                sq = pymupdf.Rect(r.x0, r.y0, r.x0 + sw, r.y1)
+                squares.append(sq)
+                put_mark(sq, 0.9)
+                x = sq.x1 + r.height * 0.06
+            size = max(r.height * 0.8, 3)
+            tl = KFONT.text_length(h.rep, size)
+            room = (r.x1 - x) * 1.02  # 옆 글자를 덮지 않도록 칸 안에 맞춘다
+            if tl > room > 0:
+                size = max(size * room / tl, 3)
+            tw.append((x, r.y1 - r.height * 0.22), h.rep, font=KFONT, fontsize=size)
+        tw.write_text(page)
+    if marks:
+        _draw_marks(page, marks, squares, color, mark, mark_xref)
+    return len(hits)
+
+
+def _draw_marks(page, marks, squares, color, mark, mark_xref):
+    """마크를 쪽마다 한 번에 그린다(하나씩 넣으면 매우 느림)."""
+    doc = page.parent
+    if page.rotation or len(marks) < 3:
+        for sq in squares:
+            page.draw_rect(sq, color=None, fill=color)
+        for rr in marks:
+            if mark_xref and mark_xref[0]:
+                page.insert_image(rr, xref=mark_xref[0])
+            else:
+                mark_xref[:] = [page.insert_image(rr, stream=mark[1])]
+        return
+    # 그림을 쪽 자원에 한 번 올리고 이름을 알아낸다
+    if mark_xref and mark_xref[0]:
+        x = page.insert_image(marks[0], xref=mark_xref[0])
+    else:
+        x = page.insert_image(marks[0], stream=mark[1])
+        mark_xref[:] = [x]
+    name = next((i[7] for i in page.get_images(full=True) if i[0] == x), None)
+    if not name:
+        for rr in marks[1:]:
+            page.insert_image(rr, xref=x)
+        return
+    inv = ~page.transformation_matrix
+    ops = ["q"]
+    if squares:
+        ops.append("%.4f %.4f %.4f rg" % color)
+        for sq in squares:
+            r = sq * inv
+            ops.append("%.3f %.3f %.3f %.3f re f" % (r.x0, r.y0, r.width, r.height))
+    for rr in marks:
+        r = rr * inv
+        ops.append("q %.3f 0 0 %.3f %.3f %.3f cm /%s Do Q" % (r.width, r.height, r.x0, r.y0, name))
+    ops.append("Q")
+    sx = doc.get_new_xref()
+    doc.update_object(sx, "<<>>")
+    doc.update_stream(sx, "\n".join(ops).encode())
+    kind, val = doc.xref_get_key(page.xref, "Contents")
+    if kind == "array":
+        arr = val.strip()[1:-1]
+    elif kind == "xref":
+        arr = val
+    else:
+        arr = ""
+    doc.xref_set_key(page.xref, "Contents", f"[{arr} {sx} 0 R]")
+
+
+def save_pdf_part(doc_state, mapping, pnos, out_path, opts):
+    """(다른 프로세스에서 불림) 큰 PDF의 일부 쪽만 처리해 따로 저장"""
+    d = doc_state
+    src = pymupdf.open(d.path)
+    n = 0
+    xref = []
+    for pno in pnos:
+        n += apply_pdf_page(src[pno], d.vpages[pno], mapping, opts, xref)
+    src.select(list(pnos))
+    src.save(out_path, garbage=1, deflate=True)
+    src.close()
+    return n
+
+
+class PdfDocument(Document):
+    kind = "PDF"
+    _heavy = ("_doc",)
+
+    @property
+    def doc(self):
+        if "_doc" not in self.__dict__:
+            self._doc = pymupdf.open(self.path)
+        return self._doc
+
+    @property
+    def page_units(self):
+        return pdf_page_count(self.path)
+
+    def load(self, opts, progress=None, results=None):
+        if results is None:
+            results = analyze_pdf_pages(self.path, range(pdf_page_count(self.path)), opts)
+        self.assemble(results)
+
+    def assemble(self, results):
+        texts, scanned = [], 0
+        for r in sorted(results, key=lambda r: r["pno"]):
+            vp = VPage(f"{r['pno'] + 1}쪽", ("pdf", r["pno"]), r["size"], r["lines"],
+                       text_page=not r["scan"], text="" if r["scan"] else r["text"])
+            vp.boxes = r["boxes"]
+            vp.owner = self
+            self.vpages.append(vp)
+            texts.append(r["text"])
+            scanned += bool(r["scan"])
+            self.ocr_used = self.ocr_used or bool(r["lines"])
+        self.text = "\n".join(texts)
+        if scanned and not ocr.available():
+            self.notes.append("스캔된 쪽이 있으나 글자 인식을 쓸 수 없어 미리보기에서 직접 가려야 합니다.")
+
+    def search(self, pno, key):
+        return [tuple(r) for r in self.doc[pno].search_for(key)]
+
+    def render_src(self, src, zoom):
+        return _pix_to_pil(self.doc[src[1]].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False))
+
+    def save(self, mapping, out_path, opts, parts=None):
+        """parts: 다른 프로세스에서 미리 만든 쪽 묶음 PDF 경로 목록(순서대로)"""
+        if parts:
+            doc = pymupdf.open()
+            for p in parts:
+                with pymupdf.open(p) as part:
+                    doc.insert_pdf(part)
+            n = 0
+        else:
+            doc = pymupdf.open(self.path)
+            n, xref = 0, []
+            for page, vp in zip(doc, self.vpages):
+                n += apply_pdf_page(page, vp, mapping, opts, xref)
+        toc = self.doc.get_toc(simple=True)
+        if toc:
+            doc.set_toc([[lv, replace_text(t, mapping)[0], p] for lv, t, p in toc])
+        for name in list(doc.embfile_names()):
+            doc.embfile_del(name)
+        doc.set_metadata({})
+        doc.del_xml_metadata()
+        doc.save(out_path, garbage=3, deflate=True)
+        doc.close()
+        return n
 
 
 # ── docx/xlsx/pptx/hwpx (압축된 XML 문서) ──────────────
@@ -380,18 +655,43 @@ def _row_of(el):
 
 class ZipXmlDocument(Document):
     kind = "문서"
+    _heavy = ("_data", "_imgs")
 
-    def load(self, opts, progress=None, src=None):
-        src = src or self.path
-        with zipfile.ZipFile(src) as z:
-            self.infos = z.infolist()
-            self.data = {i.filename: z.read(i.filename) for i in self.infos}
-        rule = GROUP_RULES[self.ext if self.ext in GROUP_RULES else LEGACY.get(self.ext, "")]
-        self.rule = rule
+    @property
+    def zsrc(self):
+        return getattr(self, "conv", None) or self.path
+
+    @property
+    def zext(self):
+        return LEGACY.get(self.ext, self.ext)
+
+    @property
+    def data(self):
+        if "_data" not in self.__dict__:
+            with zipfile.ZipFile(self.zsrc) as z:
+                self.infos = z.infolist()
+                self._data = {i.filename: z.read(i.filename) for i in self.infos}
+        return self._data
+
+    @property
+    def rule(self):
+        return GROUP_RULES[self.zext]
+
+    def media_image(self, name):
+        imgs = self.__dict__.setdefault("_imgs", {})
+        if name not in imgs:
+            imgs[name] = Image.open(io.BytesIO(self.data[name])).convert("RGB")
+        return imgs[name]
+
+    def render_src(self, src, zoom):
+        return _resize(self.media_image(src[1]), zoom)
+
+    def load(self, opts, progress=None):
+        data = self.data
         paras = []
         for name in self._xml_parts():
             try:
-                root = etree.fromstring(self.data[name])
+                root = etree.fromstring(data[name])
             except etree.XMLSyntaxError:
                 continue
             prev_row = None
@@ -404,29 +704,28 @@ class ZipXmlDocument(Document):
                     paras.append(t)
                 prev_row = row
         self.text = "\n".join(p for p in paras if p.strip())
-        if self.rule is GROUP_RULES[".xlsx"]:
+        if self.zext == ".xlsx":
             self.text = self._xlsx_text() or self.text
         # 문서 안 그림
-        self.media = [n for n in self.data if MEDIA_RE.match(n)]
+        media = [n for n in data if MEDIA_RE.match(n)]
         texts = [self.text]
-        for k, name in enumerate(self.media):
+        for k, name in enumerate(media):
             try:
-                im = Image.open(io.BytesIO(self.data[name])).convert("RGB")
+                im = self.media_image(name)
             except Exception:  # noqa: BLE001
                 continue
             if im.width < 120 or im.height < 60:
                 continue
-            _say(progress, f"{self.name} · 문서 안 그림 {k + 1}/{len(self.media)}")
+            _say(progress, f"{self.name} · 문서 안 그림 {k + 1}/{len(media)}")
             lines = ocr.recognize(im) if not opts.get("no_ocr") else []
             self.ocr_used = self.ocr_used or bool(lines)
-            vp = VPage(f"그림 {os.path.basename(name)}", (lambda z, im=im: im if z == 1 else im.resize(
-                (max(int(im.width * z), 1), max(int(im.height * z), 1)))), im.size, lines)
-            vp.media_name = name
-            vp.image = im
+            vp = VPage(f"그림 {os.path.basename(name)}", ("media", name), im.size, lines)
+            vp.owner = self
             vp.boxes = detect_visual(im, 1.0, lines, opts)
             self.vpages.append(vp)
             texts.append("\n".join(" ".join(w for w, _ in ln) for ln in lines))
         self.text = "\n".join(texts)
+        self.__dict__.pop("_imgs", None)
 
     def _xlsx_text(self):
         """시트를 줄마다 칸을 탭으로 이어 읽는다(이름표 옆 칸의 값을 찾기 위해)."""
@@ -483,9 +782,6 @@ class ZipXmlDocument(Document):
                 slots.append((ch, "tail"))
         return [groups[k] for k in order]
 
-    def preview_text(self):
-        return self.text
-
     def _replace_groups(self, root, name, mapping):
         n = 0
         for slots in self._groups(root, name):
@@ -513,7 +809,7 @@ class ZipXmlDocument(Document):
             for (e, a), v, old in zip(slots, new, vals):
                 if v != old:
                     setattr(e, a, v)
-                    if a == "text" and self.ext == ".docx":
+                    if a == "text" and self.zext == ".docx":
                         e.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
         return n
 
@@ -522,6 +818,7 @@ class ZipXmlDocument(Document):
         n = 0
         ns = root.nsmap.get(None, "")
         q = (lambda t: f"{{{ns}}}{t}") if ns else (lambda t: t)
+        digits = {compact(k).replace("-", ""): k for k in mapping}
         for c in root.iter(q("c")):
             if c.get("t") not in (None, "n"):
                 continue
@@ -529,8 +826,7 @@ class ZipXmlDocument(Document):
             if v is None or c.find(q("f")) is not None or not v.text:
                 continue
             raw = v.text.strip()
-            cands = [raw, "0" + raw]
-            hit = next((k for k in mapping if compact(k).replace("-", "") in cands), None)
+            hit = digits.get(raw) or digits.get("0" + raw)
             if not hit:
                 continue
             c.remove(v)
@@ -544,25 +840,27 @@ class ZipXmlDocument(Document):
     def save(self, mapping, out_path, opts):
         color = tuple(opts.get("mask_color", (0, 0, 0)))
         n = 0
-        newdata = dict(self.data)
+        data = self.data
+        newdata = dict(data)
         handled = set(self._xml_parts())
         for name in handled:
+            raw = data[name]
             try:
-                root = etree.fromstring(self.data[name])
+                root = etree.fromstring(raw)
             except etree.XMLSyntaxError:
                 continue
-            n += self._replace_groups(root, name, mapping)
+            k = self._replace_groups(root, name, mapping)
             if name.startswith("xl/worksheets/"):
-                n += self._xlsx_numbers(root, mapping)
-            newdata[name] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+                k += self._xlsx_numbers(root, mapping)
+            if k:
+                n += k
+                newdata[name] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
         # 나머지 XML(문서 정보 등)은 글자 마디마다 바꾼다
-        for name, data in self.data.items():
-            if name in handled or not name.lower().endswith((".xml", ".rels", ".hpf")):
-                continue
-            if name.lower().endswith(".rels"):
+        for name, raw in data.items():
+            if name in handled or not name.lower().endswith((".xml", ".hpf")):
                 continue
             try:
-                root = etree.fromstring(data)
+                root = etree.fromstring(raw)
             except etree.XMLSyntaxError:
                 continue
             changed = False
@@ -579,9 +877,8 @@ class ZipXmlDocument(Document):
                         el.text, changed = "", True
             if changed:
                 newdata[name] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
-        # 미리보기 글
-        if "Preview/PrvText.txt" in self.data:
-            raw = self.data["Preview/PrvText.txt"]
+        if "Preview/PrvText.txt" in data:
+            raw = data["Preview/PrvText.txt"]
             for enc in ("utf-8", "utf-16", "cp949"):
                 try:
                     t = raw.decode(enc)
@@ -589,37 +886,36 @@ class ZipXmlDocument(Document):
                     break
                 except UnicodeDecodeError:
                     continue
-        # 미리보기 그림은 흰 그림으로
-        for name in self.data:
+        for name in data:
             if THUMB_RE.match(name):
                 try:
-                    im = Image.open(io.BytesIO(self.data[name]))
+                    im = Image.open(io.BytesIO(data[name]))
                     blank = Image.new("RGB", im.size, (255, 255, 255))
                     buf = io.BytesIO()
                     blank.save(buf, im.format or "PNG")
                     newdata[name] = buf.getvalue()
                 except Exception:  # noqa: BLE001
                     pass
-        # 문서 안 그림
         for vp in self.vpages:
             hits = vp.hits(mapping)
             if not hits and not any(b.enabled for b in vp.boxes):
                 continue
             n += len(hits)
-            out = draw_on_image(vp.image, hits, vp.boxes, 1.0, color)
-            fmt = Image.open(io.BytesIO(self.data[vp.media_name])).format or "PNG"
+            name = vp.src[1]
+            out = draw_on_image(self.media_image(name), hits, vp.boxes, 1.0, color, opts.get("mark"))
+            fmt = Image.open(io.BytesIO(data[name])).format or "PNG"
             buf = io.BytesIO()
             if fmt == "JPEG":
                 out.save(buf, "JPEG", quality=92)
             else:
                 out.save(buf, fmt)
-            newdata[vp.media_name] = buf.getvalue()
+            newdata[name] = buf.getvalue()
         with zipfile.ZipFile(out_path, "w") as z:
             for info in self.infos:
                 zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
                 zi.compress_type = info.compress_type
                 zi.external_attr = info.external_attr
-                z.writestr(zi, newdata[info.filename])
+                z.writestr(zi, newdata[info.filename], compresslevel=1 if info.compress_type == zipfile.ZIP_DEFLATED else None)
         return n
 
 
@@ -703,28 +999,17 @@ class LegacyDocument(ZipXmlDocument):
 
     def load(self, opts, progress=None):
         _say(progress, f"{self.name} · 변환 중")
-        self.conv = os.path.join(session_tmp(), f"src_{id(self)}{LEGACY[self.ext]}")
+        self.conv = os.path.join(tmp_dir(opts), f"src_{abs(hash(self.path))}{LEGACY[self.ext]}")
         _com_convert(self.path, self.conv, LEGACY[self.ext])
-        self.rule = GROUP_RULES[LEGACY[self.ext]]
-        real_ext = self.ext
-        self.ext = LEGACY[real_ext]
-        try:
-            super().load(opts, progress, src=self.conv)
-        finally:
-            self.ext = real_ext
+        super().load(opts, progress)
 
     def save(self, mapping, out_path, opts):
-        tmp_out = os.path.join(session_tmp(), f"out_{id(self)}{LEGACY[self.ext]}")
-        real_ext = self.ext
-        self.ext = LEGACY[real_ext]
+        tmp_out = os.path.join(tmp_dir(opts), f"out_{abs(hash(out_path))}{LEGACY[self.ext]}")
+        n = super().save(mapping, tmp_out, opts)
         try:
-            n = super().save(mapping, tmp_out, opts)
-        finally:
-            self.ext = real_ext
-        try:
-            _com_convert(tmp_out, out_path, real_ext)
+            _com_convert(tmp_out, out_path, self.ext)
         except Exception as e:  # noqa: BLE001
-            alt = os.path.splitext(out_path)[0] + LEGACY[real_ext]
+            alt = os.path.splitext(out_path)[0] + LEGACY[self.ext]
             shutil.copy(tmp_out, alt)
             self.notes.append(f"원래 형식으로 되돌리지 못해 {os.path.basename(alt)}로 저장했습니다. ({e})")
             self.saved_as = alt
@@ -746,15 +1031,28 @@ def open_document(path: str) -> Document:
     raise ValueError("지원하지 않는 파일 형식입니다.")
 
 
+def load_whole(path, opts):
+    """(다른 프로세스에서도 불림) 파일 하나를 통째로 읽는다."""
+    d = open_document(path)
+    d.load(opts)
+    d.release()
+    return d
+
+
 def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
-    """만든 파일을 다시 열어 남은 개인정보가 있는지 본다."""
+    """만든 파일을 다시 열어 남은 개인정보가 있는지 본다. (빠르게: 글자 층만 본다)"""
     from .detect import Collector
 
     d = open_document(out_path)
     o = dict(opts)
     o["visual"] = False
+    o["no_ocr"] = True
+    o["force_ocr"] = False
+    if isinstance(d, LegacyDocument):  # 변환본은 저장 전 단계 파일로 이미 확인됨
+        return []
     d.load(o)
     text = d.text
+    d.release()
     warns = []
     for f in findings:
         if f.enabled and f.value in text:

@@ -93,7 +93,40 @@ def selftest(out_path: str) -> int:
         w.close()
         return app.applicationName()
 
-    for name, fn in (("찾기·바꾸기", t_detect), ("PDF 처리", t_pdf), ("글자 인식", t_ocr),
+    def t_pool():
+        import time
+
+        import pymupdf
+
+        from deid import engine
+        from deid.detect import Collector, build_mapping
+
+        paths = []
+        for k in range(2):
+            p = os.path.join(tmp, f"pool{k}.pdf")
+            d = pymupdf.open()
+            for _ in range(20):
+                pg = d.new_page()
+                pg.insert_font(fontname="kr", fontbuffer=pymupdf.Font("korea").buffer)
+                pg.insert_text((60, 80), "환자명: 홍길동   등록번호: 12345678", fontname="kr", fontsize=12)
+            d.save(p)
+            paths.append(p)
+        opts = {"visual": True, "tmp": tmp, "mask_color": (30, 58, 110)}
+        t = time.time()
+        docs, errs = engine.analyze(paths, opts, lambda *a: None)
+        assert not errs and len(docs) == 2, errs
+        c = Collector([], [])
+        for p, d in docs.items():
+            c.add_text(p, d.text)
+        fs = c.findings()
+        mp = build_mapping(fs, {"환자 이름": "부분 가림", "등록번호": "전체 가림"})
+        jobs = [(docs[p], os.path.join(tmp, f"o{i}.pdf")) for i, p in enumerate(paths)]
+        res = engine.make(jobs, mp, opts, lambda *a: None, True, [], lambda d: fs)
+        assert all(r["check"] == "이상 없음" for r in res), res
+        engine.shutdown()
+        return f"코어 {engine.workers()}개, {time.time() - t:.1f}초"
+
+    for name, fn in (("찾기·바꾸기", t_detect), ("병렬 처리", t_pool), ("PDF 처리", t_pdf), ("글자 인식", t_ocr),
                      ("대응표 잠금", t_crypto), ("보고서", t_report), ("화면", t_qt)):
         check(name, fn)
     with open(out_path, "w", encoding="utf-8") as f:
@@ -102,6 +135,9 @@ def selftest(out_path: str) -> int:
 
 
 if __name__ == "__main__":
+    import multiprocessing
+
+    multiprocessing.freeze_support()
     if len(sys.argv) >= 3 and sys.argv[1] == "--selftest":
         sys.exit(selftest(sys.argv[2]))
     from deid.gui import main
