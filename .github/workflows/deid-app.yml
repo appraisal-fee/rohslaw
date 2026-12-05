@@ -61,5 +61,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "deid-app-v1.1.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag deid-app.zip --title "의무기록 비식별 도우미 1.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 의무기록비식별도우미.exe를 실행하세요. 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false
+          $tag = "deid-app-v1.2.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag deid-app.zip --title "의무기록 비식별 도우미 1.2.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 의무기록비식별도우미.exe를 실행하세요. 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false

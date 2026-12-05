@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from . import engine, ocr, report, secure, shell
 from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
-from .detect import CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, find_spans, replace_text
+from .detect import CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, compact, find_spans, replace_text
 from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, load_mark, session_tmp
 
 NAVY = "#1E3A6E"
@@ -204,8 +204,8 @@ class PageView(QGraphicsView):
 class WordBookDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
-        self.setWindowTitle("단어장")
-        self.resize(640, 520)
+        self.setWindowTitle("단어장 — 늘 가릴 단어")
+        self.resize(640, 440)
         self.s = settings
         lay = QVBoxLayout(self)
         g1 = QGroupBox("늘 가릴 단어")
@@ -237,24 +237,7 @@ class WordBookDialog(QDialog):
         v1.addLayout(r1)
         lay.addWidget(g1)
 
-        g2 = QGroupBox("가리지 않을 단어")
-        v2 = QVBoxLayout(g2)
-        v2.addWidget(self._hint("병원 대표번호·병원 주소·진료과 이름처럼 잡히면 안 되는 말을 넣어 두세요. 이 말이 들어간 값은 찾지 않습니다."))
-        self.l2 = QListWidget()
-        self.l2.addItems(settings["never_words"])
-        v2.addWidget(self.l2)
-        r2 = QHBoxLayout()
-        self.w2 = QLineEdit()
-        self.w2.setPlaceholderText("단어 입력 (예: 032-340-)")
-        b2 = QPushButton("추가")
-        b2d = QPushButton("선택 지우기")
-        b2.clicked.connect(lambda: (self.w2.text().strip() and self.l2.addItem(self.w2.text().strip()), self.w2.clear()))
-        self.w2.returnPressed.connect(b2.click)
-        b2d.clicked.connect(lambda: [self.l2.takeItem(self.l2.row(i)) for i in self.l2.selectedItems()])
-        for w in (self.w2, b2, b2d):
-            r2.addWidget(w)
-        v2.addLayout(r2)
-        lay.addWidget(g2)
+        lay.addWidget(self._hint("가리지 않을 정보(의료진 이름, 병원 대표번호·주소 등)는 위쪽 [제외 대상]에서 등록합니다."))
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Save).setText("저장")
         bb.button(QDialogButtonBox.Cancel).setText("닫기")
@@ -278,28 +261,140 @@ class WordBookDialog(QDialog):
 
     def accept(self):
         self.s["always_words"] = [[self.t1.item(r, 0).text(), self.t1.item(r, 1).text()] for r in range(self.t1.rowCount())]
-        self.s["never_words"] = [self.l2.item(i).text() for i in range(self.l2.count())]
         self.s.save()
         super().accept()
+
+
+EXCL_CATS = ["전체"] + CATEGORIES
+
+
+class ExclusionDialog(QDialog):
+    """제외 대상(가리지 않을 정보)을 미리 등록한다."""
+
+    def __init__(self, parent, settings: Settings):
+        super().__init__(parent)
+        self.setWindowTitle("제외 대상 — 가리지 않을 정보")
+        self.resize(760, 560)
+        self.s = settings
+        lay = QVBoxLayout(self)
+        g = QGroupBox("늘 제외할 정보")
+        v = QVBoxLayout(g)
+        hint = QLabel("여기 등록한 정보는 개인정보로 잡혀도 가리지 않고 [제외 목록]에 따로 모아 보여 줍니다.\n"
+                      "값의 일부만 적어도 됩니다. 예) 032-340-  → 병원 번호 모두 / 소사로 327 → 병원 주소 / 의료진 이름")
+        hint.setObjectName("Hint")
+        hint.setWordWrap(True)
+        v.addWidget(hint)
+        self.t = QTableWidget(0, 3)
+        self.t.setHorizontalHeaderLabels(["항목", "값 (일부만 적어도 됨)", "메모"])
+        hh = self.t.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.Fixed)
+        self.t.setColumnWidth(0, 120)
+        hh.setSectionResizeMode(1, QHeaderView.Stretch)
+        hh.setSectionResizeMode(2, QHeaderView.Fixed)
+        self.t.setColumnWidth(2, 200)
+        self.t.verticalHeader().hide()
+        self.t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        for e in settings["exclusions"]:
+            self._add(e[0], e[1], e[2] if len(e) > 2 else "")
+        v.addWidget(self.t)
+        r = QHBoxLayout()
+        self.cat = QComboBox()
+        self.cat.addItems(EXCL_CATS)
+        self.cat.setFixedWidth(120)
+        self.val = QLineEdit()
+        self.val.setPlaceholderText("제외할 값 (예: 032-340-, 의사 이름)")
+        self.note = QLineEdit()
+        self.note.setPlaceholderText("메모 (예: 병원 대표번호)")
+        self.note.setFixedWidth(200)
+        b_add = QPushButton("추가")
+        b_del = QPushButton("선택 지우기")
+        b_add.clicked.connect(self._add_from_inputs)
+        self.val.returnPressed.connect(b_add.click)
+        self.note.returnPressed.connect(b_add.click)
+        b_del.clicked.connect(lambda: [self.t.removeRow(x) for x in sorted({i.row() for i in self.t.selectedIndexes()}, reverse=True)])
+        for w in (self.cat, self.val, self.note, b_add, b_del):
+            r.addWidget(w)
+        v.addLayout(r)
+        lay.addWidget(g)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Save).setText("저장")
+        bb.button(QDialogButtonBox.Cancel).setText("닫기")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _add_from_inputs(self):
+        if self.val.text().strip():
+            self._add(self.cat.currentText(), self.val.text().strip(), self.note.text().strip())
+            self.val.clear()
+            self.note.clear()
+            self.val.setFocus()
+
+    def _add(self, cat, val, note):
+        r = self.t.rowCount()
+        self.t.insertRow(r)
+        cb = QComboBox()
+        cb.addItems(EXCL_CATS)
+        cb.setCurrentText(cat if cat in EXCL_CATS else "전체")
+        self.t.setCellWidget(r, 0, cb)
+        self.t.setItem(r, 1, QTableWidgetItem(val))
+        self.t.setItem(r, 2, QTableWidgetItem(note))
+
+    def accept(self):
+        rows = []
+        for r in range(self.t.rowCount()):
+            val = (self.t.item(r, 1).text() if self.t.item(r, 1) else "").strip()
+            if val:
+                note = self.t.item(r, 2).text().strip() if self.t.item(r, 2) else ""
+                rows.append([self.t.cellWidget(r, 0).currentText(), val, note])
+        self.s["exclusions"] = rows
+        self.s.save()
+        super().accept()
+
+
+def ask_exclude(parent, n: int):
+    """선택한 n개를 제외할 방식을 묻는다 → (구분, 메모) 또는 None"""
+    d = QDialog(parent)
+    d.setWindowTitle("제외 대상으로 지정")
+    g = QGridLayout(d)
+    g.setColumnMinimumWidth(0, 90)
+    g.addWidget(QLabel(f"고른 {n}개를 가리지 않고 제외 목록으로 옮깁니다."), 0, 0, 1, 2)
+    r1 = QRadioButton("이번 작업에서만 제외")
+    r2 = QRadioButton("늘 제외 (제외 대상에 저장해 다음에도 자동 제외)")
+    r1.setChecked(True)
+    grp = QButtonGroup(d)
+    grp.addButton(r1)
+    grp.addButton(r2)
+    g.addWidget(QLabel("구분"), 1, 0)
+    g.addWidget(r1, 1, 1)
+    g.addWidget(r2, 2, 1)
+    g.addWidget(QLabel("메모"), 3, 0)
+    note = QLineEdit()
+    note.setPlaceholderText("제외 사유 (예: 담당 의사, 병원 대표번호)")
+    g.addWidget(note, 3, 1)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.button(QDialogButtonBox.Ok).setText("제외")
+    bb.button(QDialogButtonBox.Cancel).setText("취소")
+    bb.accepted.connect(d.accept)
+    bb.rejected.connect(d.reject)
+    g.addWidget(bb, 4, 0, 1, 2)
+    d.resize(470, 0)
+    if d.exec() != QDialog.Accepted:
+        return None
+    return ("늘 제외" if r2.isChecked() else "이번만"), note.text().strip()
 
 
 class SettingsDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
         self.setWindowTitle("설정")
-        self.resize(620, 560)
+        self.resize(660, 680)
         self.s = settings
         lay = QVBoxLayout(self)
         g = QGroupBox("처리")
         grid = QGridLayout(g)
         grid.setColumnMinimumWidth(0, 120)
         grid.setColumnStretch(1, 1)
-        grid.addWidget(self._lab("가림 상자 색"), 0, 0)
-        self.color = QComboBox()
-        self.color.addItems(list(MASK_COLORS))
-        self.color.setCurrentText(settings["mask_color"])
-        self.color.setFixedWidth(160)
-        grid.addWidget(self.color, 0, 1, Qt.AlignLeft)
         grid.addWidget(self._lab("글자 인식"), 1, 0)
         self.force = QCheckBox("글자가 있는 PDF도 스캔본처럼 글자 인식으로 처리")
         self.force.setChecked(settings["force_ocr"])
@@ -311,41 +406,61 @@ class SettingsDialog(QDialog):
         grid.addWidget(lb, 2, 1)
         lay.addWidget(g)
 
-        gm = QGroupBox("가림 표시")
+        gm = QGroupBox("가림 표시 — 용도(기관)마다 따로 정할 수 있습니다")
         gl = QGridLayout(gm)
         gl.setColumnMinimumWidth(0, 120)
         gl.setColumnStretch(1, 1)
+        self.masks = {k: dict(v) for k, v in settings["preset_masks"].items()}
+        self.base = settings.base_mask()
+        gl.addWidget(self._lab("용도"), 0, 0)
+        self.who = QComboBox()
+        self.who.addItem(BASE_MASK)
+        self.who.addItems(list(settings.presets()))
+        self.who.setFixedWidth(240)
+        gl.addWidget(self.who, 0, 1, Qt.AlignLeft)
+        self.follow = QCheckBox("기본 가림 표시를 그대로 따름")
+        gl.addWidget(self.follow, 1, 1)
         self.r_box = QRadioButton("색 상자만")
         self.r_mark = QRadioButton("마크 넣기 (가린 자리마다 마크 표시)")
         bg = QButtonGroup(self)
         bg.addButton(self.r_box)
         bg.addButton(self.r_mark)
-        (self.r_mark if settings["mask_style"] == "마크" else self.r_box).setChecked(True)
-        gl.addWidget(self._lab("표시 방식"), 0, 0)
-        gl.addWidget(self.r_box, 0, 1)
-        gl.addWidget(self.r_mark, 1, 1)
-        gl.addWidget(self._lab("마크 그림"), 2, 0)
+        gl.addWidget(self._lab("표시 방식"), 2, 0)
+        gl.addWidget(self.r_box, 2, 1)
+        gl.addWidget(self.r_mark, 3, 1)
+        gl.addWidget(self._lab("상자 색"), 4, 0)
+        self.color = QComboBox()
+        self.color.addItems(list(MASK_COLORS))
+        self.color.setFixedWidth(160)
+        gl.addWidget(self.color, 4, 1, Qt.AlignLeft)
+        gl.addWidget(self._lab("마크 그림"), 5, 0)
         mrow = QHBoxLayout()
         self.mark_view = QLabel()
         self.mark_view.setFixedSize(120, 56)
         self.mark_view.setAlignment(Qt.AlignCenter)
-        self.mark_view.setStyleSheet("background:#1E3A6E;border-radius:6px;color:#C9D4EA;")
-        b_pick = QPushButton("그림 고르기")
-        b_pick.clicked.connect(self._pick_mark)
-        b_clear = QPushButton("지우기")
-        b_clear.clicked.connect(lambda: self._set_mark(""))
+        self.b_pick = QPushButton("그림 고르기")
+        self.b_pick.clicked.connect(self._pick_mark)
+        self.b_clear = QPushButton("지우기")
+        self.b_clear.clicked.connect(lambda: self._set_mark(""))
         mrow.addWidget(self.mark_view)
-        mrow.addWidget(b_pick)
-        mrow.addWidget(b_clear)
+        mrow.addWidget(self.b_pick)
+        mrow.addWidget(self.b_clear)
         mrow.addStretch(1)
-        gl.addLayout(mrow, 2, 1)
-        mh = QLabel("병원 UI 마크처럼 배경이 투명한 PNG 그림이 가장 잘 어울립니다. 마크는 위의 상자 색 위에 얹힙니다.\n"
-                    "PDF·그림·스캔본의 가린 자리에 표시되며, 한글·워드·엑셀 글자 문서는 글자로만 바뀝니다.")
+        gl.addLayout(mrow, 5, 1)
+        mh = QLabel("예) 법원 제출용은 병원 UI 마크, 경찰·수사기관 제출용은 검정 상자\n"
+                    "기관마다 정해 두면 위쪽 [용도]를 고를 때 자동으로 바뀝니다.\n"
+                    "마크는 배경이 투명한 PNG가 가장 잘 어울립니다.\n"
+                    "PDF·그림·스캔본에 표시되며, 한글·워드·엑셀은 글자로만 바뀝니다.")
         mh.setObjectName("Hint")
         mh.setWordWrap(True)
-        gl.addWidget(mh, 3, 1)
-        self.mark_file = settings["mark_file"]
-        self._show_mark()
+        gl.addWidget(mh, 6, 1)
+        self.mark_file = ""
+        self._cur = BASE_MASK
+        cur = settings["preset"] if settings["preset"] in settings.presets() else BASE_MASK
+        self.who.setCurrentText(cur)
+        self._load_mask(cur)
+        self.who.currentTextChanged.connect(self._who_changed)
+        self.follow.toggled.connect(self._follow_toggled)
         self.color.currentTextChanged.connect(self._show_mark)
         lay.addWidget(gm)
         g2 = QGroupBox("탐색기 오른쪽 클릭 메뉴")
@@ -374,6 +489,50 @@ class SettingsDialog(QDialog):
         lb.setFixedWidth(120)
         return lb
 
+    def _current_conf(self):
+        return {"style": "마크" if self.r_mark.isChecked() and self.mark_file else "색 상자",
+                "color": self.color.currentText(), "mark": self.mark_file}
+
+    def _store(self, who):
+        if who == BASE_MASK:
+            self.base = self._current_conf()
+        elif self.follow.isChecked():
+            self.masks.pop(who, None)
+        else:
+            self.masks[who] = self._current_conf()
+
+    def _load_mask(self, who):
+        self._cur = who
+        follow = who != BASE_MASK and who not in self.masks
+        conf = self.base if (who == BASE_MASK or follow) else self.masks[who]
+        self.follow.blockSignals(True)
+        self.follow.setVisible(who != BASE_MASK)
+        self.follow.setChecked(follow)
+        self.follow.blockSignals(False)
+        (self.r_mark if conf.get("style") == "마크" else self.r_box).setChecked(True)
+        self.color.blockSignals(True)
+        self.color.setCurrentText(conf.get("color", "검정"))
+        self.color.blockSignals(False)
+        self.mark_file = conf.get("mark", "")
+        self._enable(not follow)
+        self._show_mark()
+
+    def _enable(self, on):
+        for w in (self.r_box, self.r_mark, self.color, self.b_pick, self.b_clear):
+            w.setEnabled(on)
+
+    def _who_changed(self, who):
+        self._store(self._cur)
+        self._load_mask(who)
+
+    def _follow_toggled(self, on):
+        if on:
+            self.masks.pop(self._cur, None)
+            self._load_mask(self._cur)
+        else:
+            self.masks[self._cur] = dict(self.base)
+            self._load_mask(self._cur)
+
     def _pick_mark(self):
         p, _ = QFileDialog.getOpenFileName(self, "마크 그림 고르기", "", "그림 (*.png *.jpg *.jpeg *.bmp)")
         if not p:
@@ -383,8 +542,11 @@ class SettingsDialog(QDialog):
 
             im = Image.open(p).convert("RGBA")
             im.thumbnail((800, 800))
-            dst = os.path.join(app_dir(), "mark.png")
+            os.makedirs(os.path.join(app_dir(), "marks"), exist_ok=True)
+            tag = "기본" if self._cur == BASE_MASK else safe_name(self._cur)
+            dst = os.path.join(app_dir(), "marks", f"{tag}.png")
             im.save(dst, "PNG")
+            _clear_mark_cache()
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "마크 그림", f"그림을 불러오지 못했습니다.\n{e}")
             return
@@ -424,12 +586,23 @@ class SettingsDialog(QDialog):
         self._shell_state()
 
     def accept(self):
-        self.s["mask_color"] = self.color.currentText()
+        self._store(self._cur)
+        self.s["mask_color"] = self.base["color"]
+        self.s["mark_file"] = self.base["mark"]
+        self.s["mask_style"] = self.base["style"]
+        self.s["preset_masks"] = self.masks
         self.s["force_ocr"] = self.force.isChecked()
-        self.s["mark_file"] = self.mark_file
-        self.s["mask_style"] = "마크" if self.r_mark.isChecked() and self.mark_file else "색 상자"
         self.s.save()
         super().accept()
+
+
+BASE_MASK = "기본 (따로 정하지 않은 용도)"
+
+
+def _clear_mark_cache():
+    from . import handlers
+
+    handlers._mark_cache.clear()
 
 
 def ask_new_password(parent) -> str | None:
@@ -543,7 +716,8 @@ class MainWindow(QMainWindow):
         m.addAction("고른 용도 지우기", self.delete_preset)
         pb.setMenu(m)
         hl.addWidget(pb)
-        for text, fn in (("단어장", self.open_wordbook), ("설정", self.open_settings), ("대응표 열기", self.open_map)):
+        for text, fn in (("제외 대상", self.open_exclusions), ("단어장", self.open_wordbook), ("설정", self.open_settings),
+                         ("대응표 열기", self.open_map)):
             b = QPushButton(text)
             b.setObjectName("HeadBtn")
             b.clicked.connect(fn)
@@ -606,6 +780,14 @@ class MainWindow(QMainWindow):
         self.c_map = QCheckBox("가명 대응표를 비밀번호로 잠가 저장")
         for c in (self.c_visual, self.c_recheck, self.c_report, self.c_map):
             v3.addWidget(c)
+        mk = QHBoxLayout()
+        self.mask_info = QLabel()
+        self.mask_info.setObjectName("Hint")
+        b_mk = QPushButton("가림 표시 바꾸기")
+        b_mk.clicked.connect(self.open_settings)
+        mk.addWidget(self.mask_info, 1)
+        mk.addWidget(b_mk)
+        v3.addLayout(mk)
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color:#E3E7EF")
@@ -656,6 +838,10 @@ class MainWindow(QMainWindow):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, v=val: self.set_all(v))
             top.addWidget(b)
+        self.b_excl = QPushButton("고른 것 제외 지정")
+        self.b_excl.setToolTip("표에서 줄을 골라(Ctrl·Shift로 여러 줄) 가리지 않을 정보로 지정합니다")
+        self.b_excl.clicked.connect(self.exclude_selected)
+        top.addWidget(self.b_excl)
         tv.addLayout(top)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["가림", "항목", "찾은 내용", "바뀔 내용", "횟수", "찾은 방법"])
@@ -668,6 +854,7 @@ class MainWindow(QMainWindow):
                 hh.setSectionResizeMode(i, QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.itemChanged.connect(self.table_toggled)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -688,6 +875,37 @@ class MainWindow(QMainWindow):
             add.addWidget(w)
         tv.addLayout(add)
         self.tabs.addTab(tf, "찾은 개인정보")
+
+        # 제외 목록
+        xf = QWidget()
+        xv = QVBoxLayout(xf)
+        xtop = QHBoxLayout()
+        self.x_summary = QLabel("제외한 정보가 없습니다.")
+        xtop.addWidget(self.x_summary, 1)
+        for text, fn in (("가림으로 되돌리기", self.unexclude_selected), ("늘 제외로 저장", self.save_selected_exclusions),
+                         ("제외 대상 관리", self.open_exclusions)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            xtop.addWidget(b)
+        xv.addLayout(xtop)
+        self.xtable = QTableWidget(0, 6)
+        self.xtable.setHorizontalHeaderLabels(["항목", "제외한 내용", "횟수", "구분", "메모", "파일"])
+        xh = self.xtable.horizontalHeader()
+        for i, w in enumerate((110, 0, 70, 80, 180, 0)):
+            if w:
+                xh.setSectionResizeMode(i, QHeaderView.Fixed)
+                self.xtable.setColumnWidth(i, w)
+            else:
+                xh.setSectionResizeMode(i, QHeaderView.Stretch)
+        self.xtable.verticalHeader().hide()
+        self.xtable.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.xtable.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.xtable.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        xv.addWidget(self.xtable)
+        xh2 = QLabel("제외한 정보는 비식별 파일에서 원래대로 남습니다. 처리 보고서에는 제외 건수만 적힙니다.")
+        xh2.setObjectName("Hint")
+        xv.addWidget(xh2)
+        self.tabs.addTab(xf, "제외 목록")
 
         # 미리보기
         pv = QWidget()
@@ -795,6 +1013,7 @@ class MainWindow(QMainWindow):
         (self.r_pick if self.s["out_mode"] == "pick" else self.r_same).setChecked(True)
         self.out_dir.setText(self.s["out_dir"])
         self._update_example()
+        self._sync_preset()
 
     def _save_ui_to_settings(self):
         self.s["methods"] = self.methods()
@@ -818,7 +1037,12 @@ class MainWindow(QMainWindow):
     def methods(self):
         return {c: cb.currentText() for c, cb in self.method_box.items()}
 
+    def _sync_preset(self):
+        self.s["preset"] = self.preset.currentText()
+        self.mask_info.setText(f"가림 표시: {self.s.mask_label()}")
+
     def apply_preset(self):
+        self._sync_preset()
         p = self.s.presets().get(self.preset.currentText())
         if not p:
             return
@@ -839,10 +1063,16 @@ class MainWindow(QMainWindow):
             return
         up = self.s["user_presets"]
         up[name] = {"methods": self.methods(), "visual": self.c_visual.isChecked(), "recheck": self.c_recheck.isChecked()}
+        cur = self.preset.currentText()
+        if cur in self.s["preset_masks"]:  # 지금 용도의 가림 표시도 이어받음
+            self.s["preset_masks"][name] = dict(self.s["preset_masks"][cur])
         self.s["preset"] = name
         self.s.save()
         self._refresh_presets()
         self.preset.setCurrentText(name)
+        self._sync_preset()
+        if QMessageBox.question(self, "용도 저장", f"'{name}' 용도의 가림 표시(색·마크)를 지금 정할까요?") == QMessageBox.Yes:
+            self.open_settings()
 
     def delete_preset(self):
         name = self.preset.currentText()
@@ -850,15 +1080,18 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "용도 지우기", "직접 저장한 용도만 지울 수 있습니다.")
             return
         del self.s["user_presets"][name]
+        self.s["preset_masks"].pop(name, None)
         self.s["preset"] = "직접 설정"
         self.s.save()
         self._refresh_presets()
+        self._sync_preset()
 
     def methods_changed(self, *_a, from_preset=False):
         if not from_preset:
             p = self.s.presets().get(self.preset.currentText())
             if p and p["methods"] != self.methods():
                 self.preset.setCurrentText("직접 설정")
+                self._sync_preset()
         self._update_example()
         self.refresh_mapping()
 
@@ -875,7 +1108,9 @@ class MainWindow(QMainWindow):
                 QMessageBox.information(self, "단어장", "단어장이 바뀌었습니다. [개인정보 찾기]를 다시 누르면 반영됩니다.")
 
     def open_settings(self):
+        self.s["preset"] = self.preset.currentText()
         if SettingsDialog(self, self.s).exec():
+            self._sync_preset()
             self.render_preview()
 
     def open_map(self):
@@ -1028,8 +1263,8 @@ class MainWindow(QMainWindow):
         files = list(self.files)
         opts = self.opts()
         always = [tuple(x) for x in self.s["always_words"]]
-        never = list(self.s["never_words"])
-        old = {f.key: f.enabled for f in self.findings}
+        never = [list(e) for e in self.s["exclusions"]]
+        old = {f.key: (f.enabled, f.excluded, f.excl, f.excl_note) for f in self.findings}
         old_manual = [(f.category, f.value) for f in self.findings if f.source == "직접"]
 
         def job(progress):
@@ -1051,7 +1286,10 @@ class MainWindow(QMainWindow):
         self.findings = self.collector.findings()
         for f in self.findings:
             if f.key in old:
-                f.enabled = old[f.key]
+                en, ex, kind, note = old[f.key]
+                f.enabled = en
+                if kind in ("이번만", "되돌림"):  # 이번 작업에서 사용자가 정한 것은 그대로
+                    f.excluded, f.excl, f.excl_note = ex, kind, note
         for p in self.files:
             if p in self.errors:
                 self._set_file_status(p, "읽기 실패", "#C0392B")
@@ -1081,7 +1319,7 @@ class MainWindow(QMainWindow):
             return
         mp = self.mapping()
         flt = self.filter.currentText()
-        rows = [f for f in self.findings if flt == "전체" or f.category == flt]
+        rows = [f for f in self.findings if not f.excluded and (flt == "전체" or f.category == flt)]
         self.table.blockSignals(True)
         self.table.setRowCount(len(rows))
         for r, f in enumerate(rows):
@@ -1102,10 +1340,27 @@ class MainWindow(QMainWindow):
                     it.setForeground(QColor("#A0A6B2"))
                 self.table.setItem(r, c, it)
         self.table.blockSignals(False)
-        on = [f for f in self.findings if f.enabled]
-        nbox = sum(1 for d in self.docs.values() for vp in d.vpages for b in vp.boxes if b.enabled)
-        self.summary.setText(f"찾은 값 {len(self.findings)}개 (가림 {len(on)}개) · 바꿀 곳 {sum(f.total for f in on)}곳"
-                             + (f" · 가림 상자 {nbox}개" if nbox else ""))
+        self.fill_xtable()
+        self.fill_table_summary_only()
+
+    def fill_xtable(self):
+        rows = [f for f in self.findings if f.excluded]
+        self.xtable.setRowCount(len(rows))
+        for r, f in enumerate(rows):
+            vals = [f.category, f.value, f"{f.total}", f.excl, f.excl_note,
+                    ", ".join(os.path.basename(p) for p in f.counts)]
+            for c, v in enumerate(vals):
+                it = QTableWidgetItem(v)
+                it.setData(Qt.UserRole, f.key)
+                it.setToolTip(v)
+                if c in (2, 3):
+                    it.setTextAlignment(Qt.AlignCenter)
+                if c == 3 and v == "늘 제외":
+                    it.setForeground(QColor("#1E3A6E"))
+                self.xtable.setItem(r, c, it)
+        self.x_summary.setText(f"제외한 정보 {len(rows)}개 · {sum(f.total for f in rows)}곳 (가리지 않음)" if rows
+                               else "제외한 정보가 없습니다. [찾은 개인정보]에서 줄을 고른 뒤 [고른 것 제외 지정]을 누르세요.")
+        self.tabs.setTabText(self.tabs.indexOf(self.xtable.parentWidget()), f"제외 목록 ({len(rows)})" if rows else "제외 목록")
 
     def refresh_mapping(self):
         self.fill_table()
@@ -1133,7 +1388,7 @@ class MainWindow(QMainWindow):
         key = tuple(self.table.item(r, 0).data(Qt.UserRole))
         m = QMenu(self)
         a1 = m.addAction("단어장: 늘 가릴 단어로 저장")
-        a2 = m.addAction("단어장: 가리지 않을 단어로 저장 (목록에서 뺌)")
+        a2 = m.addAction("제외 대상으로 지정…")
         m.addSeparator()
         sub = m.addMenu("항목 바꾸기")
         acts = {sub.addAction(c): c for c in CATEGORIES if c != key[0]}
@@ -1147,13 +1402,115 @@ class MainWindow(QMainWindow):
                 self.s.save()
             self.status.setText(f"단어장에 저장했습니다: {f.value}")
         elif a == a2:
-            if f.value not in self.s["never_words"]:
-                self.s["never_words"].append(f.value)
-                self.s.save()
-            self.findings.remove(f)
-            self.refresh_mapping()
+            sel = self._selected_keys(self.table, 0)
+            self.exclude_keys(sel if key in sel else [key])
         elif a in acts:
             f.category = acts[a]
+            self.refresh_mapping()
+
+    # 제외 대상 ---------------------------------------------------------
+    def _selected_keys(self, table, col):
+        keys = []
+        for r in sorted({i.row() for i in table.selectedIndexes()}):
+            it = table.item(r, col)
+            if it is not None and it.data(Qt.UserRole):
+                k = tuple(it.data(Qt.UserRole))
+                if k not in keys:
+                    keys.append(k)
+        return keys
+
+    def exclude_selected(self):
+        keys = self._selected_keys(self.table, 0)
+        if not keys:
+            QMessageBox.information(self, "제외 지정", "표에서 제외할 줄을 먼저 고르세요. (Ctrl·Shift로 여러 줄)")
+            return
+        self.exclude_keys(keys)
+
+    def exclude_keys(self, keys):
+        ans = ask_exclude(self, len(keys))
+        if not ans:
+            return
+        kind, note = ans
+        changed = False
+        for f in self.findings:
+            if f.key in keys:
+                f.excluded, f.excl, f.excl_note = True, kind, note
+                if kind == "늘 제외" and not self._saved_exclusion(f):
+                    self.s["exclusions"].append([f.category, f.value, note])
+                    changed = True
+        if changed:
+            self.s.save()
+        self.status.setText(f"{len(keys)}개를 제외 대상으로 지정했습니다.")
+        self.refresh_mapping()
+
+    def _saved_exclusion(self, f):
+        cv = compact(f.value)
+        return next((e for e in self.s["exclusions"] if e[0] in ("전체", f.category) and compact(e[1]) == cv), None)
+
+    def unexclude_selected(self):
+        keys = self._selected_keys(self.xtable, 0)
+        if not keys:
+            QMessageBox.information(self, "가림으로 되돌리기", "제외 목록에서 되돌릴 줄을 먼저 고르세요.")
+            return
+        fs = [f for f in self.findings if f.key in keys]
+        saved = [f for f in fs if f.excl == "늘 제외"]
+        drop = False
+        if saved:
+            r = QMessageBox.question(self, "가림으로 되돌리기",
+                                     f"'늘 제외'로 저장된 정보가 {len(saved)}개 있습니다.\n제외 대상 목록에서도 지울까요?\n"
+                                     "(아니오: 이번 작업에서만 가림)", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            if r == QMessageBox.Cancel:
+                return
+            drop = r == QMessageBox.Yes
+        rules_left = []
+        for f in fs:
+            f.excluded, f.enabled = False, True
+            f.excl, f.excl_note = "되돌림", ""
+            if drop and f in saved:
+                e = self._saved_exclusion(f)
+                if e:
+                    self.s["exclusions"].remove(e)
+                else:  # 값 일부로 등록된 규칙에 걸린 경우
+                    cv = compact(f.value)
+                    rule = next((x[1] for x in self.s["exclusions"] if compact(x[1]) in cv), None)
+                    if rule:
+                        rules_left.append(f"{f.value}  ← 규칙 '{rule}'")
+        if drop:
+            self.s.save()
+        if rules_left:
+            QMessageBox.information(self, "가림으로 되돌리기",
+                                    "아래 값은 일부만 적은 제외 규칙에 걸려 있어 규칙은 남겨 두었습니다.\n"
+                                    "규칙을 지우려면 [제외 대상 관리]에서 지워 주세요.\n\n" + "\n".join(rules_left))
+        self.refresh_mapping()
+
+    def save_selected_exclusions(self):
+        keys = self._selected_keys(self.xtable, 0)
+        if not keys:
+            QMessageBox.information(self, "늘 제외로 저장", "제외 목록에서 저장할 줄을 먼저 고르세요.")
+            return
+        n = 0
+        for f in self.findings:
+            if f.key in keys and f.excluded:
+                if not self._saved_exclusion(f):
+                    self.s["exclusions"].append([f.category, f.value, f.excl_note])
+                    n += 1
+                f.excl = "늘 제외"
+        self.s.save()
+        self.status.setText(f"늘 제외에 {n}개를 저장했습니다.")
+        self.fill_xtable()
+
+    def open_exclusions(self):
+        if ExclusionDialog(self, self.s).exec() and self.collector:
+            # 저장된 목록을 지금 결과에 바로 반영
+            probe = Collector([], [list(e) for e in self.s["exclusions"]])
+            for f in self.findings:
+                note = probe.exclusion_of(f.category, f.value)
+                if f.excl in ("이번만", "되돌림"):
+                    continue
+                if note is not None:
+                    f.excluded, f.excl, f.excl_note = True, "늘 제외", note
+                elif f.excl == "늘 제외":
+                    f.excluded, f.excl, f.excl_note = False, "", ""
             self.refresh_mapping()
 
     def add_manual(self):
@@ -1246,10 +1603,11 @@ class MainWindow(QMainWindow):
         return cache[key]
 
     def fill_table_summary_only(self):
-        on = [f for f in self.findings if f.enabled]
+        on = [f for f in self.findings if f.masked]
+        nx = sum(1 for f in self.findings if f.excluded)
         nbox = sum(1 for d in self.docs.values() for vp in d.vpages for b in vp.boxes if b.enabled)
-        self.summary.setText(f"찾은 값 {len(self.findings)}개 (가림 {len(on)}개) · 바꿀 곳 {sum(f.total for f in on)}곳"
-                             + (f" · 가림 상자 {nbox}개" if nbox else ""))
+        self.summary.setText(f"찾은 값 {len(self.findings) - nx}개 (가림 {len(on)}개) · 바꿀 곳 {sum(f.total for f in on)}곳"
+                             + (f" · 가림 상자 {nbox}개" if nbox else "") + (f" · 제외 {nx}개" if nx else ""))
 
     def _show_text(self, d, mp):
         for w in (self.pv_left, self.pv_right):
@@ -1294,9 +1652,10 @@ class MainWindow(QMainWindow):
         docs = [self.docs[p] for p in self.files if p in self.docs]
         out_mode, out_dir = ("pick" if self.r_pick.isChecked() else "same"), self.out_dir.text()
         do_check, do_report = self.c_recheck.isChecked(), self.c_report.isChecked()
-        never = list(self.s["never_words"])
+        never = [list(e) for e in self.s["exclusions"]]
         preset = self.preset.currentText()
         methods = self.methods()
+        mask_label = self.s.mask_label().replace(" (기본)", "")
 
         def job(progress):
             now = dt.datetime.now()
@@ -1328,13 +1687,13 @@ class MainWindow(QMainWindow):
                 progress("대응표 잠그는 중", 0, 1)
                 rows = [{"category": f.category, "value": f.value, "replacement": mapping[f.value][0],
                          "files": ", ".join(os.path.basename(p) for p in f.counts)}
-                        for f in findings if f.enabled and f.value in mapping]
+                        for f in findings if f.masked and f.value in mapping]
                 map_path = os.path.join(first, f"가명대응표_{stamp}.deidmap")
                 secure.save_map(map_path, password, rows, {"time": now.strftime("%Y-%m-%d %H:%M"), "preset": preset})
             if do_report:
                 counts = {}
                 for f in findings:
-                    if f.enabled:
+                    if f.masked:
                         a, b = counts.get(f.category, (0, 0))
                         counts[f.category] = (a + 1, b + f.total)
                 boxes = {}
@@ -1346,7 +1705,9 @@ class MainWindow(QMainWindow):
                 rep_path = os.path.join(first, f"비식별_처리보고서_{stamp}.pdf")
                 report.make_report(rep_path, {"time": now, "preset": preset, "methods": methods, "files": results,
                                               "counts": counts, "boxes": boxes, "visual": opts["visual"],
-                                              "recheck": do_check, "map_saved": bool(password)})
+                                              "recheck": do_check, "map_saved": bool(password), "mask_label": mask_label,
+                                              "excluded": (sum(1 for f in findings if f.excluded),
+                                                           sum(f.total for f in findings if f.excluded))})
             return results, dirs, map_path, rep_path
 
         self.status.setText("비식별 파일을 만드는 중…")

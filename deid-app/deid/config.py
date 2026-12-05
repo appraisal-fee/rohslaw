@@ -8,7 +8,7 @@ import os
 from .detect import CATEGORIES
 
 APP_NAME = "의무기록 비식별 도우미"
-APP_VER = "1.1.0"
+APP_VER = "1.2.0"
 DEVELOPER = "노상엽"
 
 
@@ -34,6 +34,12 @@ BUILTIN_PRESETS = {
                     "기타 단어": "가명"},
         "visual": True, "recheck": True,
     },
+    "경찰·수사기관 제출용": {
+        "methods": {"환자 이름": "부분 가림", "보호자 이름": "부분 가림", "주민등록번호": "부분 가림",
+                    "등록번호": "전체 가림", "전화번호": "부분 가림", "주소": "부분 가림", "이메일": "전체 가림",
+                    "기타 단어": "전체 가림"},
+        "visual": True, "recheck": True,
+    },
     "교육자료용": {
         "methods": {c: "전체 가림" for c in CATEGORIES},
         "visual": True, "recheck": True,
@@ -52,9 +58,11 @@ DEFAULTS = {
     "mask_color": "검정",
     "mask_style": "색 상자",  # 색 상자 / 마크
     "mark_file": "",
+    "preset_masks": {},  # 용도 이름 → {"style", "color", "mark"} (없으면 기본 가림 표시를 따름)
     "user_presets": {},
     "always_words": [],  # [[항목, 단어]]
-    "never_words": [],  # [단어]
+    "never_words": [],  # (예전 형식) [단어] → exclusions 로 옮김
+    "exclusions": [],  # [[항목 또는 '전체', 값, 메모]] 늘 제외 목록
     "force_ocr": False,
 }
 
@@ -69,6 +77,12 @@ class Settings:
             self.data.update(saved)
             for c in CATEGORIES:
                 self.data["methods"].setdefault(c, "전체 가림")
+            # 예전 '가리지 않을 단어'를 제외 목록으로 옮김
+            old = self.data.get("never_words") or []
+            if old:
+                have = {e[1] for e in self.data["exclusions"]}
+                self.data["exclusions"] += [["전체", w, "예전 단어장"] for w in old if w not in have]
+                self.data["never_words"] = []
         except (OSError, ValueError):
             pass
 
@@ -89,11 +103,27 @@ class Settings:
         p.update(self.data.get("user_presets", {}))
         return p
 
-    def mask_rgb(self):
-        return MASK_COLORS.get(self.data.get("mask_color"), (0, 0, 0))
+    def base_mask(self) -> dict:
+        return {"style": self.data.get("mask_style", "색 상자"), "color": self.data.get("mask_color", "검정"),
+                "mark": self.data.get("mark_file", "")}
 
-    def mark_path(self):
-        p = self.data.get("mark_file") or ""
-        if self.data.get("mask_style") == "마크" and p and os.path.exists(p):
+    def mask_for(self, preset: str | None = None) -> dict:
+        """용도별 가림 표시. 따로 정하지 않은 용도는 기본 가림 표시를 따른다."""
+        name = preset if preset is not None else self.data.get("preset", "")
+        return self.data.get("preset_masks", {}).get(name) or self.base_mask()
+
+    def mask_rgb(self, preset: str | None = None):
+        return MASK_COLORS.get(self.mask_for(preset).get("color"), (0, 0, 0))
+
+    def mark_path(self, preset: str | None = None):
+        m = self.mask_for(preset)
+        p = m.get("mark") or ""
+        if m.get("style") == "마크" and p and os.path.exists(p):
             return p
         return None
+
+    def mask_label(self, preset: str | None = None) -> str:
+        m = self.mask_for(preset)
+        own = (preset if preset is not None else self.data.get("preset", "")) in self.data.get("preset_masks", {})
+        txt = f"{m.get('color', '검정')} 상자" + (" + 마크" if self.mark_path(preset) else "")
+        return txt + ("" if own else " (기본)")
