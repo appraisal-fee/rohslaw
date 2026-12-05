@@ -1,7 +1,7 @@
-"""빌드할 때 건강보험심사평가원 '상병마스터'(공공데이터포털, 공공누리 제1유형)에서 질병명 목록을 만든다.
+"""빌드할 때 공공데이터포털에서 의학 낱말 목록을 받는다. 받지 못하면 조용히 넘어간다.
 
-받지 못하면 조용히 넘어간다 (프로그램은 질병명 교정 없이 동작).
-결과: app/data/kcd_names.txt  (상병기호<TAB>한글명)
+  - 건강보험심사평가원_상병마스터 (공공누리 제1유형) → app/data/kcd_names.txt  (상병기호<TAB>한글명)
+  - 국민건강보험공단_약가DB기본 (이용허락범위 제한 없음) → app/data/drug_names.txt (약 이름 낱말)
 """
 import csv
 import io
@@ -11,8 +11,9 @@ import re
 import sys
 import urllib.request
 
-PAGE = "https://www.data.go.kr/data/15067467/fileData.do"
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "data", "kcd_names.txt")
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "data")
+OUT = os.path.join(DATA, "kcd_names.txt")
+KCD_ID, DRUG_ID = "15067467", "15120897"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 
 
@@ -22,7 +23,7 @@ def get(url, data=None):
         return r.read(), r.headers.get("Content-Type", "")
 
 
-def find_download(html):
+def find_download(html, pk=KCD_ID):
     m = re.search(r"fileDownload\.do\?atchFileId=(FILE_\d+)(?:&amp;|&)fileDetailSn=(\d+)", html)
     if m:
         return m.group(1), m.group(2)
@@ -32,8 +33,8 @@ def find_download(html):
         return m.group(1), sn.group(1) if sn else "1"
     for uddi in dict.fromkeys(re.findall(r"uddi:[0-9a-fA-F\-_]+", html)):
         try:
-            body, _ = get("https://www.data.go.kr/tcs/dss/selectFileDataDownload.do?publicDataPk=15067467"
-                          "&publicDataDetailPk=%s&fileDetailSn=1" % uddi)
+            body, _ = get("https://www.data.go.kr/tcs/dss/selectFileDataDownload.do?publicDataPk=%s"
+                          "&publicDataDetailPk=%s&fileDetailSn=1" % (pk, uddi))
             obj = json.loads(body.decode("utf-8", "replace"))
         except Exception as e:  # noqa: BLE001
             print("  uddi 조회 실패:", uddi, e)
@@ -47,25 +48,26 @@ def find_download(html):
     return None
 
 
-def main():
+def download_rows(pk):
+    """공공데이터포털 파일데이터(pk)를 받아 CSV 줄 목록으로 돌려준다. 못 받으면 None."""
     try:
-        html = get(PAGE)[0].decode("utf-8", "replace")
+        html = get("https://www.data.go.kr/data/%s/fileData.do" % pk)[0].decode("utf-8", "replace")
     except Exception as e:  # noqa: BLE001
-        print("상병마스터 페이지를 열지 못했습니다:", e)
-        return 0
-    found = find_download(html)
+        print("페이지를 열지 못했습니다:", pk, e)
+        return None
+    found = find_download(html, pk)
     if not found:
         for key in ("fileDownload", "atchFileId", "uddi:", "fn_fileData", "download"):
             i = html.find(key)
             print("  [%s] %s" % (key, html[max(0, i - 200):i + 300].replace("\n", " ") if i >= 0 else "없음"))
-        print("상병마스터 내려받기 주소를 찾지 못했습니다.")
-        return 0
+        print("내려받기 주소를 찾지 못했습니다:", pk)
+        return None
     url = "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=%s&fileDetailSn=%s" % found
     try:
         raw, ctype = get(url)
     except Exception as e:  # noqa: BLE001
-        print("상병마스터를 받지 못했습니다:", url, e)
-        return 0
+        print("받지 못했습니다:", url, e)
+        return None
     if raw[:2] == b"PK":
         import zipfile
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -79,23 +81,58 @@ def main():
             continue
     else:
         print("글자 인코딩을 알 수 없습니다:", ctype, raw[:80])
-        return 0
-    rows = list(csv.reader(io.StringIO(text)))
+        return None
+    return list(csv.reader(io.StringIO(text)))
+
+
+def kcd():
+    rows = download_rows(KCD_ID)
+    if not rows:
+        return
     head = [h.strip() for h in rows[0]]
     try:
         ci, ni = head.index("상병기호"), head.index("한글명")
     except ValueError:
-        print("열 이름이 예상과 다릅니다:", head[:10])
-        return 0
+        print("상병마스터 열 이름이 예상과 다릅니다:", head[:10])
+        return
     out = []
     for r in rows[1:]:
         if len(r) > max(ci, ni) and r[ci].strip() and r[ni].strip():
             out.append("%s\t%s" % (r[ci].strip(), r[ni].strip()))
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    os.makedirs(DATA, exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("# 출처: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n")
         f.write("\n".join(out) + "\n")
     print("상병마스터 질병명 %d개를 저장했습니다." % len(out))
+
+
+def drugs():
+    rows = download_rows(DRUG_ID)
+    if not rows:
+        return
+    head = [h.strip() for h in rows[0]]
+    print("약가DB 열:", head[:8], "예:", rows[1][:3] if len(rows) > 1 else None)
+    cols = [i for i, h in enumerate(head) if h in ("약품명", "제품명", "한글상품명", "품목명", "주성분명")]
+    if not cols:
+        print("약 이름 열을 찾지 못했습니다.")
+        return
+    words = set()
+    for r in rows[1:]:
+        for i in cols:
+            if i < len(r):
+                # '타이레놀정500밀리그램(아세트아미노펜)' → 앞의 한글 덩어리 '타이레놀정', 괄호 안 '아세트아미노펜'
+                for w in re.findall(r"[가-힣]{3,}", r[i]):
+                    words.add(w)
+    os.makedirs(DATA, exist_ok=True)
+    with open(os.path.join(DATA, "drug_names.txt"), "w", encoding="utf-8") as f:
+        f.write("# 출처: 국민건강보험공단_약가DB기본 (공공데이터포털, 이용허락범위 제한 없음)\n")
+        f.write("\n".join(sorted(words)) + "\n")
+    print("약 이름 낱말 %d개를 저장했습니다." % len(words))
+
+
+def main():
+    kcd()
+    drugs()
     return 0
 
 

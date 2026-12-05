@@ -66,6 +66,7 @@ def selftest(out_path):
         import medterms
         d = medterms.diseases()
         lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
+        lines.append("약 이름 낱말 %d개, 바로잡기 시험: %r" % (medterms.drugs().count(), medterms.Pack().apply("타이레롤정 오백 밀리그램 투여")))
     except Exception as e:  # noqa: BLE001
         import traceback
         ok = False
@@ -141,6 +142,7 @@ def uishot(out_dir):
         import tools_fetch_kcd
         tools_fetch_kcd.main()
         medterms._JA = None
+        medterms._DRUG = None
     sample = "급성 위장엄으로 내원, 상기도감엄 의심, 추간판탈출징"
     report.append("질병명 %d개: %s → %s" % (medterms.diseases().count(), sample, medterms.Pack().apply(sample)))
     normal = ("어제부터 머리가 아프고 열이 났어요. 괜찮았어요 그런데 기침이 심해졌습니다. 오늘 아침에 약을 먹었고 "
@@ -150,6 +152,9 @@ def uishot(out_dir):
     fixed = medterms.diseases().fix(normal)
     changed = [(a, b) for a, b in zip(normal.split(), fixed.split()) if a != b]
     report.append("질병명 바로잡기 오작동 점검 (보통 문장): 바뀐 낱말 %d개 %r" % (len(changed), changed[:10]))
+    fixed = medterms.drugs().fix(normal + " 진통제를 처방했고 해열제 투여함. 수액 1리터 투여")
+    changed = [(a, b) for a, b in zip(normal.split(), fixed.split()) if a != b]
+    report.append("약 이름 바로잡기 오작동 점검 (보통 문장): 바뀐 낱말 %d개 %r" % (len(changed), changed[:10]))
     tmp = os.path.join(os.environ.get("TEMP", "."), "med_template.csv")
     tabular.write_template(tmp)
     report.append("의학용어 양식 읽기: %r" % tabular.read_pairs(tmp)[:3])
@@ -276,6 +281,37 @@ def uishot(out_dir):
     pump(1.2)
     report.append("화자별 대화 넣기: %r" % text.get("1.0", "end-1c"))
     store.clear_voice()
+
+    # SOAP로: 대화 모드에서 모은 증상·활력징후가 SOAP 서식의 S·O 칸에 채워지는지
+    store.clear_voice()
+    app._output("대화 모드")
+    for said in ("어디가 불편해서 오셨어요?", "어제부터 머리가 아파요", "열도 나요", "혈압이 얼마예요?", "백삼십에 팔십오요"):
+        app._output(said)
+        pump(0.1)
+    shot("9f-summary-symptom")
+    app._output("SOAP로")
+    pump(0.3)
+    app._output("긴장성 두통")
+    app._output("다음 칸")
+    app._output("진통제 처방")
+    shot("9g-soap")
+    text.delete("1.0", "end")
+    app.last_out = ""
+    app._output("넣기")
+    pump(1.2)
+    report.append("SOAP로 넣기: %r" % text.get("1.0", "end-1c"))
+
+    # 상병 찾기
+    import medterms
+    report.append("상병 찾기 '위장염': %r" % medterms.diseases().search("위장염")[:3])
+    app.open_disease("폐렴")
+    pump(0.3)
+    shot("9h-disease")
+    if getattr(app, "picker", None) is not None:
+        app.picker.win.destroy()
+    # 치과·간호 약어, 약 이름
+    sample = "삼육번 엠오디 레진, 아이앤오 체크, 큐포에이치 비에스티, 타이레롤정 오백 밀리그램 투여"
+    report.append("치과·간호·약 이름 (약 %d개): %s → %s" % (medterms.drugs().count(), sample, medterms.Pack().apply(sample)))
 
     # 키보드·마우스 쓰면 잠시 멈춤: 이 프로그램이 보낸 키는 세지 않고, 사람이 친 키(로 꾸민 것)는 센다.
     watch = winio.ActivityWatch()

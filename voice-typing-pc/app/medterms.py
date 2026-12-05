@@ -45,6 +45,21 @@ BUILTIN = [
     ("씨에이비지", "CABG"), ("티케이알", "TKR"), ("티에이치알", "THR"), ("오알아이에프", "ORIF"),
     ("에이치앤피|에이치 앤 피", "H&P"), ("피오", "PO"), ("에이치디", "HD"), ("씨알알티", "CRRT"),
     ("이알", "ER"), ("오알", "OR"), ("지에이", "GA"), ("디씨", "D/C"), ("에스오에이피|소프", "SOAP"),
+    # 치과
+    ("엠오디|엠 오 디", "MOD"), ("엠오|엠 오", "MO"), ("디오|디 오", "DO"), ("알씨티|알 씨 티|근관치료", "RCT"),
+    ("에스알피|에스 알 피", "SRP"), ("피엠티씨|피 엠 티 씨", "PMTC"), ("피에프엠|피 에프 엠", "PFM"),
+    ("비오피|비 오 피", "BOP"), ("씨에이엘|씨 에이 엘", "CAL"), ("피피디|피 피 디", "PPD"),
+    ("아이디에이비|아이 디 에이 비|하치조신경 전달마취", "IANB"), ("엘에이|엘 에이", "LA"), ("지아이 레진", "GI resin"),
+    ("씨엘|씨 엘", "CL"), ("에이치에프|에이치 에프", "HF"), ("이엑스티|익스트랙션", "Ext"), ("피이|피 이", "PE"),
+    # 간호
+    ("아이앤오|아이 앤 오|아이오|인풋 아웃풋", "I/O"), ("에프씨|에프 씨|폴리 카테터|폴리카테터", "Foley cath"),
+    ("엘튜브|엘 튜브", "L-tube"), ("피씨에이|피 씨 에이", "PCA"), ("씨브이씨|씨 브이 씨", "CVC"),
+    ("피아이씨씨|피 아이 씨 씨|픽라인", "PICC"), ("케모포트|케모 포트", "chemoport"), ("큐투에이치|큐 투 에이치", "q2h"), ("큐포에이치|큐 포 에이치", "q4h"), ("큐식스에이치|큐 식스 에이치", "q6h"),
+    ("큐에잇에이치|큐 에잇 에이치", "q8h"), ("비에스티|비 에스 티", "BST"), ("에이치에스 투약", "hs 투약"),
+    ("에스앤오|에스 앤 오|에스오에이치|숨참", "SOB"), ("엔앤브이|엔 앤 브이|오심 구토", "N/V"),
+    ("에이디엘|에이 디 엘", "ADL"), ("알오엠|알 오 엠", "ROM"), ("씨알티|씨 알 티", "CRT"),
+    ("엘오씨|엘 오 씨", "LOC"), ("피알|피 알", "PR"), ("에스피오투|에스피 오투|에스 피 오 투", "SpO2"),
+
 ]
 
 # 숫자 뒤 단위
@@ -111,7 +126,9 @@ class Pack:
             s = pat.sub(abbr, s)
         for pat, rep in self.units:
             s = pat.sub(rep, s)
+        s = _tooth(s)
         s = diseases().fix(s)
+        s = drugs().fix(s)
         # 혈압: "BP 120에 80", "혈압 백이십 오버 팔십"이 숫자로 적힌 경우 → 120/80
         s = re.sub(r"(BP|혈압)[ \t]*(\d{2,3})[ \t]*(?:에|오버|/|의)[ \t]*(\d{2,3})", r"\1 \2/\3", s)
         # 체온: "36.8도" → 36.8℃ (34~42도 사이 소수일 때만)
@@ -231,6 +248,26 @@ class Diseases:
                 tie = True
         return best if best and bd <= limit and not tie else None
 
+    def search(self, query, limit=30):
+        """질병명·상병기호로 찾는다: [(표시용 기호, 이름)] — 정확히 같은 이름, 앞부분이 같은 이름, 짧은 이름 순."""
+        q = re.sub(r"\s+", "", query or "")
+        if not q:
+            return []
+        qcode = q.upper().replace(".", "")
+        tokens = [t for t in re.split(r"\s+", (query or "").strip()) if t]
+        hits, seen = [], set()
+        for code, name in self.names:
+            flat = name.replace(" ", "")
+            if code.upper().startswith(qcode) or all(t in flat for t in tokens):
+                if name in seen:
+                    continue
+                seen.add(name)
+                rank = (0 if flat == q else 1 if flat.startswith(q) else 2 if not code.upper().startswith(qcode) else 3,
+                        len(name), len(code))
+                hits.append((rank, code_label(code), name))
+        hits.sort()
+        return [(c, n) for _r, c, n in hits[:limit]]
+
     def fix(self, text):
         if not self.words:
             return text
@@ -246,6 +283,12 @@ class Diseases:
         return _HANGUL_WORD.sub(one, text)
 
 
+def code_label(code):
+    """K529 → K52.9, K5290 → K52.90"""
+    code = (code or "").strip().upper()
+    return code[:3] + "." + code[3:] if len(code) > 3 and "." not in code else code
+
+
 def diseases():
     global _JA
     if _JA is None:
@@ -258,3 +301,102 @@ def diseases():
                 break
         _JA = Diseases(path)
     return _JA
+
+
+# ── 치아 번호 (FDI): '삼육번', '삼육 번 치아', '36번 치아' → #36 ──
+_KD = {"일": 1, "이": 2, "삼": 3, "사": 4, "오": 5, "육": 6, "칠": 7, "팔": 8}
+_TOOTH_K = re.compile(r"(?<![가-힣0-9#])([일이삼사오육칠팔])\s?([일이삼사오육칠팔])\s?번(\s?(치아|치|이))?(?![가-힣])")
+_TOOTH_D = re.compile(r"(?<![0-9#])([1-8])([1-8])\s?번\s?(치아|치)(?![가-힣])")
+
+
+def _fdi(a, b):
+    return (1 <= a <= 4 and 1 <= b <= 8) or (5 <= a <= 8 and 1 <= b <= 5)
+
+
+def _tooth(s):
+    def k(m):
+        a, b = _KD[m.group(1)], _KD[m.group(2)]
+        return "#%d%d" % (a, b) if _fdi(a, b) else m.group(0)
+
+    def d(m):
+        a, b = int(m.group(1)), int(m.group(2))
+        return "#%d%d" % (a, b) if _fdi(a, b) else m.group(0)
+    return _TOOTH_D.sub(d, _TOOTH_K.sub(k, s))
+
+
+# ── 약 이름 바로잡기 (국민건강보험공단 약가DB기본의 약품명, 이용허락범위 제한 없음) ──
+_DRUG = None
+_FORM = re.compile(r"(정|캡슐|주|시럽|액|크림|연고|겔|패취|패치|과립|산|좌제|점안액|흡입제)$")
+_DOSE_AFTER = re.compile(r"^\s?(\d|[일이삼사오육칠팔구십백천반]+\s?(밀리|정|알|캡슐|씨씨|앰플|바이알|그램|mg|T|cc)|mg|밀리그램|정|캡슐|투여|처방|복용)")
+
+
+class Drugs:
+    """약 이름 낱말 목록. 의학용어 모드에서 약 이름이 자모 하나 틀리게 적히면 바로잡는다 (타이레롤정 → 타이레놀정).
+
+    엉뚱한 낱말을 바꾸지 않도록, 낱말 끝이 정·캡슐·시럽 같은 제형이거나 바로 뒤에 용량·투여 말이 올 때만 바꾼다.
+    """
+
+    def __init__(self, path=None):
+        self.words = set()
+        self.index = {}
+        if path and os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    w = line.strip()
+                    if w and not w.startswith("#"):
+                        self.words.add(w)
+            for w in self.words:
+                self.index.setdefault((len(w), w[0]), []).append(w)
+                self.index.setdefault((len(w), "$" + w[-1]), []).append(w)
+
+    def count(self):
+        return len(self.words)
+
+    def candidate(self, word):
+        if word in self.words:
+            return None
+        try:
+            import grammar
+            if word in grammar._zipf():
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        jw = _jamo(word)
+        best, bd, tie = None, 2, False
+        for w in set(self.index.get((len(word), word[0]), []) + self.index.get((len(word), "$" + word[-1]), [])):
+            d = _dist(jw, _jamo(w), 1)
+            if d < bd:
+                best, bd, tie = w, d, False
+            elif d == bd:
+                tie = True
+        return best if best and bd <= 1 and not tie else None
+
+    def fix(self, text):
+        if not self.words:
+            return text
+        out, last = [], 0
+        for m in _HANGUL_WORD.finditer(text):
+            tok = m.group(0)
+            if tok in self.words or not (_FORM.search(tok) or _DOSE_AFTER.match(text[m.end():m.end() + 8])):
+                continue
+            c = self.candidate(tok)
+            if c:
+                out.append(text[last:m.start()])
+                out.append(c)
+                last = m.end()
+        out.append(text[last:])
+        return "".join(out)
+
+
+def drugs():
+    global _DRUG
+    if _DRUG is None:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        path = None
+        for p in (os.path.join(base, "data", "drug_names.txt"),
+                  os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "drug_names.txt")):
+            if os.path.exists(p):
+                path = p
+                break
+        _DRUG = Drugs(path)
+    return _DRUG

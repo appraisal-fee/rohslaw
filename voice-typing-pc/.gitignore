@@ -7,3 +7,4 @@ __pycache__/
 *.zip
 app/_build.py
 app/data/kcd_names.txt
+app/data/drug_names.txt
