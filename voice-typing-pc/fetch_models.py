@@ -34,6 +34,8 @@ def main():
     get(BASE + "silero_vad.onnx", os.path.join(OUT, "silero_vad.onnx"))
     # 화자 구분(누가 말했는지): 3D-Speaker CAM++ 목소리 특징 모델 (Apache-2.0)
     get(SPEAKER_URL, os.path.join(OUT, "speaker.onnx"))
+    if "--speaker-only" in sys.argv:
+        return 0
     for pack, (name, files) in PACKS.items():
         target = os.path.join(OUT, name)
         if all(os.path.exists(os.path.join(target, os.path.basename(f))) for f in files):
