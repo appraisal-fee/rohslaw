@@ -37,6 +37,7 @@ DEFAULTS = {
         ["경과", "경과:\n검사:\n계획:"],
     ],
     "recent_apps": [],
+    "first_run_done": False,    # 처음 실행 안내(마이크 설정)를 마쳤는지
     "engine": "accurate",       # accurate(정확) / fast(빠름)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter
@@ -116,6 +117,8 @@ def load():
             for k in DEFAULTS:
                 if k in saved:
                     data[k] = saved[k]
+            if "first_run_done" not in saved:
+                data["first_run_done"] = True   # 이미 쓰던 PC: 처음 실행 안내를 다시 띄우지 않는다
     except (OSError, ValueError):
         pass
     if isinstance(saved, dict) and not saved.get("cleaned_v3"):

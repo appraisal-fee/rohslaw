@@ -82,6 +82,8 @@ class App:
                 root.withdraw()
             if self.cfg.get("update_check", True):
                 root.after(8000, self._check_update)
+            if not self.cfg.get("first_run_done"):
+                root.after(1200, lambda: self.open_settings(first_run=True))
         root.after(30, self._poll)
 
     def _sync_audio(self):
@@ -991,13 +993,13 @@ class App:
 
     # ───────────────────────── 설정 창 ─────────────────────────
 
-    def open_settings(self):
+    def open_settings(self, first_run=False):
         self._close_popup()
         if self.settings is not None and self.settings.winfo_exists():
             self.settings.lift()
             self.settings.focus_force()
             return
-        self.settings = SettingsWindow(self)
+        self.settings = SettingsWindow(self, first_run)
 
     def apply_settings(self, new):
         engine_changed = new.get("engine", self.cfg["engine"]) != self.cfg["engine"]
@@ -1304,13 +1306,17 @@ class SettingsWindow(tk.Toplevel):
     TEST_SECONDS = 5
     TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
 
-    def __init__(self, app):
+    def __init__(self, app, first_run=False):
         super().__init__(app.root)
         self.app = app
         self._test = None
-        self.title("말로 쓰는 키보드 PC 설정")
+        self.first_run = first_run
+        self.title("말로 쓰는 키보드 PC 설정" + (" · 처음 설정" if first_run else ""))
         self.resizable(False, False)
         self.attributes("-topmost", True)
+        if first_run:
+            self._first_run_banner()
+            self.protocol("WM_DELETE_WINDOW", self._first_run_later)
         book = ttk.Notebook(self)
         book.pack(fill="both", expand=True, padx=10, pady=10)
         self._tab_general(book)
@@ -1401,6 +1407,30 @@ class SettingsWindow(tk.Toplevel):
             ttk.Radiobutton(tab, text=text, value=value, variable=var).grid(
                 row=row, column=1 + c * 2, columnspan=2, sticky="w", pady=6)
 
+    # ── 처음 실행 안내 ──
+    def _first_run_banner(self):
+        banner = tk.Frame(self, bg="#E8EFFD", padx=14, pady=10)
+        banner.pack(fill="x", padx=10, pady=(10, 0))
+        banner.columnconfigure(0, weight=1)
+        tk.Label(banner, text="처음 설정 · 마이크부터 맞춥니다", bg="#E8EFFD", fg="#1E3A8A",
+                 font=FONT_BOLD, anchor="w").grid(row=0, column=0, sticky="w")
+        tk.Label(banner, text=("① 아래 '마이크'에서 쓸 마이크를 고르고   ② '테스트'를 눌러 5초 동안 말해 본 뒤   "
+                               "③ 글이 나오면 '저장'을 누르세요."),
+                 bg="#E8EFFD", fg="#28467E", font=FONT, anchor="w", justify="left").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ttk.Button(banner, text="나중에 하기", width=12, command=self._first_run_later).grid(row=0, column=1, rowspan=2, sticky="e")
+
+    def _first_run_finish(self):
+        self.app.cfg["first_run_done"] = True
+        store.save(self.app.cfg)
+
+    def _first_run_later(self):
+        if self.first_run:
+            self._first_run_finish()
+            self.first_run = False
+            messagebox.showinfo("처음 설정", "마이크 설정은 나중에 막대의 '설정' › 일반에서 할 수 있습니다.\n"
+                                "고르지 않으면 윈도우의 기본 마이크를 씁니다.", parent=self)
+        self.destroy()
+
     def _save(self):
         new = {}
         for key, (vars_, combo) in self.hk.items():
@@ -1415,6 +1445,17 @@ class SettingsWindow(tk.Toplevel):
         mic = self.mic.get()
         new["mic"] = "" if mic == self.DEFAULT_MIC else mic
         self.app.apply_settings(new)
+        if self.first_run:
+            self.first_run = False
+            self._first_run_finish()
+            messagebox.showinfo("처음 설정", (
+                "준비가 끝났습니다.\n\n"
+                "글을 넣을 곳(메모장, 한글, 전자의무기록 등)을 누르고 %s 를 누른 뒤 말해 보세요.\n"
+                "말을 잠시 멈출 때마다 글자가 들어가고, 다시 누르면 멈춥니다.\n\n"
+                "말 명령은 설정 › 편의 기능 › '말 명령 모두 보기'에서 볼 수 있습니다."
+            ) % winio.hotkey_label(self.app.cfg["hotkey_toggle"]), parent=self)
+            self.destroy()
+            return
         messagebox.showinfo("설정", "저장했습니다.", parent=self)
 
     # ── 마이크 테스트 ──
