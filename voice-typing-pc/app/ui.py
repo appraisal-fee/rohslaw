@@ -27,8 +27,9 @@ VERSION = "1.1"
 FONT = ("맑은 고딕", 10)
 FONT_BOLD = ("맑은 고딕", 10, "bold")
 BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
-KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#C62828", "#3B82F6"
-DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#E25555", "#FFC83D", "#3B82F6"
+KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#15803D", "#3B82F6"
+DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#22C55E", "#FFC83D", "#3B82F6"
+ON_EDGE = "#22C55E"   # 말하기가 켜져 있을 때 막대 테두리
 DOT_PAUSE = "#9AA7BA"
 
 
@@ -106,8 +107,9 @@ class App:
         root.attributes("-topmost", True)
         root.configure(bg=BG)
 
-        frame = tk.Frame(root, bg=BG, padx=10, pady=7)
+        frame = tk.Frame(root, bg=BG, padx=10, pady=7, highlightthickness=2, highlightbackground=BG, highlightcolor=BG)
         frame.pack()
+        self.bar_frame = frame
         self.dot = tk.Canvas(frame, width=14, height=14, bg=BG, highlightthickness=0)
         self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=DOT_IDLE, outline="")
         self.dot.grid(row=0, column=0, padx=(0, 8))
@@ -169,6 +171,8 @@ class App:
         self._active_look = active
         fg = FG if active else self.DIM_FG
         self.status.configure(fg=fg)
+        edge = ON_EDGE if active else BG
+        self.bar_frame.configure(highlightbackground=edge, highlightcolor=edge)
         for b in self._side_btns:
             b.configure(fg=fg)
         if self.summary is None:

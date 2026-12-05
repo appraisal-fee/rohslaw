@@ -86,6 +86,7 @@ def uishot(out_dir):
     import tkinter as tk
     from PIL import ImageGrab
     import winio
+    import ui
     from ui import App
     winio.set_dpi_aware()
     root = tk.Tk()
@@ -109,8 +110,11 @@ def uishot(out_dir):
     shot("1-bar")
     real = app.dictation.is_listening
     app.dictation.is_listening = lambda: True
+    app.btn_mic.configure(text="멈춤", bg=ui.LIVE)
+    app._status("듣는 중…", ui.DOT_LISTEN)
     pump(0.2)
     shot("1c-bar-on")
+    app.btn_mic.configure(text="말하기", bg=ui.KEY)
     report.append("막대 흐리게: 꺼짐 투명도→켜짐 %s, 글자색 %s" % (app.root.attributes("-alpha"), app.status.cget("fg")))
     app.dictation.is_listening = real
     pump(0.2)
