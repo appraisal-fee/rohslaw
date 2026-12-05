@@ -1,0 +1,343 @@
+"""개인정보 찾기와 바꿀 내용 만들기."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+# ── 항목 ─────────────────────────────────────────────
+CATEGORIES = [
+    "환자 이름",
+    "보호자 이름",
+    "주민등록번호",
+    "등록번호",
+    "전화번호",
+    "주소",
+    "이메일",
+    "기타 단어",
+]
+METHODS = ["부분 가림", "전체 가림", "가명"]
+PSEUDO_PREFIX = {
+    "환자 이름": "환자",
+    "보호자 이름": "보호자",
+    "주민등록번호": "주민번호",
+    "등록번호": "등록번호",
+    "전화번호": "연락처",
+    "주소": "주소",
+    "이메일": "이메일",
+    "기타 단어": "기타",
+}
+VISUAL_KINDS = {"stamp": "도장", "signature": "서명", "barcode": "바코드·QR", "manual": "직접 가림"}
+
+MASK = "○"
+
+# 이름으로 잘못 잡히기 쉬운 말
+NAME_STOP = {
+    "남", "여", "남자", "여자", "남성", "여성", "미상", "없음", "성별", "나이", "연령", "환자", "보호자",
+    "서명", "본인", "관계", "주소", "연락처", "전화", "생년월일", "등록번호", "주민번호", "주민등록",
+    "진료과", "병동", "병실", "입원", "외래", "응급", "담당", "주치의", "의사", "간호사", "작성자",
+    "기록", "날짜", "일자", "확인", "동의", "해당", "내용", "부", "모", "처", "남편", "아내", "배우자",
+    "아들", "딸", "자녀", "형제", "자매", "기타", "직접", "대리인", "신청인", "환자명", "성명",
+    "이름", "한글", "영문", "주민", "번호", "보호자명", "가족", "친척", "지인", "미기재", "불명",
+}
+
+_PROVINCES = (
+    "서울특별시|서울시|서울|부산광역시|부산시|부산|대구광역시|대구시|대구|인천광역시|인천시|인천|"
+    "광주광역시|광주시|대전광역시|대전시|대전|울산광역시|울산시|울산|세종특별자치시|세종시|세종|"
+    "경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|"
+    "전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주"
+)
+
+RE_NAME_LABEL = re.compile(
+    r"(?:환\s*자\s*(?:성\s*명|이\s*름|명)|환\s*자\s*[:：]|성\s*명(?:\s*\(\s*한\s*글\s*\))?|이\s*름|"
+    r"수\s*진\s*자(?:\s*명)?|피\s*보\s*험\s*자(?:\s*명)?|피\s*검\s*자(?:\s*명)?)"
+    r"[ \t:：\)\]]*"
+    r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
+)
+RE_GUARD_LABEL = re.compile(
+    r"(?:법\s*정\s*대\s*리\s*인|보\s*호\s*자|대\s*리\s*인|신\s*청\s*인)(?:\s*(?:성\s*명|이\s*름|명))?"
+    r"(?:\s*\([^)]{0,6}\))?[ \t:：\)\]]*"
+    r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
+)
+RE_RRN = re.compile(
+    r"(?<![\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s?[-–‐]?\s?([1-8])(\d{6})(?![\d])"
+)
+RE_REGNO = re.compile(
+    r"(?:등\s*록\s*번\s*호|환\s*자\s*번\s*호|병\s*록\s*번\s*호|차\s*트\s*번\s*호|진\s*료\s*번\s*호|"
+    r"의\s*무\s*기\s*록\s*번\s*호|환\s*자\s*I\s*D|등\s*록\s*No\.?|Pt\.?\s*No\.?|MRN|Chart\s*No\.?)"
+    r"[ \t:：.#\)\]]*(?P<v>[A-Za-z]{0,2}\d[\d\-]{3,14}\d)",
+    re.IGNORECASE,
+)
+RE_PHONE = re.compile(
+    r"(?<![\d\-])(?P<v>(?:\(?0(?:1[016789]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|50\d)\)?)[\-.\s)]{0,2}\d{3,4}[\-.\s]\d{4}"
+    r"|01[016789]\d{7,8})(?![\d])"
+)
+RE_EMAIL = re.compile(r"(?P<v>[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})")
+RE_ADDR_LABEL = re.compile(
+    r"(?:현\s*주\s*소|주\s*소\s*지|주\s*소|거\s*주\s*지|실\s*거\s*주\s*지)[ \t:：\)\]]*"
+    r"(?P<v>[^\n]{4,90}?)(?=\s{2,}|\t|\n|$|\s*(?:전\s*화|연\s*락\s*처|휴\s*대|TEL|Tel|우\s*편))"
+)
+RE_ADDR_FREE = re.compile(
+    rf"(?P<v>(?:{_PROVINCES})\s?[가-힣]*\s+[가-힣]+(?:시|군|구)\s+[^\n\t]{{2,70}}?)"
+    r"(?=\s{2,}|\t|\n|$|\s*(?:전\s*화|연\s*락\s*처|휴\s*대|TEL|Tel))"
+)
+RE_ADDR_OK = re.compile(r"(?:로|길|동|읍|면|리|가)\s*\d")
+
+
+@dataclass
+class Finding:
+    category: str
+    value: str
+    source: str = "자동"  # 자동 / 단어장 / 직접
+    enabled: bool = True
+    counts: dict = field(default_factory=dict)  # 파일 경로 → 횟수
+
+    @property
+    def key(self):
+        return (self.category, self.value)
+
+    @property
+    def total(self):
+        return sum(self.counts.values())
+
+
+def _clean_name(v: str) -> str | None:
+    v = v.strip()
+    compact = v.replace(" ", "")
+    if len(compact) >= 3 and compact[-1] in "님씨군양":
+        compact = compact[:-1]
+        v = compact
+    if len(compact) < 2 or compact in NAME_STOP:
+        return None
+    if any(compact.startswith(s) and len(s) >= 2 for s in ("환자", "보호자", "등록", "주민", "생년")):
+        return None
+    return v
+
+
+def _trim_addr(v: str) -> str | None:
+    v = v.strip(" ,:;·")
+    if len(v) < 6 or not RE_ADDR_OK.search(v):
+        return None
+    return v
+
+
+def detect_text(text: str) -> list[tuple[str, str]]:
+    """글에서 (항목, 값) 목록을 찾는다."""
+    out: list[tuple[str, str]] = []
+    for m in RE_NAME_LABEL.finditer(text):
+        v = _clean_name(m.group("v"))
+        if v:
+            out.append(("환자 이름", v))
+    for m in RE_GUARD_LABEL.finditer(text):
+        v = _clean_name(m.group("v"))
+        if v:
+            out.append(("보호자 이름", v))
+    for m in RE_RRN.finditer(text):
+        out.append(("주민등록번호", m.group(0)))
+    for m in RE_REGNO.finditer(text):
+        v = m.group("v")
+        if RE_RRN.fullmatch(v):
+            continue
+        out.append(("등록번호", v))
+    for m in RE_PHONE.finditer(text):
+        v = m.group("v").strip()
+        if RE_RRN.fullmatch(v):
+            continue
+        out.append(("전화번호", v))
+    for m in RE_EMAIL.finditer(text):
+        out.append(("이메일", m.group("v")))
+    for rx in (RE_ADDR_LABEL, RE_ADDR_FREE):
+        for m in rx.finditer(text):
+            v = _trim_addr(m.group("v"))
+            if v:
+                out.append(("주소", v))
+    return out
+
+
+def compact(s: str) -> str:
+    return re.sub(r"\s+", "", s)
+
+
+def count_in(text: str, value: str) -> int:
+    if not value:
+        return 0
+    n = text.count(value)
+    if n == 0 and " " in value:
+        n = compact(text).count(compact(value))
+    return n
+
+
+# ── 바꿀 내용 만들기 ─────────────────────────────────
+def _partial(category: str, v: str) -> str:
+    c = compact(v)
+    if category in ("환자 이름", "보호자 이름"):
+        if len(c) == 2:
+            return c[0] + MASK
+        return c[0] + MASK * (len(c) - 2) + c[-1]
+    if category == "주민등록번호":
+        d = re.sub(r"\D", "", v)
+        return f"{d[:6]}-{d[6]}******" if len(d) >= 7 else "*" * len(v)
+    if category == "등록번호":
+        return c[:2] + "*" * max(len(c) - 2, 3)
+    if category == "전화번호":
+        parts = re.split(r"([\-.\s)]+)", v)
+        nums = [i for i, p in enumerate(parts) if p and p.strip("()").isdigit()]
+        if len(nums) >= 3:
+            i = nums[1]
+            parts[i] = "*" * len(parts[i])
+            return "".join(parts)
+        d = re.sub(r"\D", "", v)
+        return d[:3] + "-****-" + d[-4:]
+    if category == "주소":
+        toks = v.split()
+        keep = []
+        for t in toks:
+            keep.append(t)
+            if re.search(r"(시|군|구)$", t) and len(keep) >= 2:
+                break
+        return " ".join(keep) + " " + MASK * 3
+    if category == "이메일":
+        local, _, dom = v.partition("@")
+        return local[:2] + "***@" + dom
+    # 기타 단어
+    if len(c) <= 2:
+        return c[0] + MASK * (len(c) - 1)
+    return c[0] + MASK * (len(c) - 2) + c[-1]
+
+
+def _full(category: str, v: str) -> str:
+    if category == "주민등록번호":
+        return "******-*******"
+    if category == "전화번호":
+        return "***-****-****"
+    if category == "주소":
+        return "[주소 삭제]"
+    if category == "이메일":
+        return "[이메일 삭제]"
+    return "●" * max(len(compact(v)), 2)
+
+
+def _letters(i: int) -> str:
+    s = ""
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str, tuple[str, str, str]]:
+    """값 → (바뀔 내용, 항목, 방식). 같은 값은 늘 같은 가명이 된다."""
+    mapping: dict[str, tuple[str, str, str]] = {}
+    pseudo_idx: dict[str, dict[str, int]] = {}
+    for f in findings:
+        if not f.enabled:
+            continue
+        m = methods.get(f.category, "전체 가림")
+        if m == "부분 가림":
+            rep = _partial(f.category, f.value)
+        elif m == "가명":
+            book = pseudo_idx.setdefault(f.category, {})
+            key = compact(f.value)
+            if key not in book:
+                book[key] = len(book)
+            i = book[key]
+            pre = PSEUDO_PREFIX[f.category]
+            if f.category in ("환자 이름", "보호자 이름"):
+                rep = pre + _letters(i)
+            else:
+                rep = f"[{pre}-{i + 1}]"
+        else:
+            rep = _full(f.category, f.value)
+        mapping[f.value] = (rep, f.category, m)
+        if " " in f.value and compact(f.value) not in mapping:
+            mapping[compact(f.value)] = (rep, f.category, m)
+    return mapping
+
+
+def replace_text(text: str, mapping: dict) -> tuple[str, int]:
+    """긴 값부터 바꾼다. (바뀐 글, 바꾼 횟수)"""
+    spans = find_spans(text, mapping)
+    if not spans:
+        return text, 0
+    out, pos = [], 0
+    for s, e, rep in spans:
+        out.append(text[pos:s])
+        out.append(rep)
+        pos = e
+    out.append(text[pos:])
+    return "".join(out), len(spans)
+
+
+def find_spans(text: str, mapping: dict) -> list[tuple[int, int, str]]:
+    keys = sorted((k for k in mapping if k), key=len, reverse=True)
+    if not keys or not text:
+        return []
+    taken = [False] * len(text)
+    spans = []
+    for k in keys:
+        start = 0
+        while True:
+            i = text.find(k, start)
+            if i < 0:
+                break
+            j = i + len(k)
+            if not any(taken[i:j]):
+                for x in range(i, j):
+                    taken[x] = True
+                spans.append((i, j, mapping[k][0]))
+            start = i + 1
+    spans.sort()
+    return spans
+
+
+class Collector:
+    """여러 파일에서 찾은 값을 모은다(이름 전체 추적 포함)."""
+
+    def __init__(self, always_words: list[tuple[str, str]], never_words: list[str]):
+        self.always = always_words
+        self.never = [w for w in never_words if w.strip()]
+        self.items: dict[tuple, Finding] = {}
+        self.texts: dict[str, str] = {}
+
+    def _excluded(self, v: str) -> bool:
+        cv = compact(v)
+        return any(compact(w) and (compact(w) == cv or compact(w) in cv) for w in self.never)
+
+    def add_text(self, path: str, text: str):
+        self.texts[path] = self.texts.get(path, "") + "\n" + text
+        for cat, v in detect_text(text):
+            if self._excluded(v):
+                continue
+            self.items.setdefault((cat, v), Finding(cat, v, "자동"))
+        for cat, w in self.always:
+            if w and count_in(text, w):
+                self.items.setdefault((cat, w), Finding(cat, w, "단어장"))
+
+    def add_manual(self, category: str, value: str):
+        f = self.items.get((category, value))
+        if not f:
+            f = Finding(category, value, "직접")
+            self.items[(category, value)] = f
+        self.recount()
+        return f
+
+    def recount(self):
+        for f in self.items.values():
+            f.counts = {}
+            for p, t in self.texts.items():
+                n = count_in(t, f.value)
+                if n:
+                    f.counts[p] = n
+        # 이름 전체 추적: '성명' 칸에서 찾은 이름을 모든 파일의 본문에서 다시 센다
+
+    def findings(self) -> list[Finding]:
+        self.recount()
+        order = {c: i for i, c in enumerate(CATEGORIES)}
+        items = [f for f in self.items.values() if f.total > 0]
+        # 같은 값이 여러 항목으로 잡히면 우선순위가 높은 항목만 남김
+        best: dict[str, Finding] = {}
+        for f in sorted(items, key=lambda f: order.get(f.category, 99)):
+            best.setdefault(f.value, f)
+        res = list(best.values())
+        res.sort(key=lambda f: (order.get(f.category, 99), -f.total, f.value))
+        return res

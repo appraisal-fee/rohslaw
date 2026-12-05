@@ -1,0 +1,65 @@
+name: 의무기록 비식별 도우미 빌드
+
+on:
+  push:
+    branches: [deid-app]
+    paths:
+      - 'deid-app/**'
+      - '.github/workflows/deid-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+defaults:
+  run:
+    working-directory: deid-app
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 설치
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: 기능 확인
+        run: python tests/smoke_test.py
+      - name: 실행 파일 만들기
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed --onedir
+          --name DeidHelper --icon assets/icon.ico --add-data "assets;assets"
+          --collect-all winrt --hidden-import win32com.client --hidden-import pythoncom
+          --exclude-module tkinter --exclude-module matplotlib
+          main.py
+      - name: 실행 파일 자가 점검
+        run: |
+          $p = Start-Process -FilePath "dist\DeidHelper\DeidHelper.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: 이름 정리와 zip 묶기
+        run: |
+          Rename-Item "dist\DeidHelper\DeidHelper.exe" "의무기록비식별도우미.exe"
+          Copy-Item "사용안내.txt" "dist\DeidHelper\사용안내.txt"
+          Rename-Item "dist\DeidHelper" "의무기록비식별도우미"
+          Compress-Archive -Path "dist\의무기록비식별도우미" -DestinationPath "deid-app.zip" -CompressionLevel Optimal
+          "{0:N0} MB" -f ((Get-Item deid-app.zip).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: deid-app/selftest.txt
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "deid-app-v1.0.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag deid-app.zip --title "의무기록 비식별 도우미 1.0.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 의무기록비식별도우미.exe를 실행하세요. 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false
