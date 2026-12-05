@@ -25,6 +25,14 @@ GUIDE = """말로 쓰는 키보드 PC
 3. Ctrl+Alt+Space 를 다시 누르면 끝납니다.
    짧게 말할 때는 Ctrl+Alt+Z 를 누른 채 말하고 떼면 됩니다.
 4. 막대의 '문구'를 누르면 자주 쓰는 문구 버튼이 나옵니다.
+5. 다른 프로그램에서 글을 마우스로 고르고 Ctrl+Alt+K 를 누르면 맞춤법을 다듬어 바꿔 넣습니다.
+
+[말로 고치기]
+"방금 거 지워", "한 단어 지워", "○○를 △△로 바꿔", "문구 인사"(문구 버튼 이름)
+
+[편의 기능] 설정 > 편의 기능
+넣기 전 확인 창, 맞춤법 다듬기, 윈도우 시작 시 자동 실행, 막대 숨기기(알림 영역 아이콘), 새 버전 알림
+설정 > 프로그램별: 프로그램마다 의학용어·글자 넣는 방식·줄바꿈 키를 자동으로 바꿉니다.
 
 [말로 문장부호 넣기]
 "마침표", "쉼표", "물음표", "느낌표", "줄바꿈", "문단바꿈"
@@ -43,10 +51,19 @@ GUIDE = """말로 쓰는 키보드 PC
 """
 
 
+def write_build_number():
+    """새 버전 알림에 쓸 빌드 번호를 넣는다 (GitHub Actions 실행 번호 = 배포 버전 1.1.N의 N)."""
+    n = int(os.environ.get("GITHUB_RUN_NUMBER") or 0)
+    with open(os.path.join(HERE, "app", "_build.py"), "w", encoding="utf-8") as f:
+        f.write("BUILD = %d\n" % n)
+
+
 def main():
+    write_build_number()
     subprocess.check_call([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
+        "--hidden-import", "pystray._win32", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
         "--add-data", "models" + os.pathsep + "models", os.path.join("app", "main.py"),
     ], cwd=HERE)
     if len(sys.argv) > 1 and sys.argv[1] == "--zip":

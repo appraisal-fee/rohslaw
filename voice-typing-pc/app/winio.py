@@ -67,6 +67,17 @@ user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 kernel32.GetCurrentThreadId.restype = wintypes.DWORD
 kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
 kernel32.CreateMutexW.restype = wintypes.HANDLE
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+user32.IsWindow.argtypes = [wintypes.HWND]
+user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+VK_BACK = 0x08
 
 KEY_NAMES = (["Space"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
              + ["F%d" % i for i in range(1, 13)] + ["Pause", "ScrollLock", "Insert"])
@@ -123,6 +134,98 @@ def make_noactivate(tk_window):
     style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
     user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW)
     return hwnd
+
+
+def allow_activate(tk_window):
+    """확인 창에서 글을 고칠 수 있도록 다시 포커스를 받을 수 있는 창으로 돌린다."""
+    tk_window.update_idletasks()
+    hwnd = user32.GetParent(tk_window.winfo_id()) or tk_window.winfo_id()
+    style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style & ~WS_EX_NOACTIVATE)
+    return hwnd
+
+
+def foreground():
+    """지금 선택된 창: (창 번호, 실행 파일 이름 소문자, 창 제목, 프로세스 번호)."""
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None, "", "", 0
+    buf = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(hwnd, buf, 512)
+    title = buf.value
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    exe = ""
+    handle = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if handle:
+        size = wintypes.DWORD(1024)
+        path = ctypes.create_unicode_buffer(1024)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)):
+            exe = path.value.replace("/", "\\").split("\\")[-1].lower()
+        kernel32.CloseHandle(handle)
+    return hwnd, exe, title, pid.value
+
+
+def focus_window(hwnd):
+    """글자를 넣을 창을 다시 앞으로 가져온다 (확인 창에서 '넣기'를 누른 뒤)."""
+    if not hwnd or not user32.IsWindow(hwnd):
+        return False
+    fg = user32.GetForegroundWindow()
+    cur = kernel32.GetCurrentThreadId()
+    other = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+    if other and other != cur:
+        user32.AttachThreadInput(cur, other, True)
+    ok = bool(user32.SetForegroundWindow(hwnd))
+    if other and other != cur:
+        user32.AttachThreadInput(cur, other, False)
+    return ok
+
+
+def send_backspaces(n):
+    """글자 n개를 지운다 (방금 넣은 말 지우기)."""
+    wait_modifiers_released()
+    items = []
+    for _ in range(max(0, n)):
+        items += [_key(vk=VK_BACK), _key(vk=VK_BACK, flags=KEYEVENTF_KEYUP)]
+        if len(items) >= 40:
+            _send(items)
+            items = []
+            time.sleep(0.005)
+    _send(items)
+
+
+def send_ctrl(vk):
+    """Ctrl+키 (Ctrl+Backspace 낱말 지우기, Ctrl+C 복사 등)."""
+    wait_modifiers_released()
+    _send([_key(vk=VK_CONTROL), _key(vk=vk), _key(vk=vk, flags=KEYEVENTF_KEYUP),
+           _key(vk=VK_CONTROL, flags=KEYEVENTF_KEYUP)])
+
+
+# ── 윈도우 시작 시 자동 실행 (현재 사용자) ──
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_NAME = "MalloKeyboardPC"
+
+
+def get_autostart():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
+            winreg.QueryValueEx(k, _RUN_NAME)
+            return True
+    except OSError:
+        return False
+
+
+def set_autostart(on, exe_path):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on:
+            winreg.SetValueEx(k, _RUN_NAME, 0, winreg.REG_SZ, '"%s"' % exe_path)
+        else:
+            try:
+                winreg.DeleteValue(k, _RUN_NAME)
+            except OSError:
+                pass
 
 
 def _key(vk=0, scan=0, flags=0):
@@ -193,7 +296,7 @@ class Hotkeys:
         self._tid = 0
         self.failed = []
 
-    def register(self, toggle, hold):
+    def register(self, toggle, hold, check=None):
         self.stop()
         ready = threading.Event()
         self.failed = []
@@ -205,6 +308,9 @@ class Hotkeys:
                 self.failed.append("toggle")
             if not user32.RegisterHotKey(None, 2, mods_of(hold["mods"]) | MOD_NOREPEAT, hold_vk):
                 self.failed.append("hold")
+            if check and check.get("key") and not user32.RegisterHotKey(
+                    None, 3, mods_of(check["mods"]) | MOD_NOREPEAT, vk_of(check["key"])):
+                self.failed.append("check")
             ready.set()
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -212,6 +318,8 @@ class Hotkeys:
                     continue
                 if msg.wParam == 1:
                     self.callback("toggle")
+                elif msg.wParam == 3:
+                    self.callback("check")
                 elif msg.wParam == 2:
                     self.callback("hold_start")
                     while user32.GetAsyncKeyState(hold_vk) & 0x8000:
@@ -219,6 +327,7 @@ class Hotkeys:
                     self.callback("hold_end")
             user32.UnregisterHotKey(None, 1)
             user32.UnregisterHotKey(None, 2)
+            user32.UnregisterHotKey(None, 3)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
