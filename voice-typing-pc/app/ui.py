@@ -32,6 +32,22 @@ KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#15803D", "#3B82F6"
 DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#22C55E", "#FFC83D", "#3B82F6"
 ON_EDGE = "#22C55E"   # 말하기가 켜져 있을 때 막대 테두리
 STATUS_W = 34         # 막대 안내 글 칸 너비 (글자 수 기준)
+# 막대에 놓을 수 있는 단추: 키 → (글자, 설명, 너비)
+BAR_BUTTONS = {
+    "mode": ("작성 모드", "작성 모드 ↔ 대화 모드 바꾸기", 7),
+    "mic": ("말하기", "말하기 켜고 끄기", 5),
+    "phrases": ("문구", "자주 쓰는 문구·서식 단추 열기", 5),
+    "log": ("기록", "오늘 넣은 글 보기", 5),
+    "settings": ("설정", "설정 열기 (늘 둠)", 5),
+    "close": ("닫기", "프로그램 끝내기", 5),
+    "undo": ("지우기", "방금 말로 넣은 글 지우기", 5),
+    "check": ("검사", "고른 글 맞춤법 검사 (Ctrl+Alt+K와 같음)", 5),
+    "lookup": ("용어", "고른 낱말 KMLE에서 찾기 (Ctrl+Alt+M과 같음)", 5),
+    "disease": ("상병", "상병 찾기 창 열기", 5),
+    "soap": ("SOAP", "SOAP 서식 창 열기", 5),
+    "hide": ("숨기기", "막대 숨기기 (알림 영역 아이콘으로 다시 보이기)", 5),
+}
+BAR_DEFAULT = ["mode", "mic", "phrases", "log", "settings", "close"]
 DOT_PAUSE = "#9AA7BA"
 
 
@@ -118,23 +134,21 @@ class App:
         self.status = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=BG, fg=FG, font=FONT)
         self._status_font = tkfont.Font(root=root, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
-        # 작성 모드(기본: 말한 글을 바로 넣기) ↔ 대화 모드(진료 대화를 화자별로 모아 요약)
-        self.btn_mode = self._button(frame, "작성 모드", self.toggle_mode, width=7)
-        self.btn_mode.grid(row=0, column=2, padx=3)
-        self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
-        self.btn_mic.grid(row=0, column=3, padx=3)
-        self._side_btns = []   # 꺼져 있을 때 흐리게 보일 단추들 ('말하기'는 늘 또렷하게)
-        for c, (text, command) in enumerate((("문구", self.toggle_phrases), ("기록", self.toggle_log),
-                                             ("설정", self.open_settings), ("닫기", self.quit)), start=4):
-            b = self._button(frame, text, command)
-            b.grid(row=0, column=c, padx=3)
-            self._side_btns.append(b)
+        # 막대 단추: 설정 › 막대에서 넣고 빼고 차례를 바꾼다. 모두 만들어 두고 고른 것만 놓는다.
+        self.bar_btns = {}
+        for key, (label, _desc, width) in BAR_BUTTONS.items():
+            self.bar_btns[key] = self._button(frame, label, lambda k=key: self._bar_action(k), width=width)
+        self.btn_mode = self.bar_btns["mode"]
+        self.btn_mic = self.bar_btns["mic"]
+        self._side_btns = [b for k, b in self.bar_btns.items() if k != "mic"]   # 꺼져 있을 때 흐리게 ('말하기'는 또렷하게)
         self._active_look = None
+        self.layout_bar()
 
         for widget in (frame, self.dot, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<ButtonRelease-1>", self._drag_end)
+            widget.bind("<Button-3>", lambda e: self.open_settings())   # 오른쪽 단추: 언제나 설정
 
         root.update_idletasks()
         pos = self.cfg.get("pos")
@@ -145,6 +159,33 @@ class App:
         y = max(0, min(int(pos[1]), root.winfo_screenheight() - 40))
         root.geometry("+%d+%d" % (x, y))
         winio.make_noactivate(root)
+
+    def bar_keys(self):
+        keys = [k for k in (self.cfg.get("bar_buttons") or BAR_DEFAULT) if k in BAR_BUTTONS]
+        if "settings" not in keys:
+            keys.append("settings")      # 설정은 늘 둔다
+        return keys
+
+    def layout_bar(self):
+        """고른 단추만 고른 차례로 막대에 놓는다."""
+        for b in self.bar_btns.values():
+            b.grid_forget()
+        for c, key in enumerate(self.bar_keys(), start=2):
+            self.bar_btns[key].grid(row=0, column=c, padx=3)
+        self.root.update_idletasks()
+
+    def _bar_action(self, key):
+        {"mode": self.toggle_mode, "mic": self.toggle_listen, "phrases": self.toggle_phrases,
+         "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
+         "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
+         "disease": lambda: (self._note_target(), self.open_disease("")),
+         "soap": self._bar_soap, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
+         else self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")}[key]()
+
+    def _bar_soap(self):
+        self._note_target()
+        found = self._find_pair("templates", "SOAP", want_name=True)
+        self.open_template(*(found if found else ("SOAP", "S:\nO:\nA:\nP:")))
 
     def _button(self, parent, text, command, width=5):
         label = tk.Label(parent, text=text, width=width, bg=KEY, fg=FG, font=FONT, padx=3, pady=5, cursor="hand2")
@@ -1684,6 +1725,7 @@ class SettingsWindow(tk.Toplevel):
         self._tab_extra(book)
         self._tab_sound(book)
         self._tab_apps(book)
+        self._tab_bar(book)
         self._tab_list(book, "문구", "phrases", ("버튼 이름", "입력될 문구"), multiline=True,
                        hint="막대의 '문구'를 누르면 버튼으로 나옵니다. 버튼을 누르면 커서 자리에 바로 입력됩니다.")
         self._tab_list(book, "서식", "templates", ("서식 이름", "서식 내용"), multiline=True,
@@ -2204,6 +2246,86 @@ class SettingsWindow(tk.Toplevel):
         if new["hide_bar"] and self.app.tray is None:
             note += "\n알림 영역 아이콘을 만들 수 없어 막대는 그대로 둡니다."
         messagebox.showinfo("설정", "저장했습니다." + note, parent=self)
+
+    # ── 막대 단추 ──
+    def _tab_bar(self, book):
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text=" 막대 ")
+        ttk.Label(tab, text="화면 아래 검은 막대에 놓을 단추를 고르고 차례를 정합니다. 왼쪽 목록의 위쪽부터 막대의 왼쪽에 놓입니다.",
+                  foreground="#5C6573").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+
+        def tree(parent, title, cols):
+            t = ttk.Treeview(parent, columns=[c for c, _w in cols], show="headings", height=12, selectmode="browse")
+            for (c, w), head in zip(cols, title):
+                t.heading(c, text=head)
+                t.column(c, width=w, anchor="w")
+            return t
+        self.bar_on = tree(tab, ("막대에 있는 단추",), [("n", 170)])
+        self.bar_on.grid(row=1, column=0, sticky="ns")
+        mid = ttk.Frame(tab)
+        mid.grid(row=1, column=1, sticky="n", padx=12, pady=(30, 0))
+        for r, (text, command) in enumerate((("← 넣기", self._bar_add), ("빼기 →", self._bar_remove),
+                                             ("위로", lambda: self._bar_move(-1)), ("아래로", lambda: self._bar_move(1)))):
+            ttk.Button(mid, text=text, width=10, command=command).grid(row=r, column=0, pady=4)
+        self.bar_off = tree(tab, ("넣을 수 있는 단추", "하는 일"), [("n", 90), ("d", 300)])
+        self.bar_off.grid(row=1, column=2, sticky="ns")
+        self.bar_on.bind("<Double-1>", lambda e: self._bar_remove())
+        self.bar_off.bind("<Double-1>", lambda e: self._bar_add())
+        ttk.Label(tab, text="'설정'은 늘 막대에 둡니다. 막대를 마우스 오른쪽 단추로 눌러도 설정이 열립니다.",
+                  foreground="#5C6573").grid(row=2, column=0, columnspan=3, sticky="w", pady=(10, 10))
+        buttons = ttk.Frame(tab)
+        buttons.grid(row=3, column=0, columnspan=3, sticky="e")
+        for c, (text, command) in enumerate((("처음대로", self._bar_reset), ("저장", self._bar_save), ("닫기", self.destroy))):
+            ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
+        self._bar_keys = list(self.app.bar_keys())
+        self._bar_fill()
+
+    def _bar_fill(self, select=None):
+        self.bar_on.delete(*self.bar_on.get_children())
+        self.bar_off.delete(*self.bar_off.get_children())
+        for k in self._bar_keys:
+            self.bar_on.insert("", "end", iid=k, values=(BAR_BUTTONS[k][0],))
+        for k, (label, desc, _w) in BAR_BUTTONS.items():
+            if k not in self._bar_keys:
+                self.bar_off.insert("", "end", iid=k, values=(label, desc))
+        if select and self.bar_on.exists(select):
+            self.bar_on.selection_set(select)
+
+    def _bar_add(self):
+        sel = self.bar_off.selection()
+        if sel:
+            self._bar_keys.append(sel[0])
+            self._bar_fill(sel[0])
+
+    def _bar_remove(self):
+        sel = self.bar_on.selection()
+        if not sel:
+            return
+        if sel[0] == "settings":
+            messagebox.showinfo("막대", "'설정' 단추는 뺄 수 없습니다.", parent=self)
+            return
+        self._bar_keys.remove(sel[0])
+        self._bar_fill()
+
+    def _bar_move(self, step):
+        sel = self.bar_on.selection()
+        if not sel:
+            return
+        i = self._bar_keys.index(sel[0])
+        j = i + step
+        if 0 <= j < len(self._bar_keys):
+            self._bar_keys[i], self._bar_keys[j] = self._bar_keys[j], self._bar_keys[i]
+            self._bar_fill(sel[0])
+
+    def _bar_reset(self):
+        self._bar_keys = list(BAR_DEFAULT)
+        self._bar_fill()
+
+    def _bar_save(self):
+        self.app.cfg["bar_buttons"] = list(self._bar_keys)
+        store.save(self.app.cfg)
+        self.app.layout_bar()
+        messagebox.showinfo("막대", "막대 단추를 바꿨습니다.", parent=self)
 
     # ── 소리 ──
     def _tab_sound(self, book):
