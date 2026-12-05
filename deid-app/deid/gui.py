@@ -19,10 +19,10 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import ocr, report, secure, shell
-from .config import APP_NAME, APP_VER, DEVELOPER, Settings
+from . import engine, ocr, report, secure, shell
+from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
 from .detect import CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, find_spans, replace_text
-from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, open_document, recheck, session_tmp
+from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, load_mark, session_tmp
 
 NAVY = "#1E3A6E"
 SERVER_NAME = "deid_medical_record_single_instance"
@@ -287,18 +287,20 @@ class SettingsDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
         self.setWindowTitle("설정")
-        self.resize(520, 360)
+        self.resize(620, 560)
         self.s = settings
         lay = QVBoxLayout(self)
         g = QGroupBox("처리")
         grid = QGridLayout(g)
-        grid.setColumnMinimumWidth(0, 150)
-        grid.addWidget(QLabel("가림 상자 색"), 0, 0)
+        grid.setColumnMinimumWidth(0, 120)
+        grid.setColumnStretch(1, 1)
+        grid.addWidget(self._lab("가림 상자 색"), 0, 0)
         self.color = QComboBox()
-        self.color.addItems(["검정", "흰색"])
+        self.color.addItems(list(MASK_COLORS))
         self.color.setCurrentText(settings["mask_color"])
-        grid.addWidget(self.color, 0, 1)
-        grid.addWidget(QLabel("글자 인식"), 1, 0)
+        self.color.setFixedWidth(160)
+        grid.addWidget(self.color, 0, 1, Qt.AlignLeft)
+        grid.addWidget(self._lab("글자 인식"), 1, 0)
         self.force = QCheckBox("글자가 있는 PDF도 스캔본처럼 글자 인식으로 처리")
         self.force.setChecked(settings["force_ocr"])
         grid.addWidget(self.force, 1, 1)
@@ -308,8 +310,47 @@ class SettingsDialog(QDialog):
         lb.setWordWrap(True)
         grid.addWidget(lb, 2, 1)
         lay.addWidget(g)
+
+        gm = QGroupBox("가림 표시")
+        gl = QGridLayout(gm)
+        gl.setColumnMinimumWidth(0, 120)
+        gl.setColumnStretch(1, 1)
+        self.r_box = QRadioButton("색 상자만")
+        self.r_mark = QRadioButton("마크 넣기 (가린 자리마다 마크 표시)")
+        bg = QButtonGroup(self)
+        bg.addButton(self.r_box)
+        bg.addButton(self.r_mark)
+        (self.r_mark if settings["mask_style"] == "마크" else self.r_box).setChecked(True)
+        gl.addWidget(self._lab("표시 방식"), 0, 0)
+        gl.addWidget(self.r_box, 0, 1)
+        gl.addWidget(self.r_mark, 1, 1)
+        gl.addWidget(self._lab("마크 그림"), 2, 0)
+        mrow = QHBoxLayout()
+        self.mark_view = QLabel()
+        self.mark_view.setFixedSize(120, 56)
+        self.mark_view.setAlignment(Qt.AlignCenter)
+        self.mark_view.setStyleSheet("background:#1E3A6E;border-radius:6px;color:#C9D4EA;")
+        b_pick = QPushButton("그림 고르기")
+        b_pick.clicked.connect(self._pick_mark)
+        b_clear = QPushButton("지우기")
+        b_clear.clicked.connect(lambda: self._set_mark(""))
+        mrow.addWidget(self.mark_view)
+        mrow.addWidget(b_pick)
+        mrow.addWidget(b_clear)
+        mrow.addStretch(1)
+        gl.addLayout(mrow, 2, 1)
+        mh = QLabel("병원 UI 마크처럼 배경이 투명한 PNG 그림이 가장 잘 어울립니다. 마크는 위의 상자 색 위에 얹힙니다.\n"
+                    "PDF·그림·스캔본의 가린 자리에 표시되며, 한글·워드·엑셀 글자 문서는 글자로만 바뀝니다.")
+        mh.setObjectName("Hint")
+        mh.setWordWrap(True)
+        gl.addWidget(mh, 3, 1)
+        self.mark_file = settings["mark_file"]
+        self._show_mark()
+        self.color.currentTextChanged.connect(self._show_mark)
+        lay.addWidget(gm)
         g2 = QGroupBox("탐색기 오른쪽 클릭 메뉴")
         h = QHBoxLayout(g2)
+        h.addSpacing(0)
         self.shell_lb = QLabel()
         b_on = QPushButton("등록")
         b_off = QPushButton("해제")
@@ -328,6 +369,46 @@ class SettingsDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
+    def _lab(self, t):
+        lb = QLabel(t)
+        lb.setFixedWidth(120)
+        return lb
+
+    def _pick_mark(self):
+        p, _ = QFileDialog.getOpenFileName(self, "마크 그림 고르기", "", "그림 (*.png *.jpg *.jpeg *.bmp)")
+        if not p:
+            return
+        try:
+            from PIL import Image
+
+            im = Image.open(p).convert("RGBA")
+            im.thumbnail((800, 800))
+            dst = os.path.join(app_dir(), "mark.png")
+            im.save(dst, "PNG")
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "마크 그림", f"그림을 불러오지 못했습니다.\n{e}")
+            return
+        self._set_mark(dst)
+        self.r_mark.setChecked(True)
+
+    def _set_mark(self, path):
+        self.mark_file = path
+        self._show_mark()
+
+    def _show_mark(self, *_):
+        rgb = MASK_COLORS.get(self.color.currentText(), (0, 0, 0))
+        self.mark_view.setStyleSheet(f"background:rgb{rgb};border-radius:6px;color:#C9D4EA;")
+        m = load_mark(self.mark_file) if self.mark_file else None
+        if not m:
+            self.mark_view.setPixmap(QPixmap())
+            self.mark_view.setText("마크 없음")
+            return
+        im = m[0].copy()
+        im.thumbnail((104, 44))
+        data = im.tobytes("raw", "RGBA")
+        q = QImage(data, im.width, im.height, im.width * 4, QImage.Format_RGBA8888).copy()
+        self.mark_view.setPixmap(QPixmap.fromImage(q))
+
     def _shell_state(self):
         if sys.platform != "win32":
             self.shell_lb.setText("윈도우에서만 쓸 수 있습니다.")
@@ -345,6 +426,8 @@ class SettingsDialog(QDialog):
     def accept(self):
         self.s["mask_color"] = self.color.currentText()
         self.s["force_ocr"] = self.force.isChecked()
+        self.s["mark_file"] = self.mark_file
+        self.s["mask_style"] = "마크" if self.r_mark.isChecked() and self.mark_file else "색 상자"
         self.s.save()
         super().accept()
 
@@ -792,7 +875,8 @@ class MainWindow(QMainWindow):
                 QMessageBox.information(self, "단어장", "단어장이 바뀌었습니다. [개인정보 찾기]를 다시 누르면 반영됩니다.")
 
     def open_settings(self):
-        SettingsDialog(self, self.s).exec()
+        if SettingsDialog(self, self.s).exec():
+            self.render_preview()
 
     def open_map(self):
         path, _ = QFileDialog.getOpenFileName(self, "대응표 열기", "", "가명 대응표 (*.deidmap)")
@@ -901,7 +985,8 @@ class MainWindow(QMainWindow):
 
     # 찾기 -------------------------------------------------------------
     def opts(self):
-        return {"visual": self.c_visual.isChecked(), "force_ocr": self.s["force_ocr"], "mask_color": self.s.mask_rgb()}
+        return {"visual": self.c_visual.isChecked(), "force_ocr": self.s["force_ocr"], "mask_color": self.s.mask_rgb(),
+                "mark": self.s.mark_path(), "tmp": session_tmp()}
 
     def _run(self, fn, done):
         self.b_find.setEnabled(False)
@@ -911,13 +996,19 @@ class MainWindow(QMainWindow):
         self.worker = Worker(fn)
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
-        self.worker.progress.connect(lambda m, a, b: self.status.setText(m))
+        self.worker.progress.connect(self._progress)
         self.worker.done.connect(done)
         self.worker.failed.connect(self._failed)
         for sig in (self.worker.done, self.worker.failed):
             sig.connect(self.thread.quit)
         self.thread.finished.connect(self._idle)
         self.thread.start()
+
+    def _progress(self, msg, a, b):
+        self.status.setText(msg)
+        if b > 1:
+            self.bar.setRange(0, b)
+            self.bar.setValue(min(a, b))
 
     def _idle(self):
         self.bar.setRange(0, 1)
@@ -942,17 +1033,11 @@ class MainWindow(QMainWindow):
         old_manual = [(f.category, f.value) for f in self.findings if f.source == "직접"]
 
         def job(progress):
-            docs, errors = {}, {}
+            docs, errors = engine.analyze(files, opts, progress)
             col = Collector(always, never)
-            for i, p in enumerate(files):
-                progress(f"{i + 1}/{len(files)} · {os.path.basename(p)} 읽는 중", i, len(files))
-                try:
-                    d = open_document(p)
-                    d.load(opts, lambda m: progress(m, i, len(files)))
-                    docs[p] = d
-                    col.add_text(p, d.text)
-                except Exception as e:  # noqa: BLE001
-                    errors[p] = str(e)
+            for p in files:
+                if p in docs:
+                    col.add_text(p, docs[p].text)
             for cat, v in old_manual:
                 col.add_manual(cat, v)
             return docs, errors, col, old
@@ -962,6 +1047,7 @@ class MainWindow(QMainWindow):
 
     def _analyzed(self, res):
         self.docs, self.errors, self.collector, old = res
+        self.__dict__.pop("_rcache", None)
         self.findings = self.collector.findings()
         for f in self.findings:
             if f.key in old:
@@ -1143,12 +1229,21 @@ class MainWindow(QMainWindow):
             w.show()
         target_w = max(self.pv_left.viewport().width() - 6, 320)
         zoom = target_w / max(vp.native_size[0], 1)
-        img = vp.render(zoom)
+        img = self.cached_render(d, vp, zoom)
         hits = vp.hits(mp)
         self.pv_left.show_page(pil_to_qpixmap(img), vp, zoom, hits, True)
-        res = draw_on_image(img, hits, vp.boxes, zoom, self.s.mask_rgb())
+        res = draw_on_image(img, hits, vp.boxes, zoom, self.s.mask_rgb(), self.s.mark_path())
         self.pv_right.show_page(pil_to_qpixmap(res), vp, zoom, [], False)
         self.fill_table_summary_only()
+
+    def cached_render(self, d, vp, zoom):
+        key = (d.path, vp.src, round(zoom, 3))
+        cache = self.__dict__.setdefault("_rcache", {})
+        if key not in cache:
+            if len(cache) >= 8:
+                cache.pop(next(iter(cache)))
+            cache[key] = vp.render(zoom)
+        return cache[key]
 
     def fill_table_summary_only(self):
         on = [f for f in self.findings if f.enabled]
@@ -1205,9 +1300,8 @@ class MainWindow(QMainWindow):
 
         def job(progress):
             now = dt.datetime.now()
-            results, dirs = [], []
-            for i, d in enumerate(docs):
-                progress(f"{i + 1}/{len(docs)} · {d.name} 만드는 중", i, len(docs))
+            dirs, jobs, used = [], [], set()
+            for d in docs:
                 folder = out_dir if out_mode == "pick" else os.path.join(os.path.dirname(d.path), "비식별")
                 os.makedirs(folder, exist_ok=True)
                 if folder not in dirs:
@@ -1215,28 +1309,18 @@ class MainWindow(QMainWindow):
                 base = safe_name(replace_text(os.path.splitext(d.name)[0], mapping)[0]) + "_비식별"
                 out = os.path.join(folder, base + d.ext)
                 k = 2
-                while os.path.exists(out):
+                while os.path.exists(out) or out in used:
                     out = os.path.join(folder, f"{base}_{k}{d.ext}")
                     k += 1
-                item = {"name": os.path.basename(out), "src": d.name, "kind": d.kind, "out": out, "changed": 0, "check": "-", "warns": []}
-                try:
-                    item["changed"] = d.save(mapping, out, opts)
-                    out_real = getattr(d, "saved_as", out)
-                    item["out"] = out_real
-                    if do_check:
-                        progress(f"{i + 1}/{len(docs)} · {d.name} 다시 검사", i, len(docs))
-                        mine = [f for f in findings if d.path in f.counts]
-                        try:
-                            w = recheck(out_real, mine, mapping, never, opts)
-                            item["warns"] = w
-                            item["check"] = "이상 없음" if not w else f"확인 필요 {len(w)}건"
-                        except Exception as e:  # noqa: BLE001
-                            item["check"] = "검사 못 함"
-                            item["warns"] = [f"재검사 실패: {e}"]
-                except Exception as e:  # noqa: BLE001
-                    item["check"] = "실패"
-                    item["warns"] = [f"만들기 실패: {e}"]
-                results.append(item)
+                used.add(out)
+                jobs.append((d, out))
+            done = engine.make(jobs, mapping, opts, progress, do_check, never,
+                               lambda d: [f for f in findings if d.path in f.counts])
+            results = []
+            for (d, _), r in zip(jobs, done):
+                results.append({"name": os.path.basename(r["out"]), "src": d.name, "kind": d.kind, "out": r["out"],
+                                "changed": r["changed"], "check": r["check"],
+                                "warns": r["warns"] + [f"알림: {n}" for n in r.get("notes", [])]})
             stamp = now.strftime("%Y%m%d_%H%M")
             first = dirs[0] if dirs else os.getcwd()
             map_path = rep_path = None
@@ -1311,6 +1395,7 @@ class MainWindow(QMainWindow):
             except Exception:  # noqa: BLE001
                 pass
         self.docs.clear()
+        engine.shutdown()
         secure.wipe_dir(session_tmp())
         cleanup_tmp()
         super().closeEvent(e)
@@ -1351,6 +1436,9 @@ def main():
 
     server.newConnection.connect(on_conn)
     w.show()
+    from PySide6.QtCore import QTimer
+
+    QTimer.singleShot(300, engine.warm_up)
     rc = app.exec()
     cleanup_tmp()
     return rc
