@@ -59,6 +59,7 @@ class App:
         self.watch = None           # 키보드·마우스 사용 감지
         self.paused = False
         self.listen_at = 0.0
+        self.last_voice = 0.0      # 마지막으로 말소리가 들린 때 (말 없으면 자동 끄기)
         self.active_at = 0.0
 
         root.title("말로 쓰는 키보드 PC")
@@ -206,6 +207,7 @@ class App:
         except queue.Empty:
             pass
         self._auto_pause()
+        self._idle_check()
         self.root.after(30, self._poll)
 
     def _handle(self, kind, value):
@@ -224,6 +226,8 @@ class App:
             if self.mode == "hold":
                 self.stop()
         elif kind == "state":
+            if value == "speech":
+                self.last_voice = time.monotonic()
             if self.paused and value in ("listening", "speech"):
                 return
             if value == "listening":
@@ -285,7 +289,7 @@ class App:
         if self.dictation.start(self.cfg.get("mic") or None):
             self.mode = mode
             self.paused = False
-            self.listen_at = time.monotonic()
+            self.listen_at = self.last_voice = time.monotonic()
             if self.watch is not None:
                 self.watch.reset()
             self.btn_mic.configure(text="멈춤", bg=LIVE)
@@ -313,6 +317,7 @@ class App:
                 self._show_paused()
         elif self.paused and now - self.active_at >= float(self.cfg.get("pause_secs", 2)):
             self.paused = False
+            self.last_voice = now
             self.dictation.resume()
             if not self._flash_job:
                 self._status("듣는 중…", DOT_LISTEN)
@@ -465,6 +470,8 @@ class App:
     CMD_SUMMARY_END = re.compile(r"^(요약\s*)?(넣기|넣어|입력|입력해|끝|마침|완료)\s*(줘|주세요)?[.!]?$")
     CMD_MODE_TALK = re.compile(r"^대화\s*모드(로)?\s*(바꿔|전환|시작)?\s*(줘|주세요)?[.!]?$")
     CMD_MODE_WRITE = re.compile(r"^(작성|받아쓰기)\s*모드(로)?\s*(바꿔|전환)?\s*(줘|주세요)?[.!]?$")
+    CMD_SOAP = re.compile(r"^(SOAP|soap|에스오에이피|에스 오 에이 피|소프|솝)\s*(로|으로)?\s*(넣기|보내|만들어|바꿔)?\s*(줘|주세요)?[.!]?$")
+    CMD_DISEASE = re.compile(r"^상병\s*(코드)?\s*(찾기|검색)?\s*(.{1,30}?)[.!?]?$")
     CMD_DIALOG = re.compile(r"^대화\s*(넣기|넣어|입력|입력해)\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
 
@@ -478,6 +485,8 @@ class App:
             pass
         elif self.CMD_DIALOG.match(t):
             self._summary_insert(dialog=True)
+        elif self.CMD_SOAP.match(t):
+            self._summary_to_soap()
         elif self.CMD_SUMMARY_END.match(t):
             self._summary_insert()
         elif self.CMD_SUMMARY_CLOSE.match(t):
@@ -524,6 +533,59 @@ class App:
         sw.close()
         self._notice("작성 모드: 말한 글을 바로 넣습니다")
 
+    def _summary_to_soap(self):
+        """대화 모드에서 모은 증상(S)·활력징후(O)로 SOAP 서식 창을 연다."""
+        sw = self.summary
+        if sw is None:
+            return
+        sym, vit = sw.symptoms(), sw.vitals()
+        sw.close()
+        found = self._find_pair("templates", "SOAP", want_name=True)
+        name, content = found if found else ("SOAP", "S:\nO:\nA:\nP:")
+        self.open_template(name, content)
+        if self.editor is not None and self.editor.is_template():
+            self.editor.fill({"S": sym, "O": vit})
+            self.editor.focus(2 if len(self.editor.boxes) > 2 else 0, give=False)
+            self._notice("SOAP 서식에 증상(S)·활력징후(O)를 채웠습니다 · A, P를 말하고 '넣기'", 5000)
+
+    # ── 상병 찾기 (상병마스터) ──
+    def open_disease(self, query=""):
+        self._close_popup()
+        if medterms.diseases().count() == 0:
+            self._notice("질병명 목록이 없습니다 · 최신 버전을 내려받아 주세요")
+            return
+        hits = medterms.diseases().search(query) if query else []
+        if query and len(hits) == 1:
+            self._put_disease(*hits[0])
+            return
+        if getattr(self, "picker", None) is not None and self.picker.win.winfo_exists():
+            self.picker.set_query(query)
+            self.picker.win.lift()
+            return
+        self.picker = DiseasePicker(self, query)
+
+    def _put_disease(self, code, name):
+        text = "%s %s" % (code, name)
+        if self.editor is not None:
+            self.editor.add(text)
+            return
+        target = self.target
+        self.root.after(10, lambda: winio.focus_window(target))
+        self.root.after(220, lambda: self._insert_now(text))
+
+    # ── 말 없으면 자동으로 끄기 ──
+    def _idle_check(self):
+        secs = int(self.cfg.get("idle_off", 60) or 0)
+        if secs <= 0 or self.headless or self.mode != "toggle" or self.paused or not self.dictation.is_listening():
+            return
+        if time.monotonic() - self.last_voice > secs:
+            self.stop()
+            self._notice("%s 동안 말이 없어 자동으로 껐습니다" % self._secs_label(secs), 6000)
+
+    @staticmethod
+    def _secs_label(secs):
+        return "%d분" % (secs // 60) if secs >= 60 and secs % 60 == 0 else "%d초" % secs
+
     def _summary_insert(self, dialog=False):
         sw = self.summary
         if sw is None:
@@ -563,6 +625,10 @@ class App:
                 if self.history:
                     self.history[-1] = re.sub(r"\S+\s*$", "", self.history[-1])
             self._notice("낱말 하나를 지웠습니다")
+            return True
+        m = self.CMD_DISEASE.match(t)
+        if m and m.group(3).strip():
+            self.open_disease(m.group(3).strip())
             return True
         m = self.CMD_LOOKUP.match(t)
         if m:
@@ -1002,7 +1068,7 @@ class App:
         common = [x for x in shared["phrases"] if tuple(x) not in have]
         templates = self.all_pairs("templates")
         sections = [("내 문구", mine, False), ("공용 문구", common, False),
-                    ("서식·요약", templates + [["대화 요약", None]], True)]
+                    ("서식·요약", templates + [["대화 요약", None], ["상병 찾기", "__disease__"]], True)]
         row = 0
         if not (mine or common):
             tk.Label(pop, text="설정의 '문구'에서 자주 쓰는 문구를 등록하세요", bg=BG, fg=SUB, font=FONT, anchor="w").grid(
@@ -1021,6 +1087,8 @@ class App:
                     label = label[:9] + "…"
                 if is_template and content is None:
                     command = lambda: (self._note_target(), self.open_summary())
+                elif is_template and content == "__disease__":
+                    command = lambda: (self._note_target(), self.open_disease(""))
                 elif is_template:
                     command = lambda n=name, c=content: (self._note_target(), self.open_template(n, c))
                 else:
@@ -1168,6 +1236,19 @@ class Editor:
     def is_template(self):
         return self.template is not None
 
+    def fill(self, values):
+        """칸 이름으로 미리 채운다: {'S': …, 'O': …} (이름은 대소문자·별칭을 넓게 본다)."""
+        alias = {"s": "S", "주호소": "S", "c/c": "S", "cc": "S", "증상": "S", "subjective": "S",
+                 "o": "O", "활력징후": "O", "v/s": "O", "vs": "O", "objective": "O"}
+        i = 0
+        for kind, label in self.lines:
+            if kind != "field":
+                continue
+            key = alias.get(str(label).strip().lower())
+            if key and values.get(key):
+                self.set(values[key], i)
+            i += 1
+
     def box(self):
         return self.boxes[self.cur]
 
@@ -1277,8 +1358,9 @@ class SummaryWindow:
         body.pack()
         target = app.rule()["name"] or app.target_exe or "선택된 프로그램"
         ttk.Label(body, text="넣을 곳: %s" % target).grid(row=0, column=0, columnspan=2, sticky="w")
-        ttk.Label(body, text="환자와 대화하세요. 묻는 말은 적지 않고, 답한 수만 골라 칸에 채웁니다. 칸은 직접 고쳐도 됩니다.",
-                  foreground="#5C6573").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 8))
+        ttk.Label(body, text=("환자와 대화하세요. 묻는 말은 빼고, 답한 수와 증상만 골라 적습니다. 칸은 직접 고쳐도 됩니다.\n"
+                              "말로도 됩니다: 요약 넣기 · 대화 넣기 · SOAP로"),
+                  foreground="#5C6573", justify="left").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 8))
         names = {"bp": "혈압", "pr": "맥박", "rr": "호흡", "bt": "체온", "spo2": "산소포화도",
                  "bst": "혈당", "bw": "체중", "ht": "키", "nrs": "통증 점수"}
         table = ttk.Frame(body)
@@ -1304,15 +1386,19 @@ class SummaryWindow:
         self.heard = tk.Listbox(side, width=46, height=11, font=FONT, activestyle="none", relief="solid", borderwidth=1)
         self.heard.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
         self.heard.bind("<Double-1>", lambda e: self._cycle_role())
+        ttk.Label(body, text="증상 (환자가 말한 증상 · 주호소 후보)", foreground="#5C6573").grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=(10, 2))
+        self.symptom = tk.Text(body, height=3, font=FONT, wrap="word", relief="solid", borderwidth=1)
+        self.symptom.grid(row=4, column=0, columnspan=2, sticky="we")
+        self.symptom.bind("<KeyRelease>", lambda e: self._refresh())
         self.preview = ttk.Label(body, text="")
-        self.preview.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        self.preview.grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 0))
         foot = ttk.Frame(body)
-        foot.grid(row=4, column=0, columnspan=2, sticky="we", pady=(10, 0))
-        foot.columnconfigure(0, weight=1)
-        ttk.Label(foot, text="'요약 넣기' · '대화 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        foot.grid(row=6, column=0, columnspan=2, sticky="e", pady=(10, 0))
         for c, (text, command) in enumerate((("요약 넣기", self.app._summary_insert),
                                              ("대화 넣기", lambda: self.app._summary_insert(dialog=True)),
-                                             ("비우기", self.clear), ("닫기", self.close)), start=1):
+                                             ("SOAP로", self.app._summary_to_soap),
+                                             ("비우기", self.clear), ("닫기", self.close))):
             ttk.Button(foot, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
         self._refresh()
         win.update_idletasks()
@@ -1361,6 +1447,11 @@ class SummaryWindow:
         for key, value in self.col.values.items():
             if before.get(key) != value:
                 self.vars[key].set(value)
+        if role != "doctor" and chartsum.is_symptom(text):
+            cur = self.symptom.get("1.0", "end-1c").rstrip()
+            self.symptom.insert("end", (", " if cur else "") + chartsum.chart_style(text))
+            took = True
+            self._refresh()
         self.entries.append([g, text, took])
         self._show()
 
@@ -1403,12 +1494,21 @@ class SummaryWindow:
     def _values(self):
         return {k: v.get() for k, v in self.vars.items()}
 
-    def line(self):
+    def vitals(self):
         return chartsum.Collector().summary(self._values())
 
+    def symptoms(self):
+        return re.sub(r"\s+", " ", self.symptom.get("1.0", "end-1c")).strip(" ,")
+
+    def line(self):
+        vit, sym = self.vitals(), self.symptoms()
+        if sym and vit:
+            return "증상: %s\n활력징후: %s" % (sym, vit)
+        return ("증상: " + sym) if sym else vit
+
     def _refresh(self):
-        line = self.line()
-        self.preview.config(text="넣을 글: " + (line or "(아직 없음)"))
+        line = self.line().replace("\n", " / ")
+        self.preview.config(text="넣을 글: " + (line if len(line) <= 90 else line[:89] + "…") if line else "넣을 글: (아직 없음)")
 
     def clear(self):
         self.col = chartsum.Collector()
@@ -1417,6 +1517,8 @@ class SummaryWindow:
         self.entries = []
         self.groups = [g for g in self.groups if g["fixed"]]
         self.heard.delete(0, "end")
+        self.symptom.delete("1.0", "end")
+        self._refresh()
 
     def close(self):
         try:
@@ -1427,6 +1529,71 @@ class SummaryWindow:
             self.app.summary = None
             self.app._sync_audio()
             self.app.show_mode()
+
+
+class DiseasePicker:
+    """상병 찾기 창: 질병명이나 상병기호로 찾아 골라 넣는다."""
+
+    def __init__(self, app, query=""):
+        self.app = app
+        win = tk.Toplevel(app.root)
+        win.title("상병 찾기")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        self.win = win
+        body = ttk.Frame(win, padding=12)
+        body.pack()
+        ttk.Label(body, text="질병명이나 상병기호를 적으세요 (예: 위장염, 폐렴 상세불명, K52)", foreground="#5C6573").grid(
+            row=0, column=0, columnspan=2, sticky="w")
+        self.var = tk.StringVar(value=query)
+        entry = ttk.Entry(body, textvariable=self.var, width=40, font=FONT)
+        entry.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 6))
+        self.list = tk.Listbox(body, width=70, height=12, font=FONT, activestyle="none", relief="solid", borderwidth=1)
+        self.list.grid(row=2, column=0, sticky="nsew")
+        sb = ttk.Scrollbar(body, orient="vertical", command=self.list.yview)
+        sb.grid(row=2, column=1, sticky="ns")
+        self.list.configure(yscrollcommand=sb.set)
+        foot = ttk.Frame(body)
+        foot.grid(row=3, column=0, columnspan=2, sticky="we", pady=(10, 0))
+        foot.columnconfigure(0, weight=1)
+        self.count = ttk.Label(foot, text="", foreground="#5C6573")
+        self.count.grid(row=0, column=0, sticky="w")
+        ttk.Button(foot, text="넣기", width=10, command=self.pick).grid(row=0, column=1, padx=4)
+        ttk.Button(foot, text="닫기", width=10, command=win.destroy).grid(row=0, column=2, padx=4)
+        self.var.trace_add("write", lambda *a: self.search())
+        self.list.bind("<Double-1>", lambda e: self.pick())
+        entry.bind("<Return>", lambda e: self.pick())
+        entry.bind("<Down>", lambda e: (self.list.focus_set(), self.list.selection_set(0)))
+        self.list.bind("<Return>", lambda e: self.pick())
+        self.hits = []
+        self.search()
+        win.update_idletasks()
+        root = app.root
+        x = root.winfo_x() if root.winfo_viewable() else (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2
+        y = (root.winfo_y() if root.winfo_viewable() else win.winfo_screenheight() - 120) - win.winfo_reqheight() - 40
+        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        entry.focus_set()
+
+    def set_query(self, q):
+        self.var.set(q)
+
+    def search(self):
+        q = self.var.get().strip()
+        self.hits = medterms.diseases().search(q, 200) if q else []
+        self.list.delete(0, "end")
+        for code, name in self.hits:
+            self.list.insert("end", "%-8s %s" % (code, name))
+        if self.hits:
+            self.list.selection_set(0)
+        self.count.config(text=("%d개 찾음" % len(self.hits)) if q else "")
+
+    def pick(self):
+        sel = self.list.curselection()
+        if not sel or sel[0] >= len(self.hits):
+            return
+        code, name = self.hits[sel[0]]
+        self.win.destroy()
+        self.app._put_disease(code, name)
 
 
 def mic_names():
@@ -1940,9 +2107,10 @@ class SettingsWindow(tk.Toplevel):
         messagebox.showinfo("말 명령", (
             "[고치기]\n방금 거 지워 · 한 단어 지워 · ○○를 △△로 바꿔\n\n"
             "[넣기]\n문구 ○○ (문구 단추 이름) · 서식 ○○ (서식 이름) · 넣기 (확인 창·서식 창의 글 넣기)\n\n"
+            "[상병 코드]\n상병 위장염 → 상병마스터에서 찾아 'K52.9 상세불명의 …' 꼴로 넣습니다 (여럿이면 고르기)\n\n"
             "[의학용어 찾기]\n용어 찾기 ○○ (KMLE 검색 결과를 브라우저로 엽니다)\n\n"
             "[작성 모드 · 대화 모드]\n막대의 '작성 모드' 단추를 누르거나 '대화 모드' · '작성 모드'라고 말해 바꿉니다 (기본: 작성 모드).\n"
-            "대화 모드: (환자와 대화) → 요약 넣기 · 대화 넣기 · 요약 닫기\n"
+            "대화 모드: (환자와 대화) → 요약 넣기 · 대화 넣기 · SOAP로 · 요약 닫기\n"
             "묻는 말은 적지 않고 답한 활력징후만 한 줄로 넣습니다 (예: BP 120/80 mmHg, BT 36.5℃).\n\n"
             "[키 누르기]\n" + App.KEY_HELP + "\n\n"
             "[문장부호]\n마침표 · 쉼표 · 물음표 · 느낌표 · 줄바꿈 · 문단바꿈\n\n"
@@ -2009,6 +2177,11 @@ class SettingsWindow(tk.Toplevel):
         self.pause_combo.set("%s초" % cfg.get("pause_secs", 2))
         self.pause_combo.grid(row=r, column=1, sticky="w", pady=6)
         r += 1
+        ttk.Label(tab, text="말 없으면 끄기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.idle_combo = ttk.Combobox(tab, values=[t for _v, t in self.IDLE_CHOICES], state="readonly", width=10)
+        self.idle_combo.set(dict(self.IDLE_CHOICES).get(int(cfg.get("idle_off", 60) or 0), "1분"))
+        self.idle_combo.grid(row=r, column=1, sticky="w", pady=6)
+        r += 1
         self.v_spk = tk.BooleanVar(value=bool(cfg.get("speaker_on", True)))
         ttk.Label(tab, text="화자 구분", width=20).grid(row=r, column=0, sticky="w", pady=6)
         ttk.Checkbutton(tab, text="대화 요약에서 목소리로 의사·환자를 나눠 적기", variable=self.v_spk).grid(row=r, column=1, sticky="w", pady=6)
@@ -2023,25 +2196,25 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 내 목소리를 등록하면 대화 요약에서 내 말은 '의사', 다른 목소리는 '환자'·'보호자'로 적습니다.\n"
-                "  목소리 특징(숫자)만 이 PC에 저장하고 소리는 남기지 않습니다. 등록하지 않으면 '화자 1·2'로 적습니다.\n"
-                "· 키보드·마우스를 쓰는 동안 들린 소리는 버립니다. 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
-                "  (멈추기 직전까지 한 말은 글자로 넣습니다. '누르고 말하기' 단축키로 말할 때는 멈추지 않습니다.)\n"
-                "· 잡음 줄이기는 조용한 곳에서는 오히려 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.\n"
-                "· 미리보기는 인식기가 쉬고 있을 때만 돌립니다. 느린 PC에서는 알아서 덜 자주 보여 줍니다.\n"
-                "· 바꾼 뒤 '일반' 탭의 마이크 테스트로 확인해 보세요.")
+        hint = ("· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
+                "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (특징값만 이 PC에 저장).\n"
+                "· 키보드·마우스를 쓰는 동안 들린 소리는 버리고, 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
+                "· 잡음 줄이기는 조용한 곳에서는 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
         buttons.grid(row=r + 2, column=0, columnspan=2, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save_sound).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
+    IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
+
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()), "auto_pause": bool(self.v_pause.get()),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
-                                 "speaker_on": bool(self.v_spk.get())})
+                                 "speaker_on": bool(self.v_spk.get()),
+                                 "idle_off": {t: v for v, t in self.IDLE_CHOICES}.get(self.idle_combo.get(), 60)})
         if not self.app.cfg["auto_pause"] and self.app.paused:
             self.app.paused = False
             self.app.dictation.resume()
@@ -2385,6 +2558,7 @@ class SettingsWindow(tk.Toplevel):
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
                 "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
                 "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n"
+                "약 이름: 국민건강보험공단_약가DB기본 (공공데이터포털)\n"
                 "화자 구분: 3D-Speaker CAM++ (Apache-2.0)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 
