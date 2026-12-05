@@ -1549,7 +1549,11 @@ class DiseasePicker:
         self.var = tk.StringVar(value=query)
         entry = ttk.Entry(body, textvariable=self.var, width=40, font=FONT)
         entry.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 6))
-        self.list = tk.Listbox(body, width=70, height=12, font=FONT, activestyle="none", relief="solid", borderwidth=1)
+        self.list = ttk.Treeview(body, columns=("c", "n"), show="headings", height=12, selectmode="browse")
+        self.list.heading("c", text="상병기호")
+        self.list.heading("n", text="질병명")
+        self.list.column("c", width=90, anchor="w")
+        self.list.column("n", width=520, anchor="w")
         self.list.grid(row=2, column=0, sticky="nsew")
         sb = ttk.Scrollbar(body, orient="vertical", command=self.list.yview)
         sb.grid(row=2, column=1, sticky="ns")
@@ -1564,7 +1568,7 @@ class DiseasePicker:
         self.var.trace_add("write", lambda *a: self.search())
         self.list.bind("<Double-1>", lambda e: self.pick())
         entry.bind("<Return>", lambda e: self.pick())
-        entry.bind("<Down>", lambda e: (self.list.focus_set(), self.list.selection_set(0)))
+        entry.bind("<Down>", lambda e: self.list.focus_set())
         self.list.bind("<Return>", lambda e: self.pick())
         self.hits = []
         self.search()
@@ -1581,18 +1585,19 @@ class DiseasePicker:
     def search(self):
         q = self.var.get().strip()
         self.hits = medterms.diseases().search(q, 200) if q else []
-        self.list.delete(0, "end")
-        for code, name in self.hits:
-            self.list.insert("end", "%-8s %s" % (code, name))
+        self.list.delete(*self.list.get_children())
+        for i, (code, name) in enumerate(self.hits):
+            self.list.insert("", "end", iid=str(i), values=(code, name))
         if self.hits:
-            self.list.selection_set(0)
+            self.list.selection_set("0")
+            self.list.focus("0")
         self.count.config(text=("%d개 찾음" % len(self.hits)) if q else "")
 
     def pick(self):
-        sel = self.list.curselection()
-        if not sel or sel[0] >= len(self.hits):
+        sel = self.list.selection()
+        if not sel or int(sel[0]) >= len(self.hits):
             return
-        code, name = self.hits[sel[0]]
+        code, name = self.hits[int(sel[0])]
         self.win.destroy()
         self.app._put_disease(code, name)
 
@@ -2360,7 +2365,7 @@ class SettingsWindow(tk.Toplevel):
     def _fill_medical(self, pack):
         mine = self.app.cfg.get("med_terms") or []
         shared_n = getattr(self.app, "_med_shared_n", 0)
-        self.med_info.config(text="약어 %d개 · 내 용어 %d개 · 공용 %d개 · 질병명 %d개 · 약 이름 %d개" % (
+        self.med_info.config(text="약어 %d · 내 용어 %d · 공용 %d · 질병명 %d · 약 이름 %d" % (
             pack.count(), len(mine), shared_n, medterms.diseases().count(), medterms.drugs().count()))
         self.med_tree.delete(*self.med_tree.get_children())
         for i, (spoken, abbr) in enumerate(pack.user):
