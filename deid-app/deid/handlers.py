@@ -284,7 +284,8 @@ class TextDocument(Document):
 
     def load(self, opts, progress=None):
         raw = open(self.path, "rb").read()
-        for enc in ("utf-8-sig", "utf-8", "cp949", "euc-kr", "utf-16"):
+        encs = ("utf-8-sig",) if raw.startswith(b"\xef\xbb\xbf") else ("utf-8", "cp949", "euc-kr", "utf-16")
+        for enc in encs:
             try:
                 self.text = raw.decode(enc)
                 self.enc = enc
@@ -1055,16 +1056,18 @@ def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
     d.release()
     warns = []
     for f in findings:
-        if f.enabled and f.value in text:
+        if f.masked and f.value in text:
             warns.append(f"남아 있음 · {f.category}: {f.value}")
     reps = {v[0] for v in mapping.values()}
     c = Collector([], never_words)
     c.add_text(out_path, text)
-    known = {f.value for f in findings if not f.enabled}
+    known = {f.value for f in findings if not f.masked}
     for f in c.findings():
         if f.value in reps or f.value in known or any(f.value in r for r in reps):
             continue
-        if any(f.value == x.value for x in findings if x.enabled):
+        if c.exclusion_of(f.category, f.value) is not None:
+            continue
+        if any(f.value == x.value for x in findings if x.masked):
             continue
         warns.append(f"새로 보임 · {f.category}: {f.value}")
     return warns

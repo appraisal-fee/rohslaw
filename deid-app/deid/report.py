@@ -68,9 +68,11 @@ def make_report(path: str, job: dict):
         ("처리 일시", now.strftime("%Y. %m. %d. %H:%M")),
         ("처리 용도", job.get("preset") or "직접 설정"),
         ("처리 파일", f"{len(job['files'])}개"),
+        ("가림 표시", job.get("mask_label", "")),
         ("자동 가림(서명·도장·바코드)", "사용" if job.get("visual") else "사용 안 함"),
         ("처리 후 재검사", "사용" if job.get("recheck") else "사용 안 함"),
         ("가명 대응표", "비밀번호로 잠가 따로 저장" if job.get("map_saved") else "저장 안 함"),
+        ("제외 지정(가리지 않음)", "{}개 · {}곳".format(*job.get("excluded", (0, 0)))),
     ]
     for k, v in info:
         w.text(L, k, 10, (0.35, 0.38, 0.45))

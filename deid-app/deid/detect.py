@@ -90,6 +90,13 @@ class Finding:
     source: str = "자동"  # 자동 / 단어장 / 직접
     enabled: bool = True
     counts: dict = field(default_factory=dict)  # 파일 경로 → 횟수
+    excluded: bool = False  # 제외 대상(가리지 않음)
+    excl: str = ""  # 제외 구분: 늘 제외 / 이번만
+    excl_note: str = ""  # 제외 사유·메모
+
+    @property
+    def masked(self):
+        return self.enabled and not self.excluded
 
     @property
     def key(self):
@@ -230,7 +237,7 @@ def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str,
     mapping: dict[str, tuple[str, str, str]] = {}
     pseudo_idx: dict[str, dict[str, int]] = {}
     for f in findings:
-        if not f.enabled:
+        if not f.masked:
             continue
         m = methods.get(f.category, "전체 가림")
         if m == "부분 가림":
@@ -293,22 +300,40 @@ def find_spans(text: str, mapping: dict) -> list[tuple[int, int, str]]:
 class Collector:
     """여러 파일에서 찾은 값을 모은다(이름 전체 추적 포함)."""
 
-    def __init__(self, always_words: list[tuple[str, str]], never_words: list[str]):
+    def __init__(self, always_words: list[tuple[str, str]], exclusions: list):
+        """exclusions: [항목 또는 '전체', 값, 메모] 목록 (예전 형식인 글자 목록도 받음)"""
         self.always = always_words
-        self.never = [w for w in never_words if w.strip()]
+        self.excl = []
+        for e in exclusions or []:
+            if isinstance(e, str):
+                e = ["전체", e, ""]
+            cat, val = e[0], e[1]
+            note = e[2] if len(e) > 2 else ""
+            if compact(val):
+                self.excl.append((cat, compact(val), note))
         self.items: dict[tuple, Finding] = {}
         self.texts: dict[str, str] = {}
 
-    def _excluded(self, v: str) -> bool:
+    def exclusion_of(self, category: str, v: str):
+        """늘 제외 목록에 걸리면 메모(빈 글자일 수 있음)를, 아니면 None"""
         cv = compact(v)
-        return any(compact(w) and (compact(w) == cv or compact(w) in cv) for w in self.never)
+        for cat, w, note in self.excl:
+            if cat not in ("전체", category):
+                continue
+            if w == cv or w in cv:
+                return note
+        return None
+
+    def _mark(self, f: Finding):
+        note = self.exclusion_of(f.category, f.value)
+        if note is not None and f.excl != "이번만":
+            f.excluded, f.excl, f.excl_note = True, "늘 제외", note
+        return f
 
     def add_text(self, path: str, text: str):
         self.texts[path] = self.texts.get(path, "") + "\n" + text
         for cat, v in detect_text(text):
-            if self._excluded(v):
-                continue
-            self.items.setdefault((cat, v), Finding(cat, v, "자동"))
+            self._mark(self.items.setdefault((cat, v), Finding(cat, v, "자동")))
         for cat, w in self.always:
             if w and count_in(text, w):
                 self.items.setdefault((cat, w), Finding(cat, w, "단어장"))
