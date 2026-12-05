@@ -198,6 +198,22 @@ def uishot(out_dir):
     app.toggle_log()
     shot("9c-log")
     app.toggle_log()
+
+    # 키보드·마우스 쓰면 잠시 멈춤: 이 프로그램이 보낸 키는 세지 않고, 사람이 친 키(로 꾸민 것)는 센다.
+    watch = winio.ActivityWatch()
+    watch.poll()
+    winio.focus_window(app.target)
+    pump(0.2)
+    winio.type_text("a")
+    pump(0.1)
+    own = watch.poll()
+    winio.type_text("b")
+    winio.last_send = 0.0
+    pump(0.1)
+    user = watch.poll()
+    pump(0.2)
+    quiet = watch.poll()
+    report.append("입력 중 잠시 멈춤 감지: 이 프로그램 입력 %s, 사용자 입력 %s, 쉴 때 %s" % (own, user, quiet))
     win.destroy()
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.

@@ -165,6 +165,7 @@ class Dictation:
         self._segments = queue.Queue()
         self._stream = None
         self._listening = False
+        self._paused = False
         self._pending = 0
         self._slow = 0
         # 소리 다듬기·미리보기 설정 (화면에서 바꾼다)
@@ -215,7 +216,18 @@ class Dictation:
         self._listening = True
         threading.Thread(target=self._segment_loop, args=(src, audio, self._session), daemon=True).start()
 
+    def pause(self):
+        """잠시 멈춤: 마이크는 열어 둔 채 소리를 버린다 (하던 말은 끝까지 글자로 바꾼다)."""
+        self._paused = True
+
+    def resume(self):
+        self._paused = False
+
+    def is_paused(self):
+        return self._paused
+
     def stop(self):
+        self._paused = False
         if not self._listening:
             return
         self._listening = False
@@ -235,6 +247,7 @@ class Dictation:
         live = []            # 말하는 중인 소리 (미리보기용)
         live_len = 0
         last_preview = 0.0
+        was_paused = False
 
         def drain():
             while not vad.empty():
@@ -249,6 +262,19 @@ class Dictation:
             item = audio.get()
             if item is None:
                 break
+            if self._paused:
+                if not was_paused:
+                    was_paused = True
+                    vad.flush()
+                    drain()
+                    vad = new_vad()
+                    buf = np.zeros(0, dtype=np.float32)
+                    speaking, live, live_len = False, [], 0
+                continue
+            if was_paused:
+                was_paused = False
+                if session == self._session and self._listening:
+                    self.on_event("state", "listening")
             piece = _resample(item, src)
             buf = np.concatenate([buf, piece])
             if speaking:
