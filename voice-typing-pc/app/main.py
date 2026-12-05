@@ -124,6 +124,13 @@ def uishot(out_dir):
         medterms._JA = None
     sample = "급성 위장엄으로 내원, 상기도감엄 의심, 추간판탈출징"
     report.append("질병명 %d개: %s → %s" % (medterms.diseases().count(), sample, medterms.Pack().apply(sample)))
+    normal = ("어제부터 머리가 아프고 열이 났어요. 괜찮았어요 그런데 기침이 심해졌습니다. 오늘 아침에 약을 먹었고 "
+              "속이 쓰리고 소화가 안 됩니다. 허리가 아파서 걷기 힘들었습니다. 상태가 호전되어 퇴원하였습니다. "
+              "보호자와 상담하였고 다음 외래에서 경과를 보기로 하였습니다. 수술 후 통증 조절 중이며 식사는 잘 하십니다. "
+              "환자분께서 설명을 듣고 동의하셨습니다. 혈압약을 계속 복용하시고 금연을 권유했습니다.")
+    fixed = medterms.diseases().fix(normal)
+    changed = [(a, b) for a, b in zip(normal.split(), fixed.split()) if a != b]
+    report.append("질병명 바로잡기 오작동 점검 (보통 문장): 바뀐 낱말 %d개 %r" % (len(changed), changed[:10]))
     tmp = os.path.join(os.environ.get("TEMP", "."), "med_template.csv")
     tabular.write_template(tmp)
     report.append("의학용어 양식 읽기: %r" % tabular.read_pairs(tmp)[:3])
