@@ -50,6 +50,7 @@ class App:
         self.target_title = ""
         self.editor = None         # 넣기 전 확인 창 / 서식 창
         self.summary = None        # 진료 대화 요약 창
+        self._spk = None           # 바로 다음 글의 목소리 특징
         self.log, self.log_day = [], ""   # 오늘 넣은 글 (메모리에만)
         self.log_win = None
         self._shared = None        # 공용 문구·서식 파일
@@ -88,7 +89,8 @@ class App:
 
     def _sync_audio(self):
         self.dictation.opts = {"agc": bool(self.cfg.get("agc", True)), "denoise": bool(self.cfg.get("denoise")),
-                               "preview": bool(self.cfg.get("preview", True))}
+                               "preview": bool(self.cfg.get("preview", True)),
+                               "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
 
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
@@ -239,6 +241,8 @@ class App:
             self.mode = None
             self.btn_mic.configure(text="말하기", bg=KEY)
             self._status("마이크를 열 수 없습니다. 설정에서 마이크를 확인해 주세요", DOT_IDLE)
+        elif kind == "speaker":
+            self._spk = value
         elif kind == "preview":
             if not self._flash_job and self.dictation.is_listening():
                 shown = value.replace("\n", " ").strip()
@@ -456,17 +460,21 @@ class App:
 
     CMD_SUMMARY = re.compile(r"^(대화|차트|진료|바이탈|활력\s*징후)?\s*요약\s*(시작|열어|해)?\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_END = re.compile(r"^(요약\s*)?(넣기|넣어|입력|입력해|끝|마침|완료)\s*(줘|주세요)?[.!]?$")
+    CMD_DIALOG = re.compile(r"^대화\s*(넣기|넣어|입력|입력해)\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
 
     def _summary_command(self, raw):
         """대화 요약 창이 열려 있을 때: 명령이 아니면 말을 요약 창에 넘긴다."""
         t = raw.strip()
-        if self.CMD_SUMMARY_END.match(t):
+        spk, self._spk = self._spk, None
+        if self.CMD_DIALOG.match(t):
+            self._summary_insert(dialog=True)
+        elif self.CMD_SUMMARY_END.match(t):
             self._summary_insert()
         elif self.CMD_SUMMARY_CLOSE.match(t):
             self.summary.close()
         elif not self.CMD_SUMMARY.match(t):
-            self.summary.feed(t)
+            self.summary.feed(t, spk)
         return True
 
     def open_summary(self):
@@ -478,15 +486,16 @@ class App:
             self._notice("열린 창을 먼저 넣거나 닫아 주세요")
             return
         self.summary = SummaryWindow(self)
+        self._sync_audio()
 
-    def _summary_insert(self):
+    def _summary_insert(self, dialog=False):
         sw = self.summary
         if sw is None:
             return
-        line = sw.line()
+        line = sw.dialog() if dialog else sw.line()
         sw.close()
         if not line:
-            self._notice("요약할 활력징후가 없습니다")
+            self._notice("넣을 대화가 없습니다" if dialog else "요약할 활력징후가 없습니다")
             return
         target = self.target
         self.root.after(10, lambda: winio.focus_window(target))
@@ -1209,6 +1218,14 @@ class SummaryWindow:
     def __init__(self, app):
         self.app = app
         self.col = chartsum.Collector()
+        self.entries = []      # [화자 묶음 번호 또는 None, 말]
+        self.groups = []       # {"name": 이름, "vec": 목소리 특징, "fixed": 등록한 목소리인지}
+        voice = store.load_voice()
+        self.speaker_on = bool(app.cfg.get("speaker_on", True)) and app.dictation.speakers.available()
+        if self.speaker_on and voice:
+            import numpy as np
+            v = np.array(voice, dtype=np.float32)
+            self.groups.append({"name": "의사", "vec": v / max(float(np.linalg.norm(v)), 1e-6), "fixed": True})
         win = tk.Toplevel(app.root)
         win.title("진료 대화 요약")
         win.attributes("-topmost", True)
@@ -1236,16 +1253,25 @@ class SummaryWindow:
             self.vars[key] = var
         side = ttk.Frame(body)
         side.grid(row=2, column=1, sticky="nsew", padx=(16, 0))
-        ttk.Label(side, text="들은 말 (✓ = 칸에 넣은 말 · 차트에는 들어가지 않음)", foreground="#5C6573").grid(row=0, column=0, sticky="w")
-        self.heard = tk.Listbox(side, width=40, height=11, font=FONT, activestyle="none", relief="solid", borderwidth=1)
+        if not self.speaker_on:
+            who = "들은 말 (✓ = 칸에 넣은 말)"
+        elif voice:
+            who = "들은 말 (✓ = 칸에 넣은 말 · 두 번 누르면 화자 바꾸기)"
+        else:
+            who = "들은 말 (내 목소리 미등록 · 두 번 눌러 의사·환자 정하기)"
+        ttk.Label(side, text=who, foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        self.heard = tk.Listbox(side, width=46, height=11, font=FONT, activestyle="none", relief="solid", borderwidth=1)
         self.heard.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        self.heard.bind("<Double-1>", lambda e: self._cycle_role())
         self.preview = ttk.Label(body, text="")
         self.preview.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         foot = ttk.Frame(body)
         foot.grid(row=4, column=0, columnspan=2, sticky="we", pady=(10, 0))
         foot.columnconfigure(0, weight=1)
-        ttk.Label(foot, text="'요약 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=0, column=0, sticky="w")
-        for c, (text, command) in enumerate((("넣기", self.app._summary_insert), ("비우기", self.clear), ("닫기", self.close)), start=1):
+        ttk.Label(foot, text="'요약 넣기' · '대화 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        for c, (text, command) in enumerate((("요약 넣기", self.app._summary_insert),
+                                             ("대화 넣기", lambda: self.app._summary_insert(dialog=True)),
+                                             ("비우기", self.clear), ("닫기", self.close)), start=1):
             ttk.Button(foot, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
         self._refresh()
         win.update_idletasks()
@@ -1256,14 +1282,82 @@ class SummaryWindow:
             x, y = (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2, win.winfo_screenheight() - win.winfo_reqheight() - 160
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
 
-    def feed(self, text):
+    SAME = 0.45   # 목소리 특징이 이만큼 비슷하면 같은 사람
+
+    def _group_of(self, vec):
+        """목소리 특징으로 화자 묶음을 고른다 (없으면 새로 만든다)."""
+        if vec is None:
+            return self.entries[-1][0] if self.entries else None
+        best, bs = None, -1.0
+        for i, g in enumerate(self.groups):
+            sim = float((g["vec"] * vec).sum())
+            if sim > bs:
+                best, bs = i, sim
+        if best is not None and bs >= self.SAME:
+            g = self.groups[best]
+            if not g["fixed"]:
+                v = g["vec"] * 0.8 + vec * 0.2
+                g["vec"] = v / max(float((v * v).sum()) ** 0.5, 1e-6)
+            return best
+        has_doctor = any(g["name"] == "의사" for g in self.groups)
+        names = [g["name"] for g in self.groups]
+        if has_doctor:
+            name = next((n for n in ("환자", "보호자") if n not in names), "화자 %d" % (len(self.groups) + 1))
+        else:
+            name = "화자 %d" % (len(self.groups) + 1)
+        self.groups.append({"name": name, "vec": vec, "fixed": False})
+        return len(self.groups) - 1
+
+    def _name(self, g):
+        return self.groups[g]["name"] if g is not None and g < len(self.groups) else ""
+
+    def feed(self, text, vec=None):
+        g = self._group_of(vec) if self.speaker_on else None
+        name = self._name(g)
+        role = "doctor" if name == "의사" else ("patient" if name in ("환자", "보호자") else None)
         before = dict(self.col.values)
-        took = self.col.feed(text)
+        took = self.col.feed(text, role)
         for key, value in self.col.values.items():
             if before.get(key) != value:
                 self.vars[key].set(value)
-        self.heard.insert("end", ("✓ " if took else "   ") + text)
+        self.entries.append([g, text, took])
+        self._show()
+
+    def _show(self):
+        self.heard.delete(0, "end")
+        for g, text, took in self.entries:
+            name = self._name(g)
+            self.heard.insert("end", ("✓ " if took else "   ") + (name + ": " if name else "") + text)
         self.heard.see("end")
+
+    def _cycle_role(self):
+        """고른 줄의 화자를 의사 → 환자 → 보호자 차례로 바꾼다 (같은 목소리 묶음 전체)."""
+        sel = self.heard.curselection()
+        if not sel or not self.speaker_on:
+            return
+        g = self.entries[sel[0]][0]
+        if g is None:
+            return
+        order = ["의사", "환자", "보호자"]
+        cur = self.groups[g]["name"]
+        new = order[(order.index(cur) + 1) % 3] if cur in order else "의사"
+        for other in self.groups:       # 이름은 한 묶음만 갖는다: 바꿔치기
+            if other is not self.groups[g] and other["name"] == new:
+                other["name"] = cur if cur in order else "화자 %d" % (self.groups.index(other) + 1)
+        self.groups[g]["name"] = new
+        self._show()
+        self.heard.selection_set(sel[0])
+
+    def dialog(self):
+        """화자별 대화: 같은 사람이 이어 말한 것은 한 줄로."""
+        lines = []
+        for g, text, _took in self.entries:
+            name = self._name(g) or "말"
+            if lines and lines[-1][0] == name:
+                lines[-1][1] += " " + text
+            else:
+                lines.append([name, text])
+        return "\n".join("%s: %s" % (n, t) for n, t in lines)
 
     def _values(self):
         return {k: v.get() for k, v in self.vars.items()}
@@ -1279,6 +1373,8 @@ class SummaryWindow:
         self.col = chartsum.Collector()
         for v in self.vars.values():
             v.set("")
+        self.entries = []
+        self.groups = [g for g in self.groups if g["fixed"]]
         self.heard.delete(0, "end")
 
     def close(self):
@@ -1288,6 +1384,7 @@ class SummaryWindow:
             pass
         if self.app.summary is self:
             self.app.summary = None
+            self.app._sync_audio()
 
 
 def mic_names():
@@ -1536,6 +1633,82 @@ class SettingsWindow(tk.Toplevel):
             self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n인식된 글: %s" % shown)
         else:
             self._test_done("소리는 들리지만 말을 알아듣지 못했습니다.\n마이크에 조금 더 가까이 대고 다시 테스트해 보세요.")
+
+    # ── 내 목소리 등록 (화자 구분) ──
+    ENROLL_SECONDS = 10
+
+    def _voice_status(self, text=None):
+        if text is None:
+            text = "등록됨 (이 PC에만 저장)" if store.load_voice() else "등록 안 됨"
+        self.voice_label.config(text=text)
+
+    def _clear_voice(self):
+        if store.load_voice() and messagebox.askyesno("내 목소리", "등록한 목소리 특징을 지울까요?", parent=self):
+            store.clear_voice()
+            self._voice_status()
+
+    def _enroll(self):
+        if self._enrolling is not None:
+            return
+        sp = self.app.dictation.speakers
+        if not sp.available():
+            messagebox.showwarning("내 목소리", "화자 구분 모델이 없습니다. 최신 버전을 내려받아 주세요.", parent=self)
+            return
+        if self.app.dictation.is_listening():
+            self.app.stop()
+        audio = queue.Queue()
+        try:
+            stream, src = engine.open_mic(self.app.cfg.get("mic") or "", audio)
+        except Exception:  # noqa: BLE001
+            self._voice_status("마이크를 열 수 없습니다 (설정 › 일반에서 마이크 확인)")
+            return
+        self._enrolling = {"stream": stream, "src": src, "audio": audio, "chunks": [], "start": time.time(), "vec": "wait"}
+        self.voice_btn.configure(state="disabled")
+        self._enroll_tick()
+
+    def _enroll_tick(self):
+        job = self._enrolling
+        try:
+            while True:
+                job["chunks"].append(job["audio"].get_nowait())
+        except queue.Empty:
+            pass
+        left = self.ENROLL_SECONDS - (time.time() - job["start"])
+        if left > 0:
+            self._voice_status("평소처럼 아무 말이나 해 주세요… %d초" % math.ceil(left))
+            self.after(100, self._enroll_tick)
+            return
+        try:
+            job["stream"].stop()
+            job["stream"].close()
+        except Exception:  # noqa: BLE001
+            pass
+        self._voice_status("목소리 특징을 뽑는 중…")
+
+        def work():
+            try:
+                import numpy as np
+                samples = engine.resample(np.concatenate(job["chunks"]), job["src"])
+                segs = engine.split_speech(engine.new_vad(), samples)
+                speech = np.concatenate(segs) if segs else np.zeros(0, dtype=np.float32)
+                job["vec"] = self.app.dictation.speakers.embed(speech) if len(speech) >= engine.RATE * 3 else None
+            except Exception:  # noqa: BLE001
+                job["vec"] = None
+        threading.Thread(target=work, daemon=True).start()
+        self.after(100, self._enroll_wait)
+
+    def _enroll_wait(self):
+        job = self._enrolling
+        if isinstance(job["vec"], str):
+            self.after(100, self._enroll_wait)
+            return
+        self._enrolling = None
+        self.voice_btn.configure(state="normal")
+        if job["vec"] is None:
+            self._voice_status("말소리가 너무 짧습니다. 다시 등록해 주세요.")
+            return
+        store.save_voice(job["vec"])
+        self._voice_status("등록했습니다 (이 PC에만 저장)")
 
     def _close_test_stream(self):
         test = self._test
@@ -1792,7 +1965,24 @@ class SettingsWindow(tk.Toplevel):
         self.pause_combo = ttk.Combobox(tab, values=["1초", "2초", "3초", "5초"], state="readonly", width=10)
         self.pause_combo.set("%s초" % cfg.get("pause_secs", 2))
         self.pause_combo.grid(row=r, column=1, sticky="w", pady=6)
-        hint = ("· 키보드·마우스를 쓰는 동안 들린 소리는 버립니다. 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
+        r += 1
+        self.v_spk = tk.BooleanVar(value=bool(cfg.get("speaker_on", True)))
+        ttk.Label(tab, text="화자 구분", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="대화 요약에서 목소리로 의사·환자를 나눠 적기", variable=self.v_spk).grid(row=r, column=1, sticky="w", pady=6)
+        r += 1
+        ttk.Label(tab, text="내 목소리", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        vrow = ttk.Frame(tab)
+        vrow.grid(row=r, column=1, sticky="w", pady=6)
+        self.voice_label = ttk.Label(vrow, text="", width=40)
+        self.voice_label.grid(row=0, column=0, sticky="w")
+        self.voice_btn = ttk.Button(vrow, text="등록 (10초)", width=12, command=self._enroll)
+        self.voice_btn.grid(row=0, column=1, padx=(8, 0))
+        ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
+        self._enrolling = None
+        self._voice_status()
+        hint = ("· 내 목소리를 등록하면 대화 요약에서 내 말은 '의사', 다른 목소리는 '환자'·'보호자'로 적습니다.\n"
+                "  목소리 특징(숫자)만 이 PC에 저장하고 소리는 남기지 않습니다. 등록하지 않으면 '화자 1·2'로 적습니다.\n"
+                "· 키보드·마우스를 쓰는 동안 들린 소리는 버립니다. 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
                 "  (멈추기 직전까지 한 말은 글자로 넣습니다. '누르고 말하기' 단축키로 말할 때는 멈추지 않습니다.)\n"
                 "· 잡음 줄이기는 조용한 곳에서는 오히려 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.\n"
                 "· 미리보기는 인식기가 쉬고 있을 때만 돌립니다. 느린 PC에서는 알아서 덜 자주 보여 줍니다.\n"
@@ -1807,7 +1997,8 @@ class SettingsWindow(tk.Toplevel):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()), "auto_pause": bool(self.v_pause.get()),
                                  "pause_move_2s": bool(self.v_moves.get()),
-                                 "pause_secs": int(self.pause_combo.get().rstrip("초") or 2)})
+                                 "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
+                                 "speaker_on": bool(self.v_spk.get())})
         if not self.app.cfg["auto_pause"] and self.app.paused:
             self.app.paused = False
             self.app.dictation.resume()
@@ -2150,7 +2341,8 @@ class SettingsWindow(tk.Toplevel):
                 "사용한 공개 소프트웨어: sherpa-onnx (Apache-2.0), OpenAI Whisper 모델 (MIT),\n"
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
                 "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
-                "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)")
+                "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n"
+                "화자 구분: 3D-Speaker CAM++ (Apache-2.0)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 
         upd = ttk.LabelFrame(tab, text="새 버전", padding=10)

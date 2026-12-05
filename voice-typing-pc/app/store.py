@@ -37,7 +37,8 @@ DEFAULTS = {
         ["경과", "경과:\n검사:\n계획:"],
     ],
     "recent_apps": [],
-    "first_run_done": False,    # 처음 실행 안내(마이크 설정)를 마쳤는지
+    "first_run_done": False,
+    "speaker_on": True,         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
     "engine": "accurate",       # accurate(정확) / fast(빠름)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter
@@ -207,3 +208,30 @@ def export_shared(file_path, data):
     obj = {"kind": "malo-keyboard-pc-shared", "phrases": _pairs(data.get("phrases")), "templates": _pairs(data.get("templates"))}
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
+
+
+# ── 내 목소리 (화자 구분용 목소리 특징, 이 PC에만 저장) ──
+def _voice_path():
+    return os.path.join(data_dir(), "voiceprint.json")
+
+
+def load_voice():
+    try:
+        with open(_voice_path(), encoding="utf-8") as f:
+            v = json.load(f).get("emb")
+        return v if isinstance(v, list) and len(v) >= 64 else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def save_voice(vector):
+    os.makedirs(data_dir(), exist_ok=True)
+    with open(_voice_path(), "w", encoding="utf-8") as f:
+        json.dump({"emb": [round(float(x), 6) for x in vector]}, f)
+
+
+def clear_voice():
+    try:
+        os.remove(_voice_path())
+    except OSError:
+        pass

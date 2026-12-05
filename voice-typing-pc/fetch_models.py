@@ -6,6 +6,8 @@ import tarfile
 import urllib.request
 
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+SPEAKER_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
+               "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "models")
 TMP = os.path.join(HERE, "_download")
@@ -30,6 +32,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(TMP, exist_ok=True)
     get(BASE + "silero_vad.onnx", os.path.join(OUT, "silero_vad.onnx"))
+    # 화자 구분(누가 말했는지): 3D-Speaker CAM++ 목소리 특징 모델 (Apache-2.0)
+    get(SPEAKER_URL, os.path.join(OUT, "speaker.onnx"))
     for pack, (name, files) in PACKS.items():
         target = os.path.join(OUT, name)
         if all(os.path.exists(os.path.join(target, os.path.basename(f))) for f in files):

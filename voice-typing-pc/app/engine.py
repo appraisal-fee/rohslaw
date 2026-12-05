@@ -34,6 +34,44 @@ def load_recognizer(kind, mdir=None):
         tokens=os.path.join(d, "turbo-tokens.txt"), language="ko", task="transcribe", num_threads=_threads())
 
 
+class Speakers:
+    """목소리 특징(화자 임베딩): 같은 사람의 말인지 견준다. 소리는 남기지 않고 숫자 192개만 쓴다."""
+
+    def __init__(self, mdir=None):
+        self.path = os.path.join(mdir or model_dir(), "speaker.onnx")
+        self.ex = None
+        self._lock = threading.Lock()
+
+    def available(self):
+        return os.path.exists(self.path)
+
+    def _load(self):
+        if self.ex is None:
+            cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=self.path, num_threads=1)
+            self.ex = sherpa_onnx.SpeakerEmbeddingExtractor(cfg)
+        return self.ex
+
+    def embed(self, samples):
+        """16kHz 소리 → 길이 1로 맞춘 특징 벡터. 0.6초보다 짧으면 None."""
+        x = np.asarray(samples, dtype=np.float32)
+        if len(x) < RATE * 0.6 or not self.available():
+            return None
+        with self._lock:
+            ex = self._load()
+            s = ex.create_stream()
+            s.accept_waveform(RATE, x)
+            s.input_finished()
+            if not ex.is_ready(s):
+                return None
+            v = np.array(ex.compute(s), dtype=np.float32)
+        n = float(np.linalg.norm(v))
+        return v / n if n > 0 else None
+
+
+def similarity(a, b):
+    return float(np.dot(a, b)) if a is not None and b is not None else -1.0
+
+
 def new_vad(mdir=None):
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.model = os.path.join(mdir or model_dir(), "silero_vad.onnx")
@@ -169,7 +207,8 @@ class Dictation:
         self._pending = 0
         self._slow = 0
         # 소리 다듬기·미리보기 설정 (화면에서 바꾼다)
-        self.opts = {"agc": True, "denoise": False, "preview": True}
+        self.opts = {"agc": True, "denoise": False, "preview": True, "speaker": False}
+        self.speakers = Speakers()
         self._preview_every = 1.5
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
@@ -333,6 +372,11 @@ class Dictation:
                 self._slow = self._slow + 1 if took > dur * 1.2 else 0
                 if self._slow == 3 and self.kind == "accurate":
                     self.on_event("slow", None)
+            if text and self.opts.get("speaker"):
+                try:
+                    self.on_event("speaker", self.speakers.embed(seg))   # 바로 뒤의 글이 누구 말인지
+                except Exception:  # noqa: BLE001
+                    self.on_event("speaker", None)
             if text:
                 self.on_event("text", text)
             with self._lock:
