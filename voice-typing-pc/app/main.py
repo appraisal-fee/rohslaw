@@ -42,6 +42,11 @@ def selftest(out_path):
             cleaned = [engine.recognize(rec, engine.prepare(s, True, True)) for s in segments]
             lines.append("%s + 음량 조절·잡음 줄이기: 인식 %.1f초, 결과 %r" % (kind, time.time() - t, " / ".join(cleaned)))
             ok = ok and any(cleaned)
+        t = time.time()
+        rec = engine.load_recognizer("fast", lang="")
+        mixed = [engine.recognize(rec, s) for s in segments]
+        lines.append("fast + 영어 섞어 말하기(언어 자동): 인식 %.1f초, 결과 %r" % (time.time() - t, " / ".join(mixed)))
+        ok = ok and any(mixed)
         import sounddevice as sd
         lines.append("소리 장치 라이브러리: %s, 입력 장치 %d개" % (
             sd.get_portaudio_version()[1], sum(1 for d in sd.query_devices() if d["max_input_channels"] > 0)))
@@ -182,6 +187,9 @@ def uishot(out_dir):
     report.append("의학용어 양식 읽기: %r" % tabular.read_pairs(tmp)[:3])
     app.cfg["med_terms"] = [["엔지튜브", "L-tube"]]
     report.append("내 용어: %s" % app.medpack().apply("엔지튜브 삽입함, 씨티 촬영"))
+    import engterms
+    sample = "어큐트 어펜디사이티스 의심, 하이퍼텐션 다이아비티스 멜리투스 있음, 뉴모니아로 입원, 어제부터 머리가 아파요"
+    report.append("영어 용어 (%d개): %s → %s" % (len(engterms.terms().exact), sample, engterms.terms().apply(sample)))
     app.cfg["med_terms"] = []
     import numfmt
     sample = "이천이십육 년 십이월 오일, 20261205, 삼만 오천 원, 공일공 일이삼사 오육칠팔, 칠십 프로, 이 일은 사 개"

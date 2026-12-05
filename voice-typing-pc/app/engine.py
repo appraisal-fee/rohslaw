@@ -21,17 +21,18 @@ def _threads():
     return max(1, min(4, os.cpu_count() or 2))
 
 
-def load_recognizer(kind, mdir=None):
+def load_recognizer(kind, mdir=None, lang="ko"):
+    """lang='ko'이면 한국어로 고정, ''이면 말마다 언어를 스스로 판단 (영어 섞어 말하기)."""
     mdir = mdir or model_dir()
     if kind == "fast":
         d = os.path.join(mdir, "whisper-small")
         return sherpa_onnx.OfflineRecognizer.from_whisper(
             encoder=os.path.join(d, "small-encoder.int8.onnx"), decoder=os.path.join(d, "small-decoder.int8.onnx"),
-            tokens=os.path.join(d, "small-tokens.txt"), language="ko", task="transcribe", num_threads=_threads())
+            tokens=os.path.join(d, "small-tokens.txt"), language=lang, task="transcribe", num_threads=_threads())
     d = os.path.join(mdir, "whisper-turbo")
     return sherpa_onnx.OfflineRecognizer.from_whisper(
         encoder=os.path.join(d, "turbo-encoder.int8.onnx"), decoder=os.path.join(d, "turbo-decoder.int8.onnx"),
-        tokens=os.path.join(d, "turbo-tokens.txt"), language="ko", task="transcribe", num_threads=_threads())
+        tokens=os.path.join(d, "turbo-tokens.txt"), language=lang, task="transcribe", num_threads=_threads())
 
 
 class Speakers:
@@ -213,10 +214,10 @@ class Dictation:
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
-    def load(self, kind):
+    def load(self, kind, lang="ko"):
         def work():
             try:
-                rec = load_recognizer(kind)
+                rec = load_recognizer(kind, lang=lang)
                 # 첫 인식이 느리지 않도록 미리 한 번 돌려 둔다.
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
                 with self._lock:
