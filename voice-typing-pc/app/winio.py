@@ -194,6 +194,22 @@ def send_backspaces(n):
     _send(items)
 
 
+EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E}  # PageUp~방향키, Insert, Delete
+
+
+def press(vk, ctrl=False, shift=False, alt=False, times=1):
+    """키 하나를 (조합키와 함께) times번 누른다: 말로 키 누르기."""
+    wait_modifiers_released()
+    flag = 0x0001 if vk in EXTENDED else 0  # KEYEVENTF_EXTENDEDKEY
+    mods = [m for m, on in ((VK_CONTROL, ctrl), (VK_SHIFT, shift), (VK_MENU, alt)) if on]
+    for _ in range(max(1, min(times, 50))):
+        items = [_key(vk=m) for m in mods]
+        items += [_key(vk=vk, flags=flag), _key(vk=vk, flags=flag | KEYEVENTF_KEYUP)]
+        items += [_key(vk=m, flags=KEYEVENTF_KEYUP) for m in reversed(mods)]
+        _send(items)
+        time.sleep(0.015)
+
+
 def send_ctrl(vk):
     """Ctrl+키 (Ctrl+Backspace 낱말 지우기, Ctrl+C 복사 등)."""
     wait_modifiers_released()

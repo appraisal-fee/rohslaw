@@ -55,6 +55,49 @@ def recognize(rec, samples):
     return stream.result.text.strip()
 
 
+def _denoise(x):
+    """잡음 줄이기: 말 구간 안에서 가장 조용한 부분을 잡음으로 보고 그만큼 덜어 낸다 (부드럽게)."""
+    n, hop = 512, 256
+    if len(x) < n * 4:
+        return x
+    win = np.hanning(n).astype(np.float32)
+    frames = 1 + (len(x) - n) // hop
+    idx = np.arange(n)[None, :] + hop * np.arange(frames)[:, None]
+    spec = np.fft.rfft(x[idx] * win, axis=1)
+    mag = np.abs(spec)
+    noise = np.percentile(mag, 15, axis=0)
+    gain = np.clip(1.0 - 1.3 * noise / np.maximum(mag, 1e-8), 0.2, 1.0)
+    # 이웃 칸과 고르게 해서 '뽀글거리는' 소리를 줄인다.
+    gain = (gain + np.roll(gain, 1, axis=0) + np.roll(gain, -1, axis=0)) / 3.0
+    out = np.fft.irfft(spec * gain, n=n, axis=1) * win
+    y = np.zeros(len(x), dtype=np.float32)
+    norm = np.zeros(len(x), dtype=np.float32)
+    for i in range(frames):
+        y[i * hop:i * hop + n] += out[i]
+        norm[i * hop:i * hop + n] += win * win
+    keep = norm > 1e-3
+    y[keep] /= norm[keep]
+    y[~keep] = x[~keep]
+    return y
+
+
+def prepare(x, agc=True, denoise=False):
+    """인식 전에 소리를 다듬는다: 직류 성분 빼기, (선택) 잡음 줄이기, 음량 자동 조절."""
+    x = np.asarray(x, dtype=np.float32)
+    if len(x) == 0:
+        return x
+    x = x - float(np.mean(x))
+    if denoise:
+        x = _denoise(x)
+    if agc:
+        rms = float(np.sqrt(np.mean(x * x)))
+        peak = float(np.max(np.abs(x)))
+        if rms > 1e-5 and peak > 1e-5:
+            gain = min(0.1 / rms, 0.95 / peak, 12.0)
+            x = x * gain
+    return np.clip(x, -1.0, 1.0).astype(np.float32)
+
+
 def split_speech(vad, samples, flush=True):
     """소리 전체를 말 구간들로 나눈다 (시험·자가 점검용)."""
     out = []
@@ -124,6 +167,9 @@ class Dictation:
         self._listening = False
         self._pending = 0
         self._slow = 0
+        # 소리 다듬기·미리보기 설정 (화면에서 바꾼다)
+        self.opts = {"agc": True, "denoise": False, "preview": True}
+        self._preview_every = 1.5
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
@@ -186,6 +232,9 @@ class Dictation:
         vad = new_vad()
         buf = np.zeros(0, dtype=np.float32)
         speaking = False
+        live = []            # 말하는 중인 소리 (미리보기용)
+        live_len = 0
+        last_preview = 0.0
 
         def drain():
             while not vad.empty():
@@ -200,7 +249,11 @@ class Dictation:
             item = audio.get()
             if item is None:
                 break
-            buf = np.concatenate([buf, _resample(item, src)])
+            piece = _resample(item, src)
+            buf = np.concatenate([buf, piece])
+            if speaking:
+                live.append(piece)
+                live_len += len(piece)
             while len(buf) >= WINDOW:
                 vad.accept_waveform(buf[:WINDOW])
                 buf = buf[WINDOW:]
@@ -208,7 +261,14 @@ class Dictation:
             now = vad.is_speech_detected()
             if now != speaking and self._listening and session == self._session:
                 speaking = now
+                live, live_len = ([piece], len(piece)) if now else ([], 0)
                 self.on_event("state", "speech" if now else "listening")
+            # 말하는 중 미리보기: 인식기가 놀고 있을 때만 지금까지의 말을 한 번 돌려 본다.
+            t = time.time()
+            if (speaking and self.opts.get("preview") and live_len >= RATE and t - last_preview >= self._preview_every
+                    and self._pending == 0 and self._segments.empty()):
+                last_preview = t
+                self._segments.put(("preview", session, np.concatenate(live)[-RATE * 15:]))
         vad.flush()
         drain()
         with self._lock:
@@ -221,11 +281,26 @@ class Dictation:
             seg = self._segments.get()
             with self._lock:
                 rec = self.rec
+            if isinstance(seg, tuple):
+                _kind, session, audio = seg
+                if rec is None or not self._segments.empty() or session != self._session or not self._listening:
+                    continue
+                t = time.time()
+                try:
+                    text = recognize(rec, prepare(audio, self.opts.get("agc", True), self.opts.get("denoise", False)))
+                except Exception:  # noqa: BLE001
+                    text = ""
+                took = time.time() - t
+                # 미리보기가 느린 PC에서는 덜 자주 돌린다.
+                self._preview_every = min(6.0, max(1.5, took * 2.0))
+                if text and session == self._session and self._listening:
+                    self.on_event("preview", text)
+                continue
             text = ""
             if rec is not None:
                 t = time.time()
                 try:
-                    text = recognize(rec, seg)
+                    text = recognize(rec, prepare(seg, self.opts.get("agc", True), self.opts.get("denoise", False)))
                 except Exception:  # noqa: BLE001
                     text = ""
                 took, dur = time.time() - t, len(seg) / RATE
