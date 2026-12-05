@@ -1414,8 +1414,7 @@ class SettingsWindow(tk.Toplevel):
         banner.columnconfigure(0, weight=1)
         tk.Label(banner, text="처음 설정 · 마이크부터 맞춥니다", bg="#E8EFFD", fg="#1E3A8A",
                  font=FONT_BOLD, anchor="w").grid(row=0, column=0, sticky="w")
-        tk.Label(banner, text=("① 아래 '마이크'에서 쓸 마이크를 고르고   ② '테스트'를 눌러 5초 동안 말해 본 뒤   "
-                               "③ 글이 나오면 '저장'을 누르세요."),
+        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 5초 말하기  →  ③ 글이 나오면 '저장'",
                  bg="#E8EFFD", fg="#28467E", font=FONT, anchor="w", justify="left").grid(row=1, column=0, sticky="w", pady=(4, 0))
         ttk.Button(banner, text="나중에 하기", width=12, command=self._first_run_later).grid(row=0, column=1, rowspan=2, sticky="e")
 
