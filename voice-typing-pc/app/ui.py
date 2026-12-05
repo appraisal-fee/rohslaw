@@ -290,7 +290,7 @@ class App:
         if self.watch is None:
             self.watch = winio.ActivityWatch()
         now = time.monotonic()
-        if self.watch.poll(bool(self.cfg.get("pause_moves"))) and now - self.listen_at > 0.8:
+        if self.watch.poll(bool(self.cfg.get("pause_move_2s", True)), 2.0) and now - self.listen_at > 0.8:
             self.active_at = now
             if not self.paused:
                 self.paused = True
@@ -1513,10 +1513,10 @@ class SettingsWindow(tk.Toplevel):
         self.v_denoise = tk.BooleanVar(value=bool(cfg.get("denoise")))
         self.v_preview = tk.BooleanVar(value=bool(cfg.get("preview", True)))
         self.v_pause = tk.BooleanVar(value=bool(cfg.get("auto_pause", True)))
-        self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_moves")))
+        self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_move_2s", True)))
         rows = [
             ("입력 중 잠시 멈춤", self.v_pause, "말하는 중에 키보드를 치거나 마우스를 누르면 마이크를 잠시 멈추기"),
-            ("마우스 움직임", self.v_moves, "마우스를 움직이기만 해도 멈추기 (끄면 누르거나 굴릴 때만 멈춤)"),
+            ("마우스 움직임", self.v_moves, "마우스를 2초 넘게 계속 움직이면 멈추기 (잠깐 움직이는 것은 그대로 들음)"),
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
@@ -1543,7 +1543,7 @@ class SettingsWindow(tk.Toplevel):
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()), "auto_pause": bool(self.v_pause.get()),
-                                 "pause_moves": bool(self.v_moves.get()),
+                                 "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2)})
         if not self.app.cfg["auto_pause"] and self.app.paused:
             self.app.paused = False

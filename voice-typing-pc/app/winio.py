@@ -236,13 +236,19 @@ class ActivityWatch:
         self._info.cbSize = ctypes.sizeof(LASTINPUTINFO)
         self._tick = None
         self._pos = None
+        self._move_start = 0.0    # 마우스를 계속 움직이기 시작한 때
+        self._move_last = 0.0
 
     def reset(self):
         self._tick = None
         self._pos = None
+        self._move_start = self._move_last = 0.0
 
-    def poll(self, count_moves=False):
-        """마지막으로 살핀 뒤 사용자가 키보드·마우스를 썼으면 True."""
+    def poll(self, count_moves=False, move_secs=2.0):
+        """마지막으로 살핀 뒤 사용자가 키보드·마우스를 썼으면 True.
+
+        count_moves가 켜져 있으면 마우스를 move_secs초 넘게 계속 움직일 때도 True (짧게 움직인 것은 세지 않는다).
+        """
         if not user32.GetLastInputInfo(ctypes.byref(self._info)):
             return False
         tick = self._info.dwTime
@@ -259,8 +265,13 @@ class ActivityWatch:
             return False   # 단축키를 누르는 중
         buttons = any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x01, 0x02, 0x04))
         moved = old_pos is not None and (abs(pos[0] - old_pos[0]) + abs(pos[1] - old_pos[1])) > 0
-        if moved and not buttons and not count_moves:
-            return False   # 마우스를 움직이기만 함
+        if moved and not buttons:
+            # 마우스를 움직이기만 함: 0.5초 넘게 쉬지 않고 이어서 move_secs초를 넘기면 센다.
+            now = time.monotonic()
+            if now - self._move_last > 0.5:
+                self._move_start = now
+            self._move_last = now
+            return count_moves and now - self._move_start >= move_secs
         return True
 
 
