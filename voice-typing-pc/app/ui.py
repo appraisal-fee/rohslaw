@@ -118,10 +118,13 @@ class App:
         self.btn_mode.grid(row=0, column=2, padx=3)
         self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
         self.btn_mic.grid(row=0, column=3, padx=3)
-        self._button(frame, "문구", self.toggle_phrases).grid(row=0, column=4, padx=3)
-        self._button(frame, "기록", self.toggle_log).grid(row=0, column=5, padx=3)
-        self._button(frame, "설정", self.open_settings).grid(row=0, column=6, padx=3)
-        self._button(frame, "닫기", self.quit).grid(row=0, column=7, padx=3)
+        self._side_btns = []   # 꺼져 있을 때 흐리게 보일 단추들 ('말하기'는 늘 또렷하게)
+        for c, (text, command) in enumerate((("문구", self.toggle_phrases), ("기록", self.toggle_log),
+                                             ("설정", self.open_settings), ("닫기", self.quit)), start=4):
+            b = self._button(frame, text, command)
+            b.grid(row=0, column=c, padx=3)
+            self._side_btns.append(b)
+        self._active_look = None
 
         for widget in (frame, self.dot, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
@@ -156,6 +159,25 @@ class App:
     def _drag_end(self, event):  # noqa: ARG002
         self.cfg["pos"] = [self.root.winfo_x(), self.root.winfo_y()]
         store.save(self.cfg)
+
+    DIM_FG = "#7D8590"
+
+    def _look(self, active):
+        """말하기가 꺼져 있으면 막대를 회색으로 흐리게 (비활성처럼), 켜지면 또렷하게."""
+        if active == self._active_look:
+            return
+        self._active_look = active
+        fg = FG if active else self.DIM_FG
+        self.status.configure(fg=fg)
+        for b in self._side_btns:
+            b.configure(fg=fg)
+        if self.summary is None:
+            self.btn_mode.configure(fg=fg)
+        if not self.headless:
+            try:
+                self.root.attributes("-alpha", 1.0 if active else 0.82)
+            except tk.TclError:
+                pass
 
     def _status(self, text, dot=None):
         self.status.configure(text=text)
@@ -209,6 +231,7 @@ class App:
             pass
         self._auto_pause()
         self._idle_check()
+        self._look(self.dictation.is_listening())
         self.root.after(30, self._poll)
 
     def _handle(self, kind, value):
@@ -516,7 +539,7 @@ class App:
         if self.summary is not None:
             self.btn_mode.configure(text="대화 모드", bg=self.MODE_TALK_BG, fg="white")
         else:
-            self.btn_mode.configure(text="작성 모드", bg=KEY, fg=FG)
+            self.btn_mode.configure(text="작성 모드", bg=KEY, fg=FG if self._active_look else self.DIM_FG)
 
     def toggle_mode(self):
         if self.summary is None:

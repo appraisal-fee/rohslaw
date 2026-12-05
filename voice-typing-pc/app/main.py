@@ -105,7 +105,15 @@ def uishot(out_dir):
         ImageGrab.grab().save(os.path.join(out_dir, name + ".png"))
 
     report = []
+    pump(0.2)
     shot("1-bar")
+    real = app.dictation.is_listening
+    app.dictation.is_listening = lambda: True
+    pump(0.2)
+    shot("1c-bar-on")
+    report.append("막대 흐리게: 꺼짐 투명도→켜짐 %s, 글자색 %s" % (app.root.attributes("-alpha"), app.status.cget("fg")))
+    app.dictation.is_listening = real
+    pump(0.2)
     app.toggle_mode()
     shot("1b-bar-talk")
     report.append("모드 단추: 대화 모드 열림 %s" % (app.summary is not None))
