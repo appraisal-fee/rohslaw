@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import json
 
+import chartsum
 import engine
 import grammar
 import medterms
@@ -47,6 +48,7 @@ class App:
         self.target_exe = ""
         self.target_title = ""
         self.editor = None         # 넣기 전 확인 창 / 서식 창
+        self.summary = None        # 진료 대화 요약 창
         self.log, self.log_day = [], ""   # 오늘 넣은 글 (메모리에만)
         self.log_win = None
         self._shared = None        # 공용 문구·서식 파일
@@ -351,6 +353,9 @@ class App:
         if textproc.is_noise(raw):
             return
         self._note_target()
+        if self.summary is not None:
+            self._summary_command(raw)
+            return
         if self.cfg.get("voice_cmd", True) and self._command(raw):
             return
         eff = self.rule()
@@ -442,9 +447,52 @@ class App:
         hit = self.KEY_MAP.get(w)
         return (hit[0], hit[1], hit[2], times) if hit else None
 
+    CMD_SUMMARY = re.compile(r"^(대화|차트|진료|바이탈|활력\s*징후)?\s*요약\s*(시작|열어|해)?\s*(줘|주세요)?[.!]?$")
+    CMD_SUMMARY_END = re.compile(r"^(요약\s*)?(넣기|넣어|입력|입력해|끝|마침|완료)\s*(줘|주세요)?[.!]?$")
+    CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
+
+    def _summary_command(self, raw):
+        """대화 요약 창이 열려 있을 때: 명령이 아니면 말을 요약 창에 넘긴다."""
+        t = raw.strip()
+        if self.CMD_SUMMARY_END.match(t):
+            self._summary_insert()
+        elif self.CMD_SUMMARY_CLOSE.match(t):
+            self.summary.close()
+        elif not self.CMD_SUMMARY.match(t):
+            self.summary.feed(t)
+        return True
+
+    def open_summary(self):
+        self._close_popup()
+        if self.summary is not None:
+            self.summary.win.lift()
+            return
+        if self.editor is not None:
+            self._notice("열린 창을 먼저 넣거나 닫아 주세요")
+            return
+        self.summary = SummaryWindow(self)
+
+    def _summary_insert(self):
+        sw = self.summary
+        if sw is None:
+            return
+        line = sw.line()
+        sw.close()
+        if not line:
+            self._notice("요약할 활력징후가 없습니다")
+            return
+        target = self.target
+        self.root.after(10, lambda: winio.focus_window(target))
+        self.root.after(220, lambda: self._insert_now(line))
+
     def _command(self, raw):
         """말로 한 명령이면 처리하고 True."""
         t = raw.strip()
+        if self.summary is not None:
+            return self._summary_command(raw)
+        if self.CMD_SUMMARY.match(t) and ("요약" in t):
+            self.open_summary()
+            return True
         ed = self.editor
         if ed is not None and self.CMD_INSERT.match(t):
             self._editor_insert()
@@ -836,11 +884,13 @@ class App:
         shared = self.shared()
         common = [x for x in shared["phrases"] if tuple(x) not in have]
         templates = self.all_pairs("templates")
-        sections = [(None if not (common or templates) else "내 문구", mine, False),
-                    ("공용 문구", common, False), ("서식", templates, True)]
+        sections = [("내 문구", mine, False), ("공용 문구", common, False),
+                    ("서식·요약", templates + [["대화 요약", None]], True)]
         row = 0
-        if not (mine or common or templates):
-            tk.Label(pop, text="설정의 '문구'에서 자주 쓰는 문구를 등록하세요", bg=BG, fg=SUB, font=FONT).grid()
+        if not (mine or common):
+            tk.Label(pop, text="설정의 '문구'에서 자주 쓰는 문구를 등록하세요", bg=BG, fg=SUB, font=FONT, anchor="w").grid(
+                row=0, column=0, columnspan=3, sticky="w", padx=3)
+            row = 1
         for title, items, is_template in sections:
             if not items:
                 continue
@@ -852,7 +902,9 @@ class App:
                 label = (name or content).strip()
                 if len(label) > 10:
                     label = label[:9] + "…"
-                if is_template:
+                if is_template and content is None:
+                    command = lambda: (self._note_target(), self.open_summary())
+                elif is_template:
                     command = lambda n=name, c=content: (self._note_target(), self.open_template(n, c))
                 else:
                     command = lambda c=content: self._phrase(c)
@@ -913,6 +965,8 @@ class App:
                 pass
         if self.editor is not None:
             self.editor.close()
+        if self.summary is not None:
+            self.summary.close()
         self.hotkeys.stop()
         self.dictation.stop()
         self.root.destroy()
@@ -1079,6 +1133,92 @@ class Editor:
             pass
         if self.app.editor is self:
             self.app.editor = None
+
+
+class SummaryWindow:
+    """진료 대화 요약 창: 묻고 답한 말에서 활력징후만 골라 칸에 채운다. '넣기'를 누르면 한 줄로 넣는다."""
+
+    def __init__(self, app):
+        self.app = app
+        self.col = chartsum.Collector()
+        win = tk.Toplevel(app.root)
+        win.title("진료 대화 요약")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        win.protocol("WM_DELETE_WINDOW", self.close)
+        self.win = win
+        body = ttk.Frame(win, padding=12)
+        body.pack()
+        target = app.rule()["name"] or app.target_exe or "선택된 프로그램"
+        ttk.Label(body, text="넣을 곳: %s" % target).grid(row=0, column=0, columnspan=4, sticky="w")
+        ttk.Label(body, text="환자와 대화하세요. 묻는 말은 적지 않고, 답한 수만 골라 칸에 채웁니다. 칸은 직접 고쳐도 됩니다.",
+                  foreground="#5C6573").grid(row=1, column=0, columnspan=4, sticky="w", pady=(2, 8))
+        names = {"bp": "혈압", "pr": "맥박", "rr": "호흡", "bt": "체온", "spo2": "산소포화도",
+                 "bst": "혈당", "bw": "체중", "ht": "키", "nrs": "통증 점수"}
+        self.vars = {}
+        for i, key in enumerate(chartsum.ORDER):
+            r = 2 + i
+            ttk.Label(body, text=chartsum.NAME[key], width=6).grid(row=r, column=0, sticky="w", pady=2)
+            ttk.Label(body, text=names[key], width=10, foreground="#5C6573").grid(row=r, column=1, sticky="w", pady=2)
+            var = tk.StringVar()
+            var.trace_add("write", lambda *a: self._refresh())
+            ttk.Entry(body, textvariable=var, width=12).grid(row=r, column=2, sticky="w", pady=2)
+            ttk.Label(body, text=chartsum.UNIT[key], width=7).grid(row=r, column=3, sticky="w", padx=(6, 0), pady=2)
+            self.vars[key] = var
+        side = ttk.Frame(body)
+        side.grid(row=2, column=4, rowspan=len(chartsum.ORDER), sticky="ns", padx=(16, 0))
+        ttk.Label(side, text="들은 말 (✓ = 칸에 넣음, 차트에는 들어가지 않음)", foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        self.heard = tk.Listbox(side, width=44, height=12, font=FONT, activestyle="none", relief="solid", borderwidth=1)
+        self.heard.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        last = 2 + len(chartsum.ORDER)
+        self.preview = ttk.Label(body, text="", width=96)
+        self.preview.grid(row=last, column=0, columnspan=5, sticky="w", pady=(10, 0))
+        buttons = ttk.Frame(body)
+        buttons.grid(row=last + 1, column=0, columnspan=5, sticky="e", pady=(10, 0))
+        for c, (text, command) in enumerate((("넣기", self.app._summary_insert), ("비우기", self.clear), ("닫기", self.close))):
+            ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
+        ttk.Label(body, text="'요약 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=last + 1, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        self._refresh()
+        win.update_idletasks()
+        root = app.root
+        if root.winfo_viewable():
+            x, y = root.winfo_x(), root.winfo_y() - win.winfo_reqheight() - 40
+        else:
+            x, y = (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2, win.winfo_screenheight() - win.winfo_reqheight() - 160
+        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+
+    def feed(self, text):
+        before = dict(self.col.values)
+        took = self.col.feed(text)
+        for key, value in self.col.values.items():
+            if before.get(key) != value:
+                self.vars[key].set(value)
+        self.heard.insert("end", ("✓ " if took else "   ") + text)
+        self.heard.see("end")
+
+    def _values(self):
+        return {k: v.get() for k, v in self.vars.items()}
+
+    def line(self):
+        return chartsum.Collector().summary(self._values())
+
+    def _refresh(self):
+        line = self.line()
+        self.preview.config(text="넣을 글: " + (line or "(아직 없음)"))
+
+    def clear(self):
+        self.col = chartsum.Collector()
+        for v in self.vars.values():
+            v.set("")
+        self.heard.delete(0, "end")
+
+    def close(self):
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+        if self.app.summary is self:
+            self.app.summary = None
 
 
 def mic_names():
@@ -1467,6 +1607,8 @@ class SettingsWindow(tk.Toplevel):
         messagebox.showinfo("말 명령", (
             "[고치기]\n방금 거 지워 · 한 단어 지워 · ○○를 △△로 바꿔\n\n"
             "[넣기]\n문구 ○○ (문구 단추 이름) · 서식 ○○ (서식 이름) · 넣기 (확인 창·서식 창의 글 넣기)\n\n"
+            "[진료 대화 요약]\n대화 요약 → (환자와 대화) → 요약 넣기 · 요약 닫기\n"
+            "묻는 말은 적지 않고 답한 활력징후만 한 줄로 넣습니다 (예: BP 120/80 mmHg, BT 36.5℃).\n\n"
             "[키 누르기]\n" + App.KEY_HELP + "\n\n"
             "[문장부호]\n마침표 · 쉼표 · 물음표 · 느낌표 · 줄바꿈 · 문단바꿈\n\n"
             "말 명령은 그 말만 따로 말해야 알아듣습니다 (문장 가운데의 '저장'은 글로 들어갑니다)."), parent=self)

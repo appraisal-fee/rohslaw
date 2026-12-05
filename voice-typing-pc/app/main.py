@@ -199,6 +199,19 @@ def uishot(out_dir):
     shot("9c-log")
     app.toggle_log()
 
+    # 진료 대화 요약: 묻는 말은 빼고 답한 활력징후만 한 줄로 넣는다.
+    text.delete("1.0", "end")
+    app.last_out = ""
+    app._output("대화 요약")
+    for said in ("어디가 불편해서 오셨어요?", "어제부터 머리가 아파요", "혈압이 얼마예요?", "백이십에 팔십이요",
+                 "체온은요?", "삼십육 점 오 도요", "맥박 팔십 산소포화도 구십팔", "통증은 몇 점 정도예요?", "칠 점이요"):
+        app._output(said)
+        pump(0.1)
+    shot("9d-summary")
+    app._output("요약 넣기")
+    pump(1.2)
+    report.append("대화 요약 넣기: %r" % text.get("1.0", "end-1c"))
+
     # 키보드·마우스 쓰면 잠시 멈춤: 이 프로그램이 보낸 키는 세지 않고, 사람이 친 키(로 꾸민 것)는 센다.
     watch = winio.ActivityWatch()
     watch.poll()
