@@ -22,6 +22,7 @@ def start(put):
     item = lambda text, action, **kw: pystray.MenuItem(text, lambda icon, it: put(action), **kw)
     menu = pystray.Menu(
         item("말하기 / 멈춤", "listen", default=True),
+        item("작성 모드 / 대화 모드", "mode"),
         item("막대 보이기 / 숨기기", "bar"),
         item("오늘 넣은 글", "log"),
         item("설정", "settings"),
