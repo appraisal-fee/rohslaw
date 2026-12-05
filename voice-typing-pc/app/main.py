@@ -98,6 +98,10 @@ def uishot(out_dir):
     app.toggle_phrases()
     shot("2-phrases")
     app.toggle_phrases()
+    app.open_settings(first_run=True)
+    shot("0-firstrun")
+    app.settings.first_run = False
+    app.settings.destroy()
     app.open_settings()
     book = app.settings.winfo_children()[0]
     for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "4-phrases", "4b-templates", "5-dict",
