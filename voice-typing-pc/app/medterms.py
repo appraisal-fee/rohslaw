@@ -262,8 +262,8 @@ class Diseases:
                 if name in seen:
                     continue
                 seen.add(name)
-                rank = (0 if flat == q else 1 if flat.startswith(q) else 2 if not code.upper().startswith(qcode) else 3,
-                        len(name), len(code))
+                rank = (0 if flat == q else 1 if flat.endswith(q) else 2 if flat.startswith(q) else
+                        3 if not code.upper().startswith(qcode) else 4, len(name), len(code))
                 hits.append((rank, code_label(code), name))
         hits.sort()
         return [(c, n) for _r, c, n in hits[:limit]]
