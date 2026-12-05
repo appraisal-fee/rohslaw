@@ -642,9 +642,8 @@ class SettingsWindow(tk.Toplevel):
 
         ttk.Checkbutton(tab, text="의학용어 모드 (의무기록용)", variable=self.v_medical, command=toggle).grid(
             row=0, column=0, columnspan=3, sticky="w")
-        ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어·단위를 의무기록에서 쓰는 꼴로 바꿉니다.\n"
-                             "  예)  에이치티엔 디엠 → HTN DM      씨티 → CT      알오 폐렴 → R/O 폐렴\n"
-                             "        혈압 120에 80 → 혈압 120/80      100밀리그램 큐디 → 100mg qd\n"
+        ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어를 아래 표처럼 의무기록에서 쓰는 꼴로 바꿉니다.\n"
+                             "숫자·단위도 바꿉니다: 혈압 120에 80 → 120/80, 100밀리그램 → 100mg, 36.8도 → 36.8℃\n"
                              "용어 팩은 프로그램에 들어 있어 인터넷 없이 쓰고, 바꾸고 싶은 말은 '교정 사전'에 더하면 됩니다."),
                   foreground="#5C6573", justify="left").grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
