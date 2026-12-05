@@ -40,7 +40,9 @@ DEFAULTS = {
     "first_run_done": False,
     "speaker_on": True,
     "bar_buttons": ["mode", "mic", "phrases", "log", "settings", "close"],   # 막대 단추와 차례
-    "idle_off": 60,             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
+    "idle_off": 60,
+    "eng_terms": True,          # 한글 발음 영어 의학용어 → 영어 (의학용어 모드)
+    "mixed_lang": False,        # 영어 섞어 말하기 (인식 엔진이 언어를 스스로 판단)             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
     "engine": "accurate",       # accurate(정확) / fast(빠름)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter

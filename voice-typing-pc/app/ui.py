@@ -14,6 +14,7 @@ import json
 
 import chartsum
 import engine
+import engterms
 import grammar
 import medterms
 import numfmt
@@ -96,7 +97,7 @@ class App:
             self._show_idle()
         else:
             self._status("인식 엔진을 준비하는 중입니다…", DOT_BUSY)
-            self.dictation.load(self.cfg["engine"])
+            self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
             if failed:
                 root.after(300, lambda: self._warn_hotkeys(failed))
             self.tray = tray.start(lambda action: self.events.put(("tray", action)))
@@ -473,6 +474,8 @@ class App:
             out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
         if eff["medical"]:
             out = self.medpack().apply(out)
+            if self.cfg.get("eng_terms", True):
+                out = engterms.terms().apply(out)
         if self.cfg.get("grammar", True):
             out = grammar.fix_text(out)[0]
         if not out:
@@ -1211,7 +1214,8 @@ class App:
         self.settings = SettingsWindow(self, first_run)
 
     def apply_settings(self, new):
-        engine_changed = new.get("engine", self.cfg["engine"]) != self.cfg["engine"]
+        engine_changed = (new.get("engine", self.cfg["engine"]) != self.cfg["engine"]
+                          or bool(new.get("mixed_lang", self.cfg.get("mixed_lang"))) != bool(self.cfg.get("mixed_lang")))
         self.cfg.update(new)
         store.save(self.cfg)
         self._sync_audio()
@@ -1220,7 +1224,7 @@ class App:
             self.dictation.stop()
             self.ready = False
             self._status("인식 엔진을 바꾸는 중입니다…", DOT_BUSY)
-            self.dictation.load(self.cfg["engine"])
+            self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
         elif not self.dictation.is_listening():
             self._show_idle()
         if failed:
@@ -2502,10 +2506,32 @@ class SettingsWindow(tk.Toplevel):
             self.app.cfg["medical"] = bool(self.v_medical.get())
             store.save(self.app.cfg)
 
-        ttk.Checkbutton(tab, text="의학용어 모드 (의무기록용)", variable=self.v_medical, command=toggle).grid(
-            row=0, column=0, columnspan=3, sticky="w")
-        ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어를 아래 표처럼 의무기록에서 쓰는 꼴로 바꿉니다.\n"
-                             "숫자·단위도 바꿉니다: 혈압 120에 80 → 120/80, 100밀리그램 → 100mg, 36.8도 → 36.8℃\n"
+        self.v_eng = tk.BooleanVar(value=bool(self.app.cfg.get("eng_terms", True)))
+        self.v_mixed = tk.BooleanVar(value=bool(self.app.cfg.get("mixed_lang")))
+
+        def toggle_eng():
+            self.app.cfg["eng_terms"] = bool(self.v_eng.get())
+            store.save(self.app.cfg)
+
+        def toggle_mixed():
+            on = bool(self.v_mixed.get())
+            if on and not messagebox.askyesno("영어 섞어 말하기", (
+                    "켜면 인식 엔진이 말마다 한국어·영어를 스스로 판단합니다.\n"
+                    "영어로 길게 말한 부분은 영어로 적히지만, 짧은 우리말을 영어로 잘못 알아들을 수 있습니다.\n\n켤까요?"),
+                    parent=self):
+                self.v_mixed.set(False)
+                return
+            self.app.apply_settings({"mixed_lang": on})
+
+        row0 = ttk.Frame(tab)
+        row0.grid(row=0, column=0, columnspan=3, sticky="w")
+        ttk.Checkbutton(row0, text="의학용어 모드 (의무기록용)", variable=self.v_medical, command=toggle).grid(row=0, column=0, sticky="w")
+        ttk.Checkbutton(row0, text="한글 발음 영어 용어 → 영어", variable=self.v_eng, command=toggle_eng).grid(
+            row=0, column=1, sticky="w", padx=(18, 0))
+        ttk.Checkbutton(row0, text="영어 섞어 말하기", variable=self.v_mixed, command=toggle_mixed).grid(
+            row=0, column=2, sticky="w", padx=(18, 0))
+        ttk.Label(tab, text=("켜면 의학 약어를 의무기록 꼴로 바꿉니다: 씨티 → CT, 혈압 120에 80 → 120/80, 100밀리그램 → 100mg\n"
+                             "영어 용어: 어큐트 어펜디사이티스 → acute appendicitis, 뉴모니아로 → pneumonia로 (약 500개)\n"
                              "질병명을 한 글자 틀리게 받아 적으면 바로잡습니다 (위장엄 → 위장염)."),
                   foreground="#5C6573", justify="left").grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
