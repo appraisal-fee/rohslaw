@@ -31,6 +31,8 @@ PDF_EXT = {".pdf"}
 SUPPORTED = TEXT_EXT | IMAGE_EXT | ZIP_EXT | PDF_EXT | set(LEGACY)
 
 OCR_DPI = 200  # 스캔 쪽 글자 인식 해상도
+FAST_OCR_DPI = 150  # 빠른 모드
+FAST_MAX_PX = 1800  # 빠른 모드에서 그림 파일 글자 인식 최대 크기
 VIS_DPI = 100  # 글자 PDF 쪽 도장·바코드 찾기 해상도
 KFONT = pymupdf.Font("korea")
 _REDACT_LINE_NONE = getattr(pymupdf, "PDF_REDACT_LINE_ART_NONE", 0)
@@ -324,7 +326,15 @@ def analyze_image_frames(path, idxs, opts):
     res = []
     for i in idxs:
         fr = _read_frame(path, i)
-        lines = ocr.recognize(fr) if not opts.get("no_ocr") else []
+        lines = []
+        if not opts.get("no_ocr"):
+            src, k = fr, 1.0
+            if opts.get("fast") and max(fr.size) > FAST_MAX_PX:
+                k = FAST_MAX_PX / max(fr.size)
+                src = _resize(fr, k)
+            lines = ocr.recognize(src)
+            if k != 1.0:
+                lines = [[(w, tuple(v / k for v in r)) for w, r in ln] for ln in lines]
         boxes = detect_visual(_resize(fr, 0.5) if max(fr.size) > 2400 else fr,
                               0.5 if max(fr.size) > 2400 else 1.0, lines, opts)
         res.append({"i": i, "size": fr.size, "lines": lines, "boxes": boxes,
@@ -418,7 +428,7 @@ def analyze_pdf_pages(path, pnos, opts):
             is_scan = opts.get("force_ocr") or (len(t.strip()) < 25 and has_img)
             lines = []
             if is_scan:
-                z = OCR_DPI / 72
+                z = (FAST_OCR_DPI if opts.get("fast") else OCR_DPI) / 72
                 img = _pix_to_pil(page.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False))
                 px = ocr.recognize(img) if not opts.get("no_ocr") else []
                 lines = [[(w, tuple(v / z for v in r)) for w, r in ln] for ln in px]
@@ -1056,14 +1066,15 @@ def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
     d.release()
     warns = []
     for f in findings:
-        if f.masked and f.value in text:
+        if f.masked and f.value in mapping and f.value in text:
             warns.append(f"남아 있음 · {f.category}: {f.value}")
     reps = {v[0] for v in mapping.values()}
     c = Collector([], never_words)
     c.add_text(out_path, text)
-    known = {f.value for f in findings if not f.masked}
+    known = {f.value for f in findings if not f.masked or f.value not in mapping}
+    skip_cats = {f.category for f in findings if f.masked and f.value not in mapping}  # '가리지 않음' 항목
     for f in c.findings():
-        if f.value in reps or f.value in known or any(f.value in r for r in reps):
+        if f.category in skip_cats or f.value in reps or f.value in known or any(f.value in r for r in reps):
             continue
         if c.exclusion_of(f.category, f.value) is not None:
             continue

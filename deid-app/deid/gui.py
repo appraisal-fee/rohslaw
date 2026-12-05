@@ -15,13 +15,14 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFrame, QGraphicsRectItem, QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox,
     QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-    QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSplitter, QTableWidget,
+    QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSizePolicy, QSplitter, QTableWidget,
     QTableWidgetItem, QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import engine, ocr, report, secure, shell
 from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
-from .detect import CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, compact, find_spans, replace_text
+from .detect import (CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, compact, default_method, find_spans,
+                     replace_text)
 from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, load_mark, session_tmp
 
 NAVY = "#1E3A6E"
@@ -737,9 +738,9 @@ class MainWindow(QMainWindow):
         self.flist = QListWidget()
         self.flist.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.flist.itemDoubleClicked.connect(self.preview_file_from_list)
-        self.flist.setMinimumHeight(130)
+        self.flist.setMinimumHeight(100)
         v1.addWidget(self.flist)
-        hint = QLabel("파일이나 폴더를 끌어다 놓으세요.\nPDF · 스캔본 · 그림 · 한글 · 워드 · 엑셀 · 파워포인트 · 텍스트")
+        hint = QLabel("파일·폴더를 끌어다 놓으세요 (PDF·스캔본·그림·한글·워드·엑셀·텍스트)")
         hint.setObjectName("Hint")
         v1.addWidget(hint)
         r = QGridLayout()
@@ -747,7 +748,7 @@ class MainWindow(QMainWindow):
                                         ("선택 빼기", self.remove_selected), ("모두 비우기", self.clear_files))):
             b = QPushButton(text)
             b.clicked.connect(fn)
-            r.addWidget(b, i // 2, i % 2)
+            r.addWidget(b, 0, i)
         v1.addLayout(r)
         lv.addWidget(g1, 3)
 
@@ -757,7 +758,7 @@ class MainWindow(QMainWindow):
         grid.setHorizontalSpacing(8)
         self.method_box = {}
         for i, c in enumerate(CATEGORIES):
-            r, col = i % 4, (i // 4) * 2
+            r, col = i % 5, (i // 5) * 2
             lb = QLabel(c)
             lb.setFixedWidth(78)
             grid.addWidget(lb, r, col)
@@ -769,17 +770,28 @@ class MainWindow(QMainWindow):
         self.example = QLabel()
         self.example.setObjectName("Hint")
         self.example.setWordWrap(True)
-        grid.addWidget(self.example, 4, 0, 1, 4)
+        grid.addWidget(self.example, 5, 0, 1, 4)
         lv.addWidget(g2, 0)
 
         g3 = QGroupBox("③ 선택 기능")
         v3 = QVBoxLayout(g3)
-        self.c_visual = QCheckBox("서명·도장·바코드 자리 자동 가림")
-        self.c_recheck = QCheckBox("만든 뒤 다시 검사해 남은 개인정보 경고")
-        self.c_report = QCheckBox("처리 보고서 PDF 만들기")
-        self.c_map = QCheckBox("가명 대응표를 비밀번호로 잠가 저장")
-        for c in (self.c_visual, self.c_recheck, self.c_report, self.c_map):
-            v3.addWidget(c)
+        cg = QGridLayout()
+        cg.setHorizontalSpacing(10)
+        cg.setVerticalSpacing(6)
+        self.c_visual = QCheckBox("서명·도장·바코드 가림")
+        self.c_visual.setToolTip("'(인)'·'서명' 둘레, 붉은 도장, 바코드·QR 자리를 어림으로 찾아 가립니다")
+        self.c_recheck = QCheckBox("만든 뒤 다시 검사")
+        self.c_recheck.setToolTip("만든 파일을 다시 열어 남은 개인정보가 있으면 경고합니다")
+        self.c_report = QCheckBox("처리 보고서 PDF")
+        self.c_map = QCheckBox("대응표 암호 저장")
+        self.c_map.setToolTip("가명 대응표(원래 값 ↔ 바뀐 값)를 비밀번호로 잠가 따로 저장합니다")
+        for i, c in enumerate((self.c_visual, self.c_recheck, self.c_report, self.c_map)):
+            cg.addWidget(c, i // 2, i % 2)
+        self.c_fast = QCheckBox("빠른 모드 (도장·바코드 찾기·재검사 생략)")
+        self.c_fast.setToolTip("스캔본이 많을 때 빠르게 처리합니다. 작은 글씨를 놓칠 가능성이 조금 커지니 미리보기로 꼭 확인하세요.")
+        self.c_fast.toggled.connect(self._fast_toggled)
+        cg.addWidget(self.c_fast, 2, 0, 1, 2)
+        v3.addLayout(cg)
         mk = QHBoxLayout()
         self.mask_info = QLabel()
         self.mask_info.setObjectName("Hint")
@@ -792,24 +804,30 @@ class MainWindow(QMainWindow):
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color:#E3E7EF")
         v3.addWidget(line)
-        self.r_same = QRadioButton("원본 폴더 안 '비식별' 폴더에 저장")
-        self.r_pick = QRadioButton("저장 폴더 직접 고르기")
+        self.r_same = QRadioButton("원본 폴더 안 '비식별' 폴더")
+        self.r_pick = QRadioButton("직접 고른 폴더")
         grp = QButtonGroup(self)
         grp.addButton(self.r_same)
         grp.addButton(self.r_pick)
-        v3.addWidget(self.r_same)
         hp = QHBoxLayout()
+        hp.addWidget(QLabel("저장"))
+        hp.addWidget(self.r_same)
         hp.addWidget(self.r_pick)
+        hp.addStretch(1)
         self.out_dir = QLineEdit()
         self.out_dir.setReadOnly(True)
+        self.out_dir.setPlaceholderText("저장할 폴더")
         bdir = QPushButton("…")
         bdir.setFixedWidth(34)
         bdir.clicked.connect(self.pick_out_dir)
         v3.addLayout(hp)
-        hp2 = QHBoxLayout()
+        self.out_row = QWidget()
+        hp2 = QHBoxLayout(self.out_row)
+        hp2.setContentsMargins(0, 0, 0, 0)
         hp2.addWidget(self.out_dir)
         hp2.addWidget(bdir)
-        v3.addLayout(hp2)
+        v3.addWidget(self.out_row)
+        self.r_pick.toggled.connect(self.out_row.setVisible)
         lv.addWidget(g3, 0)
         body.addWidget(left)
 
@@ -820,18 +838,20 @@ class MainWindow(QMainWindow):
         rv.setContentsMargins(4, 14, 14, 6)
         rv.addWidget(self.tabs)
         body.addWidget(right)
-        body.setSizes([420, 840])
+        body.setSizes([430, 830])
 
         # 찾은 개인정보
         tf = QWidget()
         tv = QVBoxLayout(tf)
         top = QHBoxLayout()
         self.summary = QLabel("파일을 넣고 [개인정보 찾기]를 누르세요.")
+        self.summary.setMinimumWidth(1)
+        self.summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         top.addWidget(self.summary, 1)
         top.addWidget(QLabel("보기"))
         self.filter = QComboBox()
         self.filter.addItems(["전체"] + CATEGORIES)
-        self.filter.setFixedWidth(130)
+        self.filter.setFixedWidth(120)
         self.filter.currentTextChanged.connect(self.fill_table)
         top.addWidget(self.filter)
         for text, val in (("모두 선택", True), ("모두 해제", False)):
@@ -881,6 +901,7 @@ class MainWindow(QMainWindow):
         xv = QVBoxLayout(xf)
         xtop = QHBoxLayout()
         self.x_summary = QLabel("제외한 정보가 없습니다.")
+        self.x_summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         xtop.addWidget(self.x_summary, 1)
         for text, fn in (("가림으로 되돌리기", self.unexclude_selected), ("늘 제외로 저장", self.save_selected_exclusions),
                          ("제외 대상 관리", self.open_exclusions)):
@@ -1004,13 +1025,15 @@ class MainWindow(QMainWindow):
         self._refresh_presets()
         for c, cb in self.method_box.items():
             cb.blockSignals(True)
-            cb.setCurrentText(self.s["methods"].get(c, "전체 가림"))
+            cb.setCurrentText(self.s["methods"].get(c) or default_method(c))
             cb.blockSignals(False)
         self.c_visual.setChecked(self.s["visual"])
         self.c_recheck.setChecked(self.s["recheck"])
+        self.c_fast.setChecked(self.s.data.get("fast", False))
         self.c_report.setChecked(self.s["report"])
         self.c_map.setChecked(self.s["save_map"])
         (self.r_pick if self.s["out_mode"] == "pick" else self.r_same).setChecked(True)
+        self.out_row.setVisible(self.r_pick.isChecked())
         self.out_dir.setText(self.s["out_dir"])
         self._update_example()
         self._sync_preset()
@@ -1018,6 +1041,7 @@ class MainWindow(QMainWindow):
     def _save_ui_to_settings(self):
         self.s["methods"] = self.methods()
         self.s["visual"] = self.c_visual.isChecked()
+        self.s["fast"] = self.c_fast.isChecked()
         self.s["recheck"] = self.c_recheck.isChecked()
         self.s["report"] = self.c_report.isChecked()
         self.s["save_map"] = self.c_map.isChecked()
@@ -1048,7 +1072,7 @@ class MainWindow(QMainWindow):
             return
         for c, cb in self.method_box.items():
             cb.blockSignals(True)
-            cb.setCurrentText(p["methods"].get(c, "전체 가림"))
+            cb.setCurrentText(p["methods"].get(c) or default_method(c))
             cb.blockSignals(False)
         self.c_visual.setChecked(p.get("visual", True))
         self.c_recheck.setChecked(p.get("recheck", True))
@@ -1096,10 +1120,10 @@ class MainWindow(QMainWindow):
         self.refresh_mapping()
 
     def _update_example(self):
-        ex = {"부분 가림": "홍○동 · 850101-1****** · 010-****-5678",
+        ex = {"부분 가림": "홍○동 · 850101-1****** · 2024-○○-○○",
               "전체 가림": "●●● · ******-******* · 검정 상자",
-              "가명": "환자A · [주민번호-1] · [연락처-1]"}
-        used = sorted(set(self.methods().values()), key=METHODS.index)
+              "가명": "환자A · [주민번호-1] · [날짜-1]"}
+        used = [m for m in sorted(set(self.methods().values()), key=METHODS.index) if m in ex]
         self.example.setText("예) " + "\n예) ".join(f"{m}: {ex[m]}" for m in used))
 
     def open_wordbook(self):
@@ -1194,6 +1218,7 @@ class MainWindow(QMainWindow):
         self.invalidate()
 
     def clear_files(self):
+        self.__dict__.pop("_dcache", None)
         self.files.clear()
         self.flist.clear()
         self.invalidate()
@@ -1220,8 +1245,20 @@ class MainWindow(QMainWindow):
 
     # 찾기 -------------------------------------------------------------
     def opts(self):
-        return {"visual": self.c_visual.isChecked(), "force_ocr": self.s["force_ocr"], "mask_color": self.s.mask_rgb(),
-                "mark": self.s.mark_path(), "tmp": session_tmp()}
+        fast = self.c_fast.isChecked()
+        return {"visual": self.c_visual.isChecked() and not fast, "force_ocr": self.s["force_ocr"], "fast": fast,
+                "mask_color": self.s.mask_rgb(), "mark": self.s.mark_path(), "tmp": session_tmp()}
+
+    def _fast_toggled(self, on):
+        for c in (self.c_visual, self.c_recheck):
+            c.setEnabled(not on)
+
+    def _cache_key(self, p, opts):
+        try:
+            st = os.stat(p)
+        except OSError:
+            return None
+        return (p, st.st_mtime_ns, st.st_size, opts["visual"], opts["force_ocr"], opts["fast"])
 
     def _run(self, fn, done):
         self.b_find.setEnabled(False)
@@ -1267,8 +1304,17 @@ class MainWindow(QMainWindow):
         old = {f.key: (f.enabled, f.excluded, f.excl, f.excl_note) for f in self.findings}
         old_manual = [(f.category, f.value) for f in self.findings if f.source == "직접"]
 
+        cache = self.__dict__.setdefault("_dcache", {})
+        keys = {p: self._cache_key(p, opts) for p in files}
+        reuse = {p: cache[k] for p, k in keys.items() if k is not None and k in cache}
+        todo = [p for p in files if p not in reuse]
+
         def job(progress):
-            docs, errors = engine.analyze(files, opts, progress)
+            docs, errors = engine.analyze(todo, opts, progress) if todo else ({}, {})
+            for p, k in keys.items():
+                if p in docs and k is not None:
+                    cache[k] = docs[p]
+            docs.update(reuse)
             col = Collector(always, never)
             for p in files:
                 if p in docs:
@@ -1277,7 +1323,8 @@ class MainWindow(QMainWindow):
                 col.add_manual(cat, v)
             return docs, errors, col, old
 
-        self.status.setText("개인정보를 찾는 중…")
+        self._reused = len(reuse)
+        self.status.setText("개인정보를 찾는 중…" + (f" (이전 결과 {len(reuse)}개 다시 씀)" if reuse else ""))
         self._run(job, self._analyzed)
 
     def _analyzed(self, res):
@@ -1307,7 +1354,8 @@ class MainWindow(QMainWindow):
         if msgs:
             self.log.appendPlainText("[찾기 알림]\n" + "\n".join(msgs) + "\n")
             QMessageBox.warning(self, "확인이 필요합니다", "\n".join(msgs[:12]))
-        self.status.setText(f"찾기 완료 · 파일 {len(self.docs)}개")
+        reused = getattr(self, "_reused", 0)
+        self.status.setText(f"찾기 완료 · 파일 {len(self.docs)}개" + (f" (이전 결과 {reused}개 다시 씀)" if reused else ""))
         self.tabs.setCurrentIndex(0)
 
     # 표 ---------------------------------------------------------------
@@ -1651,7 +1699,7 @@ class MainWindow(QMainWindow):
         opts = self.opts()
         docs = [self.docs[p] for p in self.files if p in self.docs]
         out_mode, out_dir = ("pick" if self.r_pick.isChecked() else "same"), self.out_dir.text()
-        do_check, do_report = self.c_recheck.isChecked(), self.c_report.isChecked()
+        do_check, do_report = self.c_recheck.isChecked() and not self.c_fast.isChecked(), self.c_report.isChecked()
         never = [list(e) for e in self.s["exclusions"]]
         preset = self.preset.currentText()
         methods = self.methods()
@@ -1693,7 +1741,7 @@ class MainWindow(QMainWindow):
             if do_report:
                 counts = {}
                 for f in findings:
-                    if f.masked:
+                    if f.masked and f.value in mapping:
                         a, b = counts.get(f.category, (0, 0))
                         counts[f.category] = (a + 1, b + f.total)
                 boxes = {}

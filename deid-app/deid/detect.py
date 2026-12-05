@@ -13,9 +13,15 @@ CATEGORIES = [
     "전화번호",
     "주소",
     "이메일",
+    "날짜",
     "기타 단어",
 ]
-METHODS = ["부분 가림", "전체 가림", "가명"]
+METHODS = ["부분 가림", "전체 가림", "가명", "가리지 않음"]
+DEFAULT_METHOD = {"날짜": "가리지 않음"}  # 항목을 새로 넣었을 때 기본 방식
+
+
+def default_method(category: str) -> str:
+    return DEFAULT_METHOD.get(category, "전체 가림")
 PSEUDO_PREFIX = {
     "환자 이름": "환자",
     "보호자 이름": "보호자",
@@ -24,6 +30,7 @@ PSEUDO_PREFIX = {
     "전화번호": "연락처",
     "주소": "주소",
     "이메일": "이메일",
+    "날짜": "날짜",
     "기타 단어": "기타",
 }
 VISUAL_KINDS = {"stamp": "도장", "signature": "서명", "barcode": "바코드·QR", "manual": "직접 가림"}
@@ -120,6 +127,12 @@ def _clean_name(v: str) -> str | None:
     return v
 
 
+RE_DATE = re.compile(
+    r"(?<![\d.\-/])(?P<v>(?:19|20)\d{2}\s*(?:[./\-]|년)\s*(?:0?[1-9]|1[0-2])\s*(?:[./\-]|월)\s*"
+    r"(?:0?[1-9]|[12]\d|3[01])(?:\s*일)?)(?![\d])"
+)
+
+
 def _trim_addr(v: str) -> str | None:
     v = v.strip(" ,:;·")
     if len(v) < 6 or not RE_ADDR_OK.search(v):
@@ -150,6 +163,8 @@ def detect_text(text: str) -> list[tuple[str, str]]:
         if RE_RRN.fullmatch(v):
             continue
         out.append(("전화번호", v))
+    for m in RE_DATE.finditer(text):
+        out.append(("날짜", m.group("v").strip()))
     for m in RE_EMAIL.finditer(text):
         out.append(("이메일", m.group("v")))
     for rx in (RE_ADDR_LABEL, RE_ADDR_FREE):
@@ -202,6 +217,8 @@ def _partial(category: str, v: str) -> str:
             if re.search(r"(시|군|구)$", t) and len(keep) >= 2:
                 break
         return " ".join(keep) + " " + MASK * 3
+    if category == "날짜":
+        return _date_mask(v, keep_year=True)  # 연도만 남김
     if category == "이메일":
         local, _, dom = v.partition("@")
         return local[:2] + "***@" + dom
@@ -211,9 +228,30 @@ def _partial(category: str, v: str) -> str:
     return c[0] + MASK * (len(c) - 2) + c[-1]
 
 
+def _date_key(v: str) -> str:
+    """같은 날을 다르게 적어도(2024-08-14, 2024년 8월 14일) 같은 가명이 되게 한다."""
+    nums = re.findall(r"\d+", v)
+    if len(nums) >= 3:
+        return f"{int(nums[0]):04d}{int(nums[1]):02d}{int(nums[2]):02d}"
+    return compact(v)
+
+
+def _date_mask(v: str, keep_year: bool) -> str:
+    out, n = [], 0
+    for ch in v:
+        if ch.isdigit():
+            n += 1
+            out.append(ch if keep_year and n <= 4 else ("○" if keep_year else "*"))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def _full(category: str, v: str) -> str:
     if category == "주민등록번호":
         return "******-*******"
+    if category == "날짜":
+        return _date_mask(v, keep_year=False)
     if category == "전화번호":
         return "***-****-****"
     if category == "주소":
@@ -239,12 +277,14 @@ def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str,
     for f in findings:
         if not f.masked:
             continue
-        m = methods.get(f.category, "전체 가림")
+        m = methods.get(f.category) or default_method(f.category)
+        if m == "가리지 않음":
+            continue
         if m == "부분 가림":
             rep = _partial(f.category, f.value)
         elif m == "가명":
             book = pseudo_idx.setdefault(f.category, {})
-            key = compact(f.value)
+            key = _date_key(f.value) if f.category == "날짜" else compact(f.value)
             if key not in book:
                 book[key] = len(book)
             i = book[key]
