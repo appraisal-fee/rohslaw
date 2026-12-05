@@ -96,7 +96,7 @@ class App:
         self.dot = tk.Canvas(frame, width=14, height=14, bg=BG, highlightthickness=0)
         self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=DOT_IDLE, outline="")
         self.dot.grid(row=0, column=0, padx=(0, 8))
-        self.status = tk.Label(frame, text="", width=52, anchor="w", bg=BG, fg=FG, font=FONT)
+        self.status = tk.Label(frame, text="", width=58, anchor="w", bg=BG, fg=FG, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
         self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
         self.btn_mic.grid(row=0, column=2, padx=3)
@@ -451,6 +451,7 @@ class App:
                 self._editor_insert((vk, ctrl, shift, False, times))   # 확인 창의 글을 넣고 키를 누른다
             else:
                 winio.press(vk, ctrl, shift, False, times)
+                self._after_keys()
                 self._notice("키를 눌렀습니다: %s" % t.rstrip(".!"))
             return True
         m = self.CMD_REPLACE.match(t)
@@ -555,23 +556,30 @@ class App:
             return
         body = ed.result()
         pairs = ed.pairs()
+        attach = not ed.is_template()
         ed.close()
         self._learn(pairs)
         if not body.strip() and not keys:
             return
         target = self.target
         self.root.after(10, lambda: winio.focus_window(target))
-        self.root.after(220, lambda: self._insert_now(body, keys))
+        self.root.after(220, lambda: self._insert_now(body, keys, attach))
 
-    def _insert_now(self, body, keys=None):
+    def _after_keys(self):
+        """키를 누른 뒤에는 커서가 옮겨졌을 수 있으므로 앞 글과 띄어 붙이지 않고, 말로 고치기 기록도 비운다."""
+        self.last_out = ""
+        self.history = []
+
+    def _insert_now(self, body, keys=None, attach=True):
         if body.strip():
-            attach = self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(body)
+            attach = attach and self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(body)
             out = (" " + body) if attach else body
             self._emit(out)
             self._record(out)
             self._flash(out)
         if keys:
             winio.press(*keys)
+            self._after_keys()
 
     def _learn(self, pairs):
         """확인 창·서식 창에서 고친 말을 배운다: 같은 고침이 두 번 나오면 교정 사전에 더한다."""
@@ -909,7 +917,7 @@ class Editor:
                           wrap="word", relief="flat", borderwidth=0, highlightthickness=2,
                           highlightbackground="#C9CED6", highlightcolor=ACCENT)
             if template:
-                ttk.Label(body, text=value, width=12).grid(row=row, column=0, sticky="nw", pady=4)
+                ttk.Label(body, text=value, width=12).grid(row=row, column=0, sticky="w", pady=4)
                 box.grid(row=row, column=1, sticky="we", pady=4)
             else:
                 box.grid(row=row, column=0, columnspan=2, sticky="we", pady=(6, 6))
@@ -1459,6 +1467,7 @@ class SettingsWindow(tk.Toplevel):
         cfg = self.app.cfg
         tab = ttk.Frame(book, padding=16)
         book.add(tab, text=" 소리 ")
+        tab.columnconfigure(1, weight=1)
         self.v_agc = tk.BooleanVar(value=bool(cfg.get("agc", True)))
         self.v_denoise = tk.BooleanVar(value=bool(cfg.get("denoise")))
         self.v_preview = tk.BooleanVar(value=bool(cfg.get("preview", True)))
@@ -1638,7 +1647,7 @@ class SettingsWindow(tk.Toplevel):
     def _tab_move(self, book):
         tab = ttk.Frame(book, padding=16)
         book.add(tab, text=" 옮기기 ")
-        tab.columnconfigure(0, minsize=640)
+        tab.columnconfigure(0, weight=1)
 
         allf = ttk.LabelFrame(tab, text="설정 통째로 옮기기", padding=10)
         allf.grid(row=0, column=0, sticky="we")
