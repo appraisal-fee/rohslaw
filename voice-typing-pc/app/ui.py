@@ -111,12 +111,15 @@ class App:
         self.dot.grid(row=0, column=0, padx=(0, 8))
         self.status = tk.Label(frame, text="", width=58, anchor="w", bg=BG, fg=FG, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
+        # 작성 모드(기본: 말한 글을 바로 넣기) ↔ 대화 모드(진료 대화를 화자별로 모아 요약)
+        self.btn_mode = self._button(frame, "작성 모드", self.toggle_mode, width=9)
+        self.btn_mode.grid(row=0, column=2, padx=3)
         self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
-        self.btn_mic.grid(row=0, column=2, padx=3)
-        self._button(frame, "문구", self.toggle_phrases).grid(row=0, column=3, padx=3)
-        self._button(frame, "기록", self.toggle_log).grid(row=0, column=4, padx=3)
-        self._button(frame, "설정", self.open_settings).grid(row=0, column=5, padx=3)
-        self._button(frame, "닫기", self.quit).grid(row=0, column=6, padx=3)
+        self.btn_mic.grid(row=0, column=3, padx=3)
+        self._button(frame, "문구", self.toggle_phrases).grid(row=0, column=4, padx=3)
+        self._button(frame, "기록", self.toggle_log).grid(row=0, column=5, padx=3)
+        self._button(frame, "설정", self.open_settings).grid(row=0, column=6, padx=3)
+        self._button(frame, "닫기", self.quit).grid(row=0, column=7, padx=3)
 
         for widget in (frame, self.dot, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
@@ -460,6 +463,8 @@ class App:
 
     CMD_SUMMARY = re.compile(r"^(대화|차트|진료|바이탈|활력\s*징후)?\s*요약\s*(시작|열어|해)?\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_END = re.compile(r"^(요약\s*)?(넣기|넣어|입력|입력해|끝|마침|완료)\s*(줘|주세요)?[.!]?$")
+    CMD_MODE_TALK = re.compile(r"^대화\s*모드(로)?\s*(바꿔|전환|시작)?\s*(줘|주세요)?[.!]?$")
+    CMD_MODE_WRITE = re.compile(r"^(작성|받아쓰기)\s*모드(로)?\s*(바꿔|전환)?\s*(줘|주세요)?[.!]?$")
     CMD_DIALOG = re.compile(r"^대화\s*(넣기|넣어|입력|입력해)\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
 
@@ -467,7 +472,11 @@ class App:
         """대화 요약 창이 열려 있을 때: 명령이 아니면 말을 요약 창에 넘긴다."""
         t = raw.strip()
         spk, self._spk = self._spk, None
-        if self.CMD_DIALOG.match(t):
+        if self.CMD_MODE_WRITE.match(t):
+            self.toggle_mode()
+        elif self.CMD_MODE_TALK.match(t):
+            pass
+        elif self.CMD_DIALOG.match(t):
             self._summary_insert(dialog=True)
         elif self.CMD_SUMMARY_END.match(t):
             self._summary_insert()
@@ -487,6 +496,33 @@ class App:
             return
         self.summary = SummaryWindow(self)
         self._sync_audio()
+        self.show_mode()
+
+    # ── 작성 모드 ↔ 대화 모드 ──
+    MODE_TALK_BG = "#2563EB"
+
+    def show_mode(self):
+        """막대의 모드 단추를 지금 모드에 맞춘다."""
+        if self.summary is not None:
+            self.btn_mode.configure(text="대화 모드", bg=self.MODE_TALK_BG, fg="white")
+        else:
+            self.btn_mode.configure(text="작성 모드", bg=KEY, fg=FG)
+
+    def toggle_mode(self):
+        if self.summary is None:
+            self._note_target()
+            self.open_summary()
+            if self.summary is not None:
+                self._notice("대화 모드: 환자와 대화하면 화자별로 모아 요약합니다", 4000)
+            return
+        sw = self.summary
+        if sw.entries and not messagebox.askyesno(
+                "작성 모드로", "대화 모드에 모은 내용이 있습니다.\n넣지 않고 작성 모드로 바꿀까요?\n"
+                "('아니요'를 누르면 대화 창에서 '요약 넣기'나 '대화 넣기'를 할 수 있습니다)", parent=sw.win):
+            sw.win.lift()
+            return
+        sw.close()
+        self._notice("작성 모드: 말한 글을 바로 넣습니다")
 
     def _summary_insert(self, dialog=False):
         sw = self.summary
@@ -506,8 +542,11 @@ class App:
         t = raw.strip()
         if self.summary is not None:
             return self._summary_command(raw)
-        if self.CMD_SUMMARY.match(t) and ("요약" in t):
+        if (self.CMD_SUMMARY.match(t) and ("요약" in t)) or self.CMD_MODE_TALK.match(t):
             self.open_summary()
+            return True
+        if self.CMD_MODE_WRITE.match(t):
+            self._notice("지금 작성 모드입니다")
             return True
         ed = self.editor
         if ed is not None and self.CMD_INSERT.match(t):
@@ -840,6 +879,8 @@ class App:
             self.toggle_listen()
         elif action == "bar":
             self.set_bar_visible(not self.root.winfo_viewable())
+        elif action == "mode":
+            self.toggle_mode()
         elif action == "log":
             self.toggle_log()
         elif action == "settings":
@@ -1385,6 +1426,7 @@ class SummaryWindow:
         if self.app.summary is self:
             self.app.summary = None
             self.app._sync_audio()
+            self.app.show_mode()
 
 
 def mic_names():
@@ -1899,7 +1941,8 @@ class SettingsWindow(tk.Toplevel):
             "[고치기]\n방금 거 지워 · 한 단어 지워 · ○○를 △△로 바꿔\n\n"
             "[넣기]\n문구 ○○ (문구 단추 이름) · 서식 ○○ (서식 이름) · 넣기 (확인 창·서식 창의 글 넣기)\n\n"
             "[의학용어 찾기]\n용어 찾기 ○○ (KMLE 검색 결과를 브라우저로 엽니다)\n\n"
-            "[진료 대화 요약]\n대화 요약 → (환자와 대화) → 요약 넣기 · 요약 닫기\n"
+            "[작성 모드 · 대화 모드]\n막대의 '작성 모드' 단추를 누르거나 '대화 모드' · '작성 모드'라고 말해 바꿉니다 (기본: 작성 모드).\n"
+            "대화 모드: (환자와 대화) → 요약 넣기 · 대화 넣기 · 요약 닫기\n"
             "묻는 말은 적지 않고 답한 활력징후만 한 줄로 넣습니다 (예: BP 120/80 mmHg, BT 36.5℃).\n\n"
             "[키 누르기]\n" + App.KEY_HELP + "\n\n"
             "[문장부호]\n마침표 · 쉼표 · 물음표 · 느낌표 · 줄바꿈 · 문단바꿈\n\n"

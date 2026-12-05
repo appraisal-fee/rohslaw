@@ -105,6 +105,11 @@ def uishot(out_dir):
 
     report = []
     shot("1-bar")
+    app.toggle_mode()
+    shot("1b-bar-talk")
+    report.append("모드 단추: 대화 모드 열림 %s" % (app.summary is not None))
+    app.toggle_mode()
+    report.append("모드 단추: 작성 모드로 돌아옴 %s, 단추 글자 %r" % (app.summary is None, app.btn_mode.cget("text")))
     app.toggle_phrases()
     shot("2-phrases")
     app.toggle_phrases()
