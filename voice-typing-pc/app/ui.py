@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
 import json
@@ -30,6 +31,7 @@ BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
 KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#15803D", "#3B82F6"
 DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#22C55E", "#FFC83D", "#3B82F6"
 ON_EDGE = "#22C55E"   # 말하기가 켜져 있을 때 막대 테두리
+STATUS_W = 34         # 막대 안내 글 칸 너비 (글자 수 기준)
 DOT_PAUSE = "#9AA7BA"
 
 
@@ -113,10 +115,11 @@ class App:
         self.dot = tk.Canvas(frame, width=14, height=14, bg=BG, highlightthickness=0)
         self.dot_id = self.dot.create_oval(2, 2, 12, 12, fill=DOT_IDLE, outline="")
         self.dot.grid(row=0, column=0, padx=(0, 8))
-        self.status = tk.Label(frame, text="", width=58, anchor="w", bg=BG, fg=FG, font=FONT)
+        self.status = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=BG, fg=FG, font=FONT)
+        self._status_font = tkfont.Font(root=root, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
         # 작성 모드(기본: 말한 글을 바로 넣기) ↔ 대화 모드(진료 대화를 화자별로 모아 요약)
-        self.btn_mode = self._button(frame, "작성 모드", self.toggle_mode, width=9)
+        self.btn_mode = self._button(frame, "작성 모드", self.toggle_mode, width=7)
         self.btn_mode.grid(row=0, column=2, padx=3)
         self.btn_mic = self._button(frame, "말하기", self.toggle_listen)
         self.btn_mic.grid(row=0, column=3, padx=3)
@@ -143,8 +146,8 @@ class App:
         root.geometry("+%d+%d" % (x, y))
         winio.make_noactivate(root)
 
-    def _button(self, parent, text, command, width=7):
-        label = tk.Label(parent, text=text, width=width, bg=KEY, fg=FG, font=FONT, padx=4, pady=5, cursor="hand2")
+    def _button(self, parent, text, command, width=5):
+        label = tk.Label(parent, text=text, width=width, bg=KEY, fg=FG, font=FONT, padx=3, pady=5, cursor="hand2")
         label.bind("<Button-1>", lambda e: command())
         label.bind("<Enter>", lambda e: label.configure(bg=KEY_HOVER) if label.cget("bg") == KEY else None)
         label.bind("<Leave>", lambda e: label.configure(bg=KEY) if label.cget("bg") == KEY_HOVER else None)
@@ -183,29 +186,49 @@ class App:
             except tk.TclError:
                 pass
 
+    def _fit(self, text):
+        """막대 안내 글 칸에 들어가도록 줄인다 (넘치면 끝을 …로)."""
+        f = self._status_font
+        limit = f.measure("0") * STATUS_W
+        if f.measure(text) <= limit:
+            return text
+        while text and f.measure(text + "…") > limit:
+            text = text[:-1]
+        return text + "…"
+
+    def _fit_tail(self, text, prefix):
+        """앞말(prefix)을 남기고 뒤쪽 글이 보이도록 줄인다 (미리보기: 최근에 들은 말이 보이게)."""
+        f = self._status_font
+        limit = f.measure("0") * STATUS_W - f.measure(prefix)
+        if f.measure(text) <= limit:
+            return text
+        while text and f.measure("…" + text) > limit:
+            text = text[1:]
+        return "…" + text
+
+    def _say(self, text):
+        self.status.configure(text=self._fit(text))
+
     def _status(self, text, dot=None):
-        self.status.configure(text=text)
+        self._say(text)
         if dot:
             self.dot.itemconfigure(self.dot_id, fill=dot)
 
     def _show_idle(self):
         self.btn_mic.configure(text="말하기", bg=KEY)
-        self._status("대기 중 · 켜고 끄기 %s · 누르고 말하기 %s" % (
-            winio.hotkey_label(self.cfg["hotkey_toggle"]), winio.hotkey_label(self.cfg["hotkey_hold"])), DOT_IDLE)
+        self._status("대기 중 · 켜고 끄기 %s" % winio.hotkey_label(self.cfg["hotkey_toggle"]), DOT_IDLE)
 
     def _flash(self, text):
         """방금 넣은 글을 잠깐 보여 준다."""
         shown = text.replace("\n", "↵ ").strip()
-        if len(shown) > 36:
-            shown = "…" + shown[-35:]
-        self.status.configure(text="입력함: " + shown)
+        self.status.configure(text="입력함: " + self._fit_tail(shown, "입력함: "))
         if self._flash_job:
             self.root.after_cancel(self._flash_job)
         self._flash_job = self.root.after(2500, self._after_flash)
 
     def _notice(self, text, ms=3000):
         """잠깐 보이는 안내."""
-        self.status.configure(text=text)
+        self._say(text)
         if self._flash_job:
             self.root.after_cancel(self._flash_job)
         self._flash_job = self.root.after(ms, self._after_flash)
@@ -281,7 +304,7 @@ class App:
         elif kind == "preview":
             if not self._flash_job and self.dictation.is_listening():
                 shown = value.replace("\n", " ").strip()
-                self.status.configure(text="듣는 중: " + (shown if len(shown) <= 44 else "…" + shown[-43:]))
+                self.status.configure(text="듣는 중: " + self._fit_tail(shown, "듣는 중: "))
         elif kind == "check":
             self.check_selection()
         elif kind == "lookup":
@@ -299,7 +322,7 @@ class App:
         elif kind == "slow":
             self._flash_job and self.root.after_cancel(self._flash_job)
             self._flash_job = self.root.after(6000, self._after_flash)
-            self.status.configure(text="인식이 느리면 설정에서 인식 방식을 '빠름'으로 바꿔 보세요")
+            self._say("인식이 느리면 설정 › 인식 방식 '빠름'")
 
     def toggle_listen(self):
         if self.dictation.is_listening():
@@ -351,8 +374,7 @@ class App:
                 self._status("듣는 중…", DOT_LISTEN)
 
     def _show_paused(self):
-        self._status("잠시 멈춤 · 키보드·마우스를 쓰는 중 (손을 떼고 %s초 뒤 다시 듣습니다)"
-                     % self.cfg.get("pause_secs", 2), DOT_PAUSE)
+        self._status("잠시 멈춤 · 손 떼면 %s초 뒤 다시 들음" % self.cfg.get("pause_secs", 2), DOT_PAUSE)
 
     def _note_target(self):
         """글자를 넣을 창(이 프로그램의 창이 아닌 맨 앞 창)을 기억한다. 창이 바뀌면 고치기 기록을 비운다."""
