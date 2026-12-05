@@ -1150,34 +1150,35 @@ class SummaryWindow:
         body = ttk.Frame(win, padding=12)
         body.pack()
         target = app.rule()["name"] or app.target_exe or "선택된 프로그램"
-        ttk.Label(body, text="넣을 곳: %s" % target).grid(row=0, column=0, columnspan=4, sticky="w")
+        ttk.Label(body, text="넣을 곳: %s" % target).grid(row=0, column=0, columnspan=2, sticky="w")
         ttk.Label(body, text="환자와 대화하세요. 묻는 말은 적지 않고, 답한 수만 골라 칸에 채웁니다. 칸은 직접 고쳐도 됩니다.",
-                  foreground="#5C6573").grid(row=1, column=0, columnspan=4, sticky="w", pady=(2, 8))
+                  foreground="#5C6573").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 8))
         names = {"bp": "혈압", "pr": "맥박", "rr": "호흡", "bt": "체온", "spo2": "산소포화도",
                  "bst": "혈당", "bw": "체중", "ht": "키", "nrs": "통증 점수"}
+        table = ttk.Frame(body)
+        table.grid(row=2, column=0, sticky="nw")
         self.vars = {}
-        for i, key in enumerate(chartsum.ORDER):
-            r = 2 + i
-            ttk.Label(body, text=chartsum.NAME[key], width=6).grid(row=r, column=0, sticky="w", pady=2)
-            ttk.Label(body, text=names[key], width=10, foreground="#5C6573").grid(row=r, column=1, sticky="w", pady=2)
+        for r, key in enumerate(chartsum.ORDER):
+            ttk.Label(table, text=chartsum.NAME[key], width=6).grid(row=r, column=0, sticky="w", pady=2)
+            ttk.Label(table, text=names[key], width=10, foreground="#5C6573").grid(row=r, column=1, sticky="w", pady=2)
             var = tk.StringVar()
             var.trace_add("write", lambda *a: self._refresh())
-            ttk.Entry(body, textvariable=var, width=12).grid(row=r, column=2, sticky="w", pady=2)
-            ttk.Label(body, text=chartsum.UNIT[key], width=7).grid(row=r, column=3, sticky="w", padx=(6, 0), pady=2)
+            ttk.Entry(table, textvariable=var, width=12).grid(row=r, column=2, sticky="w", pady=2)
+            ttk.Label(table, text=chartsum.UNIT[key], width=7).grid(row=r, column=3, sticky="w", padx=(6, 0), pady=2)
             self.vars[key] = var
         side = ttk.Frame(body)
-        side.grid(row=2, column=4, rowspan=len(chartsum.ORDER), sticky="ns", padx=(16, 0))
-        ttk.Label(side, text="들은 말 (✓ = 칸에 넣음, 차트에는 들어가지 않음)", foreground="#5C6573").grid(row=0, column=0, sticky="w")
-        self.heard = tk.Listbox(side, width=44, height=12, font=FONT, activestyle="none", relief="solid", borderwidth=1)
+        side.grid(row=2, column=1, sticky="nsew", padx=(16, 0))
+        ttk.Label(side, text="들은 말 (✓ = 칸에 넣은 말 · 차트에는 들어가지 않음)", foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        self.heard = tk.Listbox(side, width=40, height=11, font=FONT, activestyle="none", relief="solid", borderwidth=1)
         self.heard.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
-        last = 2 + len(chartsum.ORDER)
-        self.preview = ttk.Label(body, text="", width=96)
-        self.preview.grid(row=last, column=0, columnspan=5, sticky="w", pady=(10, 0))
-        buttons = ttk.Frame(body)
-        buttons.grid(row=last + 1, column=0, columnspan=5, sticky="e", pady=(10, 0))
-        for c, (text, command) in enumerate((("넣기", self.app._summary_insert), ("비우기", self.clear), ("닫기", self.close))):
-            ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
-        ttk.Label(body, text="'요약 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=last + 1, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        self.preview = ttk.Label(body, text="")
+        self.preview.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        foot = ttk.Frame(body)
+        foot.grid(row=4, column=0, columnspan=2, sticky="we", pady=(10, 0))
+        foot.columnconfigure(0, weight=1)
+        ttk.Label(foot, text="'요약 넣기'라고 말해도 넣습니다.", foreground="#5C6573").grid(row=0, column=0, sticky="w")
+        for c, (text, command) in enumerate((("넣기", self.app._summary_insert), ("비우기", self.clear), ("닫기", self.close)), start=1):
+            ttk.Button(foot, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
         self._refresh()
         win.update_idletasks()
         root = app.root
