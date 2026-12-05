@@ -310,6 +310,9 @@ def uishot(out_dir):
     if getattr(app, "picker", None) is not None:
         app.picker.win.destroy()
     # 치과·간호 약어, 약 이름
+    medterms.save_user_drugs(os.environ.get("TEMP", "."), ["타이레놀정500밀리그램(아세트아미노펜)", "리피토정10밀리그램"])
+    medterms.DRUG_USER_DIR = os.environ.get("TEMP", ".")
+    medterms._DRUG = None
     sample = "삼육번 엠오디 레진, 아이앤오 체크, 큐포에이치 비에스티, 타이레롤정 오백 밀리그램 투여"
     report.append("치과·간호·약 이름 (약 %d개): %s → %s" % (medterms.drugs().count(), sample, medterms.Pack().apply(sample)))
 

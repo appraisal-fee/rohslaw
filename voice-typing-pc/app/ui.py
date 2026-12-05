@@ -67,6 +67,7 @@ class App:
         ttk.Style().configure(".", font=FONT)
         self._build_bar()
 
+        medterms.DRUG_USER_DIR = store.data_dir()
         self.dictation = engine.Dictation(lambda kind, value: self.events.put((kind, value)))
         self._sync_audio()
         self.hotkeys = winio.Hotkeys(lambda kind: self.events.put((kind, None)))
@@ -2340,7 +2341,8 @@ class SettingsWindow(tk.Toplevel):
         mine = ttk.Frame(tab)
         mine.grid(row=3, column=0, columnspan=3, sticky="we", pady=(8, 0))
         for c, (text, command) in enumerate((("엑셀·CSV 불러오기", self._import_med), ("양식 파일 만들기", self._med_template),
-                                             ("공용 용어 파일", self._pick_med_shared), ("내 용어 비우기", self._clear_med))):
+                                             ("공용 용어 파일", self._pick_med_shared), ("원내 약품 목록", self._import_drugs),
+                                             ("내 용어 비우기", self._clear_med))):
             mine.columnconfigure(c, weight=1, uniform="med")
             ttk.Button(mine, text=text, command=command).grid(row=0, column=c, sticky="we", padx=(0 if c == 0 else 6, 0))
 
@@ -2358,8 +2360,8 @@ class SettingsWindow(tk.Toplevel):
     def _fill_medical(self, pack):
         mine = self.app.cfg.get("med_terms") or []
         shared_n = getattr(self.app, "_med_shared_n", 0)
-        self.med_info.config(text="약어 %d개 · 내 용어 %d개 · 공용 %d개 · 질병명 %d개" % (
-            pack.count(), len(mine), shared_n, medterms.diseases().count()))
+        self.med_info.config(text="약어 %d개 · 내 용어 %d개 · 공용 %d개 · 질병명 %d개 · 약 이름 %d개" % (
+            pack.count(), len(mine), shared_n, medterms.diseases().count(), medterms.drugs().count()))
         self.med_tree.delete(*self.med_tree.get_children())
         for i, (spoken, abbr) in enumerate(pack.user):
             self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr, "내 용어" if i < len(mine) else "공용"))
@@ -2383,6 +2385,21 @@ class SettingsWindow(tk.Toplevel):
         self._fill_medical(self.app.medpack())
         messagebox.showinfo("의학용어", "용어 %d개를 더했습니다 (같은 것 %d개는 건너뜀).\n"
                             "첫째 칸은 들리는 말, 둘째 칸은 바뀌는 말입니다." % (len(new), len(pairs) - len(new)), parent=self)
+
+    def _import_drugs(self):
+        path = filedialog.askopenfilename(parent=self, title="원내 약품 목록(엑셀·CSV) 불러오기",
+                                          filetypes=[("엑셀·CSV", "*.xlsx *.csv *.txt"), ("모든 파일", "*.*")])
+        if not path:
+            return
+        try:
+            n = medterms.save_user_drugs(store.data_dir(), tabular.read_column(path))
+        except Exception as e:  # noqa: BLE001
+            messagebox.showwarning("원내 약품 목록", "읽지 못했습니다.\n%s" % e, parent=self)
+            return
+        self._fill_medical(self.app.medpack())
+        messagebox.showinfo("원내 약품 목록", "약 이름 낱말 %d개를 넣었습니다.\n"
+                            "첫째 칸(상품명)과 둘째 칸(성분명)을 읽습니다. 의학용어 모드에서 약 이름이 한 글자 틀리면 바로잡습니다." % n,
+                            parent=self)
 
     def _med_template(self):
         path = filedialog.asksaveasfilename(parent=self, title="의학용어 양식 파일 만들기", defaultextension=".csv",
@@ -2558,7 +2575,6 @@ class SettingsWindow(tk.Toplevel):
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
                 "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
                 "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n"
-                "약 이름: 국민건강보험공단_약가DB기본 (공공데이터포털)\n"
                 "화자 구분: 3D-Speaker CAM++ (Apache-2.0)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 

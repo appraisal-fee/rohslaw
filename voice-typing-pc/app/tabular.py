@@ -79,6 +79,20 @@ def read_pairs(path):
     return out
 
 
+def read_column(path):
+    """첫째 칸(약 이름 등)을 줄마다 읽는다. 제목 줄은 건너뛴다."""
+    rows = _xlsx_rows(path) if path.lower().endswith((".xlsx", ".xlsm")) else _csv_rows(path)
+    out = []
+    for i, row in enumerate(rows):
+        cells = [str(c).strip() for c in row if str(c).strip()]
+        if not cells:
+            continue
+        if i == 0 and re.search(r"약품명|제품명|품목명|약 이름|이름", cells[0]):
+            continue
+        out.extend(cells[:2])   # 상품명·성분명 두 칸까지
+    return out
+
+
 def write_template(path):
     """엑셀에서 바로 열리는 양식 (CSV, 한글이 깨지지 않게 BOM 포함)."""
     rows = [["들리는 말", "바뀌는 말"], ["에이치티엔", "HTN"], ["씨티", "CT"], ["엠알아이", "MRI"],

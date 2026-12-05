@@ -330,21 +330,41 @@ _FORM = re.compile(r"(정|캡슐|주|시럽|액|크림|연고|겔|패취|패치|
 _DOSE_AFTER = re.compile(r"^\s?(\d|[일이삼사오육칠팔구십백천반]+\s?(밀리|정|알|캡슐|씨씨|앰플|바이알|그램|mg|T|cc)|mg|밀리그램|정|캡슐|투여|처방|복용)")
 
 
+def user_drug_file(data_dir):
+    return os.path.join(data_dir, "drug_names.txt")
+
+
+def save_user_drugs(data_dir, names):
+    """원내 약품 목록에서 뽑은 약 이름 낱말을 사용자 폴더에 저장하고, 낱말 수를 돌려준다."""
+    words = set()
+    for n in names:
+        for w in _HANGUL_WORD.findall(str(n)):
+            if w not in ("밀리그램", "마이크로그램", "밀리리터", "킬로그램", "국제단위"):
+                words.add(w)
+    os.makedirs(data_dir, exist_ok=True)
+    with open(user_drug_file(data_dir), "w", encoding="utf-8") as f:
+        f.write("# 원내 약품 목록에서 뽑은 약 이름\n" + "\n".join(sorted(words)) + "\n")
+    global _DRUG
+    _DRUG = None
+    return len(words)
+
+
 class Drugs:
     """약 이름 낱말 목록. 의학용어 모드에서 약 이름이 자모 하나 틀리게 적히면 바로잡는다 (타이레롤정 → 타이레놀정).
 
     엉뚱한 낱말을 바꾸지 않도록, 낱말 끝이 정·캡슐·시럽 같은 제형이거나 바로 뒤에 용량·투여 말이 올 때만 바꾼다.
     """
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, extra=None):
         self.words = set()
         self.index = {}
-        if path and os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                for line in f:
-                    w = line.strip()
-                    if w and not w.startswith("#"):
-                        self.words.add(w)
+        for p in (path, extra):
+            if p and os.path.exists(p):
+                with open(p, encoding="utf-8") as f:
+                    for line in f:
+                        w = line.strip()
+                        if w and not w.startswith("#"):
+                            self.words.add(w)
             for w in self.words:
                 self.index.setdefault((len(w), w[0]), []).append(w)
                 self.index.setdefault((len(w), "$" + w[-1]), []).append(w)
@@ -388,6 +408,9 @@ class Drugs:
         return "".join(out)
 
 
+DRUG_USER_DIR = None   # 화면이 시작할 때 사용자 폴더를 알려 준다
+
+
 def drugs():
     global _DRUG
     if _DRUG is None:
@@ -398,5 +421,5 @@ def drugs():
             if os.path.exists(p):
                 path = p
                 break
-        _DRUG = Drugs(path)
+        _DRUG = Drugs(path, user_drug_file(DRUG_USER_DIR) if DRUG_USER_DIR else None)
     return _DRUG
