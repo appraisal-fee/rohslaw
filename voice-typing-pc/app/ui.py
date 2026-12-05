@@ -27,6 +27,7 @@ FONT_BOLD = ("맑은 고딕", 10, "bold")
 BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
 KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#C62828", "#3B82F6"
 DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#E25555", "#FFC83D", "#3B82F6"
+DOT_PAUSE = "#9AA7BA"
 
 
 class App:
@@ -51,6 +52,10 @@ class App:
         self._shared = None        # 공용 문구·서식 파일
         self.tray = None
         self.new_build = 0
+        self.watch = None           # 키보드·마우스 사용 감지
+        self.paused = False
+        self.listen_at = 0.0
+        self.active_at = 0.0
 
         root.title("말로 쓰는 키보드 PC")
         root.option_add("*Font", FONT)
@@ -173,7 +178,9 @@ class App:
 
     def _after_flash(self):
         self._flash_job = None
-        if self.dictation.is_listening():
+        if self.paused:
+            self._show_paused()
+        elif self.dictation.is_listening():
             self._status("듣는 중…", DOT_LISTEN)
         elif self.mode is None:
             self._show_idle()
@@ -187,6 +194,7 @@ class App:
                 self._handle(kind, value)
         except queue.Empty:
             pass
+        self._auto_pause()
         self.root.after(30, self._poll)
 
     def _handle(self, kind, value):
@@ -205,6 +213,8 @@ class App:
             if self.mode == "hold":
                 self.stop()
         elif kind == "state":
+            if self.paused and value in ("listening", "speech"):
+                return
             if value == "listening":
                 self._status("듣는 중…", DOT_LISTEN)
             elif value == "speech":
@@ -259,11 +269,42 @@ class App:
         self._note_target()
         if self.dictation.start(self.cfg.get("mic") or None):
             self.mode = mode
+            self.paused = False
+            self.listen_at = time.monotonic()
+            if self.watch is not None:
+                self.watch.reset()
             self.btn_mic.configure(text="멈춤", bg=LIVE)
 
     def stop(self):
+        self.paused = False
         self.btn_mic.configure(text="말하기", bg=KEY)
         self.dictation.stop()
+
+    # ── 키보드·마우스를 쓰면 잠시 멈춤 ──
+    def _auto_pause(self):
+        if self.headless or not self.cfg.get("auto_pause", True) or self.mode != "toggle" \
+                or not self.dictation.is_listening():
+            if self.paused and not self.dictation.is_listening():
+                self.paused = False
+            return
+        if self.watch is None:
+            self.watch = winio.ActivityWatch()
+        now = time.monotonic()
+        if self.watch.poll(bool(self.cfg.get("pause_moves"))) and now - self.listen_at > 0.8:
+            self.active_at = now
+            if not self.paused:
+                self.paused = True
+                self.dictation.pause()
+                self._show_paused()
+        elif self.paused and now - self.active_at >= float(self.cfg.get("pause_secs", 2)):
+            self.paused = False
+            self.dictation.resume()
+            if not self._flash_job:
+                self._status("듣는 중…", DOT_LISTEN)
+
+    def _show_paused(self):
+        self._status("잠시 멈춤 · 키보드·마우스를 쓰는 중 (손을 떼고 %s초 뒤 다시 듣습니다)"
+                     % self.cfg.get("pause_secs", 2), DOT_PAUSE)
 
     def _note_target(self):
         """글자를 넣을 창(이 프로그램의 창이 아닌 맨 앞 창)을 기억한다. 창이 바뀌면 고치기 기록을 비운다."""
@@ -1471,7 +1512,11 @@ class SettingsWindow(tk.Toplevel):
         self.v_agc = tk.BooleanVar(value=bool(cfg.get("agc", True)))
         self.v_denoise = tk.BooleanVar(value=bool(cfg.get("denoise")))
         self.v_preview = tk.BooleanVar(value=bool(cfg.get("preview", True)))
+        self.v_pause = tk.BooleanVar(value=bool(cfg.get("auto_pause", True)))
+        self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_moves")))
         rows = [
+            ("입력 중 잠시 멈춤", self.v_pause, "말하는 중에 키보드를 치거나 마우스를 누르면 마이크를 잠시 멈추기"),
+            ("마우스 움직임", self.v_moves, "마우스를 움직이기만 해도 멈추기 (끄면 누르거나 굴릴 때만 멈춤)"),
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
@@ -1479,18 +1524,30 @@ class SettingsWindow(tk.Toplevel):
         for r, (label, var, text) in enumerate(rows):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
             ttk.Checkbutton(tab, text=text, variable=var).grid(row=r, column=1, sticky="w", pady=6)
-        hint = ("· 잡음 줄이기는 조용한 곳에서는 오히려 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.\n"
+        r = len(rows)
+        ttk.Label(tab, text="다시 듣기까지", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.pause_combo = ttk.Combobox(tab, values=["1초", "2초", "3초", "5초"], state="readonly", width=10)
+        self.pause_combo.set("%s초" % cfg.get("pause_secs", 2))
+        self.pause_combo.grid(row=r, column=1, sticky="w", pady=6)
+        hint = ("· 키보드·마우스를 쓰는 동안 들린 소리는 버립니다. 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
+                "  (멈추기 직전까지 한 말은 글자로 넣습니다. '누르고 말하기' 단축키로 말할 때는 멈추지 않습니다.)\n"
+                "· 잡음 줄이기는 조용한 곳에서는 오히려 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.\n"
                 "· 미리보기는 인식기가 쉬고 있을 때만 돌립니다. 느린 PC에서는 알아서 덜 자주 보여 줍니다.\n"
                 "· 바꾼 뒤 '일반' 탭의 마이크 테스트로 확인해 보세요.")
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 10))
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=4, column=0, columnspan=2, sticky="e")
+        buttons.grid(row=r + 2, column=0, columnspan=2, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save_sound).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
-                                 "preview": bool(self.v_preview.get())})
+                                 "preview": bool(self.v_preview.get()), "auto_pause": bool(self.v_pause.get()),
+                                 "pause_moves": bool(self.v_moves.get()),
+                                 "pause_secs": int(self.pause_combo.get().rstrip("초") or 2)})
+        if not self.app.cfg["auto_pause"] and self.app.paused:
+            self.app.paused = False
+            self.app.dictation.resume()
         messagebox.showinfo("설정", "저장했습니다.", parent=self)
 
     # ── 프로그램별 자동 설정 ──

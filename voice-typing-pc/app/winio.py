@@ -217,6 +217,53 @@ def send_ctrl(vk):
            _key(vk=VK_CONTROL, flags=KEYEVENTF_KEYUP)])
 
 
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+user32.GetLastInputInfo.argtypes = [ctypes.POINTER(LASTINPUTINFO)]
+user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+
+
+class ActivityWatch:
+    """사용자가 키보드·마우스를 쓰는지 살핀다 (훅 없이 가볍게: 마지막 입력 시각과 마우스 위치를 비교).
+
+    이 프로그램이 넣은 글자, Ctrl·Alt·Win을 누른 단축키, (끄면) 마우스를 움직이기만 한 것은 세지 않는다.
+    """
+
+    def __init__(self):
+        self._info = LASTINPUTINFO()
+        self._info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+        self._tick = None
+        self._pos = None
+
+    def reset(self):
+        self._tick = None
+        self._pos = None
+
+    def poll(self, count_moves=False):
+        """마지막으로 살핀 뒤 사용자가 키보드·마우스를 썼으면 True."""
+        if not user32.GetLastInputInfo(ctypes.byref(self._info)):
+            return False
+        tick = self._info.dwTime
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        pos = (pt.x, pt.y)
+        old_tick, old_pos = self._tick, self._pos
+        self._tick, self._pos = tick, pos
+        if old_tick is None or tick == old_tick:
+            return False
+        if time.monotonic() - last_send < 0.3:
+            return False   # 방금 이 프로그램이 보낸 키
+        if any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN)):
+            return False   # 단축키를 누르는 중
+        buttons = any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x01, 0x02, 0x04))
+        moved = old_pos is not None and (abs(pos[0] - old_pos[0]) + abs(pos[1] - old_pos[1])) > 0
+        if moved and not buttons and not count_moves:
+            return False   # 마우스를 움직이기만 함
+        return True
+
+
 # ── 윈도우 시작 시 자동 실행 (현재 사용자) ──
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_NAME = "MalloKeyboardPC"
@@ -251,9 +298,14 @@ def _key(vk=0, scan=0, flags=0):
     return item
 
 
+last_send = 0.0   # 이 프로그램이 마지막으로 키를 보낸 때 (사용자 입력과 구분하려고)
+
+
 def _send(items):
+    global last_send
     if not items:
         return 0
+    last_send = time.monotonic()
     array = (INPUT * len(items))(*items)
     return user32.SendInput(len(items), array, ctypes.sizeof(INPUT))
 
