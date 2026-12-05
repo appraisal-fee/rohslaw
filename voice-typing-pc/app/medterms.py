@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import sys
 import urllib.request
 
 UPDATE_URL = "https://appraisal-fee.github.io/rohslaw/voice-typing/medical-terms.json"
@@ -67,6 +68,7 @@ class Pack:
         self.version = "기본"
         self.abbr = list(BUILTIN)
         self.extra_terms = []
+        self.user = []          # 내 용어·공용 용어 (엑셀·CSV): 기본 용어보다 먼저 바꾼다
         if data_dir:
             self._load_user()
         self._compile()
@@ -87,9 +89,13 @@ class Pack:
         self.extra_terms = [str(t) for t in obj.get("terms", [])]
         self.version = str(obj.get("version", self.version))
 
+    def set_user(self, pairs):
+        self.user = [(str(a), str(b)) for a, b in pairs if str(a).strip() and str(b).strip()]
+        self._compile()
+
     def _compile(self):
         rules = []
-        for spoken, abbr in self.abbr:
+        for spoken, abbr in list(self.user) + list(self.abbr):
             alts = sorted((a.strip() for a in spoken.split("|") if a.strip()), key=len, reverse=True)
             body = "|".join(r"[ \t]*".join(re.escape(ch) for ch in a.replace(" ", "")) for a in alts)
             rules.append((re.compile(r"(?<![가-힣])(?:%s)" % body), abbr))
@@ -105,6 +111,7 @@ class Pack:
             s = pat.sub(abbr, s)
         for pat, rep in self.units:
             s = pat.sub(rep, s)
+        s = diseases().fix(s)
         # 혈압: "BP 120에 80", "혈압 백이십 오버 팔십"이 숫자로 적힌 경우 → 120/80
         s = re.sub(r"(BP|혈압)[ \t]*(\d{2,3})[ \t]*(?:에|오버|/|의)[ \t]*(\d{2,3})", r"\1 \2/\3", s)
         # 체온: "36.8도" → 36.8℃ (34~42도 사이 소수일 때만)
@@ -136,3 +143,115 @@ RECORD_PHRASES = [
     ["계획", "Plan : "],
     ["경과", "Progress : "],
 ]
+
+
+# ── 질병명 바로잡기 (건강보험심사평가원 상병마스터의 한글 질병명, 공공누리 제1유형) ──
+_JA = None
+
+
+def _jamo(word):
+    out = []
+    for ch in word:
+        o = ord(ch) - 0xAC00
+        if 0 <= o < 11172:
+            out += [chr(0x1100 + o // 588), chr(0x1161 + (o % 588) // 28), chr(0x11A7 + o % 28) if o % 28 else ""]
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _dist(a, b, limit):
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        best = cur[0]
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+            best = min(best, cur[j])
+        if best > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
+_PARTICLE = re.compile(r"(으로|에서|에게|이나|이며|이고|이다|입니다|이에요|예요|과|와|은|는|이|가|을|를|의|로|에|도|만)$")
+_HANGUL_WORD = re.compile(r"[가-힣]{3,}")
+
+
+class Diseases:
+    """질병명 낱말 목록. 의학용어 모드에서 받아쓰기가 질병명 한 글자(자모 하나)를 틀리면 바로잡는다 (위장엄 → 위장염)."""
+
+    def __init__(self, path=None):
+        self.names = []
+        self.words = set()
+        self.index = {}
+        if path and os.path.exists(path):
+            self._load(path)
+
+    def _load(self, path):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("#") or "\t" not in line:
+                    continue
+                code, name = line.rstrip("\n").split("\t", 1)
+                self.names.append((code, name))
+                for w in _HANGUL_WORD.findall(name):
+                    self.words.add(w)
+        for w in self.words:
+            self.index.setdefault((len(w), w[0]), []).append(w)
+            self.index.setdefault((len(w), "$" + w[-1]), []).append(w)
+
+    def count(self):
+        return len(self.names)
+
+    def candidate(self, word):
+        if word in self.words:
+            return None
+        try:
+            import grammar
+            common = grammar._zipf()
+        except Exception:  # noqa: BLE001
+            common = {}
+        if word in common:
+            return None
+        limit = 1 if len(word) <= 4 else 2
+        jw = _jamo(word)
+        best, tie = None, False
+        bd = limit + 1
+        for w in set(self.index.get((len(word), word[0]), []) + self.index.get((len(word), "$" + word[-1]), [])):
+            d = _dist(jw, _jamo(w), limit)
+            if d < bd:
+                best, bd, tie = w, d, False
+            elif d == bd:
+                tie = True
+        return best if best and bd <= limit and not tie else None
+
+    def fix(self, text):
+        if not self.words:
+            return text
+
+        def one(m):
+            tok = m.group(0)
+            pm = _PARTICLE.search(tok)
+            stem, tail = (tok[:pm.start()], pm.group(0)) if pm and len(tok) - len(pm.group(0)) >= 3 else (tok, "")
+            if stem in self.words or tok in self.words:
+                return tok
+            c = self.candidate(stem)
+            return c + tail if c else tok
+        return _HANGUL_WORD.sub(one, text)
+
+
+def diseases():
+    global _JA
+    if _JA is None:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        path = None
+        for p in (os.path.join(base, "data", "kcd_names.txt"),
+                  os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kcd_names.txt")):
+            if os.path.exists(p):
+                path = p
+                break
+        _JA = Diseases(path)
+    return _JA

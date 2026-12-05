@@ -8,6 +8,9 @@ DEFAULTS = {
     "hotkey_toggle": {"mods": ["ctrl", "alt"], "key": "Space"},
     "hotkey_hold": {"mods": ["ctrl", "alt"], "key": "Z"},
     "hotkey_check": {"mods": ["ctrl", "alt"], "key": "K"},   # 고른 글 맞춤법 검사
+    "hotkey_lookup": {"mods": ["ctrl", "alt"], "key": "M"},  # 고른 낱말 의학용어 찾기 (KMLE)
+    "med_terms": [],            # 내 의학용어 [들리는 말, 바뀌는 말] (엑셀·CSV로 불러옴)
+    "med_shared": "",           # 공유폴더의 공용 의학용어 파일 (엑셀·CSV)
     "confirm": False,           # 넣기 전 확인 창
     "grammar": True,            # 맞춤법·띄어쓰기 다듬기
     "voice_cmd": True,          # 말로 고치기 ('방금 거 지워' 등)

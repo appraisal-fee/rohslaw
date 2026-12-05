@@ -17,6 +17,7 @@ import grammar
 import medterms
 import numfmt
 import store
+import tabular
 import textproc
 import tray
 import updater
@@ -88,7 +89,8 @@ class App:
                                "preview": bool(self.cfg.get("preview", True))}
 
     def _register_hotkeys(self):
-        return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"))
+        return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
+                                     self.cfg.get("hotkey_lookup"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -241,6 +243,8 @@ class App:
                 self.status.configure(text="듣는 중: " + (shown if len(shown) <= 44 else "…" + shown[-43:]))
         elif kind == "check":
             self.check_selection()
+        elif kind == "lookup":
+            self.lookup_selection()
         elif kind == "tray":
             self._tray_action(value)
         elif kind == "update":
@@ -399,6 +403,7 @@ class App:
     CMD_UNDO = re.compile(r"^(방금|마지막|조금 전)\s*(말|거|것|문장|내용)?\s*(지워|지우기|삭제|취소|없애)\s*(줘|주세요|해 ?줘|해)?[.!]?$")
     CMD_WORD = re.compile(r"^(한\s*)?(단어|낱말)\s*(지워|삭제)\s*(줘|주세요)?[.!]?$")
     CMD_REPLACE = re.compile(r"^(.{1,20}?)\s*(을|를)\s*(.{1,30}?)\s*(으로|로)\s*(바꿔|고쳐|수정해|변경해)\s*(줘|주세요)?[.!]?$")
+    CMD_LOOKUP = re.compile(r"^(의학\s*)?용어\s*찾기\s*(.{1,40})$")
     CMD_PHRASE = re.compile(r"^문구\s*(.{1,20}?)\s*(넣어|입력해)?\s*(줘|주세요)?[.!]?$")
     CMD_TEMPLATE = re.compile(r"^서식\s*(.{1,20}?)\s*(열어|넣어|시작해|시작)?\s*(줘|주세요)?[.!]?$")
     CMD_INSERT = re.compile(r"^(서식\s*)?(넣기|넣어|입력|입력해|확인)\s*(줘|주세요)?[.!]?$")
@@ -508,6 +513,10 @@ class App:
                 if self.history:
                     self.history[-1] = re.sub(r"\S+\s*$", "", self.history[-1])
             self._notice("낱말 하나를 지웠습니다")
+            return True
+        m = self.CMD_LOOKUP.match(t)
+        if m:
+            self.open_kmle(m.group(2).strip(" .?!"))
             return True
         m = self.CMD_PHRASE.match(t)
         if m:
@@ -861,10 +870,66 @@ class App:
     # ───────────────────────── 문구 버튼 ─────────────────────────
 
     def medpack(self):
-        """의학용어 팩 (처음 쓸 때 한 번 읽는다)."""
+        """의학용어 팩 (처음 쓸 때 한 번 읽는다). 내 용어·공용 용어 파일이 바뀌면 다시 맞춘다."""
         if getattr(self, "_medpack", None) is None:
             self._medpack = medterms.Pack(store.data_dir())
+            self._med_sig = None
+        shared, stamp = [], None
+        path = (self.cfg.get("med_shared") or "").strip()
+        if path:
+            try:
+                stamp = (path, os.path.getmtime(path))
+            except OSError:
+                stamp = None
+        sig = (len(self.cfg.get("med_terms") or []), id(self.cfg.get("med_terms")), stamp)
+        if sig != self._med_sig:
+            if stamp:
+                try:
+                    shared = tabular.read_pairs(path)
+                except Exception:  # noqa: BLE001
+                    shared = []
+            self._med_shared_n = len(shared)
+            self._medpack.set_user(list(self.cfg.get("med_terms") or []) + shared)
+            self._med_sig = sig
         return self._medpack
+
+    # ── 고른 낱말 의학용어 찾기 (KMLE 검색 결과를 브라우저로 연다) ──
+    KMLE = "https://www.kmle.co.kr/search.php?Search="
+
+    def open_kmle(self, word):
+        import urllib.parse
+        import webbrowser
+        word = re.sub(r"\s+", " ", word or "").strip()[:60]
+        if not word:
+            return
+        try:
+            q = urllib.parse.quote(word.encode("cp949"))   # KMLE는 EUC-KR로 검색어를 받는다
+        except UnicodeEncodeError:
+            q = urllib.parse.quote(word.encode("utf-8"))
+        webbrowser.open(self.KMLE + q)
+        self._notice("KMLE에서 찾는 중: %s" % word)
+
+    def lookup_selection(self):
+        try:
+            old = self.root.clipboard_get()
+        except tk.TclError:
+            old = None
+        self.root.clipboard_clear()
+        self.root.update()
+        winio.send_ctrl(ord("C"))
+
+        def after():
+            try:
+                sel = self.root.clipboard_get()
+            except tk.TclError:
+                sel = ""
+            self._restore_clip(old)
+            sel = sel.strip().splitlines()[0].strip() if sel.strip() else ""
+            if not sel:
+                self._notice("찾을 낱말을 마우스로 먼저 고른 뒤 %s를 누르세요" % winio.hotkey_label(self.cfg["hotkey_lookup"]))
+                return
+            self.open_kmle(sel)
+        self.root.after(300, after)
 
     def _close_popup(self):
         if self.popup is not None and self.popup.winfo_exists():
@@ -951,7 +1016,8 @@ class App:
             self._warn_hotkeys(failed)
 
     def _warn_hotkeys(self, failed):
-        names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키"}
+        names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
+                 "lookup": "의학용어 찾기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -1592,8 +1658,19 @@ class SettingsWindow(tk.Toplevel):
         self.chk_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
         self.chk_combo.set(hk["key"])
         self.chk_combo.grid(row=r, column=4, sticky="w", pady=6)
+        r += 1
+        ttk.Label(tab, text="의학용어 찾기 단축키", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        lk = cfg.get("hotkey_lookup") or {"mods": ["ctrl", "alt"], "key": "M"}
+        self.look_vars = {}
+        for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
+            self.look_vars[mod] = tk.BooleanVar(value=mod in lk["mods"])
+            ttk.Checkbutton(tab, text=name, variable=self.look_vars[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
+        self.look_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
+        self.look_combo.set(lk["key"])
+        self.look_combo.grid(row=r, column=4, sticky="w", pady=6)
 
         hint = ("· 맞춤법 검사 단축키: 고칠 글을 마우스로 고른 뒤 누르면 다듬어 그 자리에 바꿔 넣습니다 (되돌리기: Ctrl+Z).\n"
+                "· 의학용어 찾기 단축키: 낱말을 고른 뒤 누르면 KMLE 의학 검색 결과를 브라우저로 엽니다.\n"
                 "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 커서를 옮긴 뒤에는 쓰지 마세요.\n"
                 "· 막대를 숨겨도 단축키는 그대로 듣습니다. 알림 영역 아이콘을 누르면 말하기를 켜고 끕니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
@@ -1608,6 +1685,7 @@ class SettingsWindow(tk.Toplevel):
         messagebox.showinfo("말 명령", (
             "[고치기]\n방금 거 지워 · 한 단어 지워 · ○○를 △△로 바꿔\n\n"
             "[넣기]\n문구 ○○ (문구 단추 이름) · 서식 ○○ (서식 이름) · 넣기 (확인 창·서식 창의 글 넣기)\n\n"
+            "[의학용어 찾기]\n용어 찾기 ○○ (KMLE 검색 결과를 브라우저로 엽니다)\n\n"
             "[진료 대화 요약]\n대화 요약 → (환자와 대화) → 요약 넣기 · 요약 닫기\n"
             "묻는 말은 적지 않고 답한 활력징후만 한 줄로 넣습니다 (예: BP 120/80 mmHg, BT 36.5℃).\n\n"
             "[키 누르기]\n" + App.KEY_HELP + "\n\n"
@@ -1616,12 +1694,14 @@ class SettingsWindow(tk.Toplevel):
 
     def _save_extra(self):
         check = {"mods": [m for m in ("ctrl", "alt", "shift") if self.chk_vars[m].get()], "key": self.chk_combo.get()}
+        lookup = {"mods": [m for m in ("ctrl", "alt", "shift") if self.look_vars[m].get()], "key": self.look_combo.get()}
         cfg = self.app.cfg
-        if check in (cfg["hotkey_toggle"], cfg["hotkey_hold"]):
-            messagebox.showwarning("설정", "맞춤법 검사 단축키를 다른 두 단축키와 다르게 정해 주세요.", parent=self)
+        keys = [cfg["hotkey_toggle"], cfg["hotkey_hold"], check, lookup]
+        if any(keys[i] == keys[j] for i in range(4) for j in range(i + 1, 4)):
+            messagebox.showwarning("설정", "단축키 네 개(켜고 끄기, 누르고 말하기, 맞춤법 검사, 의학용어 찾기)를 서로 다르게 정해 주세요.", parent=self)
             return
-        if not check["mods"]:
-            messagebox.showwarning("설정", "맞춤법 검사 단축키에는 Ctrl·Alt·Shift 가운데 하나 이상을 골라 주세요.", parent=self)
+        if not check["mods"] or not lookup["mods"]:
+            messagebox.showwarning("설정", "단축키에는 Ctrl·Alt·Shift 가운데 하나 이상을 골라 주세요.", parent=self)
             return
         note = ""
         want_auto = bool(self.v_auto.get())
@@ -1635,7 +1715,7 @@ class SettingsWindow(tk.Toplevel):
                 note = "\n자동 실행은 설치된 프로그램(exe)에서만 정할 수 있습니다."
         new = {"confirm": bool(self.v_confirm.get()), "grammar": bool(self.v_grammar.get()),
                "voice_cmd": bool(self.v_cmd.get()), "hide_bar": bool(self.v_hide.get()),
-               "update_check": bool(self.v_update.get()), "hotkey_check": check,
+               "update_check": bool(self.v_update.get()), "hotkey_check": check, "hotkey_lookup": lookup,
                "learn": bool(self.v_learn.get()), "numfmt": bool(self.v_num.get()), "log_today": bool(self.v_log.get()),
                "date_fmt": {t: v for v, t in numfmt.FORMATS}.get(self.date_combo.get(), "dot")}
         if not new["log_today"]:
@@ -1800,30 +1880,98 @@ class SettingsWindow(tk.Toplevel):
             row=0, column=0, columnspan=3, sticky="w")
         ttk.Label(tab, text=("켜면 말로 쓴 글에서 의학 약어를 아래 표처럼 의무기록에서 쓰는 꼴로 바꿉니다.\n"
                              "숫자·단위도 바꿉니다: 혈압 120에 80 → 120/80, 100밀리그램 → 100mg, 36.8도 → 36.8℃\n"
-                             "용어 팩은 프로그램에 들어 있어 인터넷 없이 쓰고, 바꾸고 싶은 말은 '교정 사전'에 더하면 됩니다."),
+                             "질병명을 한 글자 틀리게 받아 적으면 바로잡습니다 (위장엄 → 위장염)."),
                   foreground="#5C6573", justify="left").grid(
             row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
 
         pack = self.app.medpack()
-        self.med_info = ttk.Label(tab, text="", width=34)
+        self.med_info = ttk.Label(tab, text="", width=50)
         self.med_info.grid(row=2, column=0, sticky="w")
         ttk.Button(tab, text="최신 용어 팩 받기", width=18, command=self._update_medical).grid(row=2, column=1, sticky="e", padx=4)
         ttk.Button(tab, text="의무기록 문구 넣기", width=18, command=self._add_record_phrases).grid(row=2, column=2, sticky="e", padx=4)
 
-        tree = ttk.Treeview(tab, columns=("a", "b"), show="headings", height=10, selectmode="none")
+        mine = ttk.Frame(tab)
+        mine.grid(row=3, column=0, columnspan=3, sticky="we", pady=(8, 0))
+        for c, (text, command) in enumerate((("엑셀·CSV 불러오기", self._import_med), ("양식 파일 만들기", self._med_template),
+                                             ("공용 용어 파일", self._pick_med_shared), ("내 용어 비우기", self._clear_med))):
+            ttk.Button(mine, text=text, width=18, command=command).grid(row=0, column=c, padx=(0 if c == 0 else 4, 0))
+
+        tree = ttk.Treeview(tab, columns=("a", "b", "c"), show="headings", height=8, selectmode="none")
         tree.heading("a", text="들리는 말")
         tree.heading("b", text="바뀌는 말")
-        tree.column("a", width=380, anchor="w")
-        tree.column("b", width=200, anchor="w")
-        tree.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(10, 0))
+        tree.heading("c", text="출처")
+        tree.column("a", width=330, anchor="w")
+        tree.column("b", width=170, anchor="w")
+        tree.column("c", width=80, anchor="w")
+        tree.grid(row=4, column=0, columnspan=3, sticky="nsew", pady=(10, 0))
         self.med_tree = tree
         self._fill_medical(pack)
 
     def _fill_medical(self, pack):
-        self.med_info.config(text="용어 팩: %s · 약어 %d개" % (pack.version, pack.count()))
+        mine = self.app.cfg.get("med_terms") or []
+        shared_n = getattr(self.app, "_med_shared_n", 0)
+        self.med_info.config(text="약어 %d개 · 내 용어 %d개 · 공용 %d개 · 질병명 %d개" % (
+            pack.count(), len(mine), shared_n, medterms.diseases().count()))
         self.med_tree.delete(*self.med_tree.get_children())
+        for i, (spoken, abbr) in enumerate(pack.user):
+            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr, "내 용어" if i < len(mine) else "공용"))
         for spoken, abbr in pack.abbr:
-            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr))
+            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr, "기본"))
+
+    def _import_med(self):
+        path = filedialog.askopenfilename(parent=self, title="의학용어 엑셀·CSV 불러오기",
+                                          filetypes=[("엑셀·CSV", "*.xlsx *.csv *.txt"), ("모든 파일", "*.*")])
+        if not path:
+            return
+        try:
+            pairs = tabular.read_pairs(path)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showwarning("의학용어", "읽지 못했습니다.\n%s" % e, parent=self)
+            return
+        have = {tuple(x) for x in self.app.cfg.get("med_terms") or []}
+        new = [p for p in pairs if tuple(p) not in have]
+        self.app.cfg["med_terms"] = list(self.app.cfg.get("med_terms") or []) + new
+        store.save(self.app.cfg)
+        self._fill_medical(self.app.medpack())
+        messagebox.showinfo("의학용어", "용어 %d개를 더했습니다 (같은 것 %d개는 건너뜀).\n"
+                            "첫째 칸은 들리는 말, 둘째 칸은 바뀌는 말입니다." % (len(new), len(pairs) - len(new)), parent=self)
+
+    def _med_template(self):
+        path = filedialog.asksaveasfilename(parent=self, title="의학용어 양식 파일 만들기", defaultextension=".csv",
+                                            initialfile="의학용어_양식.csv", filetypes=[("CSV (엑셀에서 열림)", "*.csv")])
+        if not path:
+            return
+        try:
+            tabular.write_template(path)
+        except OSError as e:
+            messagebox.showwarning("의학용어", "만들지 못했습니다.\n%s" % e, parent=self)
+            return
+        messagebox.showinfo("의학용어", "양식을 만들었습니다. 엑셀로 열어 '들리는 말 | 바뀌는 말'을 채운 뒤\n"
+                            "'엑셀·CSV 불러오기'로 넣으세요. 엑셀(.xlsx)로 저장해도 됩니다.", parent=self)
+
+    def _pick_med_shared(self):
+        cur = self.app.cfg.get("med_shared") or ""
+        if cur and messagebox.askyesno("공용 용어 파일", "지금 공용 용어 파일:\n%s\n\n끊을까요? ('아니요'를 누르면 다른 파일을 고릅니다)" % cur, parent=self):
+            self.app.cfg["med_shared"] = ""
+        else:
+            path = filedialog.askopenfilename(parent=self, title="공유폴더의 공용 의학용어 파일 고르기",
+                                              filetypes=[("엑셀·CSV", "*.xlsx *.csv *.txt"), ("모든 파일", "*.*")])
+            if not path:
+                return
+            self.app.cfg["med_shared"] = path
+        store.save(self.app.cfg)
+        self._fill_medical(self.app.medpack())
+        if self.app.cfg["med_shared"]:
+            messagebox.showinfo("공용 용어 파일", "공용 용어 %d개를 읽었습니다. 누가 파일을 고치면 다음 받아쓰기부터 바로 반영됩니다."
+                                % getattr(self.app, "_med_shared_n", 0), parent=self)
+
+    def _clear_med(self):
+        if not self.app.cfg.get("med_terms"):
+            return
+        if messagebox.askyesno("의학용어", "엑셀·CSV로 넣은 내 용어 %d개를 모두 지울까요?" % len(self.app.cfg["med_terms"]), parent=self):
+            self.app.cfg["med_terms"] = []
+            store.save(self.app.cfg)
+            self._fill_medical(self.app.medpack())
 
     def _update_medical(self):
         pack = self.app.medpack()
@@ -1960,7 +2108,8 @@ class SettingsWindow(tk.Toplevel):
                 "   짧게 말할 때는 '누르고 말하기 단축키'를 누른 채 말하고 떼면 됩니다.\n\n"
                 "사용한 공개 소프트웨어: sherpa-onnx (Apache-2.0), OpenAI Whisper 모델 (MIT),\n"
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
-                "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)")
+                "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
+                "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 
         upd = ttk.LabelFrame(tab, text="새 버전", padding=10)

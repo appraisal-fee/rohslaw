@@ -375,7 +375,7 @@ class Hotkeys:
         self._tid = 0
         self.failed = []
 
-    def register(self, toggle, hold, check=None):
+    def register(self, toggle, hold, check=None, lookup=None):
         self.stop()
         ready = threading.Event()
         self.failed = []
@@ -390,6 +390,9 @@ class Hotkeys:
             if check and check.get("key") and not user32.RegisterHotKey(
                     None, 3, mods_of(check["mods"]) | MOD_NOREPEAT, vk_of(check["key"])):
                 self.failed.append("check")
+            if lookup and lookup.get("key") and not user32.RegisterHotKey(
+                    None, 4, mods_of(lookup["mods"]) | MOD_NOREPEAT, vk_of(lookup["key"])):
+                self.failed.append("lookup")
             ready.set()
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -399,6 +402,8 @@ class Hotkeys:
                     self.callback("toggle")
                 elif msg.wParam == 3:
                     self.callback("check")
+                elif msg.wParam == 4:
+                    self.callback("lookup")
                 elif msg.wParam == 2:
                     self.callback("hold_start")
                     while user32.GetAsyncKeyState(hold_vk) & 0x8000:
@@ -407,6 +412,7 @@ class Hotkeys:
             user32.UnregisterHotKey(None, 1)
             user32.UnregisterHotKey(None, 2)
             user32.UnregisterHotKey(None, 3)
+            user32.UnregisterHotKey(None, 4)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
