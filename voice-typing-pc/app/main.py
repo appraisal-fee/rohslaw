@@ -43,6 +43,12 @@ def selftest(out_path):
         import tkinter  # noqa: F401
         import ui  # noqa: F401
         lines.append("화면 모듈 불러오기 성공")
+        import grammar
+        fixed = grammar.fix_text("학생와 같이 할께요")[0]
+        lines.append("맞춤법 다듬기: 낱말 %d개, 결과 %r" % (len(grammar._zipf()), fixed))
+        ok = ok and fixed == "학생과 같이 할게요"
+        import updater
+        lines.append("빌드 번호: %d" % updater.current_build())
     except Exception as e:  # noqa: BLE001
         import traceback
         ok = False
@@ -87,7 +93,7 @@ def uishot(out_dir):
     app.toggle_phrases()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "4-phrases", "5-dict", "6-medical", "7-about")):
+    for i, name in enumerate(("3-general", "3b-extra", "3c-apps", "4-phrases", "5-dict", "6-medical", "7-about")):
         book.select(i)
         shot(name)
     # 마이크 테스트 단추: 빌드 서버에는 마이크가 없으므로 '열 수 없습니다' 안내가 나와야 한다.
@@ -98,6 +104,11 @@ def uishot(out_dir):
     import medterms
     sample = "에이치티엔 디엠 과거력, 씨티 상 알오 폐렴. 혈압 120에 80, 아스피린 100밀리그램 큐디"
     report.append("의학용어: %s → %s" % (sample, medterms.Pack().apply(sample)))
+    import grammar
+    sample = "회의는 됬습니다 내일 연락드릴께요 학생와 같이 할수있다 몇일"
+    report.append("맞춤법: %s → %s" % (sample, grammar.fix_text(sample)))
+    app.settings._app_dialog(None, lambda r: None)
+    shot("3d-appdialog")
     app.settings.destroy()
 
     # 글자 넣기 시험: 입력 칸을 띄워 놓고 한글·영문·숫자·줄바꿈을 넣어 본다.
@@ -118,18 +129,43 @@ def uishot(out_dir):
     got = text.get("1.0", "end-1c")
     report.append("글자 넣기: %s (받은 글 %r)" % ("OK" if got == expected else "다름", got))
     shot("7-typing")
+
+    # 넣기 전 확인 창: 말한 글이 확인 창에 모였다가 '넣기'를 누르면 원래 창에 들어가야 한다.
+    text.delete("1.0", "end")
+    app.target = winio.user32.GetParent(win.winfo_id()) or win.winfo_id()
+    app.cfg["confirm"] = True
+    app._output("내일 회의 자료를 보내 드릴께요")
+    app._output("확인 부탁드립니다")
+    shot("9-confirm")
+    app._confirm_insert()
+    pump(1.2)
+    report.append("확인 창 넣기: %r" % text.get("1.0", "end-1c"))
+    app.cfg["confirm"] = False
+    # 말로 고치기: 방금 넣은 것 지우기, 바꾸기
+    app.history = []
+    app.last_out = ""
+    winio.focus_window(app.target)
+    pump(0.4)
+    app._output("사과를 샀습니다")
+    pump(0.5)
+    app._output("사과를 배로 바꿔")
+    pump(0.6)
+    after_replace = text.get("1.0", "end-1c")
+    app._output("방금 거 지워")
+    pump(0.6)
+    report.append("말로 고치기: 바꾸기 뒤 %r, 지우기 뒤 %r" % (after_replace, text.get("1.0", "end-1c")))
     win.destroy()
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))
     K = winio
-    for vk in (0x20, ord("Z")):
+    for vk in (0x20, ord("Z"), ord("K")):
         K._send([K._key(vk=K.VK_CONTROL), K._key(vk=K.VK_MENU), K._key(vk=vk)])
         pump(0.3)
         K._send([K._key(vk=vk, flags=K.KEYEVENTF_KEYUP), K._key(vk=K.VK_MENU, flags=K.KEYEVENTF_KEYUP),
                  K._key(vk=K.VK_CONTROL, flags=K.KEYEVENTF_KEYUP)])
         pump(0.5)
-    report.append("단축키로 받은 신호: %r" % ([k for k in seen if k in ("toggle", "hold_start", "hold_end")],))
+    report.append("단축키로 받은 신호: %r" % ([k for k in seen if k in ("toggle", "hold_start", "hold_end", "check")],))
     with open(os.path.join(out_dir, "report.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(report) + "\n")
     app.quit()
@@ -149,7 +185,7 @@ def main():
     if not winio.single_instance():
         root = tk.Tk()
         root.withdraw()
-        messagebox.showinfo("말로 쓰는 키보드 PC", "이미 실행 중입니다. 화면 아래쪽의 작은 막대를 찾아보세요.")
+        messagebox.showinfo("말로 쓰는 키보드 PC", "이미 실행 중입니다. 화면 아래쪽의 작은 막대나 알림 영역(시계 옆)의 아이콘을 찾아보세요.")
         return 0
     from ui import App
     root = tk.Tk()

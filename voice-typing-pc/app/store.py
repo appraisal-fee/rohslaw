@@ -7,6 +7,15 @@ import os
 DEFAULTS = {
     "hotkey_toggle": {"mods": ["ctrl", "alt"], "key": "Space"},
     "hotkey_hold": {"mods": ["ctrl", "alt"], "key": "Z"},
+    "hotkey_check": {"mods": ["ctrl", "alt"], "key": "K"},   # 고른 글 맞춤법 검사
+    "confirm": False,           # 넣기 전 확인 창
+    "grammar": True,            # 맞춤법·띄어쓰기 다듬기
+    "voice_cmd": True,          # 말로 고치기 ('방금 거 지워' 등)
+    "hide_bar": False,          # 막대 숨기고 알림 영역 아이콘으로만
+    "update_check": True,       # 새 버전 알림
+    # 프로그램별 자동 설정: [실행 파일·창 제목에 들어간 말, 의학용어(on/off/""), 넣는 방식(type/paste/""), 줄바꿈(enter/shift_enter/"")]
+    "app_rules": [["kakaotalk.exe", "", "", "shift_enter"]],
+    "recent_apps": [],
     "engine": "accurate",       # accurate(정확) / fast(빠름)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter

@@ -5,3 +5,4 @@ dist/
 __pycache__/
 *.spec
 *.zip
+app/_build.py

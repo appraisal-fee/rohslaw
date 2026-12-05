@@ -1,0 +1,35 @@
+"""알림 영역(작업 표시줄 오른쪽) 아이콘."""
+
+
+def _image():
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((2, 2, 62, 62), fill="#3B82F6")
+    d.rounded_rectangle((24, 12, 40, 38), radius=8, fill="white")
+    d.arc((16, 18, 48, 46), 0, 180, fill="white", width=4)
+    d.line((32, 46, 32, 53), fill="white", width=4)
+    d.line((24, 53, 40, 53), fill="white", width=4)
+    return img
+
+
+def start(put):
+    """put(동작 이름)으로 화면 쪽에 알린다. 아이콘을 만들지 못하면 None."""
+    try:
+        import pystray
+    except Exception:  # noqa: BLE001
+        return None
+    item = lambda text, action, **kw: pystray.MenuItem(text, lambda icon, it: put(action), **kw)
+    menu = pystray.Menu(
+        item("말하기 / 멈춤", "listen", default=True),
+        item("막대 보이기 / 숨기기", "bar"),
+        item("설정", "settings"),
+        pystray.Menu.SEPARATOR,
+        item("끝내기", "quit"),
+    )
+    try:
+        icon = pystray.Icon("MalloKeyboardPC", _image(), "말로 쓰는 키보드 PC", menu)
+        icon.run_detached()
+        return icon
+    except Exception:  # noqa: BLE001
+        return None
