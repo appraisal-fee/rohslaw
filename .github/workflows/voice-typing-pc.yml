@@ -27,6 +27,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - name: 화자 구분 모델만 받기 (화면 시험용)
+        run: python fetch_models.py --speaker-only
       - name: 화면·글자 넣기·단축키 시험
         run: python app/main.py --uishot shots
       - run: Get-Content shots/report.txt -Encoding utf8
