@@ -24,13 +24,29 @@ def model_dir():
 
 
 def _threads():
-    return max(1, min(4, os.cpu_count() or 2))
+    n = os.cpu_count() or 2
+    # 논리 코어가 많으면 하이퍼스레딩이 섞여 있으므로 절반(실제 코어 수 가까이)만 쓴다.
+    return max(1, min(8, n // 2 if n >= 8 else min(4, n)))
+
+
+def _zipformer(mdir):
+    d = os.path.join(mdir, "zipformer-ko")
+    return sherpa_onnx.OfflineRecognizer.from_transducer(
+        encoder=os.path.join(d, "encoder-epoch-99-avg-1.int8.onnx"), decoder=os.path.join(d, "decoder-epoch-99-avg-1.int8.onnx"),
+        joiner=os.path.join(d, "joiner-epoch-99-avg-1.int8.onnx"), tokens=os.path.join(d, "tokens.txt"),
+        num_threads=_threads())
+
+
+def has_fastest(mdir=None):
+    return os.path.exists(os.path.join(mdir or model_dir(), "zipformer-ko", "encoder-epoch-99-avg-1.int8.onnx"))
 
 
 def load_recognizer(kind, mdir=None, lang="ko"):
     """lang='ko'이면 한국어로 고정, ''이면 말마다 언어를 스스로 판단 (영어 섞어 말하기)."""
     mdir = mdir or model_dir()
-    if kind == "fast":
+    if kind == "fastest" and has_fastest(mdir):
+        return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
+    if kind in ("fast", "fastest"):
         d = os.path.join(mdir, "whisper-small")
         return sherpa_onnx.OfflineRecognizer.from_whisper(
             encoder=os.path.join(d, "small-encoder.int8.onnx"), decoder=os.path.join(d, "small-decoder.int8.onnx"),
@@ -79,11 +95,12 @@ def similarity(a, b):
     return float(np.dot(a, b)) if a is not None and b is not None else -1.0
 
 
-def new_vad(mdir=None):
+def new_vad(mdir=None, end_wait=0.6):
+    """end_wait: 말이 끝났다고 보기까지 기다리는 쉼(초). 짧을수록 글이 빨리 들어가지만 말 중간 쉼에서 끊길 수 있다."""
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.model = os.path.join(mdir or model_dir(), "silero_vad.onnx")
     cfg.silero_vad.threshold = 0.5
-    cfg.silero_vad.min_silence_duration = 0.6
+    cfg.silero_vad.min_silence_duration = end_wait
     cfg.silero_vad.min_speech_duration = 0.25
     cfg.silero_vad.max_speech_duration = 20
     cfg.sample_rate = RATE
@@ -216,7 +233,8 @@ class Dictation:
         # 소리 다듬기·미리보기 설정 (화면에서 바꾼다)
         self.opts = {"agc": True, "denoise": False, "preview": True, "speaker": False}
         self.speakers = Speakers()
-        self._preview_every = 1.5
+        self._preview_every = 1.0
+        self.quick = None
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
@@ -226,8 +244,15 @@ class Dictation:
                 rec = load_recognizer(kind, lang=lang)
                 # 첫 인식이 느리지 않도록 미리 한 번 돌려 둔다.
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
+                # 미리보기는 늘 가벼운 한국어 모델로 돌린다: 미리보기가 본 인식을 붙잡아 글이 늦게 들어가는 일을 막는다.
+                quick = rec if kind == "fastest" else None
+                if quick is None and has_fastest():
+                    try:
+                        quick = _zipformer(model_dir())
+                    except Exception:  # noqa: BLE001
+                        quick = None
                 with self._lock:
-                    self.rec, self.kind = rec, kind
+                    self.rec, self.kind, self.quick = rec, kind, quick
                 self.on_event("ready", kind)
             except Exception as e:  # noqa: BLE001
                 self.on_event("load_error", str(e))
@@ -288,7 +313,7 @@ class Dictation:
         self._audio.put(None)
 
     def _segment_loop(self, src, audio, session):
-        vad = new_vad()
+        vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
         buf = np.zeros(0, dtype=np.float32)
         speaking = False
         live = []            # 말하는 중인 소리 (미리보기용)
@@ -345,7 +370,7 @@ class Dictation:
                     was_paused = True
                     vad.flush()
                     drain()
-                    vad = new_vad()
+                    vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
                     buf = np.zeros(0, dtype=np.float32)
                     speaking, live, live_len = False, [], 0
                 continue
@@ -385,7 +410,10 @@ class Dictation:
             seg = self._segments.get()
             with self._lock:
                 rec = self.rec
+                quick = getattr(self, "quick", None)
             if isinstance(seg, tuple):
+                # 무거운 모델만 있을 때 미리보기는 하지 않는다 (본 인식이 늦어진다).
+                rec = quick
                 _kind, session, audio = seg
                 if rec is None or not self._segments.empty() or session != self._session or not self._listening:
                     continue
@@ -396,7 +424,7 @@ class Dictation:
                     text = ""
                 took = time.time() - t
                 # 미리보기가 느린 PC에서는 덜 자주 돌린다.
-                self._preview_every = min(6.0, max(1.5, took * 2.0))
+                self._preview_every = min(6.0, max(0.8, took * 3.0))
                 if text and session == self._session and self._listening:
                     self.on_event("preview", text)
                 continue
@@ -409,7 +437,7 @@ class Dictation:
                     text = ""
                 took, dur = time.time() - t, len(seg) / RATE
                 self._slow = self._slow + 1 if took > dur * 1.2 else 0
-                if self._slow == 3 and self.kind == "accurate":
+                if self._slow == 3 and self.kind in ("accurate", "fast"):
                     self.on_event("slow", None)
             if text and self.opts.get("speaker"):
                 try:

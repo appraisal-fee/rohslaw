@@ -82,7 +82,7 @@ GUIDE = """말로 쓰는 키보드 PC
 [안 될 때]
 - 글자가 들어가지 않는 프로그램: 설정 > 글자 넣는 방식을 '붙여넣기'로 바꿉니다.
 - 관리자 권한으로 실행된 프로그램에는 글자를 넣을 수 없습니다.
-- 인식이 느릴 때: 설정 > 인식 방식을 '빠름'으로 바꿉니다.
+- 인식 방식: 기본 '아주 빠름'(한국어 전용). 받아쓰기가 자꾸 틀리면 설정 > 인식 방식을 '정확'으로 바꿉니다 (느려짐).
 - 단축키가 듣지 않을 때: 설정에서 다른 단축키로 바꿉니다.
 - 마이크가 안 잡힐 때: 설정 > 마이크에서 마이크를 고르고 '테스트'를 눌러 5초 동안 말해 봅니다.
   막대가 움직이고 인식된 글이 나오는 마이크를 고른 뒤 '저장'을 누릅니다.
@@ -135,7 +135,8 @@ def make_zip():
                     # 자가 점검에만 쓰는 시험 음성은 넣지 않는다.
                     if rel.endswith("whisper-small/0.wav"):
                         continue
-                    if not with_models and rel.startswith("models/"):
+                    # 업데이트용에는 큰 위스퍼 모델만 뺀다 (작은 모델은 새로 생길 수 있어 함께 넣는다).
+                    if not with_models and rel.startswith("models/whisper-"):
                         continue
                     z.write(full, FOLDER + "/" + rel)
         print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)

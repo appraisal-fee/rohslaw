@@ -56,7 +56,9 @@ DEFAULTS = {
     "idle_off": 60,
     "eng_terms": True,          # 한글 발음 영어 의학용어 → 영어 (의학용어 모드)
     "mixed_lang": False,        # 영어 섞어 말하기 (인식 엔진이 언어를 스스로 판단)             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
-    "engine": "accurate",       # accurate(정확) / fast(빠름)
+    "engine": "fastest",        # fastest(아주 빠름, 한국어 전용) / fast(빠름) / accurate(정확)
+    "engine_v2": True,          # 1.1.42에서 기본을 '아주 빠름'으로 바꿈 (한 번만)
+    "end_wait": 0.45,           # 말 끝 기다림(초)
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter
     "punct": True,
@@ -137,6 +139,9 @@ def load():
                     data[k] = saved[k]
             if "first_run_done" not in saved:
                 data["first_run_done"] = True   # 이미 쓰던 PC: 처음 실행 안내를 다시 띄우지 않는다
+            if not saved.get("engine_v2"):
+                data["engine"] = "fastest"      # 글이 늦게 들어간다는 의견으로 한 번 '아주 빠름'으로 바꾼다
+                data["engine_v2"] = True
     except (OSError, ValueError):
         pass
     if isinstance(saved, dict) and not saved.get("cleaned_v3"):
