@@ -54,11 +54,40 @@ def has_fastest(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "zipformer-ko", "encoder-epoch-99-avg-1.int8.onnx"))
 
 
+_FW_MODELS = {}
+
+
+class FWRecognizer:
+    """faster-whisper(CTranslate2)로 돌리는 Whisper large-v3-turbo. '정확'은 빔 5, '빠름'은 빔 1."""
+
+    def __init__(self, path, beam, lang):
+        from faster_whisper import WhisperModel
+        if path not in _FW_MODELS:
+            _FW_MODELS[path] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=_threads())
+        self.model = _FW_MODELS[path]
+        self.beam = beam
+        self.lang = lang or None
+        self.prompt = None
+
+    def text(self, samples):
+        segs, _info = self.model.transcribe(
+            samples, language=self.lang, beam_size=self.beam, vad_filter=False, without_timestamps=True,
+            condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4], initial_prompt=self.prompt)
+        return " ".join(s.text.strip() for s in segs).strip()
+
+
+def has_fw(mdir=None):
+    return os.path.exists(os.path.join(mdir or model_dir(), "fw-turbo", "model.bin"))
+
+
 def load_recognizer(kind, mdir=None, lang="ko"):
     """lang='ko'이면 한국어로 고정, ''이면 말마다 언어를 스스로 판단 (영어 섞어 말하기)."""
     mdir = mdir or model_dir()
     if kind == "fastest" and has_fastest(mdir):
         return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
+    if kind in ("accurate", "fast") and has_fw(mdir):
+        return FWRecognizer(os.path.join(mdir, "fw-turbo"), 5 if kind == "accurate" else 1, lang)
+    # 예전 배포(sherpa-onnx 위스퍼 모델)만 있을 때
     if kind in ("fast", "fastest"):
         d = os.path.join(mdir, "whisper-small")
         return sherpa_onnx.OfflineRecognizer.from_whisper(
@@ -124,6 +153,8 @@ def recognize(rec, samples):
     # 앞뒤에 짧은 무음을 붙인다. 말이 뚝 끊긴 채로 넣으면 끝에 첫머리를 되풀이하는 일이 있다.
     samples = np.concatenate([np.zeros(int(RATE * 0.2), dtype=np.float32), samples,
                               np.zeros(int(RATE * 0.5), dtype=np.float32)])
+    if isinstance(rec, FWRecognizer):
+        return rec.text(samples)
     stream = rec.create_stream()
     stream.accept_waveform(RATE, samples)
     rec.decode_stream(stream)
