@@ -12,9 +12,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "models")
 TMP = os.path.join(HERE, "_download")
 
+# '정확' 인식: Whisper large-v3-turbo (OpenAI, MIT)를 CTranslate2 int8로 바꾼 것 (faster-whisper로 돌린다).
+# 한국어 시험 문장 40개 비교에서 글자 오류율이 sherpa-onnx turbo 6.5% → 2.6%로 줄었다.
+FW_REPO = "https://huggingface.co/Zoont/faster-whisper-large-v3-turbo-int8-ct2/resolve/main/"
+FW_FILES = ["config.json", "preprocessor_config.json", "tokenizer.json", "vocabulary.json", "model.bin"]
+
 PACKS = {
-    "sherpa-onnx-whisper-turbo": ("whisper-turbo", [
-        "turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt"]),
     # 한국어 전용 Zipformer (k2-fsa, Apache-2.0): 위스퍼보다 열 배 넘게 빠르다 ('아주 빠름'·미리보기)
     "sherpa-onnx-zipformer-korean-2024-06-24": ("zipformer-ko", [
         "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",
@@ -23,8 +26,8 @@ PACKS = {
     "sherpa-onnx-streaming-zipformer-korean-2024-06-16": ("zipformer-ko-live", [
         "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",
         "tokens.txt"]),
-    "sherpa-onnx-whisper-small": ("whisper-small", [
-        "small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt", "test_wavs/0.wav"]),
+    # 자가 점검용 시험 음성 하나만 쓴다.
+    "sherpa-onnx-whisper-small": ("whisper-small", ["test_wavs/0.wav"]),
 }
 
 
@@ -44,6 +47,10 @@ def main():
     get(SPEAKER_URL, os.path.join(OUT, "speaker.onnx"))
     if "--speaker-only" in sys.argv:
         return 0
+    fw = os.path.join(OUT, "fw-turbo")
+    os.makedirs(fw, exist_ok=True)
+    for f in FW_FILES:
+        get(FW_REPO + f, os.path.join(fw, f))
     for pack, (name, files) in PACKS.items():
         target = os.path.join(OUT, name)
         if all(os.path.exists(os.path.join(target, os.path.basename(f))) for f in files):

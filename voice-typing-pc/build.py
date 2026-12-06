@@ -111,6 +111,7 @@ def main():
     subprocess.check_call([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
+        "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "tokenizers", "--collect-all", "av",
         "--hidden-import", "pystray._win32", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
         os.path.join("app", "main.py"),
     ], cwd=HERE)
@@ -142,7 +143,7 @@ def make_zip():
                     if rel.endswith("whisper-small/0.wav"):
                         continue
                     # 업데이트용에는 큰 위스퍼 모델만 뺀다 (작은 모델은 새로 생길 수 있어 함께 넣는다).
-                    if not with_models and rel.startswith("models/whisper-"):
+                    if not with_models and rel.startswith(("models/whisper-", "models/fw-")):
                         continue
                     z.write(full, FOLDER + "/" + rel)
         print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)

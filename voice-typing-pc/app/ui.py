@@ -2955,9 +2955,10 @@ class SettingsWindow(tk.Toplevel):
                 "· API 키는 console.anthropic.com에서 만들고, 쓴 만큼 요금이 나갑니다. 키는 이 PC의 이 사용자만 풀 수 있게 잠가 저장합니다.\n"
                 "· 인터넷이 안 되거나 4초 안에 답이 없으면 받아 적은 그대로 넣습니다. 말 명령과 대화 요약 창의 말은 보내지 않습니다.\n"
                 "· '의학용어' 탭에 넣은 용어를 함께 보내 그 낱말로 고치기 쉽게 합니다.")
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=3, column=0, columnspan=4, sticky="w", pady=(12, 10))
+        tab.columnconfigure(4, weight=1)     # 긴 안내 글의 남는 폭은 맨 오른쪽 빈 칸이 받는다 (앞 칸들이 벌어지지 않게)
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=3, column=0, columnspan=5, sticky="w", pady=(12, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=4, column=0, columnspan=4, sticky="e")
+        buttons.grid(row=4, column=0, columnspan=5, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._ai_save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
