@@ -2804,7 +2804,7 @@ class SettingsWindow(tk.Toplevel):
         for r, (text, command) in enumerate((("← 넣기", self._bar_add), ("빼기 →", self._bar_remove),
                                              ("위로", lambda: self._bar_move(-1)), ("아래로", lambda: self._bar_move(1)))):
             ttk.Button(mid, text=text, width=10, command=command).grid(row=r, column=0, pady=4)
-        self.bar_off = tree(tab, ("단추", "하는 일"), [("n", 80), ("d", 310)])
+        self.bar_off = tree(tab, ("단추", "하는 일"), [("n", 70), ("d", 380)])
         self.bar_off.grid(row=2, column=2, sticky="ns")
         self.bar_on.bind("<Double-1>", lambda e: self._bar_remove())
         self.bar_off.bind("<Double-1>", lambda e: self._bar_add())
@@ -3035,7 +3035,7 @@ class SettingsWindow(tk.Toplevel):
             combo.grid(row=r, column=1, sticky="w", pady=6)
             combos[kind] = combo
         ttk.Label(body, text="칸 순서", width=16).grid(row=5, column=0, sticky="w", pady=(6, 0))
-        order = ttk.Entry(body, width=37)
+        order = ttk.Entry(body, width=36)
         order.grid(row=5, column=1, sticky="w", pady=(6, 0))
         ttk.Label(body, text="'칸 채우기' 말 명령에서 Tab으로 넘어갈 칸의 차례. 비우면 기본\n(%s)\n"
                              "쓸 수 있는 이름: 수축기 이완기 혈압 맥박 호흡 체온 산소포화도 혈당 체중 키 통증 빈칸" % VITAL_ORDER,
@@ -3315,10 +3315,11 @@ class SettingsWindow(tk.Toplevel):
         preset.grid(row=3, column=0, sticky="we", pady=(14, 0))
         ttk.Label(preset, text=("직종에 맞는 서식·문구·막대 단추를 한 번에 넣고 의학용어를 켭니다. 같은 이름의 서식·문구는 건드리지 않고 더하기만 합니다."),
                   foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
-        self.preset_combo = ttk.Combobox(preset, values=list(PRESETS), state="readonly", width=18)
-        self.preset_combo.set(list(PRESETS)[0])
-        self.preset_combo.grid(row=1, column=0, sticky="w", padx=(0, 8))
-        ttk.Button(preset, text="이 세트 넣기", width=20, command=self._apply_preset).grid(row=1, column=1, sticky="w")
+        r = ttk.Frame(preset)
+        r.grid(row=1, column=0, columnspan=3, sticky="w")
+        for c, name in enumerate(PRESETS):
+            ttk.Button(r, text=name + " 세트", width=20, command=lambda n=name: self._apply_preset(n)).grid(
+                row=0, column=c, padx=(0, 8))
 
         common = ttk.LabelFrame(tab, text="공용 문구·서식 (공유폴더)", padding=10)
         common.grid(row=2, column=0, sticky="we", pady=(14, 0))
@@ -3334,8 +3335,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(r, text="공용 파일 만들기", width=20, command=self._make_shared).grid(row=0, column=2)
         self._set_shared(self.app.cfg.get("shared_path") or "", save=False)
 
-    def _apply_preset(self):
-        name = self.preset_combo.get()
+    def _apply_preset(self, name):
         p = PRESETS.get(name)
         if not p:
             return
