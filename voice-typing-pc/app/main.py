@@ -308,6 +308,28 @@ def uishot(out_dir):
     app._handle("seg_done", None)
     pump(0.3)
     report.append("실시간 입력 + 최종 글 없음: %r" % text.get("1.0", "end-1c"))
+    # 앞 문장의 최종 글을 기다리는 동안 다음 말이 이어서 실시간으로 들어가도, 최종 글로 바르게 고쳐지는지.
+    text.delete("1.0", "end")
+    app.last_out, app.history = "", []
+    pump(0.2)
+    for part in ("주민등록증을", "주민 등록증을 보여 주시겠어요"):
+        app._handle("live", part)
+    app._handle("live_cut", None)
+    for part in ("어제부터", "어제부터 기침이"):
+        app._handle("live", part)
+    pump(0.2)
+    mid = text.get("1.0", "end-1c")
+    app._handle("text", "주민등록증을 보여주시겠어요?")
+    app._handle("seg_done", None)
+    pump(0.2)
+    mid2 = text.get("1.0", "end-1c")
+    app._handle("live", "어제부터 기침이 나요")
+    app._handle("live_cut", None)
+    app._handle("text", "어제부터 기침이 나요.")
+    app._handle("seg_done", None)
+    pump(0.3)
+    report.append("실시간 입력 (겹침): %r → %r → %r" % (mid, mid2, text.get("1.0", "end-1c")))
+
     # 확인 창이 켜져 있으면 그 창에 실시간으로 받아 적는다 (회색), 말이 끝나면 최종 글로 바뀐다.
     app.cfg["confirm"] = True
     for part in ("어제부터", "어제부터 기침이", "어제부터 기침이 있어요"):
