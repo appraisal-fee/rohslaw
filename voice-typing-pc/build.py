@@ -14,6 +14,10 @@ GUIDE = """말로 쓰는 키보드 PC
 단축키를 누르고 말하면, 지금 커서가 있는 자리에 글자가 들어갑니다.
 음성 인식은 이 PC 안에서만 이루어지며 인터넷을 쓰지 않습니다. 음성은 저장하지 않습니다.
 
+[지우기]
+윈도우 설정 > 앱 > 설치된 앱에서 '말로 쓰는 키보드 PC'를 제거하거나, 프로그램 설정 > 정보 > 프로그램 지우기,
+또는 프로그램 폴더의 '지우기.bat'을 실행합니다. 설정·문구·사전까지 지울지 고를 수 있습니다.
+
 [시작]
 1. 이 폴더를 통째로 원하는 곳(예: 바탕 화면, 문서)에 둡니다. 폴더 안의 파일을 따로 떼어 내면 실행되지 않습니다.
 2. '말로쓰는키보드PC.exe'를 실행합니다. 화면 아래쪽에 작은 검은 막대가 나타납니다.
@@ -126,6 +130,8 @@ def make_zip():
         out = os.path.join(HERE, out_name)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
             z.writestr(FOLDER + "/사용법.txt", GUIDE.replace("\n", "\r\n"))
+            # 지우기.bat: 폴더 안의 exe를 --uninstall로 부른다 (한글 이름을 넣지 않아 코드 페이지와 상관없이 돈다).
+            z.writestr(FOLDER + "/지우기.bat", '@echo off\r\nfor %%f in ("%~dp0*.exe") do start "" "%%f" --uninstall\r\n')
             for base, _dirs, files in os.walk(DIST):
                 for name in files:
                     full = os.path.join(base, name)
