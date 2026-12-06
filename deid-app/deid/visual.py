@@ -67,12 +67,12 @@ def find_codes(img: Image.Image) -> list[Box]:
     if H < 3 or W < 3:
         return []
     g = g[: H * cell, : W * cell]
-    dark = (g < 110).reshape(H, cell, W, cell).mean(axis=(1, 3))
+    dark = (g < 170).reshape(H, cell, W, cell).mean(axis=(1, 3))  # 회색 무늬(음성출력용 바코드)도 잡도록
     dx = np.abs(np.diff(g, axis=1))
     dx = np.pad(dx, ((0, 0), (0, 1))).reshape(H, cell, W, cell).mean(axis=(1, 3))
     dy = np.abs(np.diff(g, axis=0))
     dy = np.pad(dy, ((0, 1), (0, 0))).reshape(H, cell, W, cell).mean(axis=(1, 3))
-    busy = (dark > 0.28) & (dark < 0.75) & ((dx + dy) > 22)
+    busy = (dark > 0.25) & (dark < 0.85) & ((dx + dy) > 22)
     grow = busy.copy()
     grow[:, 1:] |= busy[:, :-1]
     grow[:, :-1] |= busy[:, 1:]
@@ -133,6 +133,22 @@ def _merge(boxes: list[Box]) -> list[Box]:
     return boxes
 
 
+def _cw(ch: str) -> float:
+    """글자 너비 비율(대략)"""
+    o = ord(ch)
+    if 0xAC00 <= o <= 0xD7A3 or 0x3130 <= o <= 0x318F or 0x4E00 <= o <= 0x9FFF or ch in "○●":
+        return 1.0
+    if ch.isspace():
+        return 0.3
+    if ch.isdigit() or ch.isupper():
+        return 0.58
+    if ch.isalpha():
+        return 0.5
+    if ch in "-.,:;()[]/'\"·":
+        return 0.32
+    return 0.6
+
+
 def locate_in_lines(lines: list[list[tuple[str, Box]]], targets: list[str]) -> list[tuple[str, Box]]:
     """OCR 줄에서 값의 위치를 찾는다. 띄어쓰기는 무시하고 글자 비율로 나눈다."""
     found = []
@@ -140,12 +156,16 @@ def locate_in_lines(lines: list[list[tuple[str, Box]]], targets: list[str]) -> l
     for words in lines:
         chars: list[tuple[str, Box]] = []
         for t, (x0, y0, x1, y1) in words:
-            ct = compact(t)
-            if not ct:
+            t = t.strip()
+            if not t:
                 continue
-            step = (x1 - x0) / len(ct)
-            for k, ch in enumerate(ct):
-                chars.append((ch, (x0 + step * k, y0, x0 + step * (k + 1), y1)))
+            total = sum(_cw(ch) for ch in t)
+            x = x0
+            for ch in t:  # 한글은 넓게, 숫자·영문·기호는 좁게 나눈다
+                w = (x1 - x0) * _cw(ch) / total
+                if not ch.isspace():
+                    chars.append((ch, (x, y0, x + w, y1)))
+                x += w
         s = "".join(c for c, _ in chars)
         taken = [False] * len(s)
         for tgt in tset:

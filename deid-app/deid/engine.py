@@ -55,8 +55,9 @@ def _chunks(n, parts, minimum=2):
 
 
 # ── 찾기 ─────────────────────────────────────────────
-def analyze(paths, opts, progress):
-    """→ (docs, errors)"""
+def analyze(paths, opts, progress, pages=None):
+    """→ (docs, errors). pages: 파일 → 인식할 쪽 번호 목록(0부터). 없으면 모든 쪽."""
+    pages = pages or {}
     docs, errors = {}, {}
     plan = []  # (path, kind, n)
     for p in paths:
@@ -72,13 +73,18 @@ def analyze(paths, opts, progress):
                 plan.append((p, "whole", 1))
         except Exception as e:  # noqa: BLE001
             errors[p] = str(e)
-    total_units = sum(n for _, k, n in plan if k != "inline")
+    sel = {}  # 파일 → 실제 인식할 쪽 목록
+    for p, kind, n in plan:
+        if kind in ("pdf", "img"):
+            want = pages.get(p)
+            sel[p] = sorted(i for i in want if 0 <= i < n) if want else list(range(n))
+    total_units = sum(len(sel[p]) if p in sel else n for p, k, n in plan if k != "inline")
     pool = get_pool() if total_units >= 3 else None
     W = workers()
     parts: dict = {}
     futs = {}
     done_units = 0
-    total = max(sum(n for _, _, n in plan), 1)
+    total = max(sum(len(sel[p]) if p in sel else n for p, _, n in plan), 1)
 
     def tick(msg):
         progress(msg, done_units, total)
@@ -88,12 +94,15 @@ def analyze(paths, opts, progress):
         if kind in ("pdf", "img"):
             fn = H.analyze_pdf_pages if kind == "pdf" else H.analyze_image_frames
             parts[p] = []
-            if pool:
-                per = max(1, min(W * 2, math.ceil(n / 3)))
-                for ch in _chunks(n, per, 2 if n > 6 else 1):
-                    futs[pool.submit(fn, p, list(ch), opts)] = (p, len(ch))
+            todo = sel[p]
+            if pool and todo:
+                k = len(todo)
+                per = max(1, min(W * 2, math.ceil(k / 3)))
+                for ch in _chunks(k, per, 2 if k > 6 else 1):
+                    idx = [todo[i] for i in ch]
+                    futs[pool.submit(fn, p, idx, opts)] = (p, len(idx))
             else:
-                futs[("inline", p, kind)] = (p, n)
+                futs[("inline", p, kind)] = (p, len(todo))
         elif kind == "whole":
             if pool:
                 futs[pool.submit(H.load_whole, p, opts)] = (p, 1)
@@ -119,9 +128,13 @@ def analyze(paths, opts, progress):
             _, p, kind = key
             try:
                 tick(f"{os.path.basename(p)} 읽는 중")
-                d = H.open_document(p)
-                d.load(opts, lambda m: tick(m))
-                docs[p] = d
+                if kind == "whole":
+                    d = H.open_document(p)
+                    d.load(opts, lambda m: tick(m))
+                    docs[p] = d
+                else:
+                    fn = H.analyze_pdf_pages if kind == "pdf" else H.analyze_image_frames
+                    parts[p].extend(fn(p, sel[p], opts) if sel[p] else [])
             except Exception as e:  # noqa: BLE001
                 errors[p] = str(e)
             done_units += n
@@ -142,7 +155,8 @@ def analyze(paths, opts, progress):
         if p in errors or p in docs:
             continue
         d = H.open_document(p)
-        d.assemble(res)
+        n = next(n for q, _, n in plan if q == p)
+        d.assemble(res, total=n)
         docs[p] = d
     return docs, errors
 
@@ -177,8 +191,11 @@ def make(jobs, mapping, opts, progress, do_check, never, findings_of):
             per = max(2, min(W * 2, len(d.vpages) // 8))
             split[i] = []
             for k, ch in enumerate(_chunks(len(d.vpages), per, 8)):
+                idx = [x for x in ch if not (getattr(d, "only_selected", False) and d.vpages[x].skipped)]
+                if not idx:
+                    continue
                 part = os.path.join(tmp, f"part_{i}_{k}.pdf")
-                split[i].append(pool.submit(H.save_pdf_part, d, mapping, list(ch), part, opts))
+                split[i].append(pool.submit(H.save_pdf_part, d, mapping, idx, part, opts))
                 split[i][-1].part = part
         else:
             futs[pool.submit(_save_job, d, mapping, out, opts)] = i

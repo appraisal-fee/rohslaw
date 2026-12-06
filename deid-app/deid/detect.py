@@ -8,16 +8,18 @@ from dataclasses import dataclass, field
 CATEGORIES = [
     "환자 이름",
     "보호자 이름",
+    "당사자 이름",
     "주민등록번호",
     "등록번호",
     "전화번호",
     "주소",
     "이메일",
     "날짜",
+    "사건번호",
     "기타 단어",
 ]
 METHODS = ["부분 가림", "전체 가림", "가명", "가리지 않음"]
-DEFAULT_METHOD = {"날짜": "가리지 않음"}  # 항목을 새로 넣었을 때 기본 방식
+DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음"}  # 항목을 새로 넣었을 때 기본 방식
 
 
 def default_method(category: str) -> str:
@@ -25,6 +27,8 @@ def default_method(category: str) -> str:
 PSEUDO_PREFIX = {
     "환자 이름": "환자",
     "보호자 이름": "보호자",
+    "당사자 이름": "당사자",
+    "사건번호": "사건",
     "주민등록번호": "주민번호",
     "등록번호": "등록번호",
     "전화번호": "연락처",
@@ -45,6 +49,7 @@ NAME_STOP = {
     "기록", "날짜", "일자", "확인", "동의", "해당", "내용", "부", "모", "처", "남편", "아내", "배우자",
     "아들", "딸", "자녀", "형제", "자매", "기타", "직접", "대리인", "신청인", "환자명", "성명",
     "이름", "한글", "영문", "주민", "번호", "보호자명", "가족", "친척", "지인", "미기재", "불명",
+    "병원", "측", "회사", "법인", "주식회사", "학교법인", "재단법인", "의료법인", "사단법인", "대한민국", "법무법인", "법률사무소", "소송", "소송대리인", "대리인", "변호사", "들", "등", "외", "본인",
 }
 
 _PROVINCES = (
@@ -61,10 +66,21 @@ RE_NAME_LABEL = re.compile(
     r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
 )
 RE_GUARD_LABEL = re.compile(
-    r"(?:법\s*정\s*대\s*리\s*인|보\s*호\s*자|대\s*리\s*인|신\s*청\s*인)(?:\s*(?:성\s*명|이\s*름|명))?"
+    r"(?:법\s*정\s*대\s*리\s*인|보\s*호\s*자|대\s*리\s*인)(?:\s*(?:성\s*명|이\s*름|명))?"
     r"(?:\s*\([^)]{0,6}\))?[ \t:：\)\]]*"
     r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
 )
+# 법원·수사기관 서류의 당사자: 원고·피고·신청인·고소인·피의자 등 (故/망 표시 허용)
+RE_PARTY = re.compile(
+    r"(?<![가-힣])(?:원\s?고|피\s?고|신\s?청\s?인|피\s?신\s?청\s?인|채\s?권\s?자|채\s?무\s?자|사\s?건\s?본\s?인|"
+    r"고\s?소\s?인|피\s?고\s?소\s?인|고\s?발\s?인|피\s?고\s?발\s?인|피\s?의\s?자|피\s?해\s?자|망\s?인|"
+    r"원\s?고\s?[123]|피\s?고\s?[123])"
+    r"(?:\s*\(?(?:성\s*명|이\s*름)\)?)?[ \t:：]+(?:(?:고|망|故|亡)\s+)?"
+    r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
+)
+RE_LATIN_AFTER = re.compile(r"\(\s*(?P<v>[A-Z][A-Za-z]+(?:[ ,.'-]+[A-Za-z]+){0,4})\s*\)")
+RE_NAME_LATIN = re.compile(r"(?<![가-힣])(?P<k>[가-힣]{2,4})\s?\(\s*(?P<e>[A-Z]{2,}(?:[ ,.'-]+[A-Z]{2,}){1,3})\s*\)")
+RE_CASE = re.compile(r"(?<![\d가-힣])(?P<v>(?:19|20)\d{2}\s?[가-힣]{1,4}\s?\d{1,7})(?![\d])")
 RE_RRN = re.compile(
     r"(?<![\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s?[-–‐]?\s?([1-8])(\d{6})(?![\d])"
 )
@@ -147,10 +163,22 @@ def detect_text(text: str) -> list[tuple[str, str]]:
         v = _clean_name(m.group("v"))
         if v:
             out.append(("환자 이름", v))
-    for m in RE_GUARD_LABEL.finditer(text):
-        v = _clean_name(m.group("v"))
+    for cat, rx in (("보호자 이름", RE_GUARD_LABEL), ("당사자 이름", RE_PARTY)):
+        for m in rx.finditer(text):
+            v = _clean_name(m.group("v"))
+            if not v:
+                continue
+            out.append((cat, v))
+            lm = RE_LATIN_AFTER.match(text, m.end())  # 홍길동(HONG GILDONG)
+            if lm:
+                out.append((cat, lm.group("v").strip()))
+    for m in RE_NAME_LATIN.finditer(text):  # 홍길동(HONG GILDONG)처럼 한글 이름 뒤 로마자 이름
+        v = _clean_name(m.group("k"))
         if v:
-            out.append(("보호자 이름", v))
+            out.append(("당사자 이름", v))
+            out.append(("당사자 이름", m.group("e").strip()))
+    for m in RE_CASE.finditer(text):
+        out.append(("사건번호", m.group("v")))
     for m in RE_RRN.finditer(text):
         out.append(("주민등록번호", m.group(0)))
     for m in RE_REGNO.finditer(text):
@@ -160,6 +188,8 @@ def detect_text(text: str) -> list[tuple[str, str]]:
         out.append(("등록번호", v))
     for m in RE_PHONE.finditer(text):
         v = m.group("v").strip()
+        if v.startswith("(") and ")" not in v[:5]:
+            v = v[1:]  # '법무법인(032-…' 의 여는 괄호는 번호가 아님
         if RE_RRN.fullmatch(v):
             continue
         out.append(("전화번호", v))
