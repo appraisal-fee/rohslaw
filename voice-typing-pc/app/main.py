@@ -199,7 +199,7 @@ def uishot(out_dir):
     app.open_settings()
     book = app.settings.winfo_children()[0]
     for i, name in enumerate(("3-general", "3b-extra", "3h-keys", "3e-sound", "3c-apps", "3f-bar", "3g-safety", "4-phrases", "4b-templates", "5-dict",
-                              "6-medical", "6b-move", "7-about")):
+                              "6-medical", "6c-ai", "6b-move", "7-about")):
         book.select(i)
         shot(name)
     # 마이크 테스트 단추: 빌드 서버에는 마이크가 없으므로 '열 수 없습니다' 안내가 나와야 한다.

@@ -21,6 +21,7 @@ import numfmt
 import store
 import tabular
 import textproc
+import aifix
 import tray
 import updater
 import winio
@@ -145,6 +146,9 @@ class App:
 
         medterms.DRUG_USER_DIR = store.data_dir()
         self.dictation = engine.Dictation(lambda kind, value: self.events.put((kind, value)))
+        import collections
+        self._ai_ctx = collections.deque(maxlen=2)
+        self.dictation.post = self._ai_post
         self._sync_audio()
         self.hotkeys = winio.Hotkeys(lambda kind: self.events.put((kind, None)))
         failed = self._register_hotkeys()
@@ -684,6 +688,22 @@ class App:
                 eff["vital_order"] = str(r[4]).strip()
             break
         return eff
+
+    # ── AI 교정 (선택) ──
+    def ai_key(self):
+        return winio.unprotect(self.cfg.get("ai_key", ""))
+
+    def _ai_post(self, text):
+        """인식 스레드에서 부른다: 켜져 있으면 Claude로 잘못 들린 낱말만 고친다."""
+        if not self.cfg.get("ai_fix") or self.summary is not None:
+            return text
+        key = self.ai_key()
+        if not key or len(text.strip()) < 4 or self._maybe_command(text):
+            return text
+        terms = [str(x[1]) for x in (self.cfg.get("med_terms") or []) if len(x) > 1]
+        out = aifix.fix(text, key, context=list(self._ai_ctx), terms=terms)
+        self._ai_ctx.append(out)
+        return out
 
     # ── 실시간 입력 ──
     def live_ok(self):
@@ -2397,6 +2417,7 @@ class SettingsWindow(tk.Toplevel):
         self._tab_list(book, "교정 사전", "dict", ("잘못 인식되는 말", "바꿀 말"), multiline=False,
                        hint="자주 틀리게 인식되는 말을 올바른 말로 자동으로 바꿉니다. 세 글자 이상이면 띄어쓰기가 달라도 찾아 바꿉니다.")
         self._tab_medical(book)
+        self._tab_ai(book)
         self._tab_move(book)
         self._tab_about(book)
         self.update_idletasks()
@@ -2911,6 +2932,62 @@ class SettingsWindow(tk.Toplevel):
         if new["hide_bar"] and self.app.tray is None:
             note += "\n알림 영역 아이콘을 만들 수 없어 막대는 그대로 둡니다."
         messagebox.showinfo("설정", "저장했습니다." + note, parent=self)
+
+    # ── AI 교정 ──
+    def _tab_ai(self, book):
+        cfg = self.app.cfg
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text=" AI 교정 ")
+        self.v_ai = tk.BooleanVar(value=bool(cfg.get("ai_fix")))
+        ttk.Label(tab, text="AI 교정", width=20).grid(row=0, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, variable=self.v_ai, command=self._ai_toggle,
+                        text="말이 끝나면 Claude가 문맥을 보고 잘못 들린 낱말만 고치기").grid(row=0, column=1, columnspan=3, sticky="w", pady=6)
+        ttk.Label(tab, text="Anthropic API 키", width=20).grid(row=1, column=0, sticky="w", pady=6)
+        self.ai_entry = ttk.Entry(tab, width=46, show="•")
+        self.ai_entry.insert(0, self.app.ai_key())
+        self.ai_entry.grid(row=1, column=1, columnspan=2, sticky="w", pady=6)
+        ttk.Button(tab, text="연결 시험", width=12, command=self._ai_check).grid(row=1, column=3, sticky="w", padx=(8, 0), pady=6)
+        self.ai_status = ttk.Label(tab, text="", foreground="#5C6573")
+        self.ai_status.grid(row=2, column=1, columnspan=3, sticky="w")
+        hint = ("· 기본 받아쓰기는 이 PC 안에서만 합니다. AI 교정을 켜면 받아 적은 문장(바로 앞 두 문장 포함)이\n"
+                "  인터넷으로 Anthropic(Claude) 서버에 보내집니다. 주민등록번호·전화번호·긴 번호는 가린 뒤 보냅니다.\n"
+                "· 환자 이름 등 다른 개인정보는 그대로 갈 수 있습니다. 병원 정보보호 담당 부서의 승인을 받은 뒤 켜세요.\n"
+                "· API 키는 console.anthropic.com에서 만들고, 쓴 만큼 요금이 나갑니다. 키는 이 PC의 이 사용자만 풀 수 있게 잠가 저장합니다.\n"
+                "· 인터넷이 안 되거나 4초 안에 답이 없으면 받아 적은 그대로 넣습니다. 말 명령과 대화 요약 창의 말은 보내지 않습니다.\n"
+                "· '의학용어' 탭에 넣은 용어를 함께 보내 그 낱말로 고치기 쉽게 합니다.")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=3, column=0, columnspan=4, sticky="w", pady=(12, 10))
+        buttons = ttk.Frame(tab)
+        buttons.grid(row=4, column=0, columnspan=4, sticky="e")
+        ttk.Button(buttons, text="저장", width=10, command=self._ai_save).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
+
+    def _ai_toggle(self):
+        if self.v_ai.get() and not messagebox.askyesno("AI 교정", (
+                "AI 교정을 켜면 받아 적은 문장이 인터넷으로 Anthropic 서버에 보내집니다.\n"
+                "환자 개인정보가 담길 수 있으므로 병원의 승인을 받은 경우에만 켜세요.\n\n켤까요?"), parent=self):
+            self.v_ai.set(False)
+
+    def _ai_check(self):
+        key = self.ai_entry.get().strip()
+        if not key:
+            self.ai_status.config(text="API 키를 넣어 주세요.")
+            return
+        self.ai_status.config(text="확인 중…")
+
+        def work():
+            ok, msg = aifix.check(key)
+            self.app.root.after(0, lambda: self.winfo_exists() and self.ai_status.config(text=msg))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ai_save(self):
+        key = self.ai_entry.get().strip()
+        if self.v_ai.get() and not key:
+            messagebox.showwarning("AI 교정", "AI 교정을 쓰려면 API 키를 넣어 주세요.", parent=self)
+            return
+        self.app.cfg["ai_key"] = winio.protect(key) if key else ""
+        self.app.cfg["ai_fix"] = bool(self.v_ai.get())
+        store.save(self.app.cfg)
+        messagebox.showinfo("AI 교정", "저장했습니다.", parent=self)
 
     # ── 단축키 ──
     HOTKEYS = (("hotkey_check", "맞춤법 검사", "K", "고른 글의 맞춤법을 다듬어 그 자리에 바꿔 넣기"),
