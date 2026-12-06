@@ -1,0 +1,33 @@
+name: 말로 쓰는 키보드 PC 안 교정 AI 시험
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-bench/llmbench.py'
+      - 'voice-typing-bench/med_sentences.txt'
+      - '.github/workflows/voice-typing-llmbench.yml'
+
+env:
+  PYTHONUTF8: '1'
+
+defaults:
+  run:
+    working-directory: voice-typing-bench
+
+jobs:
+  llm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 설치
+        run: |
+          sudo apt-get install -y ffmpeg >/dev/null
+          pip install faster-whisper==1.2.1 soundfile huggingface_hub numpy edge-tts
+          pip install llama-cpp-python --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+      - name: 시험
+        run: python llmbench.py
