@@ -4,11 +4,9 @@ sys.path.insert(0, "../voice-typing-pc")
 import tools_fetch_kcd as t
 
 for pk in sys.argv[1:]:
+    import re
     try:
-        html = t.get("https://www.data.go.kr/data/%s/fileData.do" % pk).decode("utf-8", "replace")
-        import re
-        title = re.search(r"<title>(.*?)</title>", html, re.S)
-        print("==", pk, title.group(1).strip() if title else "")
+        print("==", pk)
         rows = t.download_rows(pk)
         if not rows:
             print("  받지 못함")

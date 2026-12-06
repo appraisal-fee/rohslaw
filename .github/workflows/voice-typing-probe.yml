@@ -23,4 +23,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install openpyxl
-      - run: python probe_drugs.py 15067461 15067462 15067463 15067464 15067465 15067466 15067460 15067459
+      - run: python probe_drugs.py 15067461
