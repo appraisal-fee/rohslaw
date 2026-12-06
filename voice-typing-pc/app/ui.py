@@ -160,6 +160,7 @@ class App:
     def _sync_audio(self):
         self.dictation.opts = {"agc": bool(self.cfg.get("agc", True)), "denoise": bool(self.cfg.get("denoise")),
                                "preview": bool(self.cfg.get("preview", True)),
+                               "end_wait": float(self.cfg.get("end_wait", 0.45)),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
 
     def _register_hotkeys(self):
@@ -507,7 +508,7 @@ class App:
         elif kind == "slow":
             self._flash_job and self.root.after_cancel(self._flash_job)
             self._flash_job = self.root.after(6000, self._after_flash)
-            self._say("인식이 느리면 설정 › 인식 방식 '빠름'")
+            self._say("인식이 느리면 설정 › 인식 방식 '아주 빠름'")
 
     def toggle_listen(self):
         if self.dictation.is_listening():
@@ -2213,7 +2214,7 @@ class SettingsWindow(tk.Toplevel):
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
         self._radio_row(tab, 2, "인식 방식", self.v_engine,
-                        (("accurate", "정확 (기본)"), ("fast", "빠름")))
+                        (("fastest", "아주 빠름 (기본)"), ("fast", "빠름"), ("accurate", "정확")))
         self.v_input = tk.StringVar(value=cfg["input_mode"])
         self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
                         (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
@@ -2242,7 +2243,7 @@ class SettingsWindow(tk.Toplevel):
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
-                "· 인식 방식 '빠름'은 조금 덜 정확하지만 오래된 PC에서도 빨리 됩니다.\n"
+                "· 인식 방식: '아주 빠름'은 말을 멈추면 거의 바로 들어갑니다(한국어 전용). 자꾸 틀리면 '정확'(느림)을 쓰세요.\n"
                 "· 마이크를 바꾼 뒤에는 '저장'을 눌러야 적용됩니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
             row=9, column=0, columnspan=5, sticky="w", pady=(10, 10))
@@ -2254,10 +2255,11 @@ class SettingsWindow(tk.Toplevel):
 
     def _radio_row(self, tab, row, label, var, options):
         ttk.Label(tab, text=label, width=20).grid(row=row, column=0, sticky="w", pady=6)
-        for c, (value, text) in enumerate(options):
-            # 첫 선택지는 열 1~2, 둘째 선택지는 열 3~4: 단축키 줄의 칸과 세로로 맞는다.
+        # 첫 선택지는 열 1~2, 둘째는 열 3, 셋째는 열 4: 단축키 줄의 칸과 세로로 맞는다.
+        places = ((1, 2), (3, 2)) if len(options) == 2 else ((1, 2), (3, 1), (4, 1))
+        for (value, text), (col, span) in zip(options, places):
             ttk.Radiobutton(tab, text=text, value=value, variable=var).grid(
-                row=row, column=1 + c * 2, columnspan=2, sticky="w", pady=6)
+                row=row, column=col, columnspan=span, sticky="w", pady=6)
 
     # ── 처음 실행 안내 ──
     def _first_run_banner(self):
@@ -2908,6 +2910,11 @@ class SettingsWindow(tk.Toplevel):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
             ttk.Checkbutton(tab, text=text, variable=var).grid(row=r, column=1, sticky="w", pady=6)
         r = len(rows) + 1
+        ttk.Label(tab, text="말 끝 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.end_combo = ttk.Combobox(tab, values=[t for _v, t in self.END_CHOICES], state="readonly", width=10)
+        self.end_combo.set(min(self.END_CHOICES, key=lambda c: abs(c[0] - float(cfg.get("end_wait", 0.45))))[1])
+        self.end_combo.grid(row=r, column=1, sticky="w", pady=6)
+        r += 1
         ttk.Label(tab, text="손 뗀 뒤 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
         self.pause_combo = ttk.Combobox(tab, values=["1초", "2초", "3초", "5초"], state="readonly", width=10)
         self.pause_combo.set("%s초" % cfg.get("pause_secs", 2))
@@ -2932,7 +2939,8 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
+        hint = ("· 말 끝 기다림: 말을 멈춘 뒤 이만큼 조용하면 글을 넣습니다. 짧을수록 빠르지만 말 중간에 쉬면 나눠 들어갈 수 있습니다.\n"
+                "· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
                 "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (특징값만 이 PC에 저장).\n"
                 "· 키보드·마우스 쓸 때 '모아 두기': 그동안 한 말은 '모아 둔 글' 창에 쌓이고, 쓰던 창에 넣을지 나중에 고릅니다.\n"
                 "  대화 모드에서는 글이 대화 창에 쌓이므로 마우스·키보드를 써도 멈추지 않고 계속 듣습니다.\n"
@@ -2943,6 +2951,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="저장", width=10, command=self._save_sound).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
+    END_CHOICES = ((0.3, "아주 짧게"), (0.45, "짧게 (기본)"), (0.6, "보통"), (0.9, "길게"))
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
     BUSY_CHOICES = (("hold", "모아 두기 (나중에 넣을지 고름, 추천)"), ("drop", "버리기 (마이크 잠시 멈춤)"),
                     ("type", "그냥 넣기 (멈추지 않음)"))
@@ -2950,6 +2959,7 @@ class SettingsWindow(tk.Toplevel):
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()),
+                                 "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.45),
                                  "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
@@ -3437,7 +3447,7 @@ class SettingsWindow(tk.Toplevel):
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
                 "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
                 "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n"
-                "화자 구분: 3D-Speaker CAM++ (Apache-2.0)")
+                "화자 구분: 3D-Speaker CAM++ (Apache-2.0), 한국어 빠른 인식: k2-fsa Zipformer (Apache-2.0)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 
         upd = ttk.LabelFrame(tab, text="새 버전", padding=10)

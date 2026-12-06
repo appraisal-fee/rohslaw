@@ -30,7 +30,8 @@ def selftest(out_path):
         segments = engine.split_speech(engine.new_vad(), audio)
         lines.append("말 구간 %d개 (%.1f초 분량)" % (len(segments), len(audio) / engine.RATE))
         ok = ok and len(segments) > 0
-        for kind in ("accurate", "fast"):
+        ok = ok and engine.has_fastest()
+        for kind in ("fastest", "accurate", "fast"):
             t = time.time()
             rec = engine.load_recognizer(kind)
             loaded = time.time() - t

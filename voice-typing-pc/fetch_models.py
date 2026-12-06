@@ -15,6 +15,10 @@ TMP = os.path.join(HERE, "_download")
 PACKS = {
     "sherpa-onnx-whisper-turbo": ("whisper-turbo", [
         "turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt"]),
+    # 한국어 전용 Zipformer (k2-fsa, Apache-2.0): 위스퍼보다 열 배 넘게 빠르다 ('아주 빠름'·미리보기)
+    "sherpa-onnx-zipformer-korean-2024-06-24": ("zipformer-ko", [
+        "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",
+        "tokens.txt"]),
     "sherpa-onnx-whisper-small": ("whisper-small", [
         "small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt", "test_wavs/0.wav"]),
 }
