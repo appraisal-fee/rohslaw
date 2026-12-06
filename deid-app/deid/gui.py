@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import html
 import os
+import re
 import sys
 import traceback
 
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import engine, ocr, report, secure, shell
+from . import handlers as H
 from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
 from .detect import (CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, compact, default_method, find_spans,
                      replace_text)
@@ -65,6 +67,38 @@ def safe_name(name: str) -> str:
     for ch in '<>:"/\\|?*[]()':
         name = name.replace(ch, "")
     return name.replace("●", "O").strip(" .") or "파일"
+
+
+def parse_pages(text: str):
+    """'1-5, 8, 10-12' → [0,1,2,3,4,7,9,10,11]. 비우면 [] (모든 쪽). 알아볼 수 없으면 None"""
+    out = set()
+    for part in re.split(r"[,\s]+", text.strip()):
+        if not part:
+            continue
+        m = re.fullmatch(r"(\d+)(?:[-~](\d+))?", part)
+        if not m:
+            return None
+        a = int(m.group(1))
+        b = int(m.group(2) or a)
+        if a < 1 or b < a or b - a > 5000:
+            return None
+        out.update(range(a - 1, b))
+    return sorted(out)
+
+
+def pages_to_text(sel) -> str:
+    if not sel:
+        return ""
+    sel = sorted(sel)
+    parts, start, prev = [], sel[0], sel[0]
+    for x in sel[1:] + [None]:
+        if x is not None and x == prev + 1:
+            prev = x
+            continue
+        parts.append(f"{start + 1}" if start == prev else f"{start + 1}-{prev + 1}")
+        if x is not None:
+            start = prev = x
+    return ", ".join(parts)
 
 
 def fit_to_screen(win, w: int, h: int):
@@ -130,6 +164,7 @@ class BoxItem(QGraphicsRectItem):
 
 class PageView(QGraphicsView):
     changed = Signal()
+    zoomRequested = Signal(float, float)  # 원래 단위 좌표
 
     def __init__(self, editable: bool):
         super().__init__()
@@ -159,6 +194,14 @@ class PageView(QGraphicsView):
                 it = BoxItem(r, b, b.kind)
                 it.setToolTip(VISUAL_KINDS.get(b.kind, "") + (" · 누르면 켜기/끄기" if b.kind != "manual" else " · 오른쪽 클릭으로 지우기"))
                 sc.addItem(it)
+        if getattr(vpage, "skipped", False):
+            t = sc.addText("인식하지 않은 쪽입니다. 위의 [이 쪽 인식]을 누르면 개인정보를 찾습니다.")
+            t.setTextWidth(max(sc.sceneRect().width() - 40, 120))
+            t.setDefaultTextColor(QColor(NAVY))
+            t.setPos(10, 10)
+            bg = sc.addRect(t.boundingRect().adjusted(-6, -2, 6, 2).translated(10, 10), QPen(QColor(NAVY)), QBrush(QColor(255, 248, 220)))
+            bg.setZValue(1)
+            t.setZValue(2)
 
     def wheelEvent(self, e):
         if e.modifiers() & Qt.ControlModifier:
@@ -174,14 +217,19 @@ class PageView(QGraphicsView):
         return None
 
     def mousePressEvent(self, e):
-        if not self.editable or not self.vpage:
+        if not self.vpage:
             return super().mousePressEvent(e)
-        it = self._item_at(e.position().toPoint())
+        it = self._item_at(e.position().toPoint()) if self.editable else None
         if e.button() == Qt.RightButton:
             if it and it.box.kind == "manual":
                 self.vpage.boxes.remove(it.box)
                 self.changed.emit()
+            else:  # 빈 곳 오른쪽 클릭 → 그 자리를 크게 보기
+                p = self.mapToScene(e.position().toPoint())
+                self.zoomRequested.emit(p.x() / self.zoom, p.y() / self.zoom)
             return
+        if not self.editable:
+            return super().mousePressEvent(e)
         if e.button() == Qt.LeftButton:
             self._start = self.mapToScene(e.position().toPoint())
             self._clicked = it
@@ -209,6 +257,53 @@ class PageView(QGraphicsView):
         z = self.zoom
         self.vpage.boxes.append(VBox("manual", (r.left() / z, r.top() / z, r.right() / z, r.bottom() / z)))
         self.changed.emit()
+
+
+class ZoomDialog(QDialog):
+    """오른쪽 클릭한 자리를 크게 보여 준다. 여기서도 끌어서 가릴 수 있다."""
+
+    def __init__(self, parent, doc, vp, cx, cy, mapping, mask_rgb, mark):
+        super().__init__(parent)
+        self.setWindowTitle(f"크게 보기 — {doc.name} · {vp.label}")
+        fit_to_screen(self, 1180, 880)
+        self.doc, self.vp, self.mapping, self.mask_rgb, self.mark = doc, vp, mapping, mask_rgb, mark
+        lay = QVBoxLayout(self)
+        bar = QHBoxLayout()
+        hint = QLabel("끌어서 상자를 그리면 가려집니다 · 자동 상자는 눌러서 켜고 끄기 · 직접 그린 상자는 오른쪽 클릭으로 지우기 · Ctrl+휠로 더 확대")
+        hint.setObjectName("Hint")
+        bar.addWidget(hint, 1)
+        self.show_res = QCheckBox("결과로 보기")
+        self.show_res.toggled.connect(lambda *_: self.redraw(keep=True))
+        bar.addWidget(self.show_res)
+        for text, f in (("－", 1 / 1.25), ("＋", 1.25)):
+            b = QPushButton(text)
+            b.setFixedWidth(40)
+            b.clicked.connect(lambda _=False, f=f: self.view.scale(f, f))
+            bar.addWidget(b)
+        close = QPushButton("닫기")
+        close.clicked.connect(self.accept)
+        bar.addWidget(close)
+        lay.addLayout(bar)
+        self.view = PageView(True)
+        self.view.changed.connect(lambda: self.redraw(keep=True))
+        lay.addWidget(self.view, 1)
+        # 원래 너비의 약 3배(최대 3600픽셀)로 그린다
+        self.z = min(3600 / max(vp.native_size[0], 1), 3.0 if vp.src[0] == "pdf" else 2.0)
+        self.z = max(self.z, 1.0)
+        self.img = vp.render(self.z)
+        self.redraw()
+        self.view.centerOn(cx * self.z, cy * self.z)
+
+    def redraw(self, keep=False):
+        center = self.view.mapToScene(self.view.viewport().rect().center()) if keep else None
+        hits = self.vp.hits(self.mapping)
+        if self.show_res.isChecked():
+            img = draw_on_image(self.img, hits, self.vp.boxes, self.z, self.mask_rgb, self.mark)
+            self.view.show_page(pil_to_qpixmap(img), self.vp, self.z, [], False)
+        else:
+            self.view.show_page(pil_to_qpixmap(self.img), self.vp, self.z, hits, True)
+        if center is not None:
+            self.view.centerOn(center)
 
 
 # ── 대화상자 ────────────────────────────────────────
@@ -697,6 +792,8 @@ class MainWindow(QMainWindow):
         fit_to_screen(self, 1260, 900)
         self.setAcceptDrops(True)
         self.files: list[str] = []
+        self.page_sel: dict = {}  # 파일 → 인식할 쪽(0부터)
+        self.only_sel: dict = {}  # 파일 → 만들 때 인식한 쪽만 담기
         self.docs: dict = {}
         self.errors: dict = {}
         self.findings = []
@@ -771,6 +868,9 @@ class MainWindow(QMainWindow):
         self.flist.itemDoubleClicked.connect(self.preview_file_from_list)
         self.flist.setMinimumHeight(100)
         self.flist.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.flist.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.flist.customContextMenuRequested.connect(self.file_menu)
+        self.flist.setToolTip("오른쪽 클릭: 인식할 쪽 지정(예: 1-5쪽만)")
         v1.addWidget(self.flist)
         hint = QLabel("파일·폴더를 끌어다 놓으세요 (PDF·스캔본·그림·한글·워드·엑셀·텍스트)")
         hint.setObjectName("Hint")
@@ -790,7 +890,8 @@ class MainWindow(QMainWindow):
         grid.setHorizontalSpacing(8)
         self.method_box = {}
         for i, c in enumerate(CATEGORIES):
-            r, col = i % 5, (i // 5) * 2
+            half = (len(CATEGORIES) + 1) // 2
+            r, col = i % half, (i // half) * 2
             lb = QLabel(c)
             lb.setFixedWidth(lb.fontMetrics().horizontalAdvance("주민등록번호") + 8)
             grid.addWidget(lb, r, col)
@@ -802,7 +903,7 @@ class MainWindow(QMainWindow):
         self.example = QLabel()
         self.example.setObjectName("Hint")
         self.example.setWordWrap(True)
-        grid.addWidget(self.example, 5, 0, 1, 4)
+        grid.addWidget(self.example, (len(CATEGORIES) + 1) // 2, 0, 1, 4)
         lv.addWidget(g2, 0)
 
         g3 = QGroupBox("③ 선택 기능")
@@ -984,8 +1085,13 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _=False, d=d: self.pv_page.setCurrentIndex(
                 max(0, min(self.pv_page.count() - 1, self.pv_page.currentIndex() + d))))
             bar.addWidget(b)
+        self.b_recog = QPushButton("이 쪽 인식")
+        self.b_recog.setToolTip("인식하지 않은 쪽을 지금 인식해 개인정보를 찾습니다")
+        self.b_recog.clicked.connect(self.recognize_current)
+        self.b_recog.setEnabled(False)
+        bar.addWidget(self.b_recog)
         pl.addLayout(bar)
-        self.pv_hint = QLabel("왼쪽(원본)에서 끌어서 상자를 그리면 가려집니다 · 자동 상자는 눌러서 켜고 끄기 · 직접 그린 상자는 오른쪽 클릭으로 지우기 · Ctrl+휠로 확대")
+        self.pv_hint = QLabel("끌어서 상자 그리기 · 자동 상자는 눌러서 켜고 끄기 · 오른쪽 클릭: 그 자리 크게 보기 (직접 그린 상자 위에서는 지우기) · Ctrl+휠로 확대")
         self.pv_hint.setObjectName("Hint")
         pl.addWidget(self.pv_hint)
         legend = QLabel(
@@ -998,6 +1104,8 @@ class MainWindow(QMainWindow):
         self.pv_left = PageView(True)
         self.pv_right = PageView(False)
         self.pv_left.changed.connect(self.render_preview)
+        self.pv_left.zoomRequested.connect(self.open_zoom)
+        self.pv_right.zoomRequested.connect(self.open_zoom)
         self.tx_left = QTextEdit()
         self.tx_right = QTextEdit()
         for t in (self.tx_left, self.tx_right):
@@ -1236,6 +1344,83 @@ class MainWindow(QMainWindow):
         self.flist.addItem(it)
         return 1
 
+    def file_menu(self, pos):
+        items = self.flist.selectedItems() or ([self.flist.itemAt(pos)] if self.flist.itemAt(pos) else [])
+        if not items:
+            return
+        paths = [it.data(Qt.UserRole) for it in items]
+        m = QMenu(self)
+        a1 = m.addAction("인식할 쪽 지정…")
+        a2 = m.addAction("모든 쪽 인식으로 되돌리기")
+        m.addSeparator()
+        a3 = m.addAction("미리보기 열기")
+        a = m.exec(self.flist.viewport().mapToGlobal(pos))
+        if a == a1:
+            self.ask_pages(paths)
+        elif a == a2:
+            for p in paths:
+                self.page_sel.pop(p, None)
+                self.only_sel.pop(p, None)
+                self._set_file_status(p, "")
+            self.invalidate()
+        elif a == a3:
+            self.preview_file_from_list(items[0])
+
+    def ask_pages(self, paths):
+        counts = []
+        for p in paths:
+            try:
+                ext = os.path.splitext(p)[1].lower()
+                if ext == ".pdf":
+                    counts.append(H.pdf_page_count(p))
+                elif ext in H.IMAGE_EXT:
+                    counts.append(H.image_frame_count(p))
+            except Exception:  # noqa: BLE001
+                pass
+        if not counts:
+            QMessageBox.information(self, "인식할 쪽", "쪽 지정은 PDF와 그림 파일에서만 쓸 수 있습니다.")
+            return
+        d = QDialog(self)
+        d.setWindowTitle("인식할 쪽 지정")
+        g = QGridLayout(d)
+        g.setColumnMinimumWidth(0, 90)
+        info = f"고른 파일 {len(paths)}개 · " + (f"전체 {counts[0]}쪽" if len(counts) == 1 else f"가장 긴 파일 {max(counts)}쪽")
+        g.addWidget(QLabel(info), 0, 0, 1, 2)
+        g.addWidget(QLabel("인식할 쪽"), 1, 0)
+        ed = QLineEdit(pages_to_text(self.page_sel.get(paths[0])) if self.page_sel.get(paths[0]) else "1-5")
+        ed.setPlaceholderText("예: 1-5, 8, 10-12")
+        g.addWidget(ed, 1, 1)
+        only = QCheckBox("만들 때 이 쪽들만 담기 (나머지 쪽은 결과 파일에서 뺌)")
+        only.setChecked(bool(self.only_sel.get(paths[0])))
+        g.addWidget(only, 2, 1)
+        h = QLabel("인식하지 않은 쪽은 개인정보를 찾지 않습니다. 미리보기에서 [이 쪽 인식]으로 나중에 인식할 수 있습니다.")
+        h.setObjectName("Hint")
+        h.setWordWrap(True)
+        g.addWidget(h, 3, 0, 1, 2)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText("지정")
+        bb.button(QDialogButtonBox.Cancel).setText("취소")
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        g.addWidget(bb, 4, 0, 1, 2)
+        d.resize(480, 0)
+        if d.exec() != QDialog.Accepted:
+            return
+        sel = parse_pages(ed.text())
+        if sel is None:
+            QMessageBox.warning(self, "인식할 쪽", "쪽 번호를 알아볼 수 없습니다. 예: 1-5, 8, 10-12")
+            return
+        for p in paths:
+            if sel:
+                self.page_sel[p] = sel
+                self.only_sel[p] = only.isChecked()
+            else:
+                self.page_sel.pop(p, None)
+                self.only_sel.pop(p, None)
+            self._set_file_status(p, "")
+        self.invalidate()
+        self.status.setText(f"인식할 쪽을 지정했습니다: {pages_to_text(sel) if sel else '모든 쪽'}")
+
     def pick_files(self):
         exts = " ".join("*" + e for e in sorted(SUPPORTED))
         fs, _ = QFileDialog.getOpenFileNames(self, "파일 추가", "", f"지원 파일 ({exts});;모든 파일 (*.*)")
@@ -1272,10 +1457,12 @@ class MainWindow(QMainWindow):
             self.summary.setText("파일이 바뀌었습니다. [개인정보 찾기]를 다시 누르세요.")
 
     def _set_file_status(self, path, text, color=None):
+        sel = self.page_sel.get(path)
+        tag = f" [{pages_to_text(sel)}쪽{'만 담기' if self.only_sel.get(path) else ''}]" if sel else ""
         for i in range(self.flist.count()):
             it = self.flist.item(i)
             if it.data(Qt.UserRole) == path:
-                it.setText(f"{os.path.basename(path)}    — {text}")
+                it.setText(f"{os.path.basename(path)}{tag}" + (f"    — {text}" if text else ""))
                 if color:
                     it.setForeground(QColor(color))
 
@@ -1294,7 +1481,8 @@ class MainWindow(QMainWindow):
             st = os.stat(p)
         except OSError:
             return None
-        return (p, st.st_mtime_ns, st.st_size, opts["visual"], opts["force_ocr"], opts["fast"])
+        return (p, st.st_mtime_ns, st.st_size, opts["visual"], opts["force_ocr"], opts["fast"],
+                tuple(self.page_sel.get(p) or ()))
 
     def _run(self, fn, done):
         self.b_find.setEnabled(False)
@@ -1304,13 +1492,19 @@ class MainWindow(QMainWindow):
         self.worker = Worker(fn)
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
-        self.worker.progress.connect(self._progress)
-        self.worker.done.connect(done)
-        self.worker.failed.connect(self._failed)
+        self.worker.progress.connect(self._progress, Qt.QueuedConnection)
+        self._done_cb = done
+        self.worker.done.connect(self._on_done, Qt.QueuedConnection)  # 결과 처리는 늘 화면 쪽에서
+        self.worker.failed.connect(self._failed, Qt.QueuedConnection)
         for sig in (self.worker.done, self.worker.failed):
             sig.connect(self.thread.quit)
         self.thread.finished.connect(self._idle)
         self.thread.start()
+
+    def _on_done(self, res):
+        cb, self._done_cb = self._done_cb, None
+        if cb:
+            cb(res)
 
     def _progress(self, msg, a, b):
         self.status.setText(msg)
@@ -1344,9 +1538,10 @@ class MainWindow(QMainWindow):
         keys = {p: self._cache_key(p, opts) for p in files}
         reuse = {p: cache[k] for p, k in keys.items() if k is not None and k in cache}
         todo = [p for p in files if p not in reuse]
+        pages = {p: v for p, v in self.page_sel.items() if v}
 
         def job(progress):
-            docs, errors = engine.analyze(todo, opts, progress) if todo else ({}, {})
+            docs, errors = engine.analyze(todo, opts, progress, pages=pages) if todo else ({}, {})
             for p, k in keys.items():
                 if p in docs and k is not None:
                     cache[k] = docs[p]
@@ -1367,12 +1562,7 @@ class MainWindow(QMainWindow):
         self.docs, self.errors, self.collector, old = res
         self.__dict__.pop("_rcache", None)
         self.findings = self.collector.findings()
-        for f in self.findings:
-            if f.key in old:
-                en, ex, kind, note = old[f.key]
-                f.enabled = en
-                if kind in ("이번만", "되돌림"):  # 이번 작업에서 사용자가 정한 것은 그대로
-                    f.excluded, f.excl, f.excl_note = ex, kind, note
+        self._restore_states(old)
         for p in self.files:
             if p in self.errors:
                 self._set_file_status(p, "읽기 실패", "#C0392B")
@@ -1393,6 +1583,14 @@ class MainWindow(QMainWindow):
         reused = getattr(self, "_reused", 0)
         self.status.setText(f"찾기 완료 · 파일 {len(self.docs)}개" + (f" (이전 결과 {reused}개 다시 씀)" if reused else ""))
         self.tabs.setCurrentIndex(0)
+
+    def _restore_states(self, old):
+        for f in self.findings:
+            if f.key in old:
+                en, ex, kind, note = old[f.key]
+                f.enabled = en
+                if kind in ("이번만", "되돌림"):  # 이번 작업에서 사용자가 정한 것은 그대로
+                    f.excluded, f.excl, f.excl_note = ex, kind, note
 
     # 표 ---------------------------------------------------------------
     def mapping(self):
@@ -1664,6 +1862,7 @@ class MainWindow(QMainWindow):
         vp = next((v for v in d.vpages if v.label == label), None)
         if not vp:
             return
+        self.b_recog.setEnabled(bool(vp.skipped))
         for w in (self.tx_left, self.tx_right):
             w.hide()
         for w in (self.pv_left, self.pv_right):
@@ -1676,6 +1875,48 @@ class MainWindow(QMainWindow):
         res = draw_on_image(img, hits, vp.boxes, zoom, self.s.mask_rgb(), self.s.mark_path())
         self.pv_right.show_page(pil_to_qpixmap(res), vp, zoom, [], False)
         self.fill_table_summary_only()
+
+    def current_vpage(self):
+        d = self.current_doc()
+        if not d:
+            return None, None
+        label = self.pv_page.currentText()
+        return d, next((v for v in d.vpages if v.label == label), None)
+
+    def open_zoom(self, x, y):
+        d, vp = self.current_vpage()
+        if not vp:
+            return
+        dlg = ZoomDialog(self, d, vp, x, y, self.mapping(), self.s.mask_rgb(), self.s.mark_path())
+        dlg.exec()
+        self.render_preview()
+
+    def recognize_current(self):
+        d, vp = self.current_vpage()
+        if not vp or not vp.skipped:
+            return
+        idx, opts, path = vp.src[1], self.opts(), d.path
+        pos = self.pv_page.currentIndex()
+
+        def job(progress):
+            progress(f"{d.name} · {idx + 1}쪽 인식 중", 0, 1)
+            return d.recognize(idx, opts)
+
+        def done(text):
+            old = {f.key: (f.enabled, f.excluded, f.excl, f.excl_note) for f in self.findings}
+            self.collector.add_text(path, text)
+            self.findings = self.collector.findings()
+            self._restore_states(old)
+            self.__dict__.pop("_rcache", None)
+            self.fill_table()
+            self.pv_file_changed()
+            self.pv_page.setCurrentIndex(pos)
+            n = sum(f.counts.get(path, 0) for f in self.findings)
+            boxes = sum(1 for v in d.vpages for b in v.boxes)
+            self._set_file_status(path, f"{n}곳" + (f", 자동 상자 {boxes}" if boxes else ""))
+            self.status.setText(f"{idx + 1}쪽을 인식했습니다.")
+
+        self._run(job, done)
 
     def cached_render(self, d, vp, zoom):
         key = (d.path, vp.src, round(zoom, 3))
@@ -1734,6 +1975,7 @@ class MainWindow(QMainWindow):
         findings = list(self.findings)
         opts = self.opts()
         docs = [self.docs[p] for p in self.files if p in self.docs]
+        only = dict(self.only_sel)
         out_mode, out_dir = ("pick" if self.r_pick.isChecked() else "same"), self.out_dir.text()
         do_check, do_report = self.c_recheck.isChecked() and not self.c_fast.isChecked(), self.c_report.isChecked()
         never = [list(e) for e in self.s["exclusions"]]
@@ -1756,6 +1998,7 @@ class MainWindow(QMainWindow):
                     out = os.path.join(folder, f"{base}_{k}{d.ext}")
                     k += 1
                 used.add(out)
+                d.only_selected = bool(only.get(d.path))
                 jobs.append((d, out))
             done = engine.make(jobs, mapping, opts, progress, do_check, never,
                                lambda d: [f for f in findings if d.path in f.counts])
@@ -1763,7 +2006,9 @@ class MainWindow(QMainWindow):
             for (d, _), r in zip(jobs, done):
                 results.append({"name": os.path.basename(r["out"]), "src": d.name, "kind": d.kind, "out": r["out"],
                                 "changed": r["changed"], "check": r["check"],
-                                "warns": r["warns"] + [f"알림: {n}" for n in r.get("notes", [])]})
+                                "warns": r["warns"] + [f"알림: {n}" for n in r.get("notes", [])]
+                                + ([f"인식하지 않은 쪽 {d.skipped_count}쪽은 가리지 않았습니다"]
+                                   if d.skipped_count and not d.only_selected else [])})
             stamp = now.strftime("%Y%m%d_%H%M")
             first = dirs[0] if dirs else os.getcwd()
             map_path = rep_path = None

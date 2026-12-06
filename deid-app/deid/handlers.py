@@ -178,12 +178,16 @@ class VPage:
         self.text = text  # 글자 PDF 쪽의 글 (찾을 값 거르기용)
         self.boxes: list[VBox] = []
         self.owner = None
+        self.skipped = False  # 인식하지 않은 쪽
+        self.page_text = text  # 이 쪽에서 읽은 글
 
     def render(self, zoom: float) -> Image.Image:
         return self.owner.render_src(self.src, zoom)
 
     def hits(self, mapping: dict) -> list[Hit]:
         out = []
+        if self.skipped:
+            return out
         if self.text_page:
             ctext = compact(self.text)
             keys = [k for k in mapping if k and (k in self.text or compact(k) in ctext)]
@@ -265,6 +269,13 @@ class Document:
 
     def render_src(self, src, zoom):
         raise NotImplementedError
+
+    def rebuild_text(self):
+        self.text = "\n".join(vp.page_text for vp in self.vpages if not vp.skipped)
+
+    @property
+    def skipped_count(self):
+        return sum(1 for vp in self.vpages if vp.skipped)
 
     def release(self):
         for k in self._heavy:
@@ -363,26 +374,41 @@ class ImageDocument(Document):
             results = analyze_image_frames(self.path, range(image_frame_count(self.path)), opts)
         self.assemble(results)
 
-    def assemble(self, results):
-        texts = []
-        for r in sorted(results, key=lambda r: r["i"]):
-            vp = VPage(f"{r['i'] + 1}쪽", ("img", r["i"]), r["size"], r["lines"])
-            vp.boxes = r["boxes"]
+    def assemble(self, results, total=None):
+        got = {r["i"]: r for r in results}
+        n = total if total is not None else (max(got) + 1 if got else 0)
+        for i in range(n):
+            r = got.get(i)
+            if r is None:  # 인식하지 않은 장
+                vp = VPage(f"{i + 1}쪽 (인식 안 함)", ("img", i), self.frame(i).size)
+                vp.skipped = True
+            else:
+                vp = VPage(f"{i + 1}쪽", ("img", i), r["size"], r["lines"], text=r["text"])
+                vp.boxes = r["boxes"]
+                self.ocr_used = self.ocr_used or bool(r["lines"])
             vp.owner = self
             self.vpages.append(vp)
-            texts.append(r["text"])
-            self.ocr_used = self.ocr_used or bool(r["lines"])
-        self.text = "\n".join(texts)
+        self.rebuild_text()
         if not ocr.available():
             self.notes.append("글자 인식을 쓸 수 없어 미리보기에서 직접 가려야 합니다.")
 
     def render_src(self, src, zoom):
         return _resize(self.frame(src[1]), zoom)
 
+    def recognize(self, idx, opts):
+        r = analyze_image_frames(self.path, [idx], opts)[0]
+        vp = self.vpages[idx]
+        vp.label, vp.lines, vp.boxes, vp.skipped = f"{idx + 1}쪽", r["lines"], r["boxes"], False
+        vp.page_text = vp.text = r["text"]
+        self.rebuild_text()
+        return r["text"]
+
     def save(self, mapping, out_path, opts):
         color = tuple(opts.get("mask_color", (0, 0, 0)))
         outs, n = [], 0
         for vp in self.vpages:
+            if vp.skipped and getattr(self, "only_selected", False):
+                continue
             hits = vp.hits(mapping)
             n += len(hits)
             outs.append(draw_on_image(self.frame(vp.src[1]), hits, vp.boxes, 1.0, color, opts.get("mark")))
@@ -594,20 +620,40 @@ class PdfDocument(Document):
             results = analyze_pdf_pages(self.path, range(pdf_page_count(self.path)), opts)
         self.assemble(results)
 
-    def assemble(self, results):
-        texts, scanned = [], 0
-        for r in sorted(results, key=lambda r: r["pno"]):
-            vp = VPage(f"{r['pno'] + 1}쪽", ("pdf", r["pno"]), r["size"], r["lines"],
-                       text_page=not r["scan"], text="" if r["scan"] else r["text"])
-            vp.boxes = r["boxes"]
+    def assemble(self, results, total=None):
+        got = {r["pno"]: r for r in results}
+        n = total if total is not None else (max(got) + 1 if got else 0)
+        scanned = 0
+        for pno in range(n):
+            r = got.get(pno)
+            if r is None:  # 인식하지 않은 쪽
+                pr = self.doc[pno].rect
+                vp = VPage(f"{pno + 1}쪽 (인식 안 함)", ("pdf", pno), (pr.width, pr.height))
+                vp.skipped = True
+            else:
+                vp = self._vp_from(r)
+                scanned += bool(r["scan"])
+                self.ocr_used = self.ocr_used or bool(r["lines"])
             vp.owner = self
             self.vpages.append(vp)
-            texts.append(r["text"])
-            scanned += bool(r["scan"])
-            self.ocr_used = self.ocr_used or bool(r["lines"])
-        self.text = "\n".join(texts)
+        self.rebuild_text()
         if scanned and not ocr.available():
             self.notes.append("스캔된 쪽이 있으나 글자 인식을 쓸 수 없어 미리보기에서 직접 가려야 합니다.")
+
+    def _vp_from(self, r):
+        vp = VPage(f"{r['pno'] + 1}쪽", ("pdf", r["pno"]), r["size"], r["lines"],
+                   text_page=not r["scan"], text="" if r["scan"] else r["text"])
+        vp.page_text = r["text"]
+        vp.boxes = r["boxes"]
+        return vp
+
+    def recognize(self, pno, opts):
+        r = analyze_pdf_pages(self.path, [pno], opts)[0]
+        vp = self._vp_from(r)
+        vp.owner = self
+        self.vpages[pno] = vp
+        self.rebuild_text()
+        return r["text"]
 
     def search(self, pno, key):
         return [tuple(r) for r in self.doc[pno].search_for(key)]
@@ -628,9 +674,14 @@ class PdfDocument(Document):
             n, xref = 0, []
             for page, vp in zip(doc, self.vpages):
                 n += apply_pdf_page(page, vp, mapping, opts, xref)
+            if getattr(self, "only_selected", False) and self.skipped_count:
+                doc.select([i for i, vp in enumerate(self.vpages) if not vp.skipped])
         toc = self.doc.get_toc(simple=True)
-        if toc:
-            doc.set_toc([[lv, replace_text(t, mapping)[0], p] for lv, t, p in toc])
+        if toc and not (getattr(self, "only_selected", False) and self.skipped_count):
+            try:
+                doc.set_toc([[lv, replace_text(t, mapping)[0], p] for lv, t, p in toc])
+            except Exception:  # noqa: BLE001
+                pass
         for name in list(doc.embfile_names()):
             doc.embfile_del(name)
         doc.set_metadata({})
@@ -730,7 +781,8 @@ class ZipXmlDocument(Document):
             _say(progress, f"{self.name} · 문서 안 그림 {k + 1}/{len(media)}")
             lines = ocr.recognize(im) if not opts.get("no_ocr") else []
             self.ocr_used = self.ocr_used or bool(lines)
-            vp = VPage(f"그림 {os.path.basename(name)}", ("media", name), im.size, lines)
+            vp = VPage(f"그림 {os.path.basename(name)}", ("media", name), im.size, lines,
+                       text="\n".join(" ".join(w for w, _ in ln) for ln in lines))
             vp.owner = self
             vp.boxes = detect_visual(im, 1.0, lines, opts)
             self.vpages.append(vp)
