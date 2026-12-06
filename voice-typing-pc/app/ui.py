@@ -3452,6 +3452,7 @@ class SettingsWindow(tk.Toplevel):
 
         upd = ttk.LabelFrame(tab, text="새 버전", padding=10)
         upd.grid(row=2, column=0, sticky="we", pady=(14, 0))
+        upd.columnconfigure(0, weight=1)
         self.upd_label = ttk.Label(upd, text=("새 버전 1.1.%d이 나왔습니다." % self.app.new_build) if self.app.new_build
                                    else "내려받기 페이지에서 최신 버전을 받을 수 있습니다.", width=52)
         self.upd_label.grid(row=0, column=0, sticky="w")
@@ -3466,9 +3467,9 @@ class SettingsWindow(tk.Toplevel):
 
         rm = ttk.LabelFrame(tab, text="프로그램 지우기", padding=10)
         rm.grid(row=3, column=0, sticky="we", pady=(14, 0))
-        ttk.Label(rm, text="이 PC에서 프로그램을 지웁니다. 윈도우 설정 › 앱 › 설치된 앱에서도 지울 수 있습니다.",
-                  width=52).grid(row=0, column=0, sticky="w")
-        ttk.Button(rm, text="프로그램 지우기", width=16, command=self._uninstall).grid(row=0, column=1, padx=(8, 0))
+        rm.columnconfigure(0, weight=1)
+        ttk.Label(rm, text="이 PC에서 프로그램을 지웁니다 (윈도우 '설치된 앱'에서도 가능).").grid(row=0, column=0, sticky="w")
+        ttk.Button(rm, text="프로그램 지우기", width=16, command=self._uninstall).grid(row=0, column=1, sticky="e", padx=(8, 0))
 
     def _uninstall(self):
         import uninstall
