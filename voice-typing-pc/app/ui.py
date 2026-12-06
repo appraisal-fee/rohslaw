@@ -47,6 +47,7 @@ BAR_BUTTONS = {
     "disease": ("상병", "상병 찾기 창 열기", 5),
     "soap": ("SOAP", "SOAP 서식 창 열기", 5),
     "hide": ("숨기기", "막대 숨기기 (알림 영역 아이콘으로 다시 보이기)", 5),
+    "register": ("등록", "고른 글을 사전에 등록 (Ctrl+Alt+R과 같음)", 5),
 }
 BAR_DEFAULT = ["mode", "mic", "phrases", "log", "settings", "close"]
 DOT_PAUSE = "#9AA7BA"
@@ -116,7 +117,7 @@ class App:
 
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
-                                     self.cfg.get("hotkey_lookup"))
+                                     self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -180,7 +181,7 @@ class App:
          "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
          "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
-         "soap": self._bar_soap, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
+         "soap": self._bar_soap, "register": self.register_selection, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
          else self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")}[key]()
 
     def _bar_soap(self):
@@ -351,6 +352,8 @@ class App:
             self.check_selection()
         elif kind == "lookup":
             self.lookup_selection()
+        elif kind == "register":
+            self.register_selection()
         elif kind == "tray":
             self._tray_action(value)
         elif kind == "update":
@@ -1093,7 +1096,7 @@ class App:
                 stamp = (path, os.path.getmtime(path))
             except OSError:
                 stamp = None
-        sig = (len(self.cfg.get("med_terms") or []), id(self.cfg.get("med_terms")), stamp)
+        sig = (tuple(tuple(x) for x in self.cfg.get("med_terms") or []), stamp)
         if sig != self._med_sig:
             if stamp:
                 try:
@@ -1120,6 +1123,56 @@ class App:
             q = urllib.parse.quote(word.encode("utf-8"))
         webbrowser.open(self.KMLE + q)
         self._notice("KMLE에서 찾는 중: %s" % word)
+
+    # ── 고른 글을 사전에 등록 ──
+    def register_selection(self):
+        """다른 프로그램에서 고른 (잘못 적힌) 글을 복사해 '무엇으로 바꿀까요?' 창을 띄운다."""
+        self._note_target()
+        target = self.target
+        try:
+            old = self.root.clipboard_get()
+        except tk.TclError:
+            old = None
+        self.root.clipboard_clear()
+        self.root.update()
+        winio.send_ctrl(ord("C"))
+
+        def after():
+            try:
+                sel = self.root.clipboard_get()
+            except tk.TclError:
+                sel = ""
+            self._restore_clip(old)
+            sel = sel.strip().splitlines()[0].strip()[:40] if sel.strip() else ""
+
+            def saved(spoken, written, where, replace_now):
+                self.add_term(spoken, written, where)
+                self._notice("등록했습니다: %s → %s" % (spoken, written), 4000)
+                if replace_now and sel:
+                    self.root.after(10, lambda: winio.focus_window(target))
+                    self.root.after(250, lambda: self._paste_text(written))
+            TermDialog(self.root, "사전에 등록", sel, "", on_save=saved, where="med" if self.cfg.get("medical") else "dict",
+                       replace_option=bool(sel))
+        self.root.after(300, after)
+
+    def _paste_text(self, text):
+        try:
+            old = self.root.clipboard_get()
+        except tk.TclError:
+            old = None
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.root.update()
+        winio.send_paste()
+        self.root.after(700, lambda: self._restore_clip(old))
+
+    def add_term(self, spoken, written, where="med"):
+        """의학용어(내 용어) 또는 교정 사전에 더한다. 같은 '들리는 말'이 있으면 바꾼다."""
+        key = "med_terms" if where == "med" else "dict"
+        items = [list(x) for x in self.cfg.get(key) or [] if list(x)[0] != spoken]
+        items.append([spoken, written])
+        self.cfg[key] = items
+        store.save(self.cfg)
 
     def lookup_selection(self):
         try:
@@ -1232,7 +1285,7 @@ class App:
 
     def _warn_hotkeys(self, failed):
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
-                 "lookup": "의학용어 찾기 단축키"}
+                 "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -1694,6 +1747,67 @@ class DiseasePicker:
         code, name = self.hits[int(sel[0])]
         self.win.destroy()
         self.app._put_disease(code, name)
+
+
+class TermDialog:
+    """'들리는 말 → 바뀔 말' 한 줄을 적는 작은 창 (사전 등록·의학용어 추가·수정)."""
+
+    def __init__(self, parent, title, spoken="", written="", on_save=None, where=None, replace_option=False):
+        self.on_save = on_save
+        win = tk.Toplevel(parent)
+        win.title(title)
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        self.win = win
+        body = ttk.Frame(win, padding=16)
+        body.pack()
+        ttk.Label(body, text="들리는 말", width=12).grid(row=0, column=0, sticky="w", pady=6)
+        self.spoken = ttk.Entry(body, width=38, font=FONT)
+        self.spoken.insert(0, spoken)
+        self.spoken.grid(row=0, column=1, sticky="w", pady=6)
+        ttk.Label(body, text="바뀔 말", width=12).grid(row=1, column=0, sticky="w", pady=6)
+        self.written = ttk.Entry(body, width=38, font=FONT)
+        self.written.insert(0, written)
+        self.written.grid(row=1, column=1, sticky="w", pady=6)
+        r = 2
+        self.where = tk.StringVar(value=where or "med")
+        if where is not None:
+            ttk.Label(body, text="넣을 곳", width=12).grid(row=r, column=0, sticky="w", pady=6)
+            box = ttk.Frame(body)
+            box.grid(row=r, column=1, sticky="w", pady=6)
+            ttk.Radiobutton(box, text="의학용어 (의학용어 모드에서)", value="med", variable=self.where).grid(row=0, column=0, sticky="w")
+            ttk.Radiobutton(box, text="교정 사전 (늘)", value="dict", variable=self.where).grid(row=0, column=1, sticky="w", padx=(14, 0))
+            r += 1
+        self.replace_now = tk.BooleanVar(value=True)
+        if replace_option:
+            ttk.Checkbutton(body, text="고른 글도 지금 바꾸기", variable=self.replace_now).grid(row=r, column=1, sticky="w", pady=6)
+            r += 1
+        buttons = ttk.Frame(body)
+        buttons.grid(row=r, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(buttons, text="저장", width=10, command=self.save).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="취소", width=10, command=win.destroy).grid(row=0, column=1, padx=4)
+        for e in (self.spoken, self.written):
+            e.bind("<Return>", lambda ev: self.save())
+        win.bind("<Escape>", lambda ev: win.destroy())
+        win.update_idletasks()
+        x = (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2
+        y = (win.winfo_screenheight() - win.winfo_reqheight()) // 3
+        win.geometry("+%d+%d" % (x, y))
+        win.focus_force()
+        (self.written if spoken else self.spoken).focus_set()
+        self.replace_option = replace_option
+
+    def save(self):
+        spoken, written = self.spoken.get().strip(), self.written.get().strip()
+        if not spoken or not written:
+            messagebox.showwarning("사전", "'들리는 말'과 '바뀔 말'을 모두 적어 주세요.", parent=self.win)
+            return
+        if spoken == written:
+            messagebox.showwarning("사전", "두 말이 같습니다.", parent=self.win)
+            return
+        self.win.destroy()
+        if self.on_save:
+            self.on_save(spoken, written, self.where.get(), self.replace_option and bool(self.replace_now.get()))
 
 
 def mic_names():
@@ -2191,11 +2305,20 @@ class SettingsWindow(tk.Toplevel):
         self.look_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
         self.look_combo.set(lk["key"])
         self.look_combo.grid(row=r, column=4, sticky="w", pady=6)
+        r += 1
+        ttk.Label(tab, text="사전 등록 단축키", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        rg = cfg.get("hotkey_register") or {"mods": ["ctrl", "alt"], "key": "R"}
+        self.reg_vars = {}
+        for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
+            self.reg_vars[mod] = tk.BooleanVar(value=mod in rg["mods"])
+            ttk.Checkbutton(tab, text=name, variable=self.reg_vars[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
+        self.reg_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
+        self.reg_combo.set(rg["key"])
+        self.reg_combo.grid(row=r, column=4, sticky="w", pady=6)
 
         hint = ("· 맞춤법 검사 단축키: 고칠 글을 마우스로 고른 뒤 누르면 다듬어 그 자리에 바꿔 넣습니다 (되돌리기: Ctrl+Z).\n"
-                "· 의학용어 찾기 단축키: 낱말을 고른 뒤 누르면 KMLE 의학 검색 결과를 브라우저로 엽니다.\n"
-                "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 커서를 옮긴 뒤에는 쓰지 마세요.\n"
-                "· 막대를 숨겨도 단축키는 그대로 듣습니다. 알림 영역 아이콘을 누르면 말하기를 켜고 끕니다.")
+                "· 의학용어 찾기: 낱말을 고르고 누르면 KMLE 검색 · 사전 등록: 잘못 적힌 글을 고르고 누르면 바꿀 말을 적어 등록\n"
+                "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 막대를 숨겨도 단축키는 그대로 듣습니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
             row=r + 1, column=0, columnspan=5, sticky="w", pady=(10, 10))
         ttk.Button(tab, text="말 명령 모두 보기", width=18, command=self._show_commands).grid(row=r + 2, column=0, columnspan=2, sticky="w")
@@ -2220,12 +2343,13 @@ class SettingsWindow(tk.Toplevel):
     def _save_extra(self):
         check = {"mods": [m for m in ("ctrl", "alt", "shift") if self.chk_vars[m].get()], "key": self.chk_combo.get()}
         lookup = {"mods": [m for m in ("ctrl", "alt", "shift") if self.look_vars[m].get()], "key": self.look_combo.get()}
+        reg = {"mods": [m for m in ("ctrl", "alt", "shift") if self.reg_vars[m].get()], "key": self.reg_combo.get()}
         cfg = self.app.cfg
-        keys = [cfg["hotkey_toggle"], cfg["hotkey_hold"], check, lookup]
-        if any(keys[i] == keys[j] for i in range(4) for j in range(i + 1, 4)):
-            messagebox.showwarning("설정", "단축키 네 개(켜고 끄기, 누르고 말하기, 맞춤법 검사, 의학용어 찾기)를 서로 다르게 정해 주세요.", parent=self)
+        keys = [cfg["hotkey_toggle"], cfg["hotkey_hold"], check, lookup, reg]
+        if any(keys[i] == keys[j] for i in range(5) for j in range(i + 1, 5)):
+            messagebox.showwarning("설정", "단축키 다섯 개(켜고 끄기, 누르고 말하기, 맞춤법 검사, 의학용어 찾기, 사전 등록)를 서로 다르게 정해 주세요.", parent=self)
             return
-        if not check["mods"] or not lookup["mods"]:
+        if not check["mods"] or not lookup["mods"] or not reg["mods"]:
             messagebox.showwarning("설정", "단축키에는 Ctrl·Alt·Shift 가운데 하나 이상을 골라 주세요.", parent=self)
             return
         note = ""
@@ -2241,6 +2365,7 @@ class SettingsWindow(tk.Toplevel):
         new = {"confirm": bool(self.v_confirm.get()), "grammar": bool(self.v_grammar.get()),
                "voice_cmd": bool(self.v_cmd.get()), "hide_bar": bool(self.v_hide.get()),
                "update_check": bool(self.v_update.get()), "hotkey_check": check, "hotkey_lookup": lookup,
+               "hotkey_register": reg,
                "learn": bool(self.v_learn.get()), "numfmt": bool(self.v_num.get()), "log_today": bool(self.v_log.get()),
                "date_fmt": {t: v for v, t in numfmt.FORMATS}.get(self.date_combo.get(), "dot")}
         if not new["log_today"]:
@@ -2543,21 +2668,26 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(tab, text="의무기록 문구 넣기", width=18, command=self._add_record_phrases).grid(row=2, column=2, sticky="e", padx=4)
 
         mine = ttk.Frame(tab)
-        mine.grid(row=3, column=0, columnspan=3, sticky="we", pady=(8, 0))
+        mine.grid(row=3, column=0, columnspan=4, sticky="we", pady=(8, 0))
         for c, (text, command) in enumerate((("엑셀·CSV 불러오기", self._import_med), ("양식 파일 만들기", self._med_template),
                                              ("공용 용어 파일", self._pick_med_shared), ("원내 약품 목록", self._import_drugs),
                                              ("내 용어 비우기", self._clear_med))):
             mine.columnconfigure(c, weight=1, uniform="med")
             ttk.Button(mine, text=text, command=command).grid(row=0, column=c, sticky="we", padx=(0 if c == 0 else 6, 0))
 
-        tree = ttk.Treeview(tab, columns=("a", "b", "c"), show="headings", height=8, selectmode="none")
+        tree = ttk.Treeview(tab, columns=("a", "b", "c"), show="headings", height=8, selectmode="browse")
         tree.heading("a", text="들리는 말")
         tree.heading("b", text="바뀌는 말")
         tree.heading("c", text="출처")
-        tree.column("a", width=330, anchor="w")
-        tree.column("b", width=170, anchor="w")
-        tree.column("c", width=80, anchor="w")
+        tree.column("a", width=300, anchor="w")
+        tree.column("b", width=160, anchor="w")
+        tree.column("c", width=70, anchor="w")
         tree.grid(row=4, column=0, columnspan=3, sticky="nsew", pady=(10, 0))
+        side = ttk.Frame(tab)
+        side.grid(row=4, column=3, sticky="n", padx=(8, 0), pady=(10, 0))
+        for r, (text, command) in enumerate((("추가", self._med_add), ("수정", self._med_edit), ("삭제", self._med_delete))):
+            ttk.Button(side, text=text, width=8, command=command).grid(row=r, column=0, pady=(0, 6))
+        tree.bind("<Double-1>", lambda e: self._med_edit())
         self.med_tree = tree
         self._fill_medical(pack)
 
@@ -2568,9 +2698,57 @@ class SettingsWindow(tk.Toplevel):
             pack.count(), len(mine), shared_n, medterms.diseases().count(), medterms.drugs().count()))
         self.med_tree.delete(*self.med_tree.get_children())
         for i, (spoken, abbr) in enumerate(pack.user):
-            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr, "내 용어" if i < len(mine) else "공용"))
-        for spoken, abbr in pack.abbr:
-            self.med_tree.insert("", "end", values=(spoken.replace("|", ", "), abbr, "기본"))
+            iid = ("u:%d" % i) if i < len(mine) else ("s:%d" % i)
+            self.med_tree.insert("", "end", iid=iid, values=(spoken.replace("|", ", "), abbr, "내 용어" if i < len(mine) else "공용"))
+        for i, (spoken, abbr) in enumerate(pack.abbr):
+            self.med_tree.insert("", "end", iid="b:%d" % i, values=(spoken.replace("|", ", "), abbr, "기본"))
+
+    def _med_selected(self):
+        sel = self.med_tree.selection()
+        if not sel:
+            return None, None
+        kind, _, i = sel[0].partition(":")
+        return kind, int(i)
+
+    def _med_saved(self, spoken, written, _where, _replace, old=None):
+        terms = [list(x) for x in self.app.cfg.get("med_terms") or []]
+        if old is not None and 0 <= old < len(terms):
+            terms[old] = [spoken, written]
+        else:
+            terms = [t for t in terms if t[0] != spoken] + [[spoken, written]]
+        self.app.cfg["med_terms"] = terms
+        store.save(self.app.cfg)
+        self._fill_medical(self.app.medpack())
+
+    def _med_add(self):
+        TermDialog(self, "의학용어 추가", on_save=self._med_saved)
+
+    def _med_edit(self):
+        kind, i = self._med_selected()
+        if kind is None:
+            return
+        spoken, written = self.med_tree.item(self.med_tree.selection()[0], "values")[:2]
+        if kind == "u":
+            TermDialog(self, "의학용어 수정", spoken, written, on_save=lambda *a: self._med_saved(*a, old=i))
+        elif kind == "b":
+            # 기본 용어는 그대로 두고, 같은 '들리는 말'로 내 용어를 만들어 덮어쓴다.
+            TermDialog(self, "기본 용어 바꾸기 (내 용어로 저장)", spoken.split(", ")[0], written, on_save=self._med_saved)
+        else:
+            messagebox.showinfo("의학용어", "공용 용어는 공유폴더의 파일에서 고쳐 주세요.", parent=self)
+
+    def _med_delete(self):
+        kind, i = self._med_selected()
+        if kind is None:
+            return
+        if kind != "u":
+            messagebox.showinfo("의학용어", "내 용어만 지울 수 있습니다. (기본 용어는 '수정'으로 다르게 바꿀 수 있습니다.)", parent=self)
+            return
+        terms = [list(x) for x in self.app.cfg.get("med_terms") or []]
+        if 0 <= i < len(terms) and messagebox.askyesno("의학용어", "'%s → %s'를 지울까요?" % tuple(terms[i]), parent=self):
+            del terms[i]
+            self.app.cfg["med_terms"] = terms
+            store.save(self.app.cfg)
+            self._fill_medical(self.app.medpack())
 
     def _import_med(self):
         path = filedialog.askopenfilename(parent=self, title="의학용어 엑셀·CSV 불러오기",
