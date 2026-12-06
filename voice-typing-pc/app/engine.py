@@ -37,6 +37,19 @@ def _zipformer(mdir):
         num_threads=_threads())
 
 
+def has_live(mdir=None):
+    return os.path.exists(os.path.join(mdir or model_dir(), "zipformer-ko-live", "encoder-epoch-99-avg-1.int8.onnx"))
+
+
+def live_recognizer(mdir=None):
+    """실시간 입력용 스트리밍 인식기 (말하는 동안 낱말을 차례로 내놓는다)."""
+    d = os.path.join(mdir or model_dir(), "zipformer-ko-live")
+    return sherpa_onnx.OnlineRecognizer.from_transducer(
+        tokens=os.path.join(d, "tokens.txt"), encoder=os.path.join(d, "encoder-epoch-99-avg-1.int8.onnx"),
+        decoder=os.path.join(d, "decoder-epoch-99-avg-1.int8.onnx"), joiner=os.path.join(d, "joiner-epoch-99-avg-1.int8.onnx"),
+        num_threads=max(1, min(2, _threads())), enable_endpoint_detection=False)
+
+
 def has_fastest(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "zipformer-ko", "encoder-epoch-99-avg-1.int8.onnx"))
 
@@ -235,6 +248,8 @@ class Dictation:
         self.speakers = Speakers()
         self._preview_every = 1.0
         self.quick = None
+        self.live_rec = None
+        self._live_loading = False
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
@@ -312,8 +327,24 @@ class Dictation:
                 pass
         self._audio.put(None)
 
+    def _ensure_live(self):
+        """실시간 입력을 켰으면 스트리밍 인식기를 뒤에서 불러 둔다."""
+        if self.live_rec is not None or self._live_loading or not self.opts.get("live") or not has_live():
+            return
+        self._live_loading = True
+
+        def work():
+            try:
+                self.live_rec = live_recognizer()
+            except Exception:  # noqa: BLE001
+                self.live_rec = None
+            self._live_loading = False
+        threading.Thread(target=work, daemon=True).start()
+
     def _segment_loop(self, src, audio, session):
         vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
+        self._ensure_live()
+        lrec, lstream, last_live = None, None, ""
         buf = np.zeros(0, dtype=np.float32)
         speaking = False
         live = []            # 말하는 중인 소리 (미리보기용)
@@ -329,6 +360,18 @@ class Dictation:
                     with self._lock:
                         self._pending += 1
                     self._segments.put(seg)
+                    cut("live_cut")
+                else:
+                    cut("live_drop")
+
+        def cut(kind):
+            # 말 한 덩이가 끝났다: 실시간 글을 여기서 끊고 다음 말을 새로 받는다.
+            nonlocal last_live
+            if lstream is not None:
+                lrec.reset(lstream)
+            if last_live or kind == "live_cut":
+                self.on_event(kind, None)
+            last_live = ""
 
         last_audio = time.time()
         lost = False
@@ -379,6 +422,23 @@ class Dictation:
                 if session == self._session and self._listening:
                     self.on_event("state", "listening")
             piece = _resample(item, src)
+            # 실시간 입력: 들어온 소리를 스트리밍 인식기에 바로 넣고, 낱말이 늘면 알린다.
+            if self.opts.get("live"):
+                if lstream is None and self.live_rec is not None:
+                    lrec = self.live_rec
+                    lstream = lrec.create_stream()
+                elif lstream is None:
+                    self._ensure_live()
+            elif lstream is not None:
+                lrec, lstream, last_live = None, None, ""
+            if lstream is not None:
+                lstream.accept_waveform(RATE, piece)
+                while lrec.is_ready(lstream):
+                    lrec.decode_stream(lstream)
+                txt = lrec.get_result(lstream).strip()
+                if txt and txt != last_live and session == self._session and self._listening:
+                    last_live = txt
+                    self.on_event("live", txt)
             buf = np.concatenate([buf, piece])
             if speaking:
                 live.append(piece)
@@ -446,6 +506,7 @@ class Dictation:
                     self.on_event("speaker", None)
             if text:
                 self.on_event("text", text)
+            self.on_event("seg_done", None)     # 실시간 입력: 이 덩이의 최종 글 처리가 끝났다
             with self._lock:
                 self._pending -= 1
                 done = self._pending == 0
