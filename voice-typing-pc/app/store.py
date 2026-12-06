@@ -56,12 +56,13 @@ DEFAULTS = {
     "idle_off": 60,
     "eng_terms": True,          # 한글 발음 영어 의학용어 → 영어 (의학용어 모드)
     "mixed_lang": False,        # 영어 섞어 말하기 (인식 엔진이 언어를 스스로 판단)             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
-    "engine": "fastest",        # fastest(아주 빠름, 한국어 전용) / fast(빠름) / accurate(정확)
-    "engine_v2": True,          # 1.1.42에서 기본을 '아주 빠름'으로 바꿈 (한 번만)
-    "end_wait": 0.45,           # 말 끝 기다림(초)
+    "engine": "accurate",       # accurate(정확) / fast(빠름) / fastest(아주 빠름, 한국어 전용)
+    "engine_v2": True,
+    "engine_v3": True,          # 1.1.48: 잘 못 알아듣는다는 의견으로 '정확 + 실시간 입력'을 기본으로 (한 번만)
+    "end_wait": 0.7,            # 말 끝 기다림(초)
     "gate_db": None,            # 주변 소리 거르기 기준(dB): 마이크 테스트로 맞춘다
     "noise_filter": "보통",     # 끔 / 약하게 / 보통 / 강하게
-    "live_type": False,         # 실시간 입력: 말하는 동안 바로 넣고 끝에 정확한 인식으로 고치기
+    "live_type": True,         # 실시간 입력: 말하는 동안 바로 넣고 끝에 정확한 인식으로 고치기
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter
     "punct": True,
@@ -142,9 +143,10 @@ def load():
                     data[k] = saved[k]
             if "first_run_done" not in saved:
                 data["first_run_done"] = True   # 이미 쓰던 PC: 처음 실행 안내를 다시 띄우지 않는다
-            if not saved.get("engine_v2"):
-                data["engine"] = "fastest"      # 글이 늦게 들어간다는 의견으로 한 번 '아주 빠름'으로 바꾼다
-                data["engine_v2"] = True
+            if not saved.get("engine_v3"):
+                # 인식이 엉뚱하다는 의견: 최종 글은 '정확'으로, 속도는 실시간 입력으로, 문장이 덜 끊기게.
+                data.update({"engine": "accurate", "live_type": True, "end_wait": 0.7,
+                             "engine_v2": True, "engine_v3": True})
     except (OSError, ValueError):
         pass
     if isinstance(saved, dict) and not saved.get("cleaned_v3"):

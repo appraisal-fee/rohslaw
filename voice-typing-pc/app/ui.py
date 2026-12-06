@@ -168,12 +168,12 @@ class App:
     def _sync_audio(self):
         self.dictation.opts = {"agc": bool(self.cfg.get("agc", True)), "denoise": bool(self.cfg.get("denoise")),
                                "preview": bool(self.cfg.get("preview", True)),
-                               "end_wait": float(self.cfg.get("end_wait", 0.45)),
+                               "end_wait": float(self.cfg.get("end_wait", 0.7)),
                                "live": bool(self.cfg.get("live_type")),
                                "gate_db": self.gate_level(),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
 
-    GATE_OFFSET = {"약하게": -6.0, "보통": 0.0, "강하게": 5.0}
+    GATE_OFFSET = {"약하게": -6.0, "보통": -3.0, "강하게": 3.0}
 
     def gate_level(self):
         """주변 소리 거르기 기준(dB). 마이크 테스트로 맞추지 않았거나 '끔'이면 None."""
@@ -504,13 +504,11 @@ class App:
                 self._live_backspace(self.live_typed)
             self.live_typed, self.live_frozen, self.live_latest = "", False, ""
         elif kind == "seg_done":
-            self._live_clear_windows()
             if self.live_pending is not None:      # 최종 글 없이 끝난 덩이: 실시간 글을 지운다
-                if self.live_pending and not self.live_pending_frozen:
-                    self._live_backspace(self.live_pending)
+                self._live_clear_windows()
+                if self.live_pending and not self.live_pending_frozen and not self.live_frozen:
+                    self._live_rewrite(self.live_pending, "")
                 self.live_pending = None
-            if self.live_latest and not self.live_typed:
-                self._on_live(self.live_latest)     # 기다리는 동안 들어온 다음 말을 이어서 넣는다
         elif kind == "mic_error":
             self.mode = None
             self.btn_mic.configure(text="말하기", bg=KEY)
@@ -553,7 +551,8 @@ class App:
         elif kind == "slow":
             self._flash_job and self.root.after_cancel(self._flash_job)
             self._flash_job = self.root.after(6000, self._after_flash)
-            self._say("인식이 느리면 설정 › 인식 방식 '아주 빠름'")
+            self._say("인식이 느리면 설정 › 소리 › '실시간 입력' 켜기" if not self.cfg.get("live_type")
+                      else "이 PC에서 인식이 느립니다 · 설정 › 인식 방식 '빠름'")
 
     def toggle_listen(self):
         if self.dictation.is_listening():
@@ -697,7 +696,7 @@ class App:
         if not self._flash_job:
             self.status.configure(text="듣는 중: " + self._fit_tail(txt, "듣는 중: "))
         self.live_latest = txt
-        if self.live_frozen or self.live_pending is not None or not self.cfg.get("live_type"):
+        if self.live_frozen or not self.cfg.get("live_type"):
             return
         # 받아 적을 곳: 대화 요약 창 → 확인 창·서식 창·모아 둔 글 창 → (없으면) 커서 자리에 바로
         if self.summary is not None:
@@ -724,7 +723,8 @@ class App:
         if not self.live_typed:
             self._note_target()
             self.live_target = fg
-            sep = " " if (self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(txt)) else ""
+            prev = self.live_pending or self.last_out     # 앞 문장이 아직 확정 전이면 그 실시간 글 뒤에 잇는다
+            sep = " " if (prev and not prev[-1].isspace() and not textproc.starts_attached(txt)) else ""
             self._live_sep = sep
         elif self.live_target is not None and fg != self.live_target:
             self.live_frozen = True       # 다른 창으로 옮겨 갔다
@@ -774,11 +774,30 @@ class App:
             self.live_typed, self.live_frozen = "", False
         return None if (frozen or not pend) else pend
 
+    def _live_rewrite(self, old, new):
+        """앞 문장의 실시간 글(old)을 new로 바꾼다. 그 뒤에 다음 말이 이미 실시간으로 들어가 있으면
+        그것까지 지웠다가 다시 쓴다 (모두 커서 바로 앞이라 안전하다)."""
+        tail = self.live_typed
+        if tail:
+            if not new:
+                # 앞 글이 없어지면 다음 말의 띄어쓰기도 다시 정한다.
+                sep = " " if (self.last_out and not self.last_out[-1].isspace()
+                              and not textproc.starts_attached(tail.lstrip())) else ""
+                tail_new = sep + tail.lstrip()
+            else:
+                tail_new = tail
+            self._live_replace(old + tail, new + tail_new)
+            self.live_typed = tail_new
+        else:
+            self._live_replace(old, new)
+
     def _live_flush(self):
         """최종 글을 그대로 넣지 않는 경우(명령·잡음·확인 창 등): 실시간 글을 지운다."""
         pend, self._live_erase = self._live_erase, None
         if pend:
-            self._live_backspace(pend)
+            if self.live_frozen:
+                return                      # 뒤에 이어진 말이 이미 고정됐다: 손대지 않는다
+            self._live_rewrite(pend, "")
 
     def _maybe_command(self, t):
         t = t.strip()
@@ -1545,12 +1564,12 @@ class App:
         """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
         eff = eff or self.rule()
         live, self._live_erase = self._live_erase, None
-        if live and eff["input_mode"] == "type":
+        if live and eff["input_mode"] == "type" and not self.live_frozen:
             # 실시간으로 넣어 둔 글을 정확한 최종 글로 고친다: 달라진 끝부분만 지우고 다시 쓴다.
-            self._live_replace(live, text)
+            self._live_rewrite(live, text)
             return
-        if live:
-            self._live_backspace(live)
+        if live and not self.live_frozen:
+            self._live_rewrite(live, "")
         if eff["input_mode"] == "paste":
             try:
                 old = self.root.clipboard_get()
@@ -2409,7 +2428,7 @@ class SettingsWindow(tk.Toplevel):
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
         self._radio_row(tab, 2, "인식 방식", self.v_engine,
-                        (("fastest", "아주 빠름 (기본)"), ("fast", "빠름"), ("accurate", "정확")))
+                        (("accurate", "정확 (기본)"), ("fast", "빠름"), ("fastest", "아주 빠름")))
         self.v_input = tk.StringVar(value=cfg["input_mode"])
         self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
                         (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
@@ -2438,7 +2457,7 @@ class SettingsWindow(tk.Toplevel):
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
-                "· 인식 방식: '아주 빠름'은 말을 멈추면 거의 바로 들어갑니다(한국어 전용). 자꾸 틀리면 '정확'(느림)을 쓰세요.\n"
+                "· 인식 방식: '정확'이 가장 잘 알아듣습니다. 느리게 느껴지면 소리 탭의 '실시간 입력'으로 말하는 동안 바로 보이게 하세요.\n"
                 "· 마이크를 바꾼 뒤에는 '저장'을 눌러야 적용됩니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
             row=9, column=0, columnspan=5, sticky="w", pady=(10, 10))
@@ -3123,7 +3142,7 @@ class SettingsWindow(tk.Toplevel):
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
-            ("실시간 입력", self.v_live, "말하는 동안 바로 받아 적고, 말이 끝나면 정확한 인식으로 그 자리에서 고치기"),
+            ("실시간 입력", self.v_live, "말하는 동안 바로 받아 적고, 말이 끝나면 정확한 인식으로 그 자리에서 고치기 (기본)"),
         ]
         for r, (label, var, text) in enumerate(rows, start=1):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
@@ -3141,7 +3160,7 @@ class SettingsWindow(tk.Toplevel):
         r += 1
         ttk.Label(tab, text="말 끝 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
         self.end_combo = ttk.Combobox(tab, values=[t for _v, t in self.END_CHOICES], state="readonly", width=10)
-        self.end_combo.set(min(self.END_CHOICES, key=lambda c: abs(c[0] - float(cfg.get("end_wait", 0.45))))[1])
+        self.end_combo.set(min(self.END_CHOICES, key=lambda c: abs(c[0] - float(cfg.get("end_wait", 0.7))))[1])
         self.end_combo.grid(row=r, column=1, sticky="w", pady=6)
         r += 1
         ttk.Label(tab, text="손 뗀 뒤 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
@@ -3184,7 +3203,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="저장", width=10, command=self._save_sound).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
-    END_CHOICES = ((0.3, "아주 짧게"), (0.45, "짧게 (기본)"), (0.6, "보통"), (0.9, "길게"))
+    END_CHOICES = ((0.45, "짧게"), (0.7, "보통 (기본)"), (1.0, "길게"), (1.3, "아주 길게"))
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
     BUSY_CHOICES = (("hold", "모아 두기 (나중에 넣을지 고름, 추천)"), ("drop", "버리기 (마이크 잠시 멈춤)"),
                     ("type", "그냥 넣기 (멈추지 않음)"))
@@ -3192,7 +3211,7 @@ class SettingsWindow(tk.Toplevel):
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()),
-                                 "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.45),
+                                 "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.7),
                                  "live_type": bool(self.v_live.get()),
                                  "noise_filter": self.gate_combo.get(),
                                  "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),

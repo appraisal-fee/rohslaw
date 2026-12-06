@@ -112,7 +112,7 @@ def new_vad(mdir=None, end_wait=0.6):
     """end_wait: 말이 끝났다고 보기까지 기다리는 쉼(초). 짧을수록 글이 빨리 들어가지만 말 중간 쉼에서 끊길 수 있다."""
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.model = os.path.join(mdir or model_dir(), "silero_vad.onnx")
-    cfg.silero_vad.threshold = 0.5
+    cfg.silero_vad.threshold = 0.4      # 작게 말한 낱말도 놓치지 않게 (주변 소리는 '주변 소리 거르기'가 맡는다)
     cfg.silero_vad.min_silence_duration = end_wait
     cfg.silero_vad.min_speech_duration = 0.25
     cfg.silero_vad.max_speech_duration = 20
@@ -216,8 +216,8 @@ def calibrate(quiet, voice):
     noise = float(np.percentile(q, 90)) if len(q) else -60.0
     loud = v[v > noise + 6]
     talk = float(np.percentile(loud, 80)) if len(loud) >= 5 else float(np.percentile(v, 95)) if len(v) else noise
-    gate = noise + 0.45 * (talk - noise)
-    gate = min(gate, talk - 8.0)          # 내 목소리 끝부분이 잘리지 않게
+    gate = noise + 0.35 * (talk - noise)
+    gate = min(gate, talk - 14.0)         # 작게 말한 낱말·말끝이 잘리지 않게
     gate = max(gate, noise + 4.0)
     return round(gate, 1), round(noise, 1), round(talk, 1)
 
@@ -226,8 +226,8 @@ class NoiseGate:
     """정한 크기(dB)보다 작은 소리는 지운다: 멀리서 들리는 말소리·주변 잡음이 받아쓰기에 들어가지 않게.
     말 첫머리가 잘리지 않도록 0.15초 늦게 내보내고, 말이 멈춰도 0.35초 동안은 열어 둔다."""
     FRAME = 480
-    PRE = 5          # 30ms × 5 = 0.15초 미리 듣기
-    HOLD = 12        # 30ms × 12 = 0.36초 붙잡기
+    PRE = 8          # 30ms × 8 = 0.24초 미리 듣기
+    HOLD = 17        # 30ms × 17 = 0.51초 붙잡기
 
     def __init__(self, db):
         self.db = db
@@ -411,10 +411,20 @@ class Dictation:
         last_preview = 0.0
         was_paused = False
 
+        PAD = int(RATE * 0.3)      # 말 첫머리가 잘리지 않게 말 구간 앞 0.3초를 붙인다
+        hist = np.zeros(0, dtype=np.float32)
+        fed = 0
+
         def drain():
             while not vad.empty():
                 seg = np.array(vad.front.samples, dtype=np.float32)
+                start = vad.front.start
                 vad.pop()
+                lo = max(0, start - PAD)
+                first = fed - len(hist)          # hist가 담고 있는 첫 표본 위치
+                if start > first and lo < start:
+                    a = max(lo, first) - first
+                    seg = np.concatenate([hist[a:start - first], seg])
                 if len(seg) >= RATE * 0.3:
                     with self._lock:
                         self._pending += 1
@@ -474,6 +484,7 @@ class Dictation:
                     drain()
                     vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
                     buf = np.zeros(0, dtype=np.float32)
+                    hist, fed = np.zeros(0, dtype=np.float32), 0
                     speaking, live, live_len = False, [], 0
                 continue
             if was_paused:
@@ -512,6 +523,8 @@ class Dictation:
                 live_len += len(piece)
             while len(buf) >= WINDOW:
                 vad.accept_waveform(buf[:WINDOW])
+                hist = np.concatenate([hist, buf[:WINDOW]])[-RATE * 3:]
+                fed += WINDOW
                 buf = buf[WINDOW:]
             drain()
             now = vad.is_speech_detected()
