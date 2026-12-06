@@ -217,6 +217,49 @@ def send_ctrl(vk):
            _key(vk=VK_CONTROL, flags=KEYEVENTF_KEYUP)])
 
 
+# ── 클립보드 (윈도우 클립보드 기록·클라우드 동기화에 남기지 않기) ──
+kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+kernel32.GlobalAlloc.restype = ctypes.c_void_p
+kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+user32.OpenClipboard.argtypes = [wintypes.HWND]
+user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+user32.SetClipboardData.restype = ctypes.c_void_p
+user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+user32.RegisterClipboardFormatW.restype = wintypes.UINT
+_PRIVATE_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory",
+                    "CanUploadToCloudClipboard")
+
+
+def _global(data):
+    h = kernel32.GlobalAlloc(0x0002, len(data))   # GMEM_MOVEABLE
+    p = kernel32.GlobalLock(h)
+    ctypes.memmove(p, data, len(data))
+    kernel32.GlobalUnlock(h)
+    return h
+
+
+def set_clipboard(text, private=True):
+    """클립보드에 글을 넣는다. private이면 윈도우 클립보드 기록(Win+V)과 클라우드 동기화에서 빼 달라고 표시한다."""
+    for _ in range(20):
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.02)
+    else:
+        return False
+    try:
+        user32.EmptyClipboard()
+        if text is not None:
+            user32.SetClipboardData(13, _global((text + "\0").encode("utf-16-le")))   # CF_UNICODETEXT
+            if private:
+                for name in _PRIVATE_FORMATS:
+                    user32.SetClipboardData(user32.RegisterClipboardFormatW(name), _global(b"\0\0\0\0"))
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
 class LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 

@@ -147,7 +147,7 @@ def uishot(out_dir):
     app.settings.destroy()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "3f-bar", "4-phrases", "4b-templates", "5-dict",
+    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "3f-bar", "3g-safety", "4-phrases", "4b-templates", "5-dict",
                               "6-medical", "6b-move", "7-about")):
         book.select(i)
         shot(name)
@@ -305,6 +305,29 @@ def uishot(out_dir):
     app._output("대화 모드")
     report.append("대화 모드에서 키보드·마우스 쓸 때: %s (type = 계속 들음)" % app.busy_mode())
     app.summary.close()
+
+    # 넣은 글 확인 알림: 숫자·좌우·부정어
+    text.delete("1.0", "end")
+    app.last_out = ""
+    app._output("우측 무릎 통증 없음")
+    pump(0.2)
+    alert1 = app.status.cget("text")
+    shot("9k-alert")
+    app._output("오늘 상태 좋습니다")
+    pump(0.2)
+    report.append("확인 알림: %r / 해당 없는 글: %r" % (alert1, app.status.cget("text")))
+    # 클립보드: 윈도우 클립보드 기록에서 빼는 표시와 함께 넣고, 정한 시간 뒤 지우기
+    app.cfg["clip_clear"] = 1
+    app._clip_put("환자 정보 시험", mine=True)
+    first = app.root.clipboard_get()
+    time.sleep(1.2)
+    app._clip_check()
+    try:
+        after_clear = app.root.clipboard_get()
+    except Exception:  # noqa: BLE001
+        after_clear = ""
+    report.append("클립보드: 넣음 %r → 1초 뒤 %r" % (first, after_clear))
+    app.cfg["clip_clear"] = 30
 
     # 진료 대화 요약: 묻는 말은 빼고 답한 활력징후만 한 줄로 넣는다.
     text.delete("1.0", "end")

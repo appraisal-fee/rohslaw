@@ -302,6 +302,10 @@ class App:
             pass
         self._auto_pause()
         self._idle_check()
+        self._talk_check()
+        if int(time.monotonic()) != getattr(self, "_clip_tick", None):
+            self._clip_tick = int(time.monotonic())
+            self._clip_check()
         self._look(self.dictation.is_listening())
         self.root.after(30, self._poll)
 
@@ -526,6 +530,7 @@ class App:
         self._emit(out)
         self._record(out)
         self._flash(out)
+        self._check_alert(out)
 
     def _record(self, out):
         """넣은 글을 기억한다 (말로 고치기, 오늘 넣은 글 목록)."""
@@ -698,6 +703,17 @@ class App:
         target = self.target
         self.root.after(10, lambda: winio.focus_window(target))
         self.root.after(220, lambda: self._insert_now(text))
+
+    # ── 대화 모드 최대 시간 ──
+    def _talk_check(self):
+        mins = int(self.cfg.get("talk_max", 15) or 0)
+        sw = self.summary
+        if mins <= 0 or sw is None or not self.dictation.is_listening():
+            return
+        if time.monotonic() - sw.opened > mins * 60:
+            sw.opened = time.monotonic()      # 다시 켜면 그때부터 다시 센다
+            self.stop()
+            self._notice("대화 모드 %d분이 지나 듣기를 껐습니다 · 대화 창은 그대로 둡니다" % mins, 8000)
 
     # ── 말 없으면 자동으로 끄기 ──
     def _idle_check(self):
@@ -918,6 +934,7 @@ class App:
             self._emit(out)
             self._record(out)
             self._flash(out)
+            self._check_alert(out)
         if keys:
             winio.press(*keys)
             self._after_keys()
@@ -994,9 +1011,9 @@ class App:
         def copy():
             text = picked()
             if text:
-                self.root.clipboard_clear()
-                self.root.clipboard_append(text)
-                self._notice("복사했습니다")
+                self._clip_put(text, mine=True)
+                secs = int(self.cfg.get("clip_clear", 30) or 0)
+                self._notice("복사했습니다" + (" · %s 뒤 지웁니다" % self._secs_label(secs) if secs else ""))
 
         def clear():
             self.log = []
@@ -1033,9 +1050,8 @@ class App:
         self.root.after(300, lambda: self._check_after(old))
 
     def _restore_clip(self, old):
-        self.root.clipboard_clear()
-        if old is not None:
-            self.root.clipboard_append(old)
+        """원래 클립보드 내용으로 되돌린다 (원래 비어 있었으면 비운다: 넣은 글이 남지 않게)."""
+        self._clip_put(old, mine=False) if old is not None else self._clip_put(None)
 
     def _check_after(self, old):
         try:
@@ -1052,9 +1068,7 @@ class App:
             self._restore_clip(old)
             self._notice("맞춤법을 확인했습니다 · 고칠 곳이 없습니다")
             return
-        self.root.clipboard_clear()
-        self.root.clipboard_append(fixed)
-        self.root.update()
+        self._clip_put(fixed)
         winio.send_paste()
         self.root.after(700, lambda: self._restore_clip(old))
         self._notice("맞춤법을 %d곳 고쳤습니다 · 되돌리려면 Ctrl+Z" % max(n, 1), 4000)
@@ -1095,6 +1109,36 @@ class App:
                 self.events.put(("update", latest))
         threading.Thread(target=run, daemon=True).start()
 
+    # ── 클립보드 (환자 정보가 남지 않도록) ──
+    def _clip_put(self, text, mine=False):
+        """클립보드에 글을 넣는다. 설정에 따라 윈도우 클립보드 기록에 남기지 않고, mine이면 정한 시간 뒤 지운다."""
+        done = False
+        if not self.headless:
+            try:
+                done = winio.set_clipboard(text, private=bool(self.cfg.get("clip_private", True)))
+            except Exception:  # noqa: BLE001
+                done = False
+        if not done:
+            self.root.clipboard_clear()
+            if text is not None:
+                self.root.clipboard_append(text)
+        self.root.update()
+        if mine and text:
+            self._clip_mark = (text, time.monotonic())
+
+    def _clip_check(self):
+        """'복사한 글 자동 지우기': 이 프로그램이 복사해 준 글이 그대로 남아 있으면 정한 시간 뒤 지운다."""
+        mark = getattr(self, "_clip_mark", None)
+        secs = int(self.cfg.get("clip_clear", 30) or 0)
+        if not mark or secs <= 0 or time.monotonic() - mark[1] < secs:
+            return
+        self._clip_mark = None
+        try:
+            if self.root.clipboard_get() == mark[0]:
+                self._clip_put(None)
+        except tk.TclError:
+            pass
+
     def _emit(self, text, eff=None):
         """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
         eff = eff or self.rule()
@@ -1103,14 +1147,28 @@ class App:
                 old = self.root.clipboard_get()
             except tk.TclError:
                 old = None
-            self.root.clipboard_clear()
-            self.root.clipboard_append(text)
-            self.root.update()
+            self._clip_put(text)
             winio.send_paste()
-            if old is not None:
-                self.root.after(500, lambda: (self.root.clipboard_clear(), self.root.clipboard_append(old)))
+            self.root.after(500, lambda: self._restore_clip(old))
         else:
             winio.type_text(text, eff["newline"])
+
+    # ── 넣은 글 확인 알림: 숫자·좌우·부정어 ──
+    ALERTS = (("숫자", re.compile(r"\d")),
+              ("좌우", re.compile(r"(좌측|우측|왼쪽|오른쪽|양측|좌우|\bRt\b|\bLt\b|\bRight\b|\bLeft\b|#\d{2})", re.I)),
+              ("부정어", re.compile(r"(없음|없고|없었|없다|없어|없이|않|아니|안\s|못\s|음성|negative|\(-\)|무증상)", re.I)))
+
+    def _check_alert(self, text):
+        if not self.cfg.get("check_alert", True) or not text:
+            return
+        found = [name for name, pat in self.ALERTS if pat.search(text)]
+        if not found:
+            return
+        self._notice("확인: %s 들어 있음 · 저장 전 확인" % "·".join(found), 5000)
+        self.dot.itemconfigure(self.dot_id, fill=DOT_SPEECH)
+        self.bar_frame.configure(highlightbackground=DOT_SPEECH, highlightcolor=DOT_SPEECH)
+        self._active_look = None          # 다음 확인 때 테두리를 원래 색으로 되돌린다
+        self.root.after(5000, lambda: self._look(self.dictation.is_listening()))
 
     # ───────────────────────── 문구 버튼 ─────────────────────────
 
@@ -1190,9 +1248,7 @@ class App:
             old = self.root.clipboard_get()
         except tk.TclError:
             old = None
-        self.root.clipboard_clear()
-        self.root.clipboard_append(text)
-        self.root.update()
+        self._clip_put(text)
         winio.send_paste()
         self.root.after(700, lambda: self._restore_clip(old))
 
@@ -1518,6 +1574,7 @@ class SummaryWindow:
 
     def __init__(self, app):
         self.app = app
+        self.opened = time.monotonic()
         self.col = chartsum.Collector()
         self.entries = []      # [화자 묶음 번호 또는 None, 말]
         self.groups = []       # {"name": 이름, "vec": 목소리 특징, "fixed": 등록한 목소리인지}
@@ -1875,6 +1932,7 @@ class SettingsWindow(tk.Toplevel):
         self._tab_sound(book)
         self._tab_apps(book)
         self._tab_bar(book)
+        self._tab_safety(book)
         self._tab_list(book, "문구", "phrases", ("버튼 이름", "입력될 문구"), multiline=True,
                        hint="막대의 '문구'를 누르면 버튼으로 나옵니다. 버튼을 누르면 커서 자리에 바로 입력됩니다.")
         self._tab_list(book, "서식", "templates", ("서식 이름", "서식 내용"), multiline=True,
@@ -2406,6 +2464,50 @@ class SettingsWindow(tk.Toplevel):
         if new["hide_bar"] and self.app.tray is None:
             note += "\n알림 영역 아이콘을 만들 수 없어 막대는 그대로 둡니다."
         messagebox.showinfo("설정", "저장했습니다." + note, parent=self)
+
+    # ── 안전 ──
+    CLIP_CHOICES = ((0, "지우지 않음"), (10, "10초"), (30, "30초"), (60, "1분"), (300, "5분"))
+    TALK_CHOICES = ((0, "끄지 않음"), (5, "5분"), (10, "10분"), (15, "15분"), (30, "30분"), (60, "1시간"))
+
+    def _tab_safety(self, book):
+        cfg = self.app.cfg
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text=" 안전 ")
+        tab.columnconfigure(1, weight=1)
+        self.v_alert = tk.BooleanVar(value=bool(cfg.get("check_alert", True)))
+        self.v_private = tk.BooleanVar(value=bool(cfg.get("clip_private", True)))
+        ttk.Label(tab, text="넣은 글 확인 알림", width=20).grid(row=0, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="숫자·좌우·부정어(없음·않음 등)가 들어간 글을 넣으면 막대를 노랗게 알리기",
+                        variable=self.v_alert).grid(row=0, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text="클립보드 기록", width=20).grid(row=1, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="이 프로그램이 클립보드에 넣는 글은 윈도우 클립보드 기록(Win+V)에 남기지 않기",
+                        variable=self.v_private).grid(row=1, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text="복사한 글 지우기", width=20).grid(row=2, column=0, sticky="w", pady=6)
+        self.clip_combo = ttk.Combobox(tab, values=[t for _v, t in self.CLIP_CHOICES], state="readonly", width=12)
+        self.clip_combo.set(dict(self.CLIP_CHOICES).get(int(cfg.get("clip_clear", 30) or 0), "30초"))
+        self.clip_combo.grid(row=2, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text="대화 모드 최대 시간", width=20).grid(row=3, column=0, sticky="w", pady=6)
+        self.talk_combo = ttk.Combobox(tab, values=[t for _v, t in self.TALK_CHOICES], state="readonly", width=12)
+        self.talk_combo.set(dict(self.TALK_CHOICES).get(int(cfg.get("talk_max", 15) or 0), "15분"))
+        self.talk_combo.grid(row=3, column=1, sticky="w", pady=6)
+        hint = ("· 넣은 글 확인 알림: 받아쓰기는 '없음'을 '있음'으로, 15를 50으로 잘못 적을 수 있습니다. 노란 알림이 뜨면 저장 전에 읽어 보세요.\n"
+                "· 복사한 글 지우기: '기록'에서 복사한 글처럼 이 프로그램이 복사해 준 글을 정한 시간 뒤 클립보드에서 지웁니다.\n"
+                "  (붙여넣기 방식·맞춤법 검사·사전 등록에 잠깐 쓴 클립보드는 늘 원래대로 되돌립니다.)\n"
+                "· 대화 모드 최대 시간: 대화 모드를 켜 둔 채 잊어 다른 대화가 들어가지 않도록, 정한 시간이 지나면 듣기를 끕니다.\n"
+                "· 다인실·처치실에서는 다른 사람끼리의 대화도 받아 적힐 수 있습니다. 쓰지 않을 때는 꺼 두세요.\n"
+                "· 대화 모드로 환자 말을 받아 적을 때는 미리 알려 주세요. 소리는 저장하지 않고 글만 남습니다.")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 10))
+        buttons = ttk.Frame(tab)
+        buttons.grid(row=5, column=0, columnspan=2, sticky="e")
+        ttk.Button(buttons, text="저장", width=10, command=self._save_safety).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
+
+    def _save_safety(self):
+        self.app.apply_settings({
+            "check_alert": bool(self.v_alert.get()), "clip_private": bool(self.v_private.get()),
+            "clip_clear": {t: v for v, t in self.CLIP_CHOICES}.get(self.clip_combo.get(), 30),
+            "talk_max": {t: v for v, t in self.TALK_CHOICES}.get(self.talk_combo.get(), 15)})
+        messagebox.showinfo("설정", "저장했습니다.", parent=self)
 
     # ── 막대 단추 ──
     def _tab_bar(self, book):
