@@ -27,6 +27,7 @@ DEFAULTS = {
     "agc": True,                # 음량 자동 조절
     "denoise": False,           # 잡음 줄이기
     "preview": True,            # 말하는 중 미리보기
+    "busy_mode": "hold",        # 키보드·마우스 쓸 때: hold 모아 두기 / drop 버리기 / type 그냥 넣기
     "auto_pause": True,         # 키보드·마우스를 쓰면 마이크 잠시 멈춤
     "pause_secs": 2,            # 손을 뗀 뒤 다시 듣기까지 (초)
     "pause_move_2s": True,      # 마우스를 2초 넘게 계속 움직이면 멈춤

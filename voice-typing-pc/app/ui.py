@@ -79,6 +79,7 @@ class App:
         self.new_build = 0
         self.watch = None           # 키보드·마우스 사용 감지
         self.paused = False
+        self.hold_target = None
         self.listen_at = 0.0
         self.last_voice = 0.0      # 마지막으로 말소리가 들린 때 (말 없으면 자동 끄기)
         self.active_at = 0.0
@@ -396,11 +397,26 @@ class App:
         self.dictation.stop()
 
     # ── 키보드·마우스를 쓰면 잠시 멈춤 ──
+    def busy_mode(self):
+        """키보드·마우스를 쓸 때: hold(모아 두기, 기본) · drop(버리기) · type(그냥 넣기).
+        대화 모드에서는 글이 대화 창에 쌓이므로 늘 그냥 듣는다."""
+        if self.summary is not None:
+            return "type"
+        m = self.cfg.get("busy_mode", "hold")
+        return m if m in ("hold", "drop", "type") else "hold"
+
+    def _unpause(self):
+        if self.paused:
+            self.paused = False
+            self.dictation.resume()
+
     def _auto_pause(self):
-        if self.headless or not self.cfg.get("auto_pause", True) or self.mode != "toggle" \
-                or not self.dictation.is_listening():
-            if self.paused and not self.dictation.is_listening():
-                self.paused = False
+        mode = self.busy_mode()
+        if self.headless or mode == "type" or self.mode != "toggle" or not self.dictation.is_listening():
+            if self.paused and (mode == "type" or not self.dictation.is_listening()):
+                self._unpause()
+                if self.dictation.is_listening() and not self._flash_job:
+                    self._status("듣는 중…", DOT_LISTEN)
             return
         if self.watch is None:
             self.watch = winio.ActivityWatch()
@@ -409,17 +425,22 @@ class App:
             self.active_at = now
             if not self.paused:
                 self.paused = True
-                self.dictation.pause()
+                if mode == "drop":
+                    self.dictation.pause()
+                else:
+                    self.hold_target = (self.target, self.target_exe, self.target_title)   # 쓰던 창을 기억
                 self._show_paused()
         elif self.paused and now - self.active_at >= float(self.cfg.get("pause_secs", 2)):
-            self.paused = False
+            self._unpause()
             self.last_voice = now
-            self.dictation.resume()
             if not self._flash_job:
                 self._status("듣는 중…", DOT_LISTEN)
 
     def _show_paused(self):
-        self._status("잠시 멈춤 · 손 떼면 %s초 뒤 다시 들음" % self.cfg.get("pause_secs", 2), DOT_PAUSE)
+        if self.busy_mode() == "hold":
+            self._status("키보드·마우스 사용 중 · 말은 모아 둡니다", DOT_PAUSE)
+        else:
+            self._status("잠시 멈춤 · 손 떼면 %s초 뒤 다시 들음" % self.cfg.get("pause_secs", 2), DOT_PAUSE)
 
     def _note_target(self):
         """글자를 넣을 창(이 프로그램의 창이 아닌 맨 앞 창)을 기억한다. 창이 바뀌면 고치기 기록을 비운다."""
@@ -465,11 +486,17 @@ class App:
     def _output(self, raw):
         if textproc.is_noise(raw):
             return
-        self._note_target()
+        holding = self.paused and self.busy_mode() == "hold" and self.summary is None
+        if holding:
+            # 마우스·키보드로 다른 창을 보는 중: 쓰던 창을 그대로 기억하고, 말은 '모아 둔 글' 창에 쌓는다.
+            if self.hold_target:
+                self.target, self.target_exe, self.target_title = self.hold_target
+        else:
+            self._note_target()
         if self.summary is not None:
             self._summary_command(raw)
             return
-        if self.cfg.get("voice_cmd", True) and self._command(raw):
+        if not holding and self.cfg.get("voice_cmd", True) and self._command(raw):
             return
         eff = self.rule()
         out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
@@ -483,6 +510,8 @@ class App:
             out = grammar.fix_text(out)[0]
         if not out:
             return
+        if holding and self.editor is None:
+            self.editor = Editor(self, None, title="모아 둔 글 (마우스·키보드를 쓰는 동안 한 말)")
         self._put(out)
 
     def _put(self, out, attach=True):
@@ -868,11 +897,12 @@ class App:
         body = ed.result()
         pairs = ed.pairs()
         attach = not ed.is_template()
+        target = ed.target or self.target
         ed.close()
         self._learn(pairs)
         if not body.strip() and not keys:
             return
-        target = self.target
+        self.target = target
         self.root.after(10, lambda: winio.focus_window(target))
         self.root.after(220, lambda: self._insert_now(body, keys, attach))
 
@@ -1320,13 +1350,14 @@ class Editor:
             lines.append(("field", m.group(1)) if m else ("text", line))
         return lines if any(kind == "field" for kind, _ in lines) else []
 
-    def __init__(self, app, template):
+    def __init__(self, app, template, title=None):
         self.app = app
         self.template = template
+        self.target = app.target          # 이 창의 글을 넣을 곳 (창을 연 때의 쓰던 창)
         self.lines = self.fields_of(template[1]) if template else [("field", None)]
         self.boxes, self.chunks, self.cur = [], [], 0
         win = tk.Toplevel(app.root)
-        win.title(("서식 · %s" % template[0]) if template else "넣기 전 확인")
+        win.title(title or (("서식 · %s" % template[0]) if template else "넣기 전 확인"))
         win.attributes("-topmost", True)
         win.resizable(False, False)
         win.protocol("WM_DELETE_WINDOW", self.close)
@@ -2467,20 +2498,22 @@ class SettingsWindow(tk.Toplevel):
         self.v_agc = tk.BooleanVar(value=bool(cfg.get("agc", True)))
         self.v_denoise = tk.BooleanVar(value=bool(cfg.get("denoise")))
         self.v_preview = tk.BooleanVar(value=bool(cfg.get("preview", True)))
-        self.v_pause = tk.BooleanVar(value=bool(cfg.get("auto_pause", True)))
         self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_move_2s", True)))
+        ttk.Label(tab, text="키보드·마우스 쓸 때", width=20).grid(row=0, column=0, sticky="w", pady=6)
+        self.busy_combo = ttk.Combobox(tab, values=[t for _v, t in self.BUSY_CHOICES], state="readonly", width=34)
+        self.busy_combo.set(dict(self.BUSY_CHOICES).get(cfg.get("busy_mode", "hold"), self.BUSY_CHOICES[0][1]))
+        self.busy_combo.grid(row=0, column=1, sticky="w", pady=6)
         rows = [
-            ("입력 중 잠시 멈춤", self.v_pause, "말하는 중에 키보드를 치거나 마우스를 누르면 마이크를 잠시 멈추기"),
-            ("마우스 움직임", self.v_moves, "마우스를 2초 넘게 계속 움직이면 멈추기 (잠깐 움직이는 것은 그대로 들음)"),
+            ("마우스 움직임", self.v_moves, "마우스를 2초 넘게 계속 움직일 때도 키보드·마우스 쓰는 것으로 보기"),
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
         ]
-        for r, (label, var, text) in enumerate(rows):
+        for r, (label, var, text) in enumerate(rows, start=1):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
             ttk.Checkbutton(tab, text=text, variable=var).grid(row=r, column=1, sticky="w", pady=6)
-        r = len(rows)
-        ttk.Label(tab, text="다시 듣기까지", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        r = len(rows) + 1
+        ttk.Label(tab, text="손 뗀 뒤 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
         self.pause_combo = ttk.Combobox(tab, values=["1초", "2초", "3초", "5초"], state="readonly", width=10)
         self.pause_combo.set("%s초" % cfg.get("pause_secs", 2))
         self.pause_combo.grid(row=r, column=1, sticky="w", pady=6)
@@ -2506,7 +2539,8 @@ class SettingsWindow(tk.Toplevel):
         self._voice_status()
         hint = ("· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
                 "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (특징값만 이 PC에 저장).\n"
-                "· 키보드·마우스를 쓰는 동안 들린 소리는 버리고, 손을 떼고 정한 시간이 지나면 다시 듣습니다.\n"
+                "· 키보드·마우스 쓸 때 '모아 두기': 그동안 한 말은 '모아 둔 글' 창에 쌓이고, 쓰던 창에 넣을지 나중에 고릅니다.\n"
+                "  대화 모드에서는 글이 대화 창에 쌓이므로 마우스·키보드를 써도 멈추지 않고 계속 듣습니다.\n"
                 "· 잡음 줄이기는 조용한 곳에서는 인식이 조금 나빠질 수 있어 처음에는 꺼 두었습니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
@@ -2515,17 +2549,19 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
+    BUSY_CHOICES = (("hold", "모아 두기 (나중에 넣을지 고름, 추천)"), ("drop", "버리기 (마이크 잠시 멈춤)"),
+                    ("type", "그냥 넣기 (멈추지 않음)"))
 
     def _save_sound(self):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
-                                 "preview": bool(self.v_preview.get()), "auto_pause": bool(self.v_pause.get()),
+                                 "preview": bool(self.v_preview.get()),
+                                 "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
                                  "speaker_on": bool(self.v_spk.get()),
                                  "idle_off": {t: v for v, t in self.IDLE_CHOICES}.get(self.idle_combo.get(), 60)})
-        if not self.app.cfg["auto_pause"] and self.app.paused:
-            self.app.paused = False
-            self.app.dictation.resume()
+        if self.app.paused:
+            self.app._unpause()
         messagebox.showinfo("설정", "저장했습니다.", parent=self)
 
     # ── 프로그램별 자동 설정 ──
