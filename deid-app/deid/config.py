@@ -8,7 +8,7 @@ import os
 from .detect import CATEGORIES, default_method
 
 APP_NAME = "의무기록 비식별 도우미"
-APP_VER = "1.3.0"
+APP_VER = "1.3.1"
 DEVELOPER = "노상엽"
 
 

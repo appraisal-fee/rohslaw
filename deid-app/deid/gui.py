@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFrame, QGraphicsRectItem, QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox,
     QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-    QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSizePolicy, QSplitter, QTableWidget,
+    QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QScrollArea, QSizePolicy, QSplitter, QTableWidget,
     QTableWidgetItem, QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -65,6 +65,16 @@ def safe_name(name: str) -> str:
     for ch in '<>:"/\\|?*[]()':
         name = name.replace(ch, "")
     return name.replace("●", "O").strip(" .") or "파일"
+
+
+def fit_to_screen(win, w: int, h: int):
+    """창을 원하는 크기로 하되, 쓸 수 있는 화면(작업 표시줄 제외)을 넘지 않게 줄인다."""
+    scr = win.screen() if hasattr(win, "screen") and win.screen() else QApplication.primaryScreen()
+    if scr is None:
+        win.resize(w, h)
+        return
+    a = scr.availableGeometry()
+    win.resize(min(w, a.width() - 16), min(h, a.height() - 48))
 
 
 def pil_to_qpixmap(im: Image.Image) -> QPixmap:
@@ -206,7 +216,7 @@ class WordBookDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
         self.setWindowTitle("단어장 — 늘 가릴 단어")
-        self.resize(640, 440)
+        fit_to_screen(self, 640, 440)
         self.s = settings
         lay = QVBoxLayout(self)
         g1 = QGroupBox("늘 가릴 단어")
@@ -275,7 +285,7 @@ class ExclusionDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
         self.setWindowTitle("제외 대상 — 가리지 않을 정보")
-        self.resize(760, 560)
+        fit_to_screen(self, 760, 560)
         self.s = settings
         lay = QVBoxLayout(self)
         g = QGroupBox("늘 제외할 정보")
@@ -389,9 +399,18 @@ class SettingsDialog(QDialog):
     def __init__(self, parent, settings: Settings):
         super().__init__(parent)
         self.setWindowTitle("설정")
-        self.resize(660, 680)
+        fit_to_screen(self, 660, 700)
         self.s = settings
-        lay = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 6, 0)
+        sc.setWidget(inner)
+        outer.addWidget(sc, 1)
         g = QGroupBox("처리")
         grid = QGridLayout(g)
         grid.setColumnMinimumWidth(0, 120)
@@ -483,7 +502,7 @@ class SettingsDialog(QDialog):
         bb.button(QDialogButtonBox.Cancel).setText("닫기")
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+        outer.addWidget(bb)
 
     def _lab(self, t):
         lb = QLabel(t)
@@ -640,7 +659,7 @@ class MapViewDialog(QDialog):
     def __init__(self, parent, data: dict):
         super().__init__(parent)
         self.setWindowTitle("가명 대응표")
-        self.resize(760, 520)
+        fit_to_screen(self, 760, 520)
         lay = QVBoxLayout(self)
         info = data.get("info", {})
         lay.addWidget(QLabel(f"처리 일시: {info.get('time', '')}    용도: {info.get('preset', '')}"))
@@ -662,13 +681,20 @@ class MapViewDialog(QDialog):
         lay.addWidget(b, 0, Qt.AlignRight)
 
 
+class SmallList(QListWidget):
+    def sizeHint(self):
+        sh = super().sizeHint()
+        sh.setHeight(100)
+        return sh
+
+
 # ── 본 화면 ─────────────────────────────────────────
 class MainWindow(QMainWindow):
     def __init__(self, files: list[str]):
         super().__init__()
         self.s = Settings()
         self.setWindowTitle(f"{APP_NAME} {APP_VER}")
-        self.resize(1260, 900)
+        fit_to_screen(self, 1260, 900)
         self.setAcceptDrops(True)
         self.files: list[str] = []
         self.docs: dict = {}
@@ -733,12 +759,18 @@ class MainWindow(QMainWindow):
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(14, 6, 4, 6)
+        left_sc = QScrollArea()  # 화면이 작으면 왼쪽 칸만 위아래로 넘겨 보게 한다
+        left_sc.setWidgetResizable(True)
+        left_sc.setFrameShape(QFrame.NoFrame)
+        left_sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        left_sc.setStyleSheet("QScrollArea{background:transparent;} QScrollArea > QWidget > QWidget{background:transparent;}")
         g1 = QGroupBox("① 파일")
         v1 = QVBoxLayout(g1)
-        self.flist = QListWidget()
+        self.flist = SmallList()  # 기본 높이를 작게 잡고 남는 높이만 채움(작은 화면에서 넘치지 않게)
         self.flist.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.flist.itemDoubleClicked.connect(self.preview_file_from_list)
         self.flist.setMinimumHeight(100)
+        self.flist.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         v1.addWidget(self.flist)
         hint = QLabel("파일·폴더를 끌어다 놓으세요 (PDF·스캔본·그림·한글·워드·엑셀·텍스트)")
         hint.setObjectName("Hint")
@@ -760,7 +792,7 @@ class MainWindow(QMainWindow):
         for i, c in enumerate(CATEGORIES):
             r, col = i % 5, (i // 5) * 2
             lb = QLabel(c)
-            lb.setFixedWidth(78)
+            lb.setFixedWidth(lb.fontMetrics().horizontalAdvance("주민등록번호") + 8)
             grid.addWidget(lb, r, col)
             cb = QComboBox()
             cb.addItems(METHODS)
@@ -829,7 +861,9 @@ class MainWindow(QMainWindow):
         v3.addWidget(self.out_row)
         self.r_pick.toggled.connect(self.out_row.setVisible)
         lv.addWidget(g3, 0)
-        body.addWidget(left)
+        left_sc.setWidget(left)
+        left_sc.setMinimumWidth(left.sizeHint().width() + 14)
+        body.addWidget(left_sc)
 
         # 오른쪽
         self.tabs = QTabWidget()
@@ -847,13 +881,15 @@ class MainWindow(QMainWindow):
         self.summary = QLabel("파일을 넣고 [개인정보 찾기]를 누르세요.")
         self.summary.setMinimumWidth(1)
         self.summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        top.addWidget(self.summary, 1)
+        self.summary.setStyleSheet(f"color:{NAVY};font-weight:bold;")
+        tv.addWidget(self.summary)  # 요약은 한 줄을 따로 써서 잘리지 않게
         top.addWidget(QLabel("보기"))
         self.filter = QComboBox()
         self.filter.addItems(["전체"] + CATEGORIES)
         self.filter.setFixedWidth(120)
         self.filter.currentTextChanged.connect(self.fill_table)
         top.addWidget(self.filter)
+        top.addStretch(1)
         for text, val in (("모두 선택", True), ("모두 해제", False)):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, v=val: self.set_all(v))
@@ -1844,7 +1880,12 @@ def main():
         c.readyRead.connect(read)
 
     server.newConnection.connect(on_conn)
-    w.show()
+    scr = app.primaryScreen()
+    a = scr.availableGeometry() if scr else None
+    if a is not None and (a.width() <= 1400 or a.height() <= 1000):
+        w.showMaximized()  # 17인치 등 작은 화면은 꽉 채워 연다
+    else:
+        w.show()
     from PySide6.QtCore import QTimer
 
     QTimer.singleShot(300, engine.warm_up)
