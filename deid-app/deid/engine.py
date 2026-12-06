@@ -158,6 +158,10 @@ def analyze(paths, opts, progress, pages=None):
         n = next(n for q, _, n in plan if q == p)
         d.assemble(res, total=n)
         docs[p] = d
+    ro = opts.get("records_only", True)
+    for d in docs.values():
+        for vp in d.vpages:
+            vp.target = (vp.kind != "법원·기관 서류") or not ro
     return docs, errors
 
 
@@ -169,8 +173,8 @@ def _save_job(doc, mapping, out, opts):
     return n, getattr(doc, "saved_as", out), doc.notes[before:]
 
 
-def _check_job(out, findings, mapping, never, opts):
-    return H.recheck(out, findings, mapping, never, opts)
+def _check_job(out, findings, mapping, never, opts, keep=""):
+    return H.recheck(out, findings, mapping, never, opts, keep)
 
 
 def make(jobs, mapping, opts, progress, do_check, never, findings_of):
@@ -246,7 +250,8 @@ def make(jobs, mapping, opts, progress, do_check, never, findings_of):
         for i, (d, _) in enumerate(jobs):
             if res[i]["check"] == "실패":
                 continue
-            args = (res[i]["out"], findings_of(d), mapping, never, opts)
+            keep = "\n".join(vp.page_text for vp in d.vpages if not vp.target or vp.skipped)
+            args = (res[i]["out"], findings_of(d), mapping, never, opts, keep)
             if pool:
                 cf[pool.submit(_check_job, *args)] = i
             else:

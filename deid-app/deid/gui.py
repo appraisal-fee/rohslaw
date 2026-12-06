@@ -69,6 +69,28 @@ def safe_name(name: str) -> str:
     return name.replace("●", "O").strip(" .") or "파일"
 
 
+def page_title(vp) -> str:
+    if vp.skipped:
+        return vp.label
+    tag = "" if vp.kind == "의무기록" else f" · {vp.kind}"
+    off = "" if vp.target else " (그대로)"
+    return f"{vp.label}{tag}{off}"
+
+
+def words_in_rect(d, vp, rect) -> str:
+    """고른 자리 안의 글자(줄 순서대로)"""
+    x0, y0, x1, y1 = rect
+    lines = vp.lines
+    if not lines and vp.src[0] == "pdf" and vp.text_page:
+        lines = H._pdf_word_lines(d.doc[vp.src[1]])
+    out = []
+    for ln in lines:
+        ws = [w for w, r in ln if r[0] < x1 and r[2] > x0 and r[1] < y1 and r[3] > y0]
+        if ws:
+            out.append(" ".join(ws))
+    return " ".join(out).strip()
+
+
 def parse_pages(text: str):
     """'1-5, 8, 10-12' → [0,1,2,3,4,7,9,10,11]. 비우면 [] (모든 쪽). 알아볼 수 없으면 None"""
     out = set()
@@ -165,6 +187,7 @@ class BoxItem(QGraphicsRectItem):
 class PageView(QGraphicsView):
     changed = Signal()
     zoomRequested = Signal(float, float)  # 원래 단위 좌표
+    teachRequested = Signal(tuple)  # Shift+끌기로 고른 자리(원래 단위)
 
     def __init__(self, editable: bool):
         super().__init__()
@@ -194,8 +217,13 @@ class PageView(QGraphicsView):
                 it = BoxItem(r, b, b.kind)
                 it.setToolTip(VISUAL_KINDS.get(b.kind, "") + (" · 누르면 켜기/끄기" if b.kind != "manual" else " · 오른쪽 클릭으로 지우기"))
                 sc.addItem(it)
+        msg = None
         if getattr(vpage, "skipped", False):
-            t = sc.addText("인식하지 않은 쪽입니다. 위의 [이 쪽 인식]을 누르면 개인정보를 찾습니다.")
+            msg = "인식하지 않은 쪽입니다. 위의 [이 쪽 인식]을 누르면 개인정보를 찾습니다."
+        elif not getattr(vpage, "target", True):
+            msg = f"{vpage.kind}로 보여 이 쪽은 그대로 둡니다. 가리려면 위의 [이 쪽 가림]을 켜세요."
+        if msg:
+            t = sc.addText(msg)
             t.setTextWidth(max(sc.sceneRect().width() - 40, 120))
             t.setDefaultTextColor(QColor(NAVY))
             t.setPos(10, 10)
@@ -233,8 +261,9 @@ class PageView(QGraphicsView):
         if e.button() == Qt.LeftButton:
             self._start = self.mapToScene(e.position().toPoint())
             self._clicked = it
+            self._teach = bool(e.modifiers() & Qt.ShiftModifier)
             self._rubber = QGraphicsRectItem(QRectF(self._start, self._start))
-            self._rubber.setPen(QPen(COLORS["manual"], 2, Qt.DashLine))
+            self._rubber.setPen(QPen(QColor(NAVY) if self._teach else COLORS["manual"], 2, Qt.DashLine))
             self.scene().addItem(self._rubber)
 
     def mouseMoveEvent(self, e):
@@ -255,7 +284,11 @@ class PageView(QGraphicsView):
                 self.changed.emit()
             return
         z = self.zoom
-        self.vpage.boxes.append(VBox("manual", (r.left() / z, r.top() / z, r.right() / z, r.bottom() / z)))
+        rect = (r.left() / z, r.top() / z, r.right() / z, r.bottom() / z)
+        if getattr(self, "_teach", False):
+            self.teachRequested.emit(rect)
+            return
+        self.vpage.boxes.append(VBox("manual", rect))
         self.changed.emit()
 
 
@@ -458,6 +491,129 @@ class ExclusionDialog(QDialog):
         super().accept()
 
 
+SHAPES = ["이름", "번호", "날짜", "줄 끝까지"]
+
+
+class RulesDialog(QDialog):
+    """사용자가 가르친 규칙: '이름표' 다음에 오는 값을 찾아 가린다."""
+
+    def __init__(self, parent, settings: Settings):
+        super().__init__(parent)
+        self.setWindowTitle("학습 규칙 — 이름표 다음 값 찾기")
+        fit_to_screen(self, 780, 520)
+        self.s = settings
+        lay = QVBoxLayout(self)
+        hint = QLabel("서식의 이름표(예: 수진자성명, Pt Name, 보호자 연락처)를 등록하면, 그 다음에 오는 값을 찾아 가립니다.\n"
+                      "미리보기에서 Shift를 누른 채 이름표와 값을 함께 끌어 고르면 여기에 자동으로 추가됩니다.")
+        hint.setObjectName("Hint")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        self.t = QTableWidget(0, 4)
+        self.t.setHorizontalHeaderLabels(["이름표", "항목", "값 모양", "메모"])
+        hh = self.t.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        for i, w in ((1, 130), (2, 110), (3, 180)):
+            hh.setSectionResizeMode(i, QHeaderView.Fixed)
+            self.t.setColumnWidth(i, w)
+        self.t.verticalHeader().hide()
+        self.t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        for r in settings.data.get("label_rules", []):
+            self._add(*(list(r) + ["", "", "", ""])[:4])
+        lay.addWidget(self.t)
+        row = QHBoxLayout()
+        b_add = QPushButton("빈 줄 추가")
+        b_add.clicked.connect(lambda: self._add("", "환자 이름", "이름", ""))
+        b_del = QPushButton("선택 지우기")
+        b_del.clicked.connect(lambda: [self.t.removeRow(x) for x in sorted({i.row() for i in self.t.selectedIndexes()}, reverse=True)])
+        row.addWidget(b_add)
+        row.addWidget(b_del)
+        row.addStretch(1)
+        lay.addLayout(row)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Save).setText("저장")
+        bb.button(QDialogButtonBox.Cancel).setText("닫기")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _add(self, label, cat, shape, note):
+        r = self.t.rowCount()
+        self.t.insertRow(r)
+        self.t.setItem(r, 0, QTableWidgetItem(label))
+        cb = QComboBox()
+        cb.addItems(CATEGORIES)
+        cb.setCurrentText(cat if cat in CATEGORIES else "환자 이름")
+        self.t.setCellWidget(r, 1, cb)
+        sb = QComboBox()
+        sb.addItems(SHAPES)
+        sb.setCurrentText(shape if shape in SHAPES else "줄 끝까지")
+        self.t.setCellWidget(r, 2, sb)
+        self.t.setItem(r, 3, QTableWidgetItem(note))
+
+    def accept(self):
+        rows = []
+        for r in range(self.t.rowCount()):
+            lab = (self.t.item(r, 0).text() if self.t.item(r, 0) else "").strip()
+            if lab:
+                note = self.t.item(r, 3).text().strip() if self.t.item(r, 3) else ""
+                rows.append([lab, self.t.cellWidget(r, 1).currentText(), self.t.cellWidget(r, 2).currentText(), note])
+        self.s["label_rules"] = rows
+        self.s.save()
+        super().accept()
+
+
+def guess_shape(value: str) -> str:
+    v = value.strip()
+    if re.fullmatch(r"[가-힣]{2,4}|[A-Za-z ,]+", v):
+        return "이름"
+    if re.search(r"(19|20)\d{2}\s*[./\-년]", v) or re.fullmatch(r"(19|20)\d{6}", v):
+        return "날짜"
+    if re.fullmatch(r"[A-Za-z]{0,3}[\d\-]+", v):
+        return "번호"
+    return "줄 끝까지"
+
+
+def ask_teach(parent, words: str):
+    """Shift+끌기로 고른 글에서 이름표와 값을 정한다 → (이름표, 값, 항목, 모양, 규칙 저장 여부) 또는 None"""
+    toks = words.split()
+    label, value = "", words
+    if len(toks) >= 2:
+        m = re.match(r"^(.*?[:：])\s*(.+)$", words)
+        if m:
+            label, value = m.group(1).rstrip(":： "), m.group(2)
+        else:
+            label, value = " ".join(toks[:-1]), toks[-1]
+    d = QDialog(parent)
+    d.setWindowTitle("가르치기 — 이름표와 값")
+    g = QGridLayout(d)
+    g.setColumnMinimumWidth(0, 90)
+    g.addWidget(QLabel(f"고른 글: {words[:80]}"), 0, 0, 1, 2)
+    e_lab, e_val = QLineEdit(label), QLineEdit(value)
+    e_lab.setPlaceholderText("이름표 (예: 수진자성명)")
+    cat = QComboBox()
+    cat.addItems(CATEGORIES)
+    shape = QComboBox()
+    shape.addItems(SHAPES)
+    shape.setCurrentText(guess_shape(value))
+    cat.setCurrentText({"이름": "환자 이름", "번호": "등록번호", "날짜": "날짜"}.get(shape.currentText(), "기타 단어"))
+    for i, (t, w) in enumerate((("이름표", e_lab), ("가릴 값", e_val), ("항목", cat), ("값 모양", shape))):
+        g.addWidget(QLabel(t), i + 1, 0)
+        g.addWidget(w, i + 1, 1)
+    keep = QCheckBox("규칙으로 저장 (다음부터 같은 이름표 뒤의 값을 자동으로 찾음)")
+    keep.setChecked(True)
+    g.addWidget(keep, 5, 1)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.button(QDialogButtonBox.Ok).setText("가리기")
+    bb.button(QDialogButtonBox.Cancel).setText("취소")
+    bb.accepted.connect(d.accept)
+    bb.rejected.connect(d.reject)
+    g.addWidget(bb, 6, 0, 1, 2)
+    d.resize(520, 0)
+    if d.exec() != QDialog.Accepted or not e_val.text().strip():
+        return None
+    return e_lab.text().strip(), e_val.text().strip(), cat.currentText(), shape.currentText(), keep.isChecked()
+
+
 def ask_exclude(parent, n: int):
     """선택한 n개를 제외할 방식을 묻는다 → (구분, 메모) 또는 None"""
     d = QDialog(parent)
@@ -519,6 +675,14 @@ class SettingsDialog(QDialog):
         lb.setObjectName("Hint")
         lb.setWordWrap(True)
         grid.addWidget(lb, 2, 1)
+        grid.addWidget(self._lab("가릴 쪽"), 3, 0)
+        self.rec_only = QCheckBox("의무기록 쪽만 가리기 (촉탁서 등 법원·기관 서류 쪽은 그대로 둠)")
+        self.rec_only.setChecked(settings.data.get("records_only", True))
+        grid.addWidget(self.rec_only, 3, 1)
+        grid.addWidget(self._lab("의료진 이름"), 4, 0)
+        self.staff = QCheckBox("주치의·간호사·작성자·판독의 등 의료진 이름은 가리지 않음")
+        self.staff.setChecked(settings.data.get("staff_exclude", True))
+        grid.addWidget(self.staff, 4, 1)
         lay.addWidget(g)
 
         gm = QGroupBox("가림 표시 — 용도(기관)마다 따로 정할 수 있습니다")
@@ -707,6 +871,8 @@ class SettingsDialog(QDialog):
         self.s["mask_style"] = self.base["style"]
         self.s["preset_masks"] = self.masks
         self.s["force_ocr"] = self.force.isChecked()
+        self.s["records_only"] = self.rec_only.isChecked()
+        self.s["staff_exclude"] = self.staff.isChecked()
         self.s.save()
         super().accept()
 
@@ -840,7 +1006,8 @@ class MainWindow(QMainWindow):
         m.addAction("고른 용도 지우기", self.delete_preset)
         pb.setMenu(m)
         hl.addWidget(pb)
-        for text, fn in (("제외 대상", self.open_exclusions), ("단어장", self.open_wordbook), ("설정", self.open_settings),
+        for text, fn in (("제외 대상", self.open_exclusions), ("학습 규칙", self.open_rules), ("단어장", self.open_wordbook),
+                         ("설정", self.open_settings),
                          ("대응표 열기", self.open_map)):
             b = QPushButton(text)
             b.setObjectName("HeadBtn")
@@ -1071,12 +1238,12 @@ class MainWindow(QMainWindow):
         bar = QHBoxLayout()
         bar.addWidget(QLabel("파일"))
         self.pv_file = QComboBox()
-        self.pv_file.setMinimumWidth(260)
+        self.pv_file.setMinimumWidth(160)
         self.pv_file.currentIndexChanged.connect(self.pv_file_changed)
         bar.addWidget(self.pv_file, 1)
         bar.addWidget(QLabel("쪽"))
         self.pv_page = QComboBox()
-        self.pv_page.setFixedWidth(150)
+        self.pv_page.setFixedWidth(210)
         self.pv_page.currentIndexChanged.connect(self.render_preview)
         bar.addWidget(self.pv_page)
         for text, d in (("◀", -1), ("▶", 1)):
@@ -1085,13 +1252,18 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _=False, d=d: self.pv_page.setCurrentIndex(
                 max(0, min(self.pv_page.count() - 1, self.pv_page.currentIndex() + d))))
             bar.addWidget(b)
+        self.b_target = QPushButton("이 쪽 가림")
+        self.b_target.setCheckable(True)
+        self.b_target.setToolTip("켜면 이 쪽을 가리고, 끄면 이 쪽은 그대로 둡니다 (법원 서류 쪽은 자동으로 꺼짐)")
+        self.b_target.clicked.connect(self.toggle_target)
+        bar.addWidget(self.b_target)
         self.b_recog = QPushButton("이 쪽 인식")
         self.b_recog.setToolTip("인식하지 않은 쪽을 지금 인식해 개인정보를 찾습니다")
         self.b_recog.clicked.connect(self.recognize_current)
         self.b_recog.setEnabled(False)
         bar.addWidget(self.b_recog)
         pl.addLayout(bar)
-        self.pv_hint = QLabel("끌어서 상자 그리기 · 자동 상자는 눌러서 켜고 끄기 · 오른쪽 클릭: 그 자리 크게 보기 (직접 그린 상자 위에서는 지우기) · Ctrl+휠로 확대")
+        self.pv_hint = QLabel("끌기: 가림 상자 · Shift+끌기: 이름표와 값 가르치기 · 오른쪽 클릭: 크게 보기(직접 그린 상자 위에서는 지우기) · Ctrl+휠: 확대")
         self.pv_hint.setObjectName("Hint")
         pl.addWidget(self.pv_hint)
         legend = QLabel(
@@ -1105,6 +1277,7 @@ class MainWindow(QMainWindow):
         self.pv_right = PageView(False)
         self.pv_left.changed.connect(self.render_preview)
         self.pv_left.zoomRequested.connect(self.open_zoom)
+        self.pv_left.teachRequested.connect(self.teach_from_rect)
         self.pv_right.zoomRequested.connect(self.open_zoom)
         self.tx_left = QTextEdit()
         self.tx_right = QTextEdit()
@@ -1279,6 +1452,7 @@ class MainWindow(QMainWindow):
         self.s["preset"] = self.preset.currentText()
         if SettingsDialog(self, self.s).exec():
             self._sync_preset()
+            self.apply_targets()
             self.render_preview()
 
     def open_map(self):
@@ -1470,6 +1644,7 @@ class MainWindow(QMainWindow):
     def opts(self):
         fast = self.c_fast.isChecked()
         return {"visual": self.c_visual.isChecked() and not fast, "force_ocr": self.s["force_ocr"], "fast": fast,
+                "records_only": self.s.data.get("records_only", True),
                 "mask_color": self.s.mask_rgb(), "mark": self.s.mark_path(), "tmp": session_tmp()}
 
     def _fast_toggled(self, on):
@@ -1539,6 +1714,8 @@ class MainWindow(QMainWindow):
         reuse = {p: cache[k] for p, k in keys.items() if k is not None and k in cache}
         todo = [p for p in files if p not in reuse]
         pages = {p: v for p, v in self.page_sel.items() if v}
+        rules = [list(r) for r in self.s.data.get("label_rules", [])]
+        staff = self.s.data.get("staff_exclude", True)
 
         def job(progress):
             docs, errors = engine.analyze(todo, opts, progress, pages=pages) if todo else ({}, {})
@@ -1546,7 +1723,7 @@ class MainWindow(QMainWindow):
                 if p in docs and k is not None:
                     cache[k] = docs[p]
             docs.update(reuse)
-            col = Collector(always, never)
+            col = Collector(always, never, rules=rules, staff_exclude=staff)
             for p in files:
                 if p in docs:
                     col.add_text(p, docs[p].text)
@@ -1561,6 +1738,7 @@ class MainWindow(QMainWindow):
     def _analyzed(self, res):
         self.docs, self.errors, self.collector, old = res
         self.__dict__.pop("_rcache", None)
+        self.apply_targets()
         self.findings = self.collector.findings()
         self._restore_states(old)
         for p in self.files:
@@ -1842,10 +2020,10 @@ class MainWindow(QMainWindow):
         self.pv_page.clear()
         if d:
             if d.vpages:
-                for vp in d.vpages:
-                    self.pv_page.addItem(vp.label)
+                for i, vp in enumerate(d.vpages):
+                    self.pv_page.addItem(page_title(vp), i)
             if not d.vpages or d.kind.startswith("문서") or d.kind == "글 파일":
-                self.pv_page.insertItem(0, "글 내용")
+                self.pv_page.insertItem(0, "글 내용", -1)
             self.pv_page.setCurrentIndex(0)
         self.pv_page.blockSignals(False)
         self.render_preview()
@@ -1855,14 +2033,19 @@ class MainWindow(QMainWindow):
         if not d or self.pv_page.count() == 0:
             return
         mp = self.mapping()
-        label = self.pv_page.currentText()
-        if label == "글 내용":
+        idx = self.pv_page.currentData()
+        if idx is None or idx < 0:
+            self.b_recog.setEnabled(False)
+            self.b_target.setEnabled(False)
             self._show_text(d, mp)
             return
-        vp = next((v for v in d.vpages if v.label == label), None)
-        if not vp:
-            return
+        vp = d.vpages[idx]
         self.b_recog.setEnabled(bool(vp.skipped))
+        self.b_target.setEnabled(not vp.skipped)
+        self.b_target.setChecked(vp.target)
+        self.b_target.setText("이 쪽 가림: 켬" if vp.target else "이 쪽 가림: 끔")
+        if self.pv_page.currentText() != page_title(vp):
+            self.pv_page.setItemText(self.pv_page.currentIndex(), page_title(vp))
         for w in (self.tx_left, self.tx_right):
             w.hide()
         for w in (self.pv_left, self.pv_right):
@@ -1880,8 +2063,59 @@ class MainWindow(QMainWindow):
         d = self.current_doc()
         if not d:
             return None, None
-        label = self.pv_page.currentText()
-        return d, next((v for v in d.vpages if v.label == label), None)
+        idx = self.pv_page.currentData()
+        return d, (d.vpages[idx] if idx is not None and 0 <= idx < len(d.vpages) else None)
+
+    def toggle_target(self):
+        d, vp = self.current_vpage()
+        if not vp:
+            return
+        vp.target_user = not vp.target
+        vp.target = vp.target_user
+        self.render_preview()
+
+    def apply_targets(self):
+        ro = self.s.data.get("records_only", True)
+        for d in self.docs.values():
+            for vp in d.vpages:
+                u = getattr(vp, "target_user", None)
+                vp.target = u if u is not None else ((vp.kind != "법원·기관 서류") or not ro)
+
+    def teach_from_rect(self, rect):
+        d, vp = self.current_vpage()
+        if not vp:
+            return
+        words = words_in_rect(d, vp, rect)
+        if not words:
+            QMessageBox.information(self, "가르치기", "고른 자리에서 글자를 찾지 못했습니다.\n(스캔본은 먼저 인식되어 있어야 합니다)")
+            return
+        ans = ask_teach(self, words)
+        if not ans:
+            return
+        label, value, cat, shape, keep = ans
+        if keep and label:
+            rules = self.s.data.setdefault("label_rules", [])
+            if not any(compact(r[0]) == compact(label) and r[1] == cat for r in rules):
+                rules.append([label, cat, shape, "미리보기에서 가르침"])
+                self.s.save()
+            # 규칙으로 다시 찾아 같은 서식의 다른 값도 잡는다
+            from .detect import compile_rules, detect_text
+
+            for p, t in self.collector.texts.items():
+                for c2, v2 in detect_text(t, compile_rules([[label, cat, shape]])):
+                    if c2 == cat:
+                        self.collector.add_manual(cat, v2).source = "학습"
+        f = self.collector.add_manual(cat, value)
+        f.enabled, f.excluded = True, False
+        old = {x.key: (x.enabled, x.excluded, x.excl, x.excl_note) for x in self.findings}
+        self.findings = self.collector.findings()
+        self._restore_states(old)
+        self.refresh_mapping()
+        self.status.setText(f"'{value}'을(를) {cat}(으)로 가립니다." + (" 규칙도 저장했습니다." if keep and label else ""))
+
+    def open_rules(self):
+        if RulesDialog(self, self.s).exec() and self.collector:
+            QMessageBox.information(self, "학습 규칙", "규칙이 바뀌었습니다. [개인정보 찾기]를 다시 누르면 반영됩니다.")
 
     def open_zoom(self, x, y):
         d, vp = self.current_vpage()
@@ -1911,6 +2145,8 @@ class MainWindow(QMainWindow):
             self.fill_table()
             self.pv_file_changed()
             self.pv_page.setCurrentIndex(pos)
+            self.apply_targets()
+            self.render_preview()
             n = sum(f.counts.get(path, 0) for f in self.findings)
             boxes = sum(1 for v in d.vpages for b in v.boxes)
             self._set_file_status(path, f"{n}곳" + (f", 자동 상자 {boxes}" if boxes else ""))
