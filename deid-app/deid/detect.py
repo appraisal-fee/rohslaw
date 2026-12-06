@@ -11,6 +11,7 @@ CATEGORIES = [
     "당사자 이름",
     "주민등록번호",
     "생년월일",
+    "나이",
     "등록번호",
     "전화번호",
     "주소",
@@ -20,7 +21,13 @@ CATEGORIES = [
     "기타 단어",
 ]
 METHODS = ["부분 가림", "전체 가림", "가명", "가리지 않음"]
-DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림"}
+DEMO_METHOD = "나이·성별로"  # 이름 항목에만 있는 방식
+NAME_STYLES = ["홍○동(남/40대)", "환자A(남/40대)", "40대 남성 환자"]
+
+
+def methods_for(category: str) -> list:
+    return METHODS + ([DEMO_METHOD] if category in ("환자 이름", "보호자 이름", "당사자 이름") else [])
+DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림", "나이": "부분 가림"}
 NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어")  # 항목을 새로 넣었을 때 기본 방식
 
 
@@ -32,6 +39,7 @@ PSEUDO_PREFIX = {
     "당사자 이름": "당사자",
     "사건번호": "사건",
     "생년월일": "생년월일",
+    "나이": "나이",
     "주민등록번호": "주민번호",
     "등록번호": "등록번호",
     "전화번호": "연락처",
@@ -143,6 +151,9 @@ class Finding:
     excluded: bool = False  # 제외 대상(가리지 않음)
     excl: str = ""  # 제외 구분: 늘 제외 / 이번만
     excl_note: str = ""  # 제외 사유·메모
+    sex: str = ""  # 남 / 여 / "" (모름)
+    age: int | None = None  # 나이(만)
+    demo_src: str = ""  # 자동 / 직접
 
     @property
     def masked(self):
@@ -207,10 +218,19 @@ def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
         if v:
             out.append(("환자 이름", v))
             out.append(("등록번호", m.group("id")))
+            sm = RE_SEXAGE_NEAR.search(text, m.end("v"), m.end() + 6)
+            if sm:
+                out.append(("나이", sm.group(0).strip(" ([")))
     for m in RE_NAME_SEXAGE.finditer(text):
-        v = _clean_name(m.group("v") or m.group("w"))
+        name = m.group("v") or m.group("w")
+        v = _clean_name(name)
         if v:
             out.append(("환자 이름", v))
+            sm = RE_SEXAGE_NEAR.search(text, m.start() + len(name), m.end() + 2)
+            if sm:
+                out.append(("나이", sm.group(0).strip(" ([")))
+    for m in RE_AGE_LABEL.finditer(text):
+        out.append(("나이", m.group(0)[m.start("a") - m.start():].strip()))
     for m in RE_BIRTH.finditer(text):
         out.append(("생년월일", m.group("v").strip()))
     for cat, rx in (("보호자 이름", RE_GUARD_LABEL), ("당사자 이름", RE_PARTY)):
@@ -278,6 +298,95 @@ def compile_rules(rules) -> list:
         except re.error:
             continue
     return out
+
+
+RE_SEXAGE_NEAR = re.compile(r"[(\[]?[ \t]*(?P<s>[MF남여]|남자|여자|male|female)[ \t]*[/,][ \t]*(?P<a>\d{1,3})[ \t]*(?:세|Y|y)?", re.I)
+RE_SEX_LABEL = re.compile(r"(?:성\s*별|Sex|Gender)[ \t:：]*(?P<s>남자?|여자?|M(?:ale)?|F(?:emale)?)\b", re.I)
+RE_AGE_LABEL = re.compile(r"(?:나\s*이|연\s*령|Age)[ \t:：]*(?:만[ \t]*)?(?P<a>\d{1,3})\s*(?:세|Y|y)?", re.I)
+RE_ANY_YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})\s*(?:[./\-]|년)\s*\d{1,2}\s*(?:[./\-]|월)\s*\d{1,2}")
+
+
+def _sex_word(v: str) -> str:
+    v = v.lower()
+    return "남" if v.startswith(("m", "남")) else "여" if v.startswith(("f", "여")) else ""
+
+
+def _from_rrn(v: str, ref_year: int):
+    d = re.sub(r"\D", "", v)
+    if len(d) < 7:
+        return "", None
+    yy, g = int(d[:2]), int(d[6])
+    century = 1800 if g in (9, 0) else 1900 if g in (1, 2, 5, 6) else 2000
+    sex = "남" if g % 2 == 1 else "여"
+    return sex, max(ref_year - (century + yy), 0)
+
+
+def demographics(text: str) -> dict:
+    """이름(띄어쓰기 없앤 것) → (성별, 나이). 기록 머리글·성별/나이 칸·주민번호·생년월일에서 찾는다."""
+    years = [int(y) for y in RE_ANY_YEAR.findall(text)]
+    recent = [y for y in years if y >= 2000]
+    import datetime as _dt
+
+    ref = max(recent) if recent else _dt.date.today().year  # 기록 날짜가 있으면 그해 기준 나이
+    out: dict = {}
+
+    def put(name, sex, age, strong=False):
+        k = compact(name)
+        if not k:
+            return
+        s0, a0 = out.get(k, ("", None))
+        if strong or not s0:
+            s0 = sex or s0
+        if strong or a0 is None:
+            a0 = age if age is not None else a0
+        out[k] = (s0, a0)
+
+    for m in RE_HEADER_ID_NAME.finditer(text):
+        sm = RE_SEXAGE_NEAR.search(text, m.end("v"), m.end() + 4)
+        if sm:
+            put(m.group("v"), _sex_word(sm.group("s")), int(sm.group("a")), True)
+    for m in RE_NAME_SEXAGE.finditer(text):
+        name = m.group("v") or m.group("w")
+        sm = RE_SEXAGE_NEAR.search(text, m.start() + len(name), m.end() + 2)
+        if sm:
+            put(name, _sex_word(sm.group("s")), int(sm.group("a")), True)
+    # 이름표 둘레(같은 줄과 다음 몇 줄)에서 성별·나이·주민번호·생년월일
+    for rx in (RE_NAME_LABEL, RE_PARTY):
+        for m in rx.finditer(text):
+            name = _clean_name(m.group("v")) if re.search(r"[가-힣]", m.group("v")) else None
+            if not name:
+                continue
+            win = text[m.end(): m.end() + 260]
+            sex, age = "", None
+            sm = RE_SEXAGE_NEAR.search(win)
+            if sm and sm.start() < 40:
+                sex, age = _sex_word(sm.group("s")), int(sm.group("a"))
+            lm = RE_SEX_LABEL.search(win)
+            if lm and not sex:
+                sex = _sex_word(lm.group("s"))
+            am = RE_AGE_LABEL.search(win)
+            if am and age is None:
+                age = int(am.group("a"))
+            rm = RE_RRN.search(win)
+            if rm and (not sex or age is None):
+                s2, a2 = _from_rrn(rm.group(0), ref)
+                sex, age = sex or s2, age if age is not None else a2
+            bm = RE_BIRTH.search(win)
+            if bm and age is None:
+                y = re.match(r"\d{2,4}", bm.group("v")).group(0)
+                y = int(y) if len(y) == 4 else (1900 + int(y) if int(y) > ref % 100 else 2000 + int(y))
+                age = max(ref - y, 0)
+            if sex or age is not None:
+                put(name, sex, age)
+    return out
+
+
+def age_band(age) -> str:
+    if age is None:
+        return ""
+    if age < 10:
+        return "10세 미만"
+    return f"{min(age // 10 * 10, 90)}대" + (" 이상" if age >= 100 else "")
 
 
 def staff_names(text: str) -> set:
@@ -357,6 +466,8 @@ def _partial(category: str, v: str) -> str:
         return " ".join(keep) + " " + MASK * 3
     if category in ("날짜", "생년월일"):
         return _date_mask(v, keep_year=True)  # 연도만 남김
+    if category == "나이":  # M/45 → M/40대, 45세 → 40대
+        return re.sub(r"(\d{1,3})\s*(?:세|Y|y)?", lambda m: age_band(int(m.group(1))), v, count=1)
     if category == "이메일":
         local, _, dom = v.partition("@")
         return local[:2] + "***@" + dom
@@ -390,6 +501,8 @@ def _full(category: str, v: str) -> str:
         return "******-*******"
     if category in ("날짜", "생년월일"):
         return _date_mask(v, keep_year=False)
+    if category == "나이":
+        return re.sub(r"\d", "*", v)
     if category == "전화번호":
         return "***-****-****"
     if category == "주소":
@@ -408,7 +521,19 @@ def _letters(i: int) -> str:
     return s
 
 
-def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str, tuple[str, str, str]]:
+def demo_text(f: Finding, style: str, letter: str) -> str:
+    """이름 대신 넣을 글: 홍○동(남/40대) · 환자A(남/40대) · 40대 남성 환자"""
+    word = PSEUDO_PREFIX.get(f.category, "환자")
+    band = age_band(f.age)
+    info = "/".join(x for x in (f.sex, band) if x)
+    if style == NAME_STYLES[2]:
+        sexw = {"남": "남성", "여": "여성"}.get(f.sex, "")
+        return " ".join(x for x in (band, sexw, word) if x)
+    head = word + letter if style == NAME_STYLES[1] else _partial(f.category, f.value)
+    return f"{head}({info})" if info else head
+
+
+def build_mapping(findings: list[Finding], methods: dict[str, str], name_style: str = NAME_STYLES[0]) -> dict:
     """값 → (바뀔 내용, 항목, 방식). 같은 값은 늘 같은 가명이 된다."""
     mapping: dict[str, tuple[str, str, str]] = {}
     pseudo_idx: dict[str, dict[str, int]] = {}
@@ -418,7 +543,11 @@ def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str,
         m = methods.get(f.category) or default_method(f.category)
         if m == "가리지 않음":
             continue
-        if m == "부분 가림":
+        if m == DEMO_METHOD and f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
+            book = pseudo_idx.setdefault(f.category, {})
+            book.setdefault(compact(f.value), len(book))
+            rep = demo_text(f, name_style, _letters(book[compact(f.value)]))
+        elif m == "부분 가림":
             rep = _partial(f.category, f.value)
         elif m == "가명":
             book = pseudo_idx.setdefault(f.category, {})
@@ -548,6 +677,15 @@ class Collector:
         for f in sorted(items, key=lambda f: order.get(f.category, 99)):
             best.setdefault(f.value, f)
         res = list(best.values())
+        demo: dict = {}
+        for t in self.texts.values():
+            for k, v in demographics(t).items():
+                demo.setdefault(k, v)
+        for f in res:
+            if f.category in NAME_CATS and f.demo_src != "직접":
+                s, a = demo.get(compact(f.value), ("", None))
+                if s or a is not None:
+                    f.sex, f.age, f.demo_src = s, a, "자동"
         if self.staff_exclude and self.staff:
             for f in res:
                 if f.category in NAME_CATS and compact(f.value) in self.staff and f.excl not in ("이번만", "되돌림"):

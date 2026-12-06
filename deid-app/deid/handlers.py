@@ -111,6 +111,7 @@ class Hit:
     rect: tuple  # 원래 단위(PDF는 pt, 그림은 px)
     rep: str
     method: str
+    max_x: float | None = None  # 바뀐 글자를 이어 쓸 수 있는 오른쪽 끝(다음 낱말 앞)
 
 
 @dataclass
@@ -159,9 +160,13 @@ def draw_on_image(img: Image.Image, hits: list[Hit], boxes: list[VBox], scale: f
         size = hh * 0.82
         f = pil_font(size)
         tw = d.textlength(h.rep, font=f)
-        room = (x1 - tx) * 1.02  # 옆 글자를 덮지 않도록 칸 안에 맞춘다
+        right = max(x1, h.max_x * scale) if h.max_x else x1  # 다음 낱말 앞까지는 써도 된다
+        room = (right - tx) * 1.02
         if tw > room > 0:
             size = max(size * room / tw, 6)
+        if tw > (x1 - tx) and right > x1:  # 넓혀 쓴 만큼 흰 바탕도 넓힌다
+            d.rectangle([x1, y0, min(right, tx + d.textlength(h.rep, font=pil_font(size)) + 2), y1], fill=(255, 255, 255))
+            f = pil_font(size)
             f = pil_font(size)
         d.text((tx, y0 + (hh - size) / 2 - size * 0.1), h.rep, fill=(20, 20, 20), font=f)
     return out
@@ -209,7 +214,38 @@ class VPage:
             for tgt, rect in visual.locate_in_lines(self.lines, list(cmap)):
                 rep, _, m = cmap[tgt]
                 out.append(Hit(rect, rep, m))
+        self._room(out)
         return out
+
+    def _room(self, hits):
+        """바뀐 글자가 길면 같은 줄 다음 낱말 앞까지 이어 쓰게 한다."""
+        if not any(h.method not in ("전체 가림",) for h in hits):
+            return
+        words = []
+        if self.lines:
+            words = [r for ln in self.lines for _, r in ln]
+        elif self.text_page and self.src[0] == "pdf":
+            try:
+                words = [w[:4] for w in self.owner.doc[self.src[1]].get_text("words")]
+            except Exception:  # noqa: BLE001
+                words = []
+        width = self.native_size[0]
+        for h in hits:
+            x0, y0, x1, y1 = h.rect
+            cy, hh = (y0 + y1) / 2, max(y1 - y0, 1)
+            nxt = width - 8
+            for wx0, wy0, wx1, wy1 in words:
+                if abs((wy0 + wy1) / 2 - cy) >= hh * 0.5:
+                    continue
+                if wx0 >= x1 - 0.5 and wx0 < nxt:
+                    nxt = wx0
+                elif wx0 < x1 - 0.5 and wx1 > x1 + 0.5:  # 같은 낱말이 뒤로 이어지면(예: 김순자(처)) 넓힐 수 없음
+                    nxt = min(nxt, x1 + hh * 0.25)
+            for o in hits:  # 다른 바뀐 자리도 장애물
+                ox0, oy0, ox1, oy1 = o.rect
+                if o is not h and ox0 >= x1 - 0.5 and abs((oy0 + oy1) / 2 - cy) < hh * 0.5 and ox0 < nxt:
+                    nxt = ox0
+            h.max_x = max(x1, nxt - hh * 0.25)
 
 
 def set_kind(vp, kind, records_only=True):
@@ -544,7 +580,8 @@ def apply_pdf_page(page, vp, mapping, opts, mark_xref: list):
                 x = sq.x1 + r.height * 0.06
             size = max(r.height * 0.8, 3)
             tl = KFONT.text_length(h.rep, size)
-            room = (r.x1 - x) * 1.02  # 옆 글자를 덮지 않도록 칸 안에 맞춘다
+            right = max(r.x1, h.max_x) if h.max_x else r.x1  # 다음 낱말 앞까지는 써도 된다
+            room = (right - x) * 1.02
             if tl > room > 0:
                 size = max(size * room / tl, 3)
             tw.append((x, r.y1 - r.height * 0.22), h.rep, font=KFONT, fontsize=size)
