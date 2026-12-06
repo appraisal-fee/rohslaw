@@ -199,6 +199,64 @@ def _resample(x, src):
     return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
 
 
+def frame_db(x, frame=480):
+    """30ms 조각마다 소리 크기(dBFS)."""
+    n = len(x) // frame
+    if n == 0:
+        return np.zeros(0)
+    f = x[:n * frame].reshape(n, frame)
+    return 20 * np.log10(np.sqrt((f * f).mean(axis=1)) + 1e-9)
+
+
+def calibrate(quiet, voice):
+    """조용할 때 소리와 말할 때 소리로 '이보다 작으면 듣지 않을' 기준(dB)을 정한다.
+    (기준, 주변 소리 dB, 목소리 dB)를 돌려준다."""
+    q = frame_db(quiet)
+    v = frame_db(voice)
+    noise = float(np.percentile(q, 90)) if len(q) else -60.0
+    loud = v[v > noise + 6]
+    talk = float(np.percentile(loud, 80)) if len(loud) >= 5 else float(np.percentile(v, 95)) if len(v) else noise
+    gate = noise + 0.45 * (talk - noise)
+    gate = min(gate, talk - 8.0)          # 내 목소리 끝부분이 잘리지 않게
+    gate = max(gate, noise + 4.0)
+    return round(gate, 1), round(noise, 1), round(talk, 1)
+
+
+class NoiseGate:
+    """정한 크기(dB)보다 작은 소리는 지운다: 멀리서 들리는 말소리·주변 잡음이 받아쓰기에 들어가지 않게.
+    말 첫머리가 잘리지 않도록 0.15초 늦게 내보내고, 말이 멈춰도 0.35초 동안은 열어 둔다."""
+    FRAME = 480
+    PRE = 5          # 30ms × 5 = 0.15초 미리 듣기
+    HOLD = 12        # 30ms × 12 = 0.36초 붙잡기
+
+    def __init__(self, db):
+        self.db = db
+        self.rest = np.zeros(0, dtype=np.float32)
+        self.queue = []          # [조각, 열림 여부]
+        self.hold = 0
+
+    def process(self, x):
+        x = np.concatenate([self.rest, x])
+        n = len(x) // self.FRAME
+        self.rest = x[n * self.FRAME:]
+        out = []
+        for i in range(n):
+            f = x[i * self.FRAME:(i + 1) * self.FRAME]
+            loud = 20 * np.log10(np.sqrt(float((f * f).mean())) + 1e-9) >= self.db
+            if loud:
+                self.hold = self.HOLD
+                for item in self.queue:          # 첫머리 살리기
+                    item[1] = True
+            elif self.hold > 0:
+                self.hold -= 1
+                loud = True
+            self.queue.append([f, loud])
+            if len(self.queue) > self.PRE:
+                g, ok = self.queue.pop(0)
+                out.append(g if ok else np.zeros_like(g))
+        return np.concatenate(out) if out else np.zeros(0, dtype=np.float32)
+
+
 def open_mic(device, audio):
     """마이크를 열어 소리 조각을 audio 줄에 넣는다. (열린 장치, 실제 주파수)를 돌려준다."""
     import sounddevice as sd
@@ -345,6 +403,7 @@ class Dictation:
         vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
         self._ensure_live()
         lrec, lstream, last_live = None, None, ""
+        gate = None
         buf = np.zeros(0, dtype=np.float32)
         speaking = False
         live = []            # 말하는 중인 소리 (미리보기용)
@@ -422,6 +481,14 @@ class Dictation:
                 if session == self._session and self._listening:
                     self.on_event("state", "listening")
             piece = _resample(item, src)
+            # 주변 소리 거르기: 기준보다 작은 소리는 지운다.
+            gate_db = self.opts.get("gate_db")
+            if gate_db is not None:
+                if gate is None or gate.db != gate_db:
+                    gate = NoiseGate(gate_db)
+                piece = gate.process(piece)
+                if not len(piece):
+                    continue
             # 실시간 입력: 들어온 소리를 스트리밍 인식기에 바로 넣고, 낱말이 늘면 알린다.
             if self.opts.get("live"):
                 if lstream is None and self.live_rec is not None:
