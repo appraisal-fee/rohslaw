@@ -31,6 +31,13 @@ DEFAULTS = {
     "check_alert": True,        # 숫자·좌우·부정어가 들어간 글을 넣으면 노랗게 알리기
     "clip_private": True,       # 클립보드에 넣는 글을 윈도우 클립보드 기록에 남기지 않기
     "clip_clear": 30,           # 이 프로그램이 복사해 준 글을 지우기까지 (초, 0 = 지우지 않음)
+    "hotkey_redo": {"mods": ["ctrl", "alt"], "key": "D"},   # 다시 말하기
+    "my_name": "",              # 문구·서식의 {내 이름}
+    "side_button": "",          # 마우스 옆 단추로 켜고 끄기: "" / x1 / x2
+    "ui_scale": "보통",         # 작게 / 보통 / 크게 / 아주 크게
+    "bar_fold": False,          # 쉬는 동안 막대를 작은 점으로 접기
+    "sound_on": True,           # 시작·멈춤 소리
+    "cursor_dot": False,        # 커서 옆 상태 점
     "talk_max": 15,             # 대화 모드 최대 시간 (분, 0 = 끄지 않음)        # 키보드·마우스 쓸 때: hold 모아 두기 / drop 버리기 / type 그냥 넣기
     "auto_pause": True,         # 키보드·마우스를 쓰면 마이크 잠시 멈춤
     "pause_secs": 2,            # 손을 뗀 뒤 다시 듣기까지 (초)

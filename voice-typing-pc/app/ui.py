@@ -48,7 +48,40 @@ BAR_BUTTONS = {
     "soap": ("SOAP", "SOAP 서식 창 열기", 5),
     "hide": ("숨기기", "막대 숨기기 (알림 영역 아이콘으로 다시 보이기)", 5),
     "register": ("등록", "고른 글을 사전에 등록 (Ctrl+Alt+R과 같음)", 5),
+    "redo": ("다시", "방금 넣은 말을 지우고 바로 다시 듣기 (Ctrl+Alt+D와 같음)", 5),
 }
+PRESETS = {
+    "내과": {
+        "templates": [["내과 초진", "주호소:\n현병력:\n과거력:\n복용 약:\n활력징후:\n진찰 소견:\n진단:\n계획:"],
+                      ["만성질환 추적", "혈압:\n혈당:\n검사 결과:\n복약 순응:\n생활습관:\n계획:"]],
+        "phrases": [["투약 지속", "현재 투약 지속하며 경과 관찰함."], ["검사 예정", "다음 방문 시 혈액검사 예정."],
+                    ["생활 교육", "식이·운동 등 생활습관 교육 시행함."]],
+        "bar": ["mode", "mic", "phrases", "soap", "disease", "redo", "log", "settings", "close"]},
+    "외과": {
+        "templates": [["수술 후 경과", "POD:\n상처:\n배액:\n통증:\n식이:\n계획:"],
+                      ["드레싱", "부위:\n상처 상태:\n분비물:\n처치:"]],
+        "phrases": [["상처 양호", "상처 깨끗하며 발적·부종·분비물 없음."], ["드레싱 시행", "드레싱 시행함."],
+                    ["배액관 유지", "배액관 유지하며 배액량 관찰함."]],
+        "bar": ["mode", "mic", "phrases", "soap", "disease", "redo", "log", "settings", "close"]},
+    "치과의사": {
+        "templates": [["치과 초진", "주소:\n치아 번호:\n임상 소견:\n방사선 소견:\n진단:\n치료 계획:"],
+                      ["치료 기록", "치아 번호:\n시술:\n마취:\n재료:\n다음 내원:"]],
+        "phrases": [["구강위생 교육", "구강위생 교육 시행함."], ["주의사항 설명", "치료 후 주의사항 설명함."],
+                    ["경과 관찰", "다음 내원 시 경과 관찰 예정."]],
+        "bar": ["mode", "mic", "phrases", "disease", "redo", "log", "settings", "close"]},
+    "간호사": {
+        "templates": [["간호기록", "시간:\n관찰:\n간호 중재:\n반응:"], ["SBAR", "S:\nB:\nA:\nR:"],
+                      ["활력징후", "BP:\nPR:\nRR:\nBT:\nSpO2:"]],
+        "phrases": [["라운딩", "{지금} 라운딩 시행, 특이사항 없음."], ["낙상 교육", "낙상 예방 교육 시행함."],
+                    ["담당의 보고", "담당의에게 보고함."]],
+        "bar": ["mode", "mic", "phrases", "redo", "log", "settings", "close"]},
+}
+UI_SCALES = (("작게", 0.9), ("보통", 1.0), ("크게", 1.2), ("아주 크게", 1.4))
+VITAL_ORDER = "수축기, 이완기, 맥박, 호흡, 체온, 산소포화도"
+# 칸 채우기에서 쓸 수 있는 이름 → (활력징후 항목, 혈압이면 앞/뒤 값)
+VITAL_SLOTS = {"수축기": ("bp", 0), "이완기": ("bp", 1), "혈압": ("bp", None), "맥박": ("pr", None),
+               "호흡": ("rr", None), "체온": ("bt", None), "산소포화도": ("spo2", None), "혈당": ("bst", None),
+               "체중": ("bw", None), "키": ("ht", None), "통증": ("nrs", None), "빈칸": (None, None)}
 BAR_DEFAULT = ["mode", "mic", "phrases", "log", "settings", "close"]
 DOT_PAUSE = "#9AA7BA"
 
@@ -84,7 +117,20 @@ class App:
         self.last_voice = 0.0      # 마지막으로 말소리가 들린 때 (말 없으면 자동 끄기)
         self.active_at = 0.0
 
+        self.folded = False
+        self._bar_touch = time.monotonic()
+        self.side = winio.SideButton()
+        self.cursor_dot = None
+        self.mic_lost = False
+
         root.title("말로 쓰는 키보드 PC")
+        # 화면 크기 (작게·보통·크게·아주 크게): 글자와 창이 함께 커진다. 바꾸면 다시 켤 때 적용.
+        scale = dict(UI_SCALES).get(self.cfg.get("ui_scale", "보통"), 1.0)
+        if scale != 1.0:
+            try:
+                root.tk.call("tk", "scaling", float(root.tk.call("tk", "scaling")) * scale)
+            except tk.TclError:
+                pass
         root.option_add("*Font", FONT)
         ttk.Style().configure(".", font=FONT)
         self._build_bar()
@@ -118,7 +164,8 @@ class App:
 
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
-                                     self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"))
+                                     self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
+                                     self.cfg.get("hotkey_redo"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -182,7 +229,7 @@ class App:
          "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
          "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
-         "soap": self._bar_soap, "register": self.register_selection, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
+         "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
          else self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")}[key]()
 
     def _bar_soap(self):
@@ -307,7 +354,82 @@ class App:
             self._clip_tick = int(time.monotonic())
             self._clip_check()
         self._look(self.dictation.is_listening())
+        if not self.headless:
+            self._fold_check()
+            self._cursor_dot_tick()
+            self.side.which = self.cfg.get("side_button", "")
+            if self.side.poll():
+                self.toggle_listen()
         self.root.after(30, self._poll)
+
+    # ── 쉬는 동안 막대를 작은 점으로 접기 ──
+    def _over_bar(self):
+        x, y = winio.cursor_pos()
+        r = self.root
+        return r.winfo_rootx() - 6 <= x <= r.winfo_rootx() + r.winfo_width() + 6 and \
+            r.winfo_rooty() - 6 <= y <= r.winfo_rooty() + r.winfo_height() + 6
+
+    def _fold_check(self):
+        now = time.monotonic()
+        busy = (self.dictation.is_listening() or self._flash_job is not None or self.popup is not None
+                or not self.cfg.get("bar_fold") or not self.root.winfo_viewable())
+        over = self._over_bar()
+        if busy or over:
+            self._bar_touch = now
+            if self.folded:
+                self.unfold()
+        elif not self.folded and now - self._bar_touch > 4.0:
+            self.fold()
+
+    def fold(self):
+        self.folded = True
+        self.status.grid_remove()
+        for b in self.bar_btns.values():
+            b.grid_forget()
+        self.bar_frame.configure(padx=5, pady=5)
+        self.dot.grid_configure(padx=0)
+
+    def unfold(self):
+        if not self.folded:
+            return
+        self.folded = False
+        self.bar_frame.configure(padx=10, pady=7)
+        self.dot.grid_configure(padx=(0, 8))
+        self.status.grid()
+        self.layout_bar()
+
+    # ── 커서 옆 상태 점: 막대를 보지 않아도 듣는 중인지 안다 ──
+    def _cursor_dot_tick(self):
+        want = bool(self.cfg.get("cursor_dot")) and self.dictation.is_listening()
+        if not want:
+            if self.cursor_dot is not None:
+                self.cursor_dot.withdraw()
+            return
+        if self.cursor_dot is None:
+            d = tk.Toplevel(self.root)
+            d.overrideredirect(True)
+            d.attributes("-topmost", True)
+            d.configure(bg="#010203")
+            try:
+                d.attributes("-transparentcolor", "#010203")
+            except tk.TclError:
+                pass
+            c = tk.Canvas(d, width=12, height=12, bg="#010203", highlightthickness=0)
+            c.pack()
+            self._cdot = c.create_oval(1, 1, 11, 11, fill=DOT_LISTEN, outline="#FFFFFF")
+            self._cdot_canvas = c
+            d.update_idletasks()
+            winio.make_click_through(winio.hwnd_of(d))
+            self.cursor_dot = d
+        d = self.cursor_dot
+        if d.state() == "withdrawn":
+            d.deiconify()
+        x, y = winio.cursor_pos()
+        color = DOT_PAUSE if self.paused else self.dot.itemcget(self.dot_id, "fill")
+        self._cdot_canvas.itemconfigure(self._cdot, fill=color)
+        if (x, y) != getattr(self, "_cdot_pos", None):
+            self._cdot_pos = (x, y)
+            d.geometry("+%d+%d" % (x + 14, y + 18))
 
     def _handle(self, kind, value):
         if kind == "ready":
@@ -359,6 +481,19 @@ class App:
             self.lookup_selection()
         elif kind == "register":
             self.register_selection()
+        elif kind == "redo":
+            self.redo()
+        elif kind == "mic_lost":
+            self.mic_lost = True
+            self._status("마이크 연결이 끊겼습니다 · 다시 잇는 중…", DOT_IDLE)
+            if self.tray is not None:
+                try:
+                    self.tray.notify("마이크 연결이 끊겼습니다. 다시 연결되면 이어서 듣습니다.", "말로 쓰는 키보드 PC")
+                except Exception:  # noqa: BLE001
+                    pass
+        elif kind == "mic_back":
+            self.mic_lost = False
+            self._notice("마이크가 다시 연결됐습니다", 4000)
         elif kind == "tray":
             self._tray_action(value)
         elif kind == "update":
@@ -394,11 +529,25 @@ class App:
             if self.watch is not None:
                 self.watch.reset()
             self.btn_mic.configure(text="멈춤", bg=LIVE)
+            self.unfold()
+            if self.cfg.get("sound_on", True) and not self.headless:
+                winio.beep("on")
 
     def stop(self):
         self.paused = False
         self.btn_mic.configure(text="말하기", bg=KEY)
+        if self.dictation.is_listening() and self.cfg.get("sound_on", True) and not self.headless:
+            winio.beep("off")
         self.dictation.stop()
+
+    def redo(self):
+        """다시 말하기: 방금 넣은 말을 지우고 바로 다시 듣는다."""
+        had = bool(self.history) or (self.editor is not None)
+        if had:
+            self._undo_last()
+        if not self.dictation.is_listening():
+            self.start("toggle")
+        self._notice("다시 말씀하세요" if had else "지울 말이 없어 듣기만 켰습니다")
 
     # ── 키보드·마우스를 쓰면 잠시 멈춤 ──
     def busy_mode(self):
@@ -469,7 +618,7 @@ class App:
     def rule(self):
         """지금 글자를 넣는 프로그램에 맞는 설정 (프로그램별 자동 설정)."""
         eff = {"medical": bool(self.cfg.get("medical")), "input_mode": self.cfg["input_mode"],
-               "newline": self.cfg["newline"], "name": ""}
+               "newline": self.cfg["newline"], "name": "", "vital_order": self.cfg.get("vital_order") or VITAL_ORDER}
         exe, title = self.target_exe.lower(), self.target_title.lower()
         for r in self.cfg.get("app_rules") or []:
             if len(r) < 4:
@@ -484,6 +633,8 @@ class App:
                 eff["input_mode"] = r[2]
             if r[3] in ("enter", "shift_enter"):
                 eff["newline"] = r[3]
+            if len(r) > 4 and str(r[4]).strip():
+                eff["vital_order"] = str(r[4]).strip()
             break
         return eff
 
@@ -603,6 +754,87 @@ class App:
     CMD_MODE_WRITE = re.compile(r"^(작성|받아쓰기)\s*모드(로)?\s*(바꿔|전환)?\s*(줘|주세요)?[.!]?$")
     CMD_SOAP = re.compile(r"^(SOAP|soap|에스오에이피|에스 오 에이 피|소프|솝)\s*(로|으로)?\s*(넣기|보내|만들어|바꿔)?\s*(줘|주세요)?[.!]?$")
     CMD_DISEASE = re.compile(r"^상병\s*(코드)?\s*(찾기|검색)?\s*(.{1,30}?)[.!?]?$")
+    # 칸 채우기: "칸 채우기 혈압 120에 80 맥박 80 …" → 정한 칸 순서대로 Tab으로 넘기며 넣는다.
+    CMD_VITALS = re.compile(r"^(칸\s*채우기|칸\s*채워\s*줘|바이탈\s*입력|활력\s*징후\s*입력|활력징후\s*넣기|바이탈\s*넣기)[\s,.:]*(.+)$")
+    _V = r"\s*(줘|주세요|줄래)?[.!]?$"
+    UI_CMDS = ((re.compile(r"^문구\s*(창|단추)?\s*(보여|열어|띄워)" + _V), "phrases"),
+               (re.compile(r"^(설정|설정\s*창)\s*(을|좀)?\s*(열어|보여|띄워)" + _V), "settings"),
+               (re.compile(r"^(오늘\s*)?(기록|넣은\s*글)\s*(을|좀)?\s*(보여|열어|띄워)" + _V), "log"),
+               (re.compile(r"^막대\s*(를|좀)?\s*(숨겨|숨기기|숨겨\s*줘|치워)" + _V), "hide"),
+               (re.compile(r"^막대\s*(를|좀)?\s*(보여|보이게\s*해|다시\s*보여)" + _V), "show"),
+               (re.compile(r"^(말하기|받아쓰기|듣기)\s*(를|좀)?\s*(멈춰|꺼|끄기|그만|중지|끝)" + _V), "stop"),
+               (re.compile(r"^(SOAP|soap|소프|솝)\s*(창|서식)?\s*(열어|보여|띄워)" + _V), "soap"),
+               (re.compile(r"^상병\s*(찾기)?\s*(창)?\s*(열어|띄워)" + _V), "disease"))
+
+    def _ui_command(self, action):
+        if action == "phrases":
+            if self.popup is None:
+                self.toggle_phrases()
+        elif action == "settings":
+            self.open_settings()
+        elif action == "log":
+            if self.log_win is None or not self.log_win.winfo_exists():
+                self.toggle_log()
+        elif action == "hide":
+            if self.tray is not None:
+                self.set_bar_visible(False)
+            else:
+                self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")
+        elif action == "show":
+            self.set_bar_visible(True)
+        elif action == "stop":
+            self.stop()
+        elif action == "soap":
+            self._bar_soap()
+        elif action == "disease":
+            self.open_disease("")
+
+    def fill_vitals(self, said):
+        """말한 활력징후를 프로그램별 '칸 순서'대로 Tab으로 넘기며 넣는다 (빈 값은 칸만 넘긴다)."""
+        c = chartsum.Collector()
+        c.feed(said)
+        vals = c.values
+        if not vals:
+            self._notice("활력징후를 알아듣지 못했습니다 · 예: 칸 채우기 혈압 120에 80 맥박 80")
+            return
+        eff = self.rule()
+        order = [x for x in re.split(r"[,\s/·]+", eff.get("vital_order") or VITAL_ORDER) if x]
+        cells = []
+        for name in order:
+            key, part = VITAL_SLOTS.get(name, (None, None))
+            v = vals.get(key, "") if key else ""
+            if part is not None and v:
+                v = (v.split("/") + [""])[part]
+            cells.append(v)
+        while cells and not cells[-1]:
+            cells.pop()
+        if self.editor is not None:
+            self.editor.add(c.summary())
+            return
+        for i, v in enumerate(cells):
+            if i:
+                winio.press(0x09)
+            if v:
+                winio.type_text(v, eff["newline"])
+        shown = " ".join("%s %s" % (chartsum.NAME[k], vals[k]) for k in chartsum.ORDER if k in vals)
+        self.last_out = ""
+        self.history = []          # Tab으로 칸을 옮겼으므로 '지워 줘'로 되돌리지 않는다
+        if self.cfg.get("log_today") and shown:
+            self.log = (self.log + [(time.strftime("%H:%M"), "칸 채우기: " + shown)])[-300:]
+        self._notice("칸 채우기: " + shown, 5000)
+        self._check_alert(shown)
+
+    # ── 문구·서식 속 자동 채움: {오늘} {지금} {요일} {내 이름} ──
+    def fill_vars(self, content):
+        if not content or "{" not in content:
+            return content
+        now = time.localtime()
+        today = numfmt.fmt_date(now.tm_year, now.tm_mon, now.tm_mday, self.cfg.get("date_fmt", "dot"))
+        values = {"오늘": today, "날짜": today, "지금": time.strftime("%H:%M", now), "시간": time.strftime("%H:%M", now),
+                  "요일": "월화수목금토일"[now.tm_wday] + "요일", "내 이름": self.cfg.get("my_name", ""),
+                  "내이름": self.cfg.get("my_name", ""), "이름": self.cfg.get("my_name", "")}
+        return re.sub(r"\{\s*([^{}]{1,6}?)\s*\}", lambda m: values.get(m.group(1), m.group(0)), content)
+
     CMD_DIALOG = re.compile(r"^대화\s*(넣기|넣어|입력|입력해)\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
 
@@ -759,6 +991,14 @@ class App:
         if self.CMD_UNDO.match(t):
             self._undo_last()
             return True
+        m = self.CMD_VITALS.match(t)
+        if m:
+            self.fill_vitals(m.group(2))
+            return True
+        for pat, action in self.UI_CMDS:
+            if pat.match(t):
+                self._ui_command(action)
+                return True
         if self.CMD_WORD.match(t):
             if ed is not None:
                 ed.delete_word()
@@ -784,7 +1024,7 @@ class App:
                     return False  # '문구 …'로 시작하는 보통 문장일 수 있다
                 self._notice("'%s' 문구를 찾지 못했습니다 · 설정 > 문구의 버튼 이름으로 말해 보세요" % m.group(1))
             else:
-                self._put(content, attach=False)
+                self._put(self.fill_vars(content), attach=False)
             return True
         m = self.CMD_TEMPLATE.match(t)
         if m:
@@ -894,6 +1134,7 @@ class App:
 
     def open_template(self, name, content):
         self._close_popup()
+        content = self.fill_vars(content)
         if self.editor is not None:
             if self.editor.is_template() or self.editor.result().strip():
                 self._notice("열린 창을 먼저 넣거나 닫아 주세요")
@@ -1340,7 +1581,7 @@ class App:
     def _phrase(self, content):
         self._close_popup()
         self._note_target()
-        self._put(content, attach=False)
+        self._put(self.fill_vars(content), attach=False)
 
     # ───────────────────────── 설정 창 ─────────────────────────
 
@@ -1371,7 +1612,7 @@ class App:
 
     def _warn_hotkeys(self, failed):
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
-                 "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키"}
+                 "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -1929,6 +2170,7 @@ class SettingsWindow(tk.Toplevel):
         book.pack(fill="both", expand=True, padx=10, pady=10)
         self._tab_general(book)
         self._tab_extra(book)
+        self._tab_keys(book)
         self._tab_sound(book)
         self._tab_apps(book)
         self._tab_bar(book)
@@ -2024,7 +2266,8 @@ class SettingsWindow(tk.Toplevel):
         banner.columnconfigure(0, weight=1)
         tk.Label(banner, text="처음 설정 · 마이크부터 맞춥니다", bg="#E8EFFD", fg="#1E3A8A",
                  font=FONT_BOLD, anchor="w").grid(row=0, column=0, sticky="w")
-        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 5초 말하기  →  ③ 글이 나오면 '저장'",
+        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 5초 말하기  →  ③ 글이 나오면 '저장'\n"
+                              "④ '옮기기' 탭의 직종별 시작 세트(내과·외과·치과의사·간호사)로 서식·문구를 한 번에 넣을 수 있습니다",
                  bg="#E8EFFD", fg="#28467E", font=FONT, anchor="w", justify="left").grid(row=1, column=0, sticky="w", pady=(4, 0))
         ttk.Button(banner, text="나중에 하기", width=12, command=self._first_run_later).grid(row=0, column=1, rowspan=2, sticky="e")
 
@@ -2375,39 +2618,14 @@ class SettingsWindow(tk.Toplevel):
         self.date_combo.set(dict(numfmt.FORMATS).get(cfg.get("date_fmt", "dot"), "2026. 12. 5."))
         self.date_combo.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
         r += 1
-        ttk.Label(tab, text="맞춤법 검사 단축키", width=20).grid(row=r, column=0, sticky="w", pady=6)
-        hk = cfg.get("hotkey_check") or {"mods": ["ctrl", "alt"], "key": "K"}
-        self.chk_vars = {}
-        for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
-            self.chk_vars[mod] = tk.BooleanVar(value=mod in hk["mods"])
-            ttk.Checkbutton(tab, text=name, variable=self.chk_vars[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
-        self.chk_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
-        self.chk_combo.set(hk["key"])
-        self.chk_combo.grid(row=r, column=4, sticky="w", pady=6)
-        r += 1
-        ttk.Label(tab, text="의학용어 찾기 단축키", width=20).grid(row=r, column=0, sticky="w", pady=6)
-        lk = cfg.get("hotkey_lookup") or {"mods": ["ctrl", "alt"], "key": "M"}
-        self.look_vars = {}
-        for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
-            self.look_vars[mod] = tk.BooleanVar(value=mod in lk["mods"])
-            ttk.Checkbutton(tab, text=name, variable=self.look_vars[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
-        self.look_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
-        self.look_combo.set(lk["key"])
-        self.look_combo.grid(row=r, column=4, sticky="w", pady=6)
-        r += 1
-        ttk.Label(tab, text="사전 등록 단축키", width=20).grid(row=r, column=0, sticky="w", pady=6)
-        rg = cfg.get("hotkey_register") or {"mods": ["ctrl", "alt"], "key": "R"}
-        self.reg_vars = {}
-        for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
-            self.reg_vars[mod] = tk.BooleanVar(value=mod in rg["mods"])
-            ttk.Checkbutton(tab, text=name, variable=self.reg_vars[mod]).grid(row=r, column=c + 1, sticky="w", pady=6)
-        self.reg_combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
-        self.reg_combo.set(rg["key"])
-        self.reg_combo.grid(row=r, column=4, sticky="w", pady=6)
+        ttk.Label(tab, text="내 이름", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.name_entry = ttk.Entry(tab, width=22)
+        self.name_entry.insert(0, cfg.get("my_name", ""))
+        self.name_entry.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
+        ttk.Label(tab, text="문구·서식의 {내 이름}에 들어갑니다", foreground="#5C6573").grid(row=r, column=4, sticky="w", pady=6)
 
-        hint = ("· 맞춤법 검사 단축키: 고칠 글을 마우스로 고른 뒤 누르면 다듬어 그 자리에 바꿔 넣습니다 (되돌리기: Ctrl+Z).\n"
-                "· 의학용어 찾기: 낱말을 고르고 누르면 KMLE 검색 · 사전 등록: 잘못 적힌 글을 고르고 누르면 바꿀 말을 적어 등록\n"
-                "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 막대를 숨겨도 단축키는 그대로 듣습니다.")
+        hint = ("· 문구·서식에 {오늘} {지금} {요일} {내 이름}을 넣어 두면 넣을 때 날짜·시간·이름으로 바뀝니다.\n"
+                "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 단축키는 '단축키' 탭에서 바꿉니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
             row=r + 1, column=0, columnspan=5, sticky="w", pady=(10, 10))
         ttk.Button(tab, text="말 명령 모두 보기", width=18, command=self._show_commands).grid(row=r + 2, column=0, columnspan=2, sticky="w")
@@ -2426,21 +2644,13 @@ class SettingsWindow(tk.Toplevel):
             "대화 모드: (환자와 대화) → 요약 넣기 · 대화 넣기 · SOAP로 · 요약 닫기\n"
             "묻는 말은 적지 않고 답한 활력징후만 한 줄로 넣습니다 (예: BP 120/80 mmHg, BT 36.5℃).\n\n"
             "[키 누르기]\n" + App.KEY_HELP + "\n\n"
+            "[칸 채우기]\n칸 채우기 혈압 120에 80 맥박 80 체온 36.5 → 프로그램별 '칸 순서'대로 Tab으로 넘기며 넣습니다.\n\n"
+            "[화면 다루기]\n문구 보여 줘 · 설정 열어 · 기록 보여 줘 · 막대 숨겨 · 막대 보여 줘 · SOAP 열어 · 상병 찾기 열어 · 말하기 멈춰\n\n"
+            "[자동 채움]\n문구·서식 속 {오늘} {지금} {요일} {내 이름}은 넣을 때 바뀝니다.\n\n"
             "[문장부호]\n마침표 · 쉼표 · 물음표 · 느낌표 · 줄바꿈 · 문단바꿈\n\n"
             "말 명령은 그 말만 따로 말해야 알아듣습니다 (문장 가운데의 '저장'은 글로 들어갑니다)."), parent=self)
 
     def _save_extra(self):
-        check = {"mods": [m for m in ("ctrl", "alt", "shift") if self.chk_vars[m].get()], "key": self.chk_combo.get()}
-        lookup = {"mods": [m for m in ("ctrl", "alt", "shift") if self.look_vars[m].get()], "key": self.look_combo.get()}
-        reg = {"mods": [m for m in ("ctrl", "alt", "shift") if self.reg_vars[m].get()], "key": self.reg_combo.get()}
-        cfg = self.app.cfg
-        keys = [cfg["hotkey_toggle"], cfg["hotkey_hold"], check, lookup, reg]
-        if any(keys[i] == keys[j] for i in range(5) for j in range(i + 1, 5)):
-            messagebox.showwarning("설정", "단축키 다섯 개(켜고 끄기, 누르고 말하기, 맞춤법 검사, 의학용어 찾기, 사전 등록)를 서로 다르게 정해 주세요.", parent=self)
-            return
-        if not check["mods"] or not lookup["mods"] or not reg["mods"]:
-            messagebox.showwarning("설정", "단축키에는 Ctrl·Alt·Shift 가운데 하나 이상을 골라 주세요.", parent=self)
-            return
         note = ""
         want_auto = bool(self.v_auto.get())
         if want_auto != winio.get_autostart():
@@ -2453,8 +2663,7 @@ class SettingsWindow(tk.Toplevel):
                 note = "\n자동 실행은 설치된 프로그램(exe)에서만 정할 수 있습니다."
         new = {"confirm": bool(self.v_confirm.get()), "grammar": bool(self.v_grammar.get()),
                "voice_cmd": bool(self.v_cmd.get()), "hide_bar": bool(self.v_hide.get()),
-               "update_check": bool(self.v_update.get()), "hotkey_check": check, "hotkey_lookup": lookup,
-               "hotkey_register": reg,
+               "update_check": bool(self.v_update.get()), "my_name": self.name_entry.get().strip(),
                "learn": bool(self.v_learn.get()), "numfmt": bool(self.v_num.get()), "log_today": bool(self.v_log.get()),
                "date_fmt": {t: v for v, t in numfmt.FORMATS}.get(self.date_combo.get(), "dot")}
         if not new["log_today"]:
@@ -2464,6 +2673,69 @@ class SettingsWindow(tk.Toplevel):
         if new["hide_bar"] and self.app.tray is None:
             note += "\n알림 영역 아이콘을 만들 수 없어 막대는 그대로 둡니다."
         messagebox.showinfo("설정", "저장했습니다." + note, parent=self)
+
+    # ── 단축키 ──
+    HOTKEYS = (("hotkey_check", "맞춤법 검사", "K", "고른 글의 맞춤법을 다듬어 그 자리에 바꿔 넣기"),
+               ("hotkey_lookup", "의학용어 찾기", "M", "고른 낱말을 KMLE에서 찾기"),
+               ("hotkey_register", "사전 등록", "R", "잘못 적힌 글을 고르고 바꿀 말을 적어 등록"),
+               ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"))
+    SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
+
+    def _tab_keys(self, book):
+        cfg = self.app.cfg
+        tab = ttk.Frame(book, padding=16)
+        book.add(tab, text=" 단축키 ")
+        for col in (1, 2, 3):
+            tab.columnconfigure(col, minsize=84)
+        tab.columnconfigure(4, minsize=150)
+        self.key_vars = {}
+        r = 0
+        for key, label, default, desc in self.HOTKEYS:
+            hk = cfg.get(key) or {"mods": ["ctrl", "alt"], "key": default}
+            ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=(6, 0))
+            mods = {}
+            for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
+                mods[mod] = tk.BooleanVar(value=mod in hk["mods"])
+                ttk.Checkbutton(tab, text=name, variable=mods[mod]).grid(row=r, column=c + 1, sticky="w", pady=(6, 0))
+            combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
+            combo.set(hk["key"])
+            combo.grid(row=r, column=4, sticky="w", pady=(6, 0))
+            ttk.Label(tab, text=desc, foreground="#5C6573").grid(row=r + 1, column=1, columnspan=4, sticky="w", pady=(0, 6))
+            self.key_vars[key] = (mods, combo)
+            r += 2
+        ttk.Label(tab, text="마우스 옆 단추", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.side_combo = ttk.Combobox(tab, values=[t for _v, t in self.SIDE_CHOICES], state="readonly", width=26)
+        self.side_combo.set(dict(self.SIDE_CHOICES).get(cfg.get("side_button", ""), "쓰지 않음"))
+        self.side_combo.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
+        hint = ("· 마우스 옆 단추를 고르면 그 단추로 말하기를 켜고 끕니다. 단추 본래 동작(브라우저 뒤로 가기 등)도 함께 일어날 수 있습니다.\n"
+                "· USB 발판(풋 스위치)은 보통 키보드 키를 보냅니다. 발판을 F13~F24나 Pause로 정해 두고, '일반' 탭의 켜고 끄는 단축키를\n"
+                "  그 키로 고르면 발로 켜고 끌 수 있습니다 (Ctrl·Alt·Shift는 모두 끄세요).\n"
+                "· 켜고 끄기·누르고 말하기 단축키는 '일반' 탭에 있습니다.")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=5, sticky="w", pady=(10, 10))
+        buttons = ttk.Frame(tab)
+        buttons.grid(row=r + 2, column=0, columnspan=5, sticky="e")
+        ttk.Button(buttons, text="저장", width=10, command=self._save_keys).grid(row=0, column=0, padx=4)
+        ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
+
+    def _save_keys(self):
+        cfg = self.app.cfg
+        new = {}
+        for key, label, _d, _desc in self.HOTKEYS:
+            mods, combo = self.key_vars[key]
+            new[key] = {"mods": [m for m in ("ctrl", "alt", "shift") if mods[m].get()], "key": combo.get()}
+            k = new[key]["key"]
+            alone_ok = k in ("Pause", "ScrollLock", "Insert") or (k.startswith("F") and k[1:].isdigit() and int(k[1:]) >= 13)
+            if not new[key]["mods"] and not alone_ok:
+                messagebox.showwarning("단축키", "'%s' 단축키에는 Ctrl·Alt·Shift 가운데 하나 이상을 골라 주세요.\n"
+                                       "(F13~F24·Pause는 혼자 써도 됩니다)" % label, parent=self)
+                return
+        keys = [cfg["hotkey_toggle"], cfg["hotkey_hold"]] + [new[k] for k, *_ in self.HOTKEYS]
+        if any(keys[i] == keys[j] for i in range(len(keys)) for j in range(i + 1, len(keys))):
+            messagebox.showwarning("단축키", "단축키를 서로 다르게 정해 주세요 (켜고 끄기·누르고 말하기 포함).", parent=self)
+            return
+        new["side_button"] = {t: v for v, t in self.SIDE_CHOICES}.get(self.side_combo.get(), "")
+        self.app.apply_settings(new)
+        messagebox.showinfo("단축키", "저장했습니다.", parent=self)
 
     # ── 안전 ──
     CLIP_CHOICES = ((0, "지우지 않음"), (10, "10초"), (30, "30초"), (60, "1분"), (300, "5분"))
@@ -2518,7 +2790,7 @@ class SettingsWindow(tk.Toplevel):
                   foreground="#5C6573").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
 
         def tree(parent, title, cols):
-            t = ttk.Treeview(parent, columns=[c for c, _w in cols], show="headings", height=11, selectmode="browse")
+            t = ttk.Treeview(parent, columns=[c for c, _w in cols], show="headings", height=8, selectmode="browse")
             for (c, w), head in zip(cols, title):
                 t.heading(c, text=head, anchor="w")
                 t.column(c, width=w, anchor="w")
@@ -2537,9 +2809,25 @@ class SettingsWindow(tk.Toplevel):
         self.bar_on.bind("<Double-1>", lambda e: self._bar_remove())
         self.bar_off.bind("<Double-1>", lambda e: self._bar_add())
         ttk.Label(tab, text="'설정'은 늘 막대에 둡니다. 막대를 마우스 오른쪽 단추로 눌러도 설정이 열립니다.",
-                  foreground="#5C6573").grid(row=3, column=0, columnspan=3, sticky="w", pady=(10, 10))
+                  foreground="#5C6573").grid(row=3, column=0, columnspan=3, sticky="w", pady=(8, 8))
+        look = ttk.LabelFrame(tab, text="보기와 소리", padding=10)
+        look.grid(row=4, column=0, columnspan=3, sticky="we", pady=(0, 10))
+        cfg = self.app.cfg
+        ttk.Label(look, text="화면 크기", width=14).grid(row=0, column=0, sticky="w", pady=4)
+        self.scale_combo = ttk.Combobox(look, values=[n for n, _f in UI_SCALES], state="readonly", width=12)
+        self.scale_combo.set(cfg.get("ui_scale", "보통"))
+        self.scale_combo.grid(row=0, column=1, sticky="w", pady=4)
+        ttk.Label(look, text="막대·설정 창 글자가 함께 커집니다 (프로그램을 다시 켜면 적용)",
+                  foreground="#5C6573").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=4)
+        self.v_fold = tk.BooleanVar(value=bool(cfg.get("bar_fold")))
+        self.v_sound = tk.BooleanVar(value=bool(cfg.get("sound_on", True)))
+        self.v_cdot = tk.BooleanVar(value=bool(cfg.get("cursor_dot")))
+        for r, (var, text) in enumerate(((self.v_fold, "쉬는 동안 막대를 작은 점으로 접기 (마우스를 올리거나 듣기 시작하면 펼침)"),
+                                         (self.v_sound, "말하기를 켜고 끌 때 짧은 소리 내기"),
+                                         (self.v_cdot, "듣는 동안 마우스 커서 옆에 작은 점 보이기 (초록 = 듣는 중, 회색 = 잠시 멈춤)")), start=1):
+            ttk.Checkbutton(look, text=text, variable=var).grid(row=r, column=0, columnspan=3, sticky="w", pady=2)
         buttons = ttk.Frame(tab)
-        buttons.grid(row=4, column=0, columnspan=3, sticky="e")
+        buttons.grid(row=5, column=0, columnspan=3, sticky="e")
         for c, (text, command) in enumerate((("처음대로", self._bar_reset), ("저장", self._bar_save), ("닫기", self.destroy))):
             ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
         self._bar_keys = list(self.app.bar_keys())
@@ -2587,10 +2875,14 @@ class SettingsWindow(tk.Toplevel):
         self._bar_fill()
 
     def _bar_save(self):
-        self.app.cfg["bar_buttons"] = list(self._bar_keys)
-        store.save(self.app.cfg)
+        cfg = self.app.cfg
+        scale_changed = self.scale_combo.get() != cfg.get("ui_scale", "보통")
+        cfg.update({"bar_buttons": list(self._bar_keys), "ui_scale": self.scale_combo.get(), "bar_fold": bool(self.v_fold.get()),
+                    "sound_on": bool(self.v_sound.get()), "cursor_dot": bool(self.v_cdot.get())})
+        store.save(cfg)
+        self.app.unfold()
         self.app.layout_bar()
-        messagebox.showinfo("막대", "막대 단추를 바꿨습니다.", parent=self)
+        messagebox.showinfo("막대", "저장했습니다." + ("\n화면 크기는 프로그램을 다시 켜면 바뀝니다." if scale_changed else ""), parent=self)
 
     # ── 소리 ──
     def _tab_sound(self, book):
@@ -2680,8 +2972,9 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text=("글자를 넣는 프로그램에 따라 설정을 자동으로 바꿉니다. 예: 전자의무기록 프로그램에서는 의학용어 켜기,\n"
                              "메신저에서는 줄바꿈 키 Shift+Enter. 프로그램은 실행 파일 이름이나 창 제목에 들어간 말로 찾습니다."),
                   foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
-        tree = ttk.Treeview(tab, columns=("a", "b", "c", "d"), show="headings", height=10, selectmode="browse")
-        for col, head, width in (("a", "프로그램", 230), ("b", "의학용어", 110), ("c", "글자 넣는 방식", 120), ("d", "줄바꿈 키", 120)):
+        tree = ttk.Treeview(tab, columns=("a", "b", "c", "d", "e"), show="headings", height=10, selectmode="browse")
+        for col, head, width in (("a", "프로그램", 200), ("b", "의학용어", 90), ("c", "글자 넣는 방식", 110), ("d", "줄바꿈 키", 100),
+                                 ("e", "칸 순서", 150)):
             tree.heading(col, text=head)
             tree.column(col, width=width, anchor="w")
         tree.grid(row=1, column=0, sticky="nsew")
@@ -2693,7 +2986,8 @@ class SettingsWindow(tk.Toplevel):
         def refresh(select=None):
             tree.delete(*tree.get_children())
             for i, r in enumerate(rules):
-                tree.insert("", "end", iid=str(i), values=(r[0], label("medical", r[1]), label("input", r[2]), label("newline", r[3])))
+                tree.insert("", "end", iid=str(i), values=(r[0], label("medical", r[1]), label("input", r[2]), label("newline", r[3]),
+                                                           (r[4] if len(r) > 4 and r[4] else "기본")))
             if select is not None and 0 <= select < len(rules):
                 tree.selection_set(str(select))
             store.save(self.app.cfg)
@@ -2740,8 +3034,15 @@ class SettingsWindow(tk.Toplevel):
             combo = ttk.Combobox(body, values=[t for _v, t in self.APP_CHOICES[kind]], state="readonly", width=14)
             combo.grid(row=r, column=1, sticky="w", pady=6)
             combos[kind] = combo
-        values = rule or ["", "", "", ""]
+        ttk.Label(body, text="칸 순서", width=16).grid(row=5, column=0, sticky="w", pady=(6, 0))
+        order = ttk.Entry(body, width=37)
+        order.grid(row=5, column=1, sticky="w", pady=(6, 0))
+        ttk.Label(body, text="'칸 채우기' 말 명령에서 Tab으로 넘어갈 칸의 차례. 비우면 기본\n(%s)\n"
+                             "쓸 수 있는 이름: 수축기 이완기 혈압 맥박 호흡 체온 산소포화도 혈당 체중 키 통증 빈칸" % VITAL_ORDER,
+                  foreground="#5C6573", justify="left").grid(row=6, column=1, sticky="w", pady=(0, 6))
+        values = list(rule or ["", "", "", ""]) + [""] * 5
         name.set(values[0])
+        order.insert(0, values[4])
         for kind, value in zip(("medical", "input", "newline"), values[1:]):
             combos[kind].set(dict(self.APP_CHOICES[kind]).get(value, "그대로"))
 
@@ -2751,11 +3052,15 @@ class SettingsWindow(tk.Toplevel):
                 messagebox.showwarning("입력", "'프로그램'을 적어 주세요.", parent=win)
                 return
             back = lambda kind: {t: v for v, t in self.APP_CHOICES[kind]}[combos[kind].get()]
+            bad = [x for x in re.split(r"[,\s/·]+", order.get().strip()) if x and x not in VITAL_SLOTS]
+            if bad:
+                messagebox.showwarning("입력", "칸 순서에 모르는 이름이 있습니다: %s" % ", ".join(bad), parent=win)
+                return
             win.destroy()
-            on_save([key, back("medical"), back("input"), back("newline")])
+            on_save([key, back("medical"), back("input"), back("newline"), order.get().strip()])
 
         buttons = ttk.Frame(body)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.grid(row=7, column=0, columnspan=2, sticky="e", pady=(10, 0))
         ttk.Button(buttons, text="저장", width=10, command=save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="취소", width=10, command=win.destroy).grid(row=0, column=1, padx=4)
         name.focus_set()
@@ -3006,6 +3311,15 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(row, text="휴대폰 백업 불러오기", width=20, command=self._import_phone).grid(row=0, column=0, padx=(0, 8))
         ttk.Button(row, text="휴대폰용 파일 저장", width=20, command=self._export_phone).grid(row=0, column=1)
 
+        preset = ttk.LabelFrame(tab, text="직종별 시작 세트", padding=10)
+        preset.grid(row=3, column=0, sticky="we", pady=(14, 0))
+        ttk.Label(preset, text=("직종에 맞는 서식·문구·막대 단추를 한 번에 넣고 의학용어를 켭니다. 같은 이름의 서식·문구는 건드리지 않고 더하기만 합니다."),
+                  foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        self.preset_combo = ttk.Combobox(preset, values=list(PRESETS), state="readonly", width=18)
+        self.preset_combo.set(list(PRESETS)[0])
+        self.preset_combo.grid(row=1, column=0, sticky="w", padx=(0, 8))
+        ttk.Button(preset, text="이 세트 넣기", width=20, command=self._apply_preset).grid(row=1, column=1, sticky="w")
+
         common = ttk.LabelFrame(tab, text="공용 문구·서식 (공유폴더)", padding=10)
         common.grid(row=2, column=0, sticky="we", pady=(14, 0))
         ttk.Label(common, text=("부서 공유폴더에 공용 문구 파일을 두고 고르면, 그 파일의 문구와 서식이 '문구' 단추에 함께 나옵니다.\n"
@@ -3019,6 +3333,30 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(r, text="공용 파일 끊기", width=20, command=lambda: self._set_shared("")).grid(row=0, column=1, padx=(0, 8))
         ttk.Button(r, text="공용 파일 만들기", width=20, command=self._make_shared).grid(row=0, column=2)
         self._set_shared(self.app.cfg.get("shared_path") or "", save=False)
+
+    def _apply_preset(self):
+        name = self.preset_combo.get()
+        p = PRESETS.get(name)
+        if not p:
+            return
+        if not messagebox.askyesno("직종별 시작 세트", "'%s' 세트를 넣을까요?\n\n서식 %d개 · 문구 %d개를 더하고, 막대 단추를 바꾸고, 의학용어를 켭니다."
+                                   % (name, len(p["templates"]), len(p["phrases"])), parent=self):
+            return
+        cfg = self.app.cfg
+        added = 0
+        for key in ("templates", "phrases"):
+            have = {str(x[0]) for x in cfg.get(key) or []}
+            for title, content in p[key]:
+                if title not in have:
+                    cfg.setdefault(key, []).append([title, content])
+                    added += 1
+        cfg["bar_buttons"] = list(p["bar"])
+        cfg["medical"] = True
+        store.save(cfg)
+        self.app.layout_bar()
+        messagebox.showinfo("직종별 시작 세트", "서식·문구 %d개를 더하고 막대 단추를 바꿨습니다." % added, parent=self)
+        self.destroy()
+        self.app.open_settings()
 
     def _set_shared(self, path, save=True):
         self.app.cfg["shared_path"] = path
@@ -3109,6 +3447,38 @@ class SettingsWindow(tk.Toplevel):
         self.upd_label.grid(row=0, column=0, sticky="w")
         ttk.Button(upd, text="지금 확인", width=12, command=self._check_now).grid(row=0, column=1, padx=(8, 8))
         ttk.Button(upd, text="내려받기 페이지", width=16, command=self._open_page).grid(row=0, column=2)
+        self.upd_btn = ttk.Button(upd, text="업데이트 설치", width=16, command=self._install_update)
+        self.upd_btn.grid(row=1, column=2, pady=(8, 0))
+        ttk.Label(upd, text="음성 모델은 그대로 두고 프로그램만 받습니다 (설정·사전은 지워지지 않음).",
+                  foreground="#5C6573").grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        if not self.app.new_build:
+            self.upd_btn.state(["disabled"])
+
+    def _install_update(self):
+        build = self.app.new_build
+        if not build or not getattr(sys, "frozen", False):
+            return
+        if not messagebox.askyesno("업데이트", "1.1.%d을 받아 설치할까요?\n받은 뒤 프로그램이 잠깐 꺼졌다가 다시 켜집니다." % build, parent=self):
+            return
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
+        self.upd_btn.state(["disabled"])
+        app = self.app
+
+        def progress(done, total):
+            text = "받는 중… %d%%" % (done * 100 // total) if total else "받는 중… %d MB" % (done // 1048576)
+            app.root.after(0, lambda: self.winfo_exists() and self.upd_label.config(text=text))
+
+        def run():
+            try:
+                updater.download_update(build, path, progress)
+            except Exception as e:  # noqa: BLE001
+                msg = "받지 못했습니다: %s" % str(e)[:40]
+                app.root.after(0, lambda: self.winfo_exists() and (
+                    self.upd_label.config(text=msg), self.upd_btn.state(["!disabled"])))
+                return
+            app.root.after(0, lambda: (updater.apply_update(path), app.quit()))
+        threading.Thread(target=run, daemon=True).start()
 
     def _check_now(self):
         current = updater.current_build()
@@ -3119,7 +3489,8 @@ class SettingsWindow(tk.Toplevel):
             return
         if current and latest > current:
             self.app.new_build = latest
-            self.upd_label.config(text="새 버전 1.1.%d이 나왔습니다. 내려받기 페이지에서 받으세요." % latest)
+            self.upd_label.config(text="새 버전 1.1.%d이 나왔습니다. '업데이트 설치'를 누르세요." % latest)
+            self.upd_btn.state(["!disabled"])
         elif current:
             self.upd_label.config(text="지금 최신 버전(1.1.%d)을 쓰고 있습니다." % current)
         else:

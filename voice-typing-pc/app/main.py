@@ -133,6 +133,38 @@ def uishot(out_dir):
     app.cfg["bar_buttons"] = list(ui.BAR_DEFAULT)
     app.layout_bar()
     pump(0.2)
+    app.fold()
+    pump(0.2)
+    shot("1e-bar-fold")
+    report.append("막대 접기: 너비 %d → " % app.root.winfo_width())
+    app.unfold()
+    pump(0.2)
+    report[-1] += "펼침 너비 %d" % app.root.winfo_width()
+    app.cfg["cursor_dot"] = True
+    app.dictation.is_listening = lambda: True
+    app._cursor_dot_tick()
+    pump(0.2)
+    shot("1f-cursor-dot")
+    report.append("커서 옆 점: %s" % (app.cursor_dot is not None and app.cursor_dot.state()))
+    app.dictation.is_listening = real
+    app._cursor_dot_tick()
+    app.cfg["cursor_dot"] = False
+    try:
+        winio.beep("on")
+        report.append("시작 소리: OK")
+    except Exception as e:  # noqa: BLE001
+        report.append("시작 소리: 오류 %r" % e)
+    app.cfg["my_name"] = "노상엽"
+    report.append("자동 채움: %s" % app.fill_vars("{오늘}({요일}) {지금} 작성자 {내 이름} {모름}"))
+    for said in ("설정 열어 줘", "문구 보여 줘", "막대 숨겨"):
+        handled = app._command(said)
+        report.append("말 명령 '%s': %s, 설정 창 %s, 문구 창 %s" % (said, handled, app.settings is not None and app.settings.winfo_exists(),
+                                                             app.popup is not None))
+        if app.settings is not None and app.settings.winfo_exists():
+            app.settings.destroy()
+        if app.popup is not None:
+            app._close_popup()
+    report.append("단축키 등록 (다시 말하기 포함): %r" % ([k for k in ("hotkey_redo",) if app.cfg.get(k)],))
     app.toggle_mode()
     shot("1b-bar-talk")
     report.append("모드 단추: 대화 모드 열림 %s" % (app.summary is not None))
@@ -147,7 +179,7 @@ def uishot(out_dir):
     app.settings.destroy()
     app.open_settings()
     book = app.settings.winfo_children()[0]
-    for i, name in enumerate(("3-general", "3b-extra", "3e-sound", "3c-apps", "3f-bar", "3g-safety", "4-phrases", "4b-templates", "5-dict",
+    for i, name in enumerate(("3-general", "3b-extra", "3h-keys", "3e-sound", "3c-apps", "3f-bar", "3g-safety", "4-phrases", "4b-templates", "5-dict",
                               "6-medical", "6b-move", "7-about")):
         book.select(i)
         shot(name)
@@ -225,6 +257,29 @@ def uishot(out_dir):
     got = text.get("1.0", "end-1c")
     report.append("글자 넣기: %s (받은 글 %r)" % ("OK" if got == expected else "다름", got))
     shot("7-typing")
+
+    # 칸 채우기: 칸 여섯 개에 Tab으로 넘기며 활력징후를 넣는다 (호흡은 말하지 않아 빈칸).
+    vw = tk.Toplevel(root)
+    vw.title("vitals test")
+    vw.geometry("620x80+100+340")
+    cells = []
+    for c, head in enumerate(("SBP", "DBP", "PR", "RR", "BT", "SpO2")):
+        tk.Label(vw, text=head).grid(row=0, column=c)
+        e = tk.Entry(vw, width=8)
+        e.grid(row=1, column=c, padx=4)
+        cells.append(e)
+    vw.lift()
+    vw.focus_force()
+    cells[0].focus_force()
+    pump(0.6)
+    winio.user32.SetForegroundWindow(winio.user32.GetParent(vw.winfo_id()) or vw.winfo_id())
+    cells[0].focus_force()
+    pump(0.4)
+    app._output("칸 채우기 혈압 백이십에 팔십 맥박 팔십 체온 삼십육 점 오 산소포화도 구십팔")
+    pump(1.0)
+    report.append("칸 채우기: %r" % [e.get() for e in cells])
+    shot("7b-vitals")
+    vw.destroy()
 
     # 넣기 전 확인 창: 말한 글이 확인 창에 모였다가 '넣기'를 누르면 원래 창에 들어가야 한다.
     text.delete("1.0", "end")

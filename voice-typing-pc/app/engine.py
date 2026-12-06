@@ -12,7 +12,13 @@ WINDOW = 512
 
 
 def model_dir():
+    """음성 모델 폴더: 프로그램 폴더의 models (작은 업데이트로 프로그램만 바꿔도 모델은 그대로),
+    없으면 예전 배포처럼 프로그램 안(_internal/models)."""
     import sys
+    if getattr(sys, "frozen", False):
+        beside = os.path.join(os.path.dirname(sys.executable), "models")
+        if os.path.isdir(beside):
+            return beside
     base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, "models")
 
@@ -240,6 +246,7 @@ class Dictation:
         if self._listening or not self.is_ready():
             return False
         audio = queue.Queue()  # 받아쓰기 한 번마다 새 줄을 써서 앞 묶음과 섞이지 않게 한다.
+        self._device = device
         try:
             self._stream, src = open_mic(device, audio)
         except Exception as e:  # noqa: BLE001
@@ -298,10 +305,41 @@ class Dictation:
                         self._pending += 1
                     self._segments.put(seg)
 
+        last_audio = time.time()
+        lost = False
+        next_try = 0.0
         while True:
-            item = audio.get()
+            try:
+                item = audio.get(timeout=1.0)
+            except queue.Empty:
+                # 마이크 끊김: USB 마이크가 빠지거나 무선 헤드셋이 끊기면 소리 조각이 오지 않는다.
+                if not self._listening or session != self._session:
+                    break
+                t = time.time()
+                if t - last_audio > 3.0:
+                    if not lost:
+                        lost = True
+                        self.on_event("mic_lost", None)
+                    if t >= next_try:
+                        next_try = t + 3.0
+                        try:
+                            old = self._stream
+                            if old is not None:
+                                try:
+                                    old.close()
+                                except Exception:  # noqa: BLE001
+                                    pass
+                            self._stream, src = open_mic(getattr(self, "_device", None), audio)
+                            last_audio = t
+                        except Exception:  # noqa: BLE001
+                            self._stream = None
+                continue
             if item is None:
                 break
+            last_audio = time.time()
+            if lost:
+                lost = False
+                self.on_event("mic_back", None)
             if self._paused:
                 if not was_paused:
                     was_paused = True
