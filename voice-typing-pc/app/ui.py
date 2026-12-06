@@ -1764,11 +1764,11 @@ class TermDialog:
         ttk.Label(body, text="들리는 말", width=12).grid(row=0, column=0, sticky="w", pady=6)
         self.spoken = ttk.Entry(body, width=38, font=FONT)
         self.spoken.insert(0, spoken)
-        self.spoken.grid(row=0, column=1, sticky="w", pady=6)
+        self.spoken.grid(row=0, column=1, sticky="we", pady=6)
         ttk.Label(body, text="바뀔 말", width=12).grid(row=1, column=0, sticky="w", pady=6)
         self.written = ttk.Entry(body, width=38, font=FONT)
         self.written.insert(0, written)
-        self.written.grid(row=1, column=1, sticky="w", pady=6)
+        self.written.grid(row=1, column=1, sticky="we", pady=6)
         r = 2
         self.where = tk.StringVar(value=where or "med")
         if where is not None:
@@ -2662,10 +2662,13 @@ class SettingsWindow(tk.Toplevel):
             row=1, column=0, columnspan=3, sticky="w", pady=(6, 10))
 
         pack = self.app.medpack()
-        self.med_info = ttk.Label(tab, text="", width=50)
-        self.med_info.grid(row=2, column=0, sticky="w")
-        ttk.Button(tab, text="최신 용어 팩 받기", width=18, command=self._update_medical).grid(row=2, column=1, sticky="e", padx=4)
-        ttk.Button(tab, text="의무기록 문구 넣기", width=18, command=self._add_record_phrases).grid(row=2, column=2, sticky="e", padx=4)
+        top2 = ttk.Frame(tab)
+        top2.grid(row=2, column=0, columnspan=4, sticky="we")
+        top2.columnconfigure(0, weight=1)
+        self.med_info = ttk.Label(top2, text="")
+        self.med_info.grid(row=0, column=0, sticky="w")
+        ttk.Button(top2, text="최신 용어 팩 받기", width=18, command=self._update_medical).grid(row=0, column=1, sticky="e", padx=(4, 0))
+        ttk.Button(top2, text="의무기록 문구 넣기", width=18, command=self._add_record_phrases).grid(row=0, column=2, sticky="e", padx=(6, 0))
 
         mine = ttk.Frame(tab)
         mine.grid(row=3, column=0, columnspan=4, sticky="we", pady=(8, 0))
