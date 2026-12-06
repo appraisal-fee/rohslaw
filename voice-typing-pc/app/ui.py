@@ -1164,7 +1164,7 @@ class App:
         found = [name for name, pat in self.ALERTS if pat.search(text)]
         if not found:
             return
-        self._notice("확인: %s 들어 있음 · 저장 전 확인" % "·".join(found), 5000)
+        self._notice("확인 필요: %s" % "·".join(found), 5000)
         self.dot.itemconfigure(self.dot_id, fill=DOT_SPEECH)
         self.bar_frame.configure(highlightbackground=DOT_SPEECH, highlightcolor=DOT_SPEECH)
         self._active_look = None          # 다음 확인 때 테두리를 원래 색으로 되돌린다
@@ -2477,10 +2477,10 @@ class SettingsWindow(tk.Toplevel):
         self.v_alert = tk.BooleanVar(value=bool(cfg.get("check_alert", True)))
         self.v_private = tk.BooleanVar(value=bool(cfg.get("clip_private", True)))
         ttk.Label(tab, text="넣은 글 확인 알림", width=20).grid(row=0, column=0, sticky="w", pady=6)
-        ttk.Checkbutton(tab, text="숫자·좌우·부정어(없음·않음 등)가 들어간 글을 넣으면 막대를 노랗게 알리기",
+        ttk.Checkbutton(tab, text="숫자·좌우·부정어(없음·않음)가 든 글을 넣으면 막대를 노랗게 알리기",
                         variable=self.v_alert).grid(row=0, column=1, sticky="w", pady=6)
         ttk.Label(tab, text="클립보드 기록", width=20).grid(row=1, column=0, sticky="w", pady=6)
-        ttk.Checkbutton(tab, text="이 프로그램이 클립보드에 넣는 글은 윈도우 클립보드 기록(Win+V)에 남기지 않기",
+        ttk.Checkbutton(tab, text="이 프로그램이 넣는 글은 윈도우 클립보드 기록(Win+V)에 남기지 않기",
                         variable=self.v_private).grid(row=1, column=1, sticky="w", pady=6)
         ttk.Label(tab, text="복사한 글 지우기", width=20).grid(row=2, column=0, sticky="w", pady=6)
         self.clip_combo = ttk.Combobox(tab, values=[t for _v, t in self.CLIP_CHOICES], state="readonly", width=12)
@@ -2490,12 +2490,13 @@ class SettingsWindow(tk.Toplevel):
         self.talk_combo = ttk.Combobox(tab, values=[t for _v, t in self.TALK_CHOICES], state="readonly", width=12)
         self.talk_combo.set(dict(self.TALK_CHOICES).get(int(cfg.get("talk_max", 15) or 0), "15분"))
         self.talk_combo.grid(row=3, column=1, sticky="w", pady=6)
-        hint = ("· 넣은 글 확인 알림: 받아쓰기는 '없음'을 '있음'으로, 15를 50으로 잘못 적을 수 있습니다. 노란 알림이 뜨면 저장 전에 읽어 보세요.\n"
-                "· 복사한 글 지우기: '기록'에서 복사한 글처럼 이 프로그램이 복사해 준 글을 정한 시간 뒤 클립보드에서 지웁니다.\n"
-                "  (붙여넣기 방식·맞춤법 검사·사전 등록에 잠깐 쓴 클립보드는 늘 원래대로 되돌립니다.)\n"
-                "· 대화 모드 최대 시간: 대화 모드를 켜 둔 채 잊어 다른 대화가 들어가지 않도록, 정한 시간이 지나면 듣기를 끕니다.\n"
-                "· 다인실·처치실에서는 다른 사람끼리의 대화도 받아 적힐 수 있습니다. 쓰지 않을 때는 꺼 두세요.\n"
-                "· 대화 모드로 환자 말을 받아 적을 때는 미리 알려 주세요. 소리는 저장하지 않고 글만 남습니다.")
+        hint = ("· 받아쓰기는 '없음'을 '있음'으로, 15를 50으로 잘못 적을 수 있습니다.\n"
+                "  노란 알림이 뜨면 저장 전에 꼭 읽어 보세요.\n"
+                "· 복사한 글 지우기: '기록'에서 복사한 글 등을 정한 시간 뒤 클립보드에서 지웁니다.\n"
+                "  (붙여넣기·맞춤법 검사·사전 등록에 잠깐 쓴 클립보드는 늘 원래대로 되돌립니다.)\n"
+                "· 대화 모드 최대 시간: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 듣기를 끕니다.\n"
+                "· 다인실·처치실에서는 다른 사람끼리의 대화도 받아 적힐 수 있으니 쓰지 않을 때는 꺼 두세요.\n"
+                "· 대화 모드로 환자 말을 받아 적을 때는 미리 알려 주세요. 소리는 저장하지 않습니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
         buttons.grid(row=5, column=0, columnspan=2, sticky="e")
