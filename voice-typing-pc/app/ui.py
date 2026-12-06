@@ -3464,6 +3464,22 @@ class SettingsWindow(tk.Toplevel):
         if not self.app.new_build:
             self.upd_btn.state(["disabled"])
 
+        rm = ttk.LabelFrame(tab, text="프로그램 지우기", padding=10)
+        rm.grid(row=3, column=0, sticky="we", pady=(14, 0))
+        ttk.Label(rm, text="이 PC에서 프로그램을 지웁니다. 윈도우 설정 › 앱 › 설치된 앱에서도 지울 수 있습니다.",
+                  width=52).grid(row=0, column=0, sticky="w")
+        ttk.Button(rm, text="프로그램 지우기", width=16, command=self._uninstall).grid(row=0, column=1, padx=(8, 0))
+
+    def _uninstall(self):
+        import uninstall
+        go, remove_data = uninstall.ask(self)
+        if not go:
+            return
+        app = self.app
+        self.destroy()
+        uninstall.run(remove_data)
+        app.quit()
+
     def _install_update(self):
         build = self.app.new_build
         if not build or not getattr(sys, "frozen", False):

@@ -60,6 +60,15 @@ def selftest(out_path):
         ok = ok and fixed == "학생과 같이 할게요"
         import updater
         lines.append("빌드 번호: %d" % updater.current_build())
+        import uninstall
+        import winreg
+        uninstall.register("1.1.%d" % updater.current_build())
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, uninstall._KEY) as k:
+            name = winreg.QueryValueEx(k, "DisplayName")[0]
+            cmd = winreg.QueryValueEx(k, "UninstallString")[0]
+        uninstall._unregister()
+        lines.append("설치된 앱 목록 등록: %s / 제거 명령 %s" % (name, cmd))
+        ok = ok and cmd.endswith("--uninstall")
         sp = engine.Speakers()
         if sp.available() and segments:
             allsp = np.concatenate(segments)
@@ -369,6 +378,20 @@ def uishot(out_dir):
     pump(0.2)
     alert1 = app.status.cget("text")
     shot("9k-alert")
+
+    # 지우기 창: 묻는 창만 띄워 보고 취소한다 (실제로 지우지는 않는다).
+    import uninstall
+
+    def _peek():
+        for w in root.winfo_children():
+            if isinstance(w, tk.Toplevel) and w.title().endswith("지우기"):
+                ImageGrab.grab().save(os.path.join(out_dir, "9l-uninstall.png"))
+                report.append("지우기 창: 열림")
+                w.destroy()
+                return
+        root.after(300, _peek)
+    root.after(800, _peek)
+    report.append("지우기 창 결과 (취소): %r" % (uninstall.ask(root),))
     app._output("오늘 상태 좋습니다")
     pump(0.2)
     report.append("확인 알림: %r / 해당 없는 글: %r" % (alert1, app.status.cget("text")))
@@ -519,11 +542,27 @@ def main():
     from tkinter import messagebox
     import winio
     winio.set_dpi_aware()
+    if args[:1] == ["--uninstall"]:
+        # 윈도우 '설치된 앱'의 제거 단추나 '지우기.bat'에서 부른다.
+        import uninstall
+        if "--quiet" in args:
+            uninstall.run(True)
+            return 0
+        go, remove_data = uninstall.ask()
+        if go:
+            uninstall.run(remove_data)
+        return 0
     if not winio.single_instance():
         root = tk.Tk()
         root.withdraw()
         messagebox.showinfo("말로 쓰는 키보드 PC", "이미 실행 중입니다. 화면 아래쪽의 작은 막대나 알림 영역(시계 옆)의 아이콘을 찾아보세요.")
         return 0
+    try:
+        import uninstall
+        import updater
+        uninstall.register("1.1.%d" % updater.current_build())
+    except Exception:  # noqa: BLE001
+        pass
     from ui import App
     root = tk.Tk()
     App(root)
