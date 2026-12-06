@@ -1,0 +1,34 @@
+name: 말로 쓰는 키보드 정확도 비교
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-bench/**'
+      - '.github/workflows/voice-typing-bench.yml'
+
+env:
+  PYTHONUTF8: '1'
+
+defaults:
+  run:
+    working-directory: voice-typing-bench
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 설치
+        run: pip install sherpa-onnx==2.0.3 faster-whisper soundfile huggingface_hub numpy
+      - name: sherpa 모델 받기
+        run: |
+          for u in sherpa-onnx-whisper-turbo sherpa-onnx-zipformer-korean-2024-06-24; do
+            curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$u.tar.bz2 | tar xj
+          done
+      - name: 비교
+        run: python bench.py
