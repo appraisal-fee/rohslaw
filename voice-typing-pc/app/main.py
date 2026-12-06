@@ -191,6 +191,15 @@ def uishot(out_dir):
     sample = "어큐트 어펜디사이티스 의심, 하이퍼텐션 다이아비티스 멜리투스 있음, 뉴모니아로 입원, 어제부터 머리가 아파요"
     report.append("영어 용어 (%d개): %s → %s" % (len(engterms.terms().exact), sample, engterms.terms().apply(sample)))
     app.cfg["med_terms"] = []
+    # 사전 등록: 고른 글 → 등록 창, 의학용어 탭에서 추가한 말이 바로 바뀌는지
+    dlg = ui.TermDialog(app.root, "사전에 등록", "엔지 튜브", "", on_save=lambda *a: None, where="med", replace_option=True)
+    pump(0.3)
+    shot("9i-register")
+    dlg.win.destroy()
+    app.add_term("엔지 튜브", "L-tube", "med")
+    app.add_term("어펜디사이티스", "Appendicitis", "med")
+    report.append("사전 등록 뒤: %s" % app.medpack().apply("엔지 튜브 삽입, 어펜디사이티스 의심"))
+    app.cfg["med_terms"] = []
     import numfmt
     sample = "이천이십육 년 십이월 오일, 20261205, 삼만 오천 원, 공일공 일이삼사 오육칠팔, 칠십 프로, 이 일은 사 개"
     report.append("날짜·숫자: %s → %s" % (sample, numfmt.apply(sample, "dot")))
