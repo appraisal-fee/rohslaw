@@ -2938,27 +2938,28 @@ class SettingsWindow(tk.Toplevel):
         cfg = self.app.cfg
         tab = ttk.Frame(book, padding=16)
         book.add(tab, text=" AI 교정 ")
+        top = ttk.Frame(tab)                 # 위쪽 입력 칸은 따로 묶어 긴 안내 글 때문에 칸이 벌어지지 않게 한다
+        top.grid(row=0, column=0, sticky="w")
         self.v_ai = tk.BooleanVar(value=bool(cfg.get("ai_fix")))
-        ttk.Label(tab, text="AI 교정", width=20).grid(row=0, column=0, sticky="w", pady=6)
-        ttk.Checkbutton(tab, variable=self.v_ai, command=self._ai_toggle,
-                        text="말이 끝나면 Claude가 문맥을 보고 잘못 들린 낱말만 고치기").grid(row=0, column=1, columnspan=3, sticky="w", pady=6)
-        ttk.Label(tab, text="Anthropic API 키", width=20).grid(row=1, column=0, sticky="w", pady=6)
-        self.ai_entry = ttk.Entry(tab, width=46, show="•")
+        ttk.Label(top, text="AI 교정", width=20).grid(row=0, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(top, variable=self.v_ai, command=self._ai_toggle,
+                        text="말이 끝나면 Claude가 문맥을 보고 잘못 들린 낱말만 고치기").grid(row=0, column=1, columnspan=2, sticky="w", pady=6)
+        ttk.Label(top, text="Anthropic API 키", width=20).grid(row=1, column=0, sticky="w", pady=6)
+        self.ai_entry = ttk.Entry(top, width=46, show="•")
         self.ai_entry.insert(0, self.app.ai_key())
-        self.ai_entry.grid(row=1, column=1, columnspan=2, sticky="w", pady=6)
-        ttk.Button(tab, text="연결 시험", width=12, command=self._ai_check).grid(row=1, column=3, sticky="w", padx=(8, 0), pady=6)
-        self.ai_status = ttk.Label(tab, text="", foreground="#5C6573")
-        self.ai_status.grid(row=2, column=1, columnspan=3, sticky="w")
+        self.ai_entry.grid(row=1, column=1, sticky="w", pady=6)
+        ttk.Button(top, text="연결 시험", width=12, command=self._ai_check).grid(row=1, column=2, sticky="w", padx=(8, 0), pady=6)
+        self.ai_status = ttk.Label(top, text="", foreground="#5C6573")
+        self.ai_status.grid(row=2, column=1, columnspan=2, sticky="w")
         hint = ("· 기본 받아쓰기는 이 PC 안에서만 합니다. AI 교정을 켜면 받아 적은 문장(바로 앞 두 문장 포함)이\n"
                 "  인터넷으로 Anthropic(Claude) 서버에 보내집니다. 주민등록번호·전화번호·긴 번호는 가린 뒤 보냅니다.\n"
                 "· 환자 이름 등 다른 개인정보는 그대로 갈 수 있습니다. 병원 정보보호 담당 부서의 승인을 받은 뒤 켜세요.\n"
                 "· API 키는 console.anthropic.com에서 만들고, 쓴 만큼 요금이 나갑니다. 키는 이 PC의 이 사용자만 풀 수 있게 잠가 저장합니다.\n"
                 "· 인터넷이 안 되거나 4초 안에 답이 없으면 받아 적은 그대로 넣습니다. 말 명령과 대화 요약 창의 말은 보내지 않습니다.\n"
                 "· '의학용어' 탭에 넣은 용어를 함께 보내 그 낱말로 고치기 쉽게 합니다.")
-        tab.columnconfigure(4, weight=1)     # 긴 안내 글의 남는 폭은 맨 오른쪽 빈 칸이 받는다 (앞 칸들이 벌어지지 않게)
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=3, column=0, columnspan=5, sticky="w", pady=(12, 10))
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=1, column=0, sticky="w", pady=(12, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=4, column=0, columnspan=5, sticky="e")
+        buttons.grid(row=2, column=0, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._ai_save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
