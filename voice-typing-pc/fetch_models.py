@@ -19,6 +19,10 @@ PACKS = {
     "sherpa-onnx-zipformer-korean-2024-06-24": ("zipformer-ko", [
         "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",
         "tokens.txt"]),
+    # 실시간(스트리밍) 한국어 Zipformer (k2-fsa, Apache-2.0): 말하는 동안 낱말을 바로 내놓는다 ('실시간 입력')
+    "sherpa-onnx-streaming-zipformer-korean-2024-06-16": ("zipformer-ko-live", [
+        "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",
+        "tokens.txt"]),
     "sherpa-onnx-whisper-small": ("whisper-small", [
         "small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt", "test_wavs/0.wav"]),
 }

@@ -30,7 +30,16 @@ def selftest(out_path):
         segments = engine.split_speech(engine.new_vad(), audio)
         lines.append("말 구간 %d개 (%.1f초 분량)" % (len(segments), len(audio) / engine.RATE))
         ok = ok and len(segments) > 0
-        ok = ok and engine.has_fastest()
+        ok = ok and engine.has_fastest() and engine.has_live()
+        lrec = engine.live_recognizer()
+        ls = lrec.create_stream()
+        t = time.time()
+        for s in segments:
+            for i in range(0, len(s), 1600):
+                ls.accept_waveform(engine.RATE, s[i:i + 1600])
+                while lrec.is_ready(ls):
+                    lrec.decode_stream(ls)
+        lines.append("실시간 인식: %.1f초, 결과 %r" % (time.time() - t, lrec.get_result(ls)))
         for kind in ("fastest", "accurate", "fast"):
             t = time.time()
             rec = engine.load_recognizer(kind)
@@ -267,6 +276,39 @@ def uishot(out_dir):
     got = text.get("1.0", "end-1c")
     report.append("글자 넣기: %s (받은 글 %r)" % ("OK" if got == expected else "다름", got))
     shot("7-typing")
+
+    # 실시간 입력: 말하는 동안 들어온 낱말을 바로 넣고, 최종 글이 오면 달라진 끝만 고친다.
+    text.delete("1.0", "end")
+    pump(0.3)
+    app.cfg["live_type"], app.mode, app.target = True, "toggle", None
+    app.last_out, app.history = "", []
+    seen = []
+    for part in ("혈압은", "혈압은 백이", "혈압은 백이십에", "혈압은 백이십에 팔십", "혈압은 백이십에 팔십입니다"):
+        app._handle("live", part)
+        pump(0.15)
+        seen.append(text.get("1.0", "end-1c"))
+    app._handle("live_cut", None)
+    app._handle("text", "혈압은 백이십에 팔십입니다")
+    app._handle("seg_done", None)
+    pump(0.4)
+    final = text.get("1.0", "end-1c")
+    report.append("실시간 입력: 중간 %r → 최종 %r" % (seen, final))
+    # 말 명령이면 실시간 글을 지우고 명령만 한다.
+    app._handle("live", "방금 말 지워")
+    pump(0.15)
+    mid = text.get("1.0", "end-1c")
+    app._handle("live_cut", None)
+    app._handle("text", "방금 말 지워 줘")
+    app._handle("seg_done", None)
+    pump(0.4)
+    report.append("실시간 입력 + 말 명령: 중간 %r → 뒤 %r" % (mid, text.get("1.0", "end-1c")))
+    # 최종 글 없이 끝난 덩이는 지운다.
+    app._handle("live", "음")
+    app._handle("live_cut", None)
+    app._handle("seg_done", None)
+    pump(0.3)
+    report.append("실시간 입력 + 최종 글 없음: %r" % text.get("1.0", "end-1c"))
+    app.cfg["live_type"], app.mode = False, None
 
     # 칸 채우기: 칸 여섯 개에 Tab으로 넘기며 활력징후를 넣는다 (호흡은 말하지 않아 빈칸).
     vw = tk.Toplevel(root)

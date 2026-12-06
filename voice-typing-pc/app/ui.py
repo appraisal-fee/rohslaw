@@ -117,6 +117,14 @@ class App:
         self.last_voice = 0.0      # 마지막으로 말소리가 들린 때 (말 없으면 자동 끄기)
         self.active_at = 0.0
 
+        # 실시간 입력 상태
+        self.live_typed = ""        # 지금 말하는 덩이에서 실시간으로 넣어 둔 글
+        self.live_target = None     # 실시간 글을 넣은 창
+        self.live_frozen = False    # 키보드·마우스를 써서 더 고치지 않기로 한 덩이
+        self.live_latest = ""       # 아직 넣지 못한 최신 실시간 글
+        self.live_pending = None    # 최종 글을 기다리는 실시간 글 (끊긴 덩이)
+        self.live_pending_frozen = False
+        self._live_erase = None     # 최종 글을 넣을 때 고쳐 쓸 실시간 글
         self.folded = False
         self._bar_touch = time.monotonic()
         self.side = winio.SideButton()
@@ -161,6 +169,7 @@ class App:
         self.dictation.opts = {"agc": bool(self.cfg.get("agc", True)), "denoise": bool(self.cfg.get("denoise")),
                                "preview": bool(self.cfg.get("preview", True)),
                                "end_wait": float(self.cfg.get("end_wait", 0.45)),
+                               "live": bool(self.cfg.get("live_type")),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
 
     def _register_hotkeys(self):
@@ -466,6 +475,23 @@ class App:
                     self.dot.itemconfigure(self.dot_id, fill=DOT_IDLE)
         elif kind == "text":
             self._output(value)
+        elif kind == "live":
+            self._on_live(value)
+        elif kind == "live_cut":
+            self.live_pending = self.live_typed
+            self.live_pending_frozen = self.live_frozen
+            self.live_typed, self.live_frozen, self.live_latest = "", False, ""
+        elif kind == "live_drop":
+            if self.live_typed and not self.live_frozen:
+                self._live_backspace(self.live_typed)
+            self.live_typed, self.live_frozen, self.live_latest = "", False, ""
+        elif kind == "seg_done":
+            if self.live_pending is not None:      # 최종 글 없이 끝난 덩이: 실시간 글을 지운다
+                if self.live_pending and not self.live_pending_frozen:
+                    self._live_backspace(self.live_pending)
+                self.live_pending = None
+            if self.live_latest and not self.live_typed:
+                self._on_live(self.live_latest)     # 기다리는 동안 들어온 다음 말을 이어서 넣는다
         elif kind == "mic_error":
             self.mode = None
             self.btn_mic.configure(text="말하기", bg=KEY)
@@ -579,6 +605,8 @@ class App:
             self.active_at = now
             if not self.paused:
                 self.paused = True
+                if self.live_typed:
+                    self.live_frozen = True      # 커서가 움직였을 수 있으니 실시간 글은 더 고치지 않는다
                 if mode == "drop":
                     self.dictation.pause()
                 else:
@@ -639,7 +667,93 @@ class App:
             break
         return eff
 
+    # ── 실시간 입력 ──
+    def live_ok(self):
+        return (bool(self.cfg.get("live_type")) and self.summary is None and self.editor is None
+                and not self.cfg.get("confirm") and not self.paused and self.mode == "toggle"
+                and self.rule()["input_mode"] == "type")
+
+    def _on_live(self, txt):
+        """말하는 동안 들어온 글: 넣어 둔 글과 다른 끝부분만 지우고 새로 넣는다."""
+        if not self._flash_job:
+            self.status.configure(text="듣는 중: " + self._fit_tail(txt, "듣는 중: "))
+        self.live_latest = txt
+        if self.live_frozen or self.live_pending is not None:
+            return
+        if not self.live_ok():
+            if self.live_typed:
+                self.live_frozen = True
+            return
+        try:
+            fg = winio.foreground()[0]
+        except Exception:  # noqa: BLE001
+            fg = None
+        if not self.live_typed:
+            self._note_target()
+            self.live_target = fg
+            sep = " " if (self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(txt)) else ""
+            self._live_sep = sep
+        elif self.live_target is not None and fg != self.live_target:
+            self.live_frozen = True       # 다른 창으로 옮겨 갔다
+            return
+        new = self._live_sep + txt
+        self._live_replace(self.live_typed, new)
+        self.live_typed = new
+
+    @staticmethod
+    def _common(a, b):
+        n = 0
+        for x, y in zip(a, b):
+            if x != y:
+                break
+            n += 1
+        return n
+
+    def _live_replace(self, old, new):
+        p = self._common(old, new)
+        if len(old) > p:
+            winio.send_backspaces(len(old) - p)
+        if new[p:]:
+            winio.type_text(new[p:], self.rule()["newline"])
+
+    def _live_backspace(self, text):
+        try:
+            fg = winio.foreground()[0]
+        except Exception:  # noqa: BLE001
+            fg = None
+        if self.live_target is None or fg == self.live_target:
+            winio.send_backspaces(len(text))
+
+    def _live_take(self):
+        """최종 글이 왔다: 고쳐 쓸 실시간 글을 꺼낸다 (키보드·마우스를 썼던 덩이는 고치지 않음)."""
+        pend, frozen = self.live_pending, self.live_pending_frozen
+        self.live_pending, self.live_pending_frozen = None, False
+        if pend is None and self.live_typed:      # 끊김 알림보다 최종 글이 먼저 온 경우
+            pend, frozen = self.live_typed, self.live_frozen
+            self.live_typed, self.live_frozen = "", False
+        return None if (frozen or not pend) else pend
+
+    def _live_flush(self):
+        """최종 글을 그대로 넣지 않는 경우(명령·잡음·확인 창 등): 실시간 글을 지운다."""
+        pend, self._live_erase = self._live_erase, None
+        if pend:
+            self._live_backspace(pend)
+
+    def _maybe_command(self, t):
+        t = t.strip()
+        pats = [self.CMD_SUMMARY, self.CMD_MODE_TALK, self.CMD_MODE_WRITE, self.CMD_UNDO, self.CMD_VITALS, self.CMD_WORD,
+                self.CMD_DISEASE, self.CMD_LOOKUP, self.CMD_REPLACE, self.CMD_PHRASE, self.CMD_TEMPLATE, self.CMD_INSERT]
+        return (any(p.match(t) for p in pats) or any(p.match(t) for p, _a in self.UI_CMDS)
+                or self._key_command(t) is not None)
+
     def _output(self, raw):
+        self._live_erase = self._live_take()
+        try:
+            self._output_main(raw)
+        finally:
+            self._live_flush()
+
+    def _output_main(self, raw):
         if textproc.is_noise(raw):
             return
         holding = self.paused and self.busy_mode() == "hold" and self.summary is None
@@ -650,10 +764,14 @@ class App:
         else:
             self._note_target()
         if self.summary is not None:
+            self._live_flush()
             self._summary_command(raw)
             return
-        if not holding and self.cfg.get("voice_cmd", True) and self._command(raw):
-            return
+        if not holding and self.cfg.get("voice_cmd", True):
+            if self._live_erase and self._maybe_command(raw):
+                self._live_flush()            # 말 명령이면 실시간으로 넣은 글을 먼저 지운다
+            if self._command(raw):
+                return
         eff = self.rule()
         out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
         if self.cfg.get("numfmt", True):
@@ -675,6 +793,7 @@ class App:
         if self.editor is None and self.cfg.get("confirm"):
             self.editor = Editor(self, None)
         if self.editor is not None:
+            self._live_flush()
             self.editor.add(out)
             return
         if attach and self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
@@ -1384,6 +1503,13 @@ class App:
     def _emit(self, text, eff=None):
         """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
         eff = eff or self.rule()
+        live, self._live_erase = self._live_erase, None
+        if live and eff["input_mode"] == "type":
+            # 실시간으로 넣어 둔 글을 정확한 최종 글로 고친다: 달라진 끝부분만 지우고 다시 쓴다.
+            self._live_replace(live, text)
+            return
+        if live:
+            self._live_backspace(live)
         if eff["input_mode"] == "paste":
             try:
                 old = self.root.clipboard_get()
@@ -2895,6 +3021,7 @@ class SettingsWindow(tk.Toplevel):
         self.v_agc = tk.BooleanVar(value=bool(cfg.get("agc", True)))
         self.v_denoise = tk.BooleanVar(value=bool(cfg.get("denoise")))
         self.v_preview = tk.BooleanVar(value=bool(cfg.get("preview", True)))
+        self.v_live = tk.BooleanVar(value=bool(cfg.get("live_type")))
         self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_move_2s", True)))
         ttk.Label(tab, text="키보드·마우스 쓸 때", width=20).grid(row=0, column=0, sticky="w", pady=6)
         self.busy_combo = ttk.Combobox(tab, values=[t for _v, t in self.BUSY_CHOICES], state="readonly", width=34)
@@ -2905,6 +3032,7 @@ class SettingsWindow(tk.Toplevel):
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
+            ("실시간 입력", self.v_live, "말하는 동안 바로 넣고, 말이 끝나면 정확한 인식으로 그 자리에서 고치기"),
         ]
         for r, (label, var, text) in enumerate(rows, start=1):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
@@ -2939,7 +3067,8 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 말 끝 기다림: 말을 멈춘 뒤 이만큼 조용하면 글을 넣습니다. 짧을수록 빠르지만 말 중간에 쉬면 나눠 들어갈 수 있습니다.\n"
+        hint = ("· 실시간 입력: 작성 모드에서 '직접 입력'일 때만 됩니다. 쓰는 중 키보드·마우스를 쓰면 그 문장은 더 고치지 않습니다.\n"
+                "· 말 끝 기다림: 말을 멈춘 뒤 이만큼 조용하면 글을 넣습니다. 짧을수록 빠르지만 말 중간에 쉬면 나눠 들어갈 수 있습니다.\n"
                 "· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
                 "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (특징값만 이 PC에 저장).\n"
                 "· 키보드·마우스 쓸 때 '모아 두기': 그동안 한 말은 '모아 둔 글' 창에 쌓이고, 쓰던 창에 넣을지 나중에 고릅니다.\n"
@@ -2960,6 +3089,7 @@ class SettingsWindow(tk.Toplevel):
         self.app.apply_settings({"agc": bool(self.v_agc.get()), "denoise": bool(self.v_denoise.get()),
                                  "preview": bool(self.v_preview.get()),
                                  "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.45),
+                                 "live_type": bool(self.v_live.get()),
                                  "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
