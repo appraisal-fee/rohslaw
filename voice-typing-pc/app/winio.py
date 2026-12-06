@@ -569,3 +569,42 @@ def beep(kind):
         winsound.PlaySound(_SOUNDS[kind], winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
     except Exception:  # noqa: BLE001
         pass
+
+
+# ── 비밀 글 보관 (윈도우 DPAPI: 이 PC의 이 사용자만 풀 수 있게 잠근다) ──
+class _BLOB(ctypes.Structure):
+    _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(data, protect):
+    try:
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+    except AttributeError:
+        return None
+    buf = ctypes.create_string_buffer(data, len(data))
+    src = _BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    dst = _BLOB()
+    fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    if not fn(ctypes.byref(src), None, None, None, None, 0x1, ctypes.byref(dst)):   # CRYPTPROTECT_UI_FORBIDDEN
+        return None
+    try:
+        return ctypes.string_at(dst.pbData, dst.cbData)
+    finally:
+        kernel32.LocalFree(dst.pbData)
+
+
+def protect(text):
+    import base64
+    if not text:
+        return ""
+    out = _dpapi(text.encode("utf-8"), True)
+    return ("dpapi:" + base64.b64encode(out).decode()) if out else ""
+
+
+def unprotect(blob):
+    import base64
+    if not blob or not blob.startswith("dpapi:"):
+        return ""
+    out = _dpapi(base64.b64decode(blob[6:]), False)
+    return out.decode("utf-8") if out else ""

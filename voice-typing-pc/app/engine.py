@@ -308,6 +308,7 @@ class Dictation:
         self.quick = None
         self.live_rec = None
         self._live_loading = False
+        self.post = None          # 최종 글을 한 번 더 다듬는 함수 (AI 교정). 인식 스레드에서 부른다.
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
@@ -579,6 +580,11 @@ class Dictation:
                 self._slow = self._slow + 1 if took > dur * 1.2 else 0
                 if self._slow == 3 and self.kind in ("accurate", "fast"):
                     self.on_event("slow", None)
+            if text and self.post is not None:
+                try:
+                    text = self.post(text) or text
+                except Exception:  # noqa: BLE001
+                    pass
             if text and self.opts.get("speaker"):
                 try:
                     self.on_event("speaker", self.speakers.embed(seg))   # 바로 뒤의 글이 누구 말인지
