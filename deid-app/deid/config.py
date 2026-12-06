@@ -5,10 +5,10 @@ import copy
 import json
 import os
 
-from .detect import CATEGORIES, default_method
+from .detect import CATEGORIES, DEMO_METHOD, NAME_STYLES, default_method
 
 APP_NAME = "의무기록 비식별 도우미"
-APP_VER = "1.5.0"
+APP_VER = "1.6.0"
 DEVELOPER = "노상엽"
 
 
@@ -25,28 +25,32 @@ BUILTIN_PRESETS = {
     "법원 제출용": {
         "methods": {"환자 이름": "부분 가림", "보호자 이름": "부분 가림", "주민등록번호": "부분 가림",
                     "등록번호": "전체 가림", "전화번호": "부분 가림", "주소": "부분 가림", "이메일": "전체 가림",
-                    "날짜": "가리지 않음", "사건번호": "가리지 않음", "당사자 이름": "부분 가림", "생년월일": "부분 가림",
+                    "날짜": "가리지 않음", "사건번호": "가리지 않음", "당사자 이름": "부분 가림", "생년월일": "부분 가림", "나이": "부분 가림",
                     "기타 단어": "전체 가림"},
         "visual": True, "recheck": True,
     },
     "연구·학회용": {
-        "methods": {"환자 이름": "가명", "보호자 이름": "가명", "주민등록번호": "전체 가림",
+        "methods": {"환자 이름": DEMO_METHOD, "보호자 이름": "가명", "주민등록번호": "전체 가림",
                     "등록번호": "가명", "전화번호": "전체 가림", "주소": "부분 가림", "이메일": "전체 가림",
-                    "날짜": "부분 가림", "사건번호": "가명", "당사자 이름": "가명", "생년월일": "부분 가림", "기타 단어": "가명"},
+                    "날짜": "부분 가림", "사건번호": "가명", "당사자 이름": "가명", "생년월일": "부분 가림", "나이": "부분 가림", "기타 단어": "가명"},
         "visual": True, "recheck": True,
     },
     "경찰·수사기관 제출용": {
         "methods": {"환자 이름": "부분 가림", "보호자 이름": "부분 가림", "주민등록번호": "부분 가림",
                     "등록번호": "전체 가림", "전화번호": "부분 가림", "주소": "부분 가림", "이메일": "전체 가림",
-                    "날짜": "가리지 않음", "사건번호": "가리지 않음", "당사자 이름": "부분 가림", "생년월일": "부분 가림",
+                    "날짜": "가리지 않음", "사건번호": "가리지 않음", "당사자 이름": "부분 가림", "생년월일": "부분 가림", "나이": "부분 가림",
                     "기타 단어": "전체 가림"},
         "visual": True, "recheck": True,
     },
     "교육자료용": {
-        "methods": {c: "전체 가림" for c in CATEGORIES},
+        "methods": {**{c: "전체 가림" for c in CATEGORIES}, "환자 이름": DEMO_METHOD, "나이": "부분 가림"},
         "visual": True, "recheck": True,
     },
 }
+
+# 이름을 '나이·성별로' 바꿀 때 용도별 기본 모양
+BUILTIN_NAME_STYLE = {"법원 제출용": NAME_STYLES[0], "경찰·수사기관 제출용": NAME_STYLES[0],
+                      "연구·학회용": NAME_STYLES[1], "교육자료용": NAME_STYLES[2]}
 
 DEFAULTS = {
     "preset": "법원 제출용",
@@ -60,7 +64,8 @@ DEFAULTS = {
     "mask_color": "검정",
     "mask_style": "색 상자",  # 색 상자 / 마크
     "mark_file": "",
-    "preset_masks": {},  # 용도 이름 → {"style", "color", "mark"} (없으면 기본 가림 표시를 따름)
+    "preset_masks": {},
+    "name_styles": {},  # 용도 → 이름 대신 넣을 모양 ('기본' = 따로 정하지 않은 용도)  # 용도 이름 → {"style", "color", "mark"} (없으면 기본 가림 표시를 따름)
     "user_presets": {},
     "always_words": [],  # [[항목, 단어]]
     "never_words": [],  # (예전 형식) [단어] → exclusions 로 옮김
@@ -109,13 +114,18 @@ class Settings:
         p.update(self.data.get("user_presets", {}))
         return p
 
+    def cur_preset(self) -> str:
+        """가림 표시·이름 모양을 따를 용도: 처리 방식만 고쳐 '직접 설정'이 되어도 마지막에 고른 용도를 따른다"""
+        p = self.data.get("preset", "")
+        return p if p != "직접 설정" else (self.data.get("mask_preset") or p)
+
     def base_mask(self) -> dict:
         return {"style": self.data.get("mask_style", "색 상자"), "color": self.data.get("mask_color", "검정"),
                 "mark": self.data.get("mark_file", "")}
 
     def mask_for(self, preset: str | None = None) -> dict:
         """용도별 가림 표시. 따로 정하지 않은 용도는 기본 가림 표시를 따른다."""
-        name = preset if preset is not None else self.data.get("preset", "")
+        name = preset if preset is not None else self.cur_preset()
         return self.data.get("preset_masks", {}).get(name) or self.base_mask()
 
     def mask_rgb(self, preset: str | None = None):
@@ -128,8 +138,13 @@ class Settings:
             return p
         return None
 
+    def name_style(self, preset: str | None = None) -> str:
+        name = preset if preset is not None else self.cur_preset()
+        ns = self.data.get("name_styles", {})
+        return ns.get(name) or BUILTIN_NAME_STYLE.get(name) or ns.get("기본") or NAME_STYLES[1]
+
     def mask_label(self, preset: str | None = None) -> str:
         m = self.mask_for(preset)
-        own = (preset if preset is not None else self.data.get("preset", "")) in self.data.get("preset_masks", {})
+        own = (preset if preset is not None else self.cur_preset()) in self.data.get("preset_masks", {})
         txt = f"{m.get('color', '검정')} 상자" + (" + 마크" if self.mark_path(preset) else "")
         return txt + ("" if own else " (기본)")

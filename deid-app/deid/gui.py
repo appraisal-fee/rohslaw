@@ -23,8 +23,8 @@ from PySide6.QtWidgets import (
 from . import engine, ocr, report, secure, shell
 from . import handlers as H
 from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
-from .detect import (CATEGORIES, METHODS, VISUAL_KINDS, Collector, build_mapping, compact, default_method, find_spans,
-                     replace_text)
+from .detect import (CATEGORIES, METHODS, NAME_CATS, NAME_STYLES, VISUAL_KINDS, Collector, age_band, build_mapping,
+                     compact, default_method, find_spans, methods_for, replace_text)
 from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, load_mark, session_tmp
 
 NAVY = "#1E3A6E"
@@ -685,7 +685,7 @@ class SettingsDialog(QDialog):
         grid.addWidget(self.staff, 4, 1)
         lay.addWidget(g)
 
-        gm = QGroupBox("가림 표시 — 용도(기관)마다 따로 정할 수 있습니다")
+        gm = QGroupBox("가림 표시와 이름 대신 넣을 모양 — 용도(기관)마다 따로 정할 수 있습니다")
         gl = QGridLayout(gm)
         gl.setColumnMinimumWidth(0, 120)
         gl.setColumnStretch(1, 1)
@@ -733,9 +733,20 @@ class SettingsDialog(QDialog):
         mh.setObjectName("Hint")
         mh.setWordWrap(True)
         gl.addWidget(mh, 6, 1)
+        gl.addWidget(self._lab("이름 대신"), 7, 0)
+        self.nstyle = QComboBox()
+        self.nstyle.addItems(NAME_STYLES)
+        self.nstyle.setFixedWidth(240)
+        self.nstyle.setToolTip("처리 방식이 '나이·성별로'인 이름 항목에 넣을 모양입니다 (나이는 나이대만)")
+        gl.addWidget(self.nstyle, 7, 1, Qt.AlignLeft)
+        nh = QLabel("이름 항목의 처리 방식을 '나이·성별로'로 고르면 이 모양으로 바뀝니다. 나이는 나이대만 적습니다.")
+        nh.setObjectName("Hint")
+        nh.setWordWrap(True)
+        gl.addWidget(nh, 8, 1)
+        self.nstyles = dict(settings.data.get("name_styles", {}))
         self.mark_file = ""
         self._cur = BASE_MASK
-        cur = settings["preset"] if settings["preset"] in settings.presets() else BASE_MASK
+        cur = settings.cur_preset() if settings.cur_preset() in settings.presets() else BASE_MASK
         self.who.setCurrentText(cur)
         self._load_mask(cur)
         self.who.currentTextChanged.connect(self._who_changed)
@@ -773,6 +784,7 @@ class SettingsDialog(QDialog):
                 "color": self.color.currentText(), "mark": self.mark_file}
 
     def _store(self, who):
+        self.nstyles["기본" if who == BASE_MASK else who] = self.nstyle.currentText()
         if who == BASE_MASK:
             self.base = self._current_conf()
         elif self.follow.isChecked():
@@ -782,6 +794,8 @@ class SettingsDialog(QDialog):
 
     def _load_mask(self, who):
         self._cur = who
+        self.nstyle.setCurrentText(self.nstyles.get("기본" if who == BASE_MASK else who)
+                                   or (self.s.name_style(who) if who != BASE_MASK else NAME_STYLES[1]))
         follow = who != BASE_MASK and who not in self.masks
         conf = self.base if (who == BASE_MASK or follow) else self.masks[who]
         self.follow.blockSignals(True)
@@ -870,6 +884,7 @@ class SettingsDialog(QDialog):
         self.s["mark_file"] = self.base["mark"]
         self.s["mask_style"] = self.base["style"]
         self.s["preset_masks"] = self.masks
+        self.s["name_styles"] = self.nstyles
         self.s["force_ocr"] = self.force.isChecked()
         self.s["records_only"] = self.rec_only.isChecked()
         self.s["staff_exclude"] = self.staff.isChecked()
@@ -1033,7 +1048,7 @@ class MainWindow(QMainWindow):
         self.flist = SmallList()  # 기본 높이를 작게 잡고 남는 높이만 채움(작은 화면에서 넘치지 않게)
         self.flist.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.flist.itemDoubleClicked.connect(self.preview_file_from_list)
-        self.flist.setMinimumHeight(100)
+        self.flist.setMinimumHeight(90)
         self.flist.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.flist.setContextMenuPolicy(Qt.CustomContextMenu)
         self.flist.customContextMenuRequested.connect(self.file_menu)
@@ -1053,7 +1068,7 @@ class MainWindow(QMainWindow):
 
         g2 = QGroupBox("② 항목별 처리 방식")
         grid = QGridLayout(g2)
-        grid.setVerticalSpacing(5)
+        grid.setVerticalSpacing(3)
         grid.setHorizontalSpacing(8)
         self.method_box = {}
         for i, c in enumerate(CATEGORIES):
@@ -1063,7 +1078,7 @@ class MainWindow(QMainWindow):
             lb.setFixedWidth(lb.fontMetrics().horizontalAdvance("주민등록번호") + 8)
             grid.addWidget(lb, r, col)
             cb = QComboBox()
-            cb.addItems(METHODS)
+            cb.addItems(methods_for(c))
             cb.currentTextChanged.connect(self.methods_changed)
             grid.addWidget(cb, r, col + 1)
             self.method_box[c] = cb
@@ -1167,10 +1182,11 @@ class MainWindow(QMainWindow):
         self.b_excl.clicked.connect(self.exclude_selected)
         top.addWidget(self.b_excl)
         tv.addLayout(top)
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["가림", "항목", "찾은 내용", "바뀔 내용", "횟수", "찾은 방법"])
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(["가림", "항목", "찾은 내용", "바뀔 내용", "성별·나이", "횟수", "찾은 방법"])
+        self.table.horizontalHeaderItem(4).setToolTip("이름 항목: 두 번 눌러 성별·나이를 직접 입력합니다")
         hh = self.table.horizontalHeader()
-        for i, w in enumerate((52, 110, 0, 0, 70, 90)):
+        for i, w in enumerate((52, 110, 0, 0, 96, 60, 84)):
             if w:
                 hh.setSectionResizeMode(i, QHeaderView.Fixed)
                 self.table.setColumnWidth(i, w)
@@ -1181,6 +1197,7 @@ class MainWindow(QMainWindow):
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.itemChanged.connect(self.table_toggled)
+        self.table.cellDoubleClicked.connect(self.table_double)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.table_menu)
         tv.addWidget(self.table)
@@ -1380,6 +1397,8 @@ class MainWindow(QMainWindow):
 
     def _sync_preset(self):
         self.s["preset"] = self.preset.currentText()
+        if self.s["preset"] != "직접 설정":
+            self.s["mask_preset"] = self.s["preset"]
         self.mask_info.setText(f"가림 표시: {self.s.mask_label()}")
 
     def apply_preset(self):
@@ -1437,10 +1456,12 @@ class MainWindow(QMainWindow):
         self.refresh_mapping()
 
     def _update_example(self):
-        ex = {"부분 가림": "홍○동 · 850101-1****** · 2024-○○-○○",
+        ex = {"나이·성별로": "이름 → " + self.s.name_style(),
+              "부분 가림": "홍○동 · 850101-1****** · 2024-○○-○○",
               "전체 가림": "●●● · ******-******* · 검정 상자",
               "가명": "환자A · [주민번호-1] · [날짜-1]"}
-        used = [m for m in sorted(set(self.methods().values()), key=METHODS.index) if m in ex]
+        order = METHODS + ["나이·성별로"]
+        used = [m for m in sorted(set(self.methods().values()), key=order.index) if m in ex]
         self.example.setText("예) " + "\n예) ".join(f"{m}: {ex[m]}" for m in used))
 
     def open_wordbook(self):
@@ -1706,7 +1727,7 @@ class MainWindow(QMainWindow):
         opts = self.opts()
         always = [tuple(x) for x in self.s["always_words"]]
         never = [list(e) for e in self.s["exclusions"]]
-        old = {f.key: (f.enabled, f.excluded, f.excl, f.excl_note) for f in self.findings}
+        old = self._snapshot()
         old_manual = [(f.category, f.value) for f in self.findings if f.source == "직접"]
 
         cache = self.__dict__.setdefault("_dcache", {})
@@ -1762,17 +1783,22 @@ class MainWindow(QMainWindow):
         self.status.setText(f"찾기 완료 · 파일 {len(self.docs)}개" + (f" (이전 결과 {reused}개 다시 씀)" if reused else ""))
         self.tabs.setCurrentIndex(0)
 
+    def _snapshot(self):
+        return {f.key: (f.enabled, f.excluded, f.excl, f.excl_note, f.sex, f.age, f.demo_src) for f in self.findings}
+
     def _restore_states(self, old):
         for f in self.findings:
             if f.key in old:
-                en, ex, kind, note = old[f.key]
+                en, ex, kind, note = old[f.key][:4]
                 f.enabled = en
                 if kind in ("이번만", "되돌림"):  # 이번 작업에서 사용자가 정한 것은 그대로
                     f.excluded, f.excl, f.excl_note = ex, kind, note
+                if len(old[f.key]) > 4 and old[f.key][6] == "직접":
+                    f.sex, f.age, f.demo_src = old[f.key][4:7]
 
     # 표 ---------------------------------------------------------------
     def mapping(self):
-        return build_mapping(self.findings, self.methods())
+        return build_mapping(self.findings, self.methods(), self.s.name_style())
 
     def fill_table(self, *_):
         if not self.collector:
@@ -1790,11 +1816,19 @@ class MainWindow(QMainWindow):
             chk.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(r, 0, chk)
             rep = mp.get(f.value, ("(가리지 않음)",))[0]
-            vals = [f.category, f.value, rep, f"{f.total}", f.source]
+            demo = ""
+            if f.category in NAME_CATS[:3]:
+                demo = "/".join(x for x in (f.sex, age_band(f.age)) if x) or "입력"
+                if f.demo_src == "직접":
+                    demo += " ✎"
+            vals = [f.category, f.value, rep, demo, f"{f.total}", f.source]
             for c, v in enumerate(vals, start=1):
                 it = QTableWidgetItem(v)
-                it.setToolTip("\n".join(f"{os.path.basename(p)}: {n}곳" for p, n in f.counts.items()) if c == 2 else v)
-                if c in (4, 5):
+                it.setToolTip("\n".join(f"{os.path.basename(p)}: {n}곳" for p, n in f.counts.items()) if c == 2
+                              else ("두 번 눌러 성별·나이 입력" if c == 4 and demo else v))
+                if c == 4 and demo == "입력":
+                    it.setForeground(QColor("#9AA3B5"))
+                if c in (4, 5, 6):
                     it.setTextAlignment(Qt.AlignCenter)
                 if not f.enabled:
                     it.setForeground(QColor("#A0A6B2"))
@@ -1825,6 +1859,47 @@ class MainWindow(QMainWindow):
     def refresh_mapping(self):
         self.fill_table()
         self.render_preview()
+
+    def table_double(self, row, col):
+        if col != 4:
+            return
+        key = tuple(self.table.item(row, 0).data(Qt.UserRole))
+        f = next((x for x in self.findings if x.key == key), None)
+        if not f or f.category not in NAME_CATS[:3]:
+            return
+        d = QDialog(self)
+        d.setWindowTitle("성별·나이 입력")
+        g = QGridLayout(d)
+        g.setColumnMinimumWidth(0, 70)
+        g.addWidget(QLabel(f"{f.category}: {f.value}"), 0, 0, 1, 2)
+        sex = QComboBox()
+        sex.addItems(["모름", "남", "여"])
+        sex.setCurrentText(f.sex or "모름")
+        age = QLineEdit("" if f.age is None else str(f.age))
+        age.setPlaceholderText("만 나이 (예: 45) — 비우면 모름")
+        g.addWidget(QLabel("성별"), 1, 0)
+        g.addWidget(sex, 1, 1)
+        g.addWidget(QLabel("나이"), 2, 0)
+        g.addWidget(age, 2, 1)
+        h = QLabel("결과에는 나이대(예: 40대)만 적힙니다.")
+        h.setObjectName("Hint")
+        g.addWidget(h, 3, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText("저장")
+        bb.button(QDialogButtonBox.Cancel).setText("취소")
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        g.addWidget(bb, 4, 0, 1, 2)
+        d.resize(360, 0)
+        if d.exec() != QDialog.Accepted:
+            return
+        a = age.text().strip()
+        f.sex = "" if sex.currentText() == "모름" else sex.currentText()
+        f.age = int(a) if a.isdigit() else None
+        f.demo_src = "직접"
+        if self.methods().get(f.category) != "나이·성별로":
+            self.status.setText(f"'{f.category}' 처리 방식을 '나이·성별로'로 고르면 결과에 반영됩니다.")
+        self.refresh_mapping()
 
     def table_toggled(self, item):
         if item.column() != 0:
@@ -2107,7 +2182,7 @@ class MainWindow(QMainWindow):
                         self.collector.add_manual(cat, v2).source = "학습"
         f = self.collector.add_manual(cat, value)
         f.enabled, f.excluded = True, False
-        old = {x.key: (x.enabled, x.excluded, x.excl, x.excl_note) for x in self.findings}
+        old = self._snapshot()
         self.findings = self.collector.findings()
         self._restore_states(old)
         self.refresh_mapping()
@@ -2137,7 +2212,7 @@ class MainWindow(QMainWindow):
             return d.recognize(idx, opts)
 
         def done(text):
-            old = {f.key: (f.enabled, f.excluded, f.excl, f.excl_note) for f in self.findings}
+            old = self._snapshot()
             self.collector.add_text(path, text)
             self.findings = self.collector.findings()
             self._restore_states(old)
