@@ -1,0 +1,20 @@
+name: 말로 쓰는 키보드 약 이름 자료 살펴보기
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-bench/probe_drugs.py'
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python voice-typing-bench/probe_drugs.py

@@ -4,7 +4,7 @@ on:
   push:
     branches: [voice-typing-pc]
     paths:
-      - 'voice-typing-bench/**'
+      - 'voice-typing-bench/bench.py'
       - '.github/workflows/voice-typing-bench.yml'
 
 env:
