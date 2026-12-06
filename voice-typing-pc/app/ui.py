@@ -482,10 +482,12 @@ class App:
             self.live_pending_frozen = self.live_frozen
             self.live_typed, self.live_frozen, self.live_latest = "", False, ""
         elif kind == "live_drop":
+            self._live_clear_windows()
             if self.live_typed and not self.live_frozen:
                 self._live_backspace(self.live_typed)
             self.live_typed, self.live_frozen, self.live_latest = "", False, ""
         elif kind == "seg_done":
+            self._live_clear_windows()
             if self.live_pending is not None:      # 최종 글 없이 끝난 덩이: 실시간 글을 지운다
                 if self.live_pending and not self.live_pending_frozen:
                     self._live_backspace(self.live_pending)
@@ -678,7 +680,21 @@ class App:
         if not self._flash_job:
             self.status.configure(text="듣는 중: " + self._fit_tail(txt, "듣는 중: "))
         self.live_latest = txt
-        if self.live_frozen or self.live_pending is not None:
+        if self.live_frozen or self.live_pending is not None or not self.cfg.get("live_type"):
+            return
+        # 받아 적을 곳: 대화 요약 창 → 확인 창·서식 창·모아 둔 글 창 → (없으면) 커서 자리에 바로
+        if self.summary is not None:
+            self.summary.live(txt)
+            return
+        holding = self.paused and self.busy_mode() == "hold"
+        if self.editor is None and (self.cfg.get("confirm") or holding) and not self.live_typed:
+            if holding and self.hold_target:
+                self.target, self.target_exe, self.target_title = self.hold_target
+            else:
+                self._note_target()
+            self.editor = Editor(self, None, title="모아 둔 글 (마우스·키보드를 쓰는 동안 한 말)" if holding else None)
+        if self.editor is not None and not self.live_typed:
+            self.editor.live(txt)
             return
         if not self.live_ok():
             if self.live_typed:
@@ -715,6 +731,14 @@ class App:
             winio.send_backspaces(len(old) - p)
         if new[p:]:
             winio.type_text(new[p:], self.rule()["newline"])
+
+    def _live_clear_windows(self):
+        for w in (self.editor, self.summary):
+            if w is not None:
+                try:
+                    w.live_clear()
+                except tk.TclError:
+                    pass
 
     def _live_backspace(self, text):
         try:
@@ -1876,7 +1900,24 @@ class Editor:
         b.delete("1.0", "end")
         b.insert("1.0", body)
 
+    def live(self, txt):
+        """말하는 동안 받아 적는 글을 지금 칸 끝에 회색으로 보여 준다 (말이 끝나면 최종 글로 바뀐다)."""
+        box = self.box()
+        self.live_clear()
+        body = self.get()
+        sep = " " if body and not body[-1].isspace() and not textproc.starts_attached(txt) else ""
+        box.tag_configure("live", foreground="#7A8494")
+        box.insert("end", sep + txt, ("live",))
+        box.see("end")
+
+    def live_clear(self):
+        for box in self.boxes:
+            ranges = box.tag_ranges("live")
+            for i in range(len(ranges) - 2, -1, -2):
+                box.delete(ranges[i], ranges[i + 1])
+
     def add(self, out):
+        self.live_clear()
         body = self.get()
         if body and not body[-1].isspace() and not textproc.starts_attached(out):
             out = " " + out
@@ -2065,6 +2106,16 @@ class SummaryWindow:
             name = self._name(g)
             self.heard.insert("end", ("✓ " if took else "   ") + (name + ": " if name else "") + text)
         self.heard.see("end")
+
+    def live(self, txt):
+        """말하는 동안 받아 적는 말을 목록 맨 아래에 회색으로 보여 준다."""
+        self._show()
+        self.heard.insert("end", "   … " + txt)
+        self.heard.itemconfigure("end", foreground="#7A8494")
+        self.heard.see("end")
+
+    def live_clear(self):
+        self._show()
 
     def _cycle_role(self):
         """고른 줄의 화자를 의사 → 환자 → 보호자 차례로 바꾼다 (같은 목소리 묶음 전체)."""
@@ -3032,7 +3083,7 @@ class SettingsWindow(tk.Toplevel):
             ("음량 자동 조절", self.v_agc, "작게 말하거나 마이크가 멀어도 알맞은 크기로 키워서 인식하기"),
             ("잡음 줄이기", self.v_denoise, "창구·복도처럼 시끄러운 곳에서 배경 소리를 줄여서 인식하기"),
             ("말하는 중 미리보기", self.v_preview, "말을 멈추기 전에도 막대에 지금까지 들은 글을 보여 주기"),
-            ("실시간 입력", self.v_live, "말하는 동안 바로 넣고, 말이 끝나면 정확한 인식으로 그 자리에서 고치기"),
+            ("실시간 입력", self.v_live, "말하는 동안 바로 받아 적고, 말이 끝나면 정확한 인식으로 그 자리에서 고치기"),
         ]
         for r, (label, var, text) in enumerate(rows, start=1):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
@@ -3067,7 +3118,8 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 실시간 입력: 작성 모드에서 '직접 입력'일 때만 됩니다. 쓰는 중 키보드·마우스를 쓰면 그 문장은 더 고치지 않습니다.\n"
+        hint = ("· 실시간 입력: 확인 창·서식 창·대화 요약 창이 열려 있으면 그 창에 받아 적고(회색 글), 아니면 커서 자리에 바로 넣습니다.\n"
+                "  커서 자리에 바로 넣는 중에 키보드·마우스를 쓰면 그 문장은 더 고치지 않습니다.\n"
                 "· 말 끝 기다림: 말을 멈춘 뒤 이만큼 조용하면 글을 넣습니다. 짧을수록 빠르지만 말 중간에 쉬면 나눠 들어갈 수 있습니다.\n"
                 "· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
                 "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (특징값만 이 PC에 저장).\n"
