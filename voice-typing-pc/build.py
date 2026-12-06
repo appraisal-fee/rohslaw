@@ -108,27 +108,37 @@ def main():
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
         "--hidden-import", "pystray._win32", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
-        "--add-data", "models" + os.pathsep + "models", os.path.join("app", "main.py"),
+        os.path.join("app", "main.py"),
     ], cwd=HERE)
+    # 음성 모델은 프로그램 옆 models 폴더에 둔다: 작은 업데이트(프로그램만)로 바꿔도 모델은 그대로 쓴다.
+    import shutil
+    dst = os.path.join(DIST, "models")
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(os.path.join(HERE, "models"), dst)
     if len(sys.argv) > 1 and sys.argv[1] == "--zip":
         make_zip()
 
 
 def make_zip():
-    out = os.path.join(HERE, "voice-typing-pc.zip")
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
-        z.writestr(FOLDER + "/사용법.txt", GUIDE.replace("\n", "\r\n"))
-        for base, _dirs, files in os.walk(DIST):
-            for name in files:
-                full = os.path.join(base, name)
-                rel = os.path.relpath(full, DIST).replace(os.sep, "/")
-                if rel == "VoiceTyping.exe":
-                    rel = EXE
-                # 자가 점검에만 쓰는 시험 음성은 넣지 않는다.
-                if rel.endswith("whisper-small/0.wav"):
-                    continue
-                z.write(full, FOLDER + "/" + rel)
-    print("zip 완료: %.0f MB" % (os.path.getsize(out) / 1048576), flush=True)
+    """처음 설치용(모델 포함)과 업데이트용(프로그램만, 모델 빼고) 두 가지를 만든다."""
+    for out_name, with_models in (("voice-typing-pc.zip", True), ("voice-typing-pc-update.zip", False)):
+        out = os.path.join(HERE, out_name)
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            z.writestr(FOLDER + "/사용법.txt", GUIDE.replace("\n", "\r\n"))
+            for base, _dirs, files in os.walk(DIST):
+                for name in files:
+                    full = os.path.join(base, name)
+                    rel = os.path.relpath(full, DIST).replace(os.sep, "/")
+                    if rel == "VoiceTyping.exe":
+                        rel = EXE
+                    # 자가 점검에만 쓰는 시험 음성은 넣지 않는다.
+                    if rel.endswith("whisper-small/0.wav"):
+                        continue
+                    if not with_models and rel.startswith("models/"):
+                        continue
+                    z.write(full, FOLDER + "/" + rel)
+        print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)
 
 
 if __name__ == "__main__":

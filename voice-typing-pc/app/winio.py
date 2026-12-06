@@ -80,7 +80,7 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 VK_BACK = 0x08
 
 KEY_NAMES = (["Space"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
-             + ["F%d" % i for i in range(1, 13)] + ["Pause", "ScrollLock", "Insert"])
+             + ["F%d" % i for i in range(1, 25)] + ["Pause", "ScrollLock", "Insert"])   # F13~F24: USB 발판·매크로 키
 
 
 def vk_of(name):
@@ -418,7 +418,7 @@ class Hotkeys:
         self._tid = 0
         self.failed = []
 
-    def register(self, toggle, hold, check=None, lookup=None, reg=None):
+    def register(self, toggle, hold, check=None, lookup=None, reg=None, redo=None):
         self.stop()
         ready = threading.Event()
         self.failed = []
@@ -439,6 +439,9 @@ class Hotkeys:
             if reg and reg.get("key") and not user32.RegisterHotKey(
                     None, 5, mods_of(reg["mods"]) | MOD_NOREPEAT, vk_of(reg["key"])):
                 self.failed.append("register")
+            if redo and redo.get("key") and not user32.RegisterHotKey(
+                    None, 6, mods_of(redo["mods"]) | MOD_NOREPEAT, vk_of(redo["key"])):
+                self.failed.append("redo")
             ready.set()
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -452,6 +455,8 @@ class Hotkeys:
                     self.callback("lookup")
                 elif msg.wParam == 5:
                     self.callback("register")
+                elif msg.wParam == 6:
+                    self.callback("redo")
                 elif msg.wParam == 2:
                     self.callback("hold_start")
                     while user32.GetAsyncKeyState(hold_vk) & 0x8000:
@@ -462,6 +467,7 @@ class Hotkeys:
             user32.UnregisterHotKey(None, 3)
             user32.UnregisterHotKey(None, 4)
             user32.UnregisterHotKey(None, 5)
+            user32.UnregisterHotKey(None, 6)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
@@ -473,3 +479,93 @@ class Hotkeys:
             user32.PostThreadMessageW(self._tid, WM_QUIT, 0, 0)
             self._thread.join(1)
         self._thread = None
+
+
+# ── 마우스 옆 단추 (뒤로/앞으로) ──
+VK_XBUTTON1, VK_XBUTTON2 = 0x05, 0x06
+
+
+class SideButton:
+    """마우스 옆 단추를 누를 때마다 한 번 알린다 (상태를 짧게 살펴본다. 단추 본래 동작은 막지 않는다)."""
+
+    def __init__(self):
+        self.which = ""
+        self._down = False
+
+    def poll(self):
+        if not self.which:
+            return False
+        vk = VK_XBUTTON1 if self.which == "x1" else VK_XBUTTON2
+        down = bool(user32.GetAsyncKeyState(vk) & 0x8000)
+        fired = down and not self._down
+        self._down = down
+        return fired
+
+
+def hwnd_of(tk_window):
+    tk_window.update_idletasks()
+    return user32.GetParent(tk_window.winfo_id()) or tk_window.winfo_id()
+
+
+def cursor_pos():
+    p = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(p))
+    return p.x, p.y
+
+
+def make_click_through(hwnd):
+    """창이 마우스를 받지 않고 그 아래로 지나가게 한다 (커서 옆 상태 점)."""
+    GWL_EXSTYLE = -20
+    WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x80000, 0x20, 0x80, 0x08000000
+    try:
+        get = user32.GetWindowLongW
+        set_ = user32.SetWindowLongW
+        style = get(hwnd, GWL_EXSTYLE)
+        set_(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# ── 시작·멈춤 소리 ──
+_SOUNDS = {}
+
+
+def _tone(freqs, ms=70, vol=0.25):
+    import io
+    import math
+    import struct
+    import wave
+    rate = 22050
+    frames = bytearray()
+    for f in freqs:
+        n = int(rate * ms / 1000)
+        for i in range(n):
+            env = min(1.0, i / (rate * 0.005), (n - i) / (rate * 0.012))
+            frames += struct.pack("<h", int(32767 * vol * env * math.sin(2 * math.pi * f * i / rate)))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+def beep(kind):
+    """kind: on(올라가는 두 음) · off(내려가는 두 음) · pause(낮은 한 음)."""
+    try:
+        import winsound
+    except ImportError:
+        return
+    # 메모리 소리는 비동기로 못 틀기 때문에 임시 폴더에 wav로 한 번 써 두고 파일 이름으로 튼다.
+    if kind not in _SOUNDS:
+        import os
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), "malo_beep_%s.wav" % kind)
+        with open(path, "wb") as f:
+            f.write(_tone({"on": (660, 990), "off": (990, 660), "pause": (520,)}.get(kind, (800,))))
+        _SOUNDS[kind] = path
+    try:
+        winsound.PlaySound(_SOUNDS[kind], winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    except Exception:  # noqa: BLE001
+        pass
