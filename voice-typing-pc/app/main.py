@@ -191,6 +191,24 @@ def uishot(out_dir):
     sample = "어큐트 어펜디사이티스 의심, 하이퍼텐션 다이아비티스 멜리투스 있음, 뉴모니아로 입원, 어제부터 머리가 아파요"
     report.append("영어 용어 (%d개): %s → %s" % (len(engterms.terms().exact), sample, engterms.terms().apply(sample)))
     app.cfg["med_terms"] = []
+    # 키보드·마우스 쓰는 동안 한 말: '모아 두기'면 모아 둔 글 창에 쌓였다가 쓰던 창에 넣는다.
+    text.delete("1.0", "end")
+    app.last_out = ""
+    app.cfg["busy_mode"] = "hold"
+    app.paused = True
+    app.hold_target = (app.target, "", "")
+    app._output("어제부터 기침이 있어요")
+    app._output("가래도 조금 있어요")
+    pump(0.3)
+    shot("9j-hold")
+    held = app.editor is not None and app.editor.win.title()
+    app.paused = False
+    app._editor_insert()
+    pump(1.2)
+    report.append("모아 두기: 창 %r → 넣은 글 %r" % (held, text.get("1.0", "end-1c")))
+    app._output("대화 모드")
+    report.append("대화 모드에서 키보드·마우스 쓸 때: %s (type = 계속 들음)" % app.busy_mode())
+    app.summary.close()
     # 사전 등록: 고른 글 → 등록 창, 의학용어 탭에서 추가한 말이 바로 바뀌는지
     dlg = ui.TermDialog(app.root, "사전에 등록", "엔지 튜브", "", on_save=lambda *a: None, where="med", replace_option=True)
     pump(0.3)
