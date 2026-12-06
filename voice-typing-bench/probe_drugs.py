@@ -1,34 +1,25 @@
-"""약 이름 자료 살펴보기: 공공데이터포털 파일을 받아 머리글과 예시 줄을 찍는다."""
-import io, json, os, sys, zipfile
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "voice-typing-pc"))
+"""공공데이터포털 의약품 목록 파일들을 받아 열과 예시를 본다."""
+import sys
+sys.path.insert(0, "../voice-typing-pc")
 import tools_fetch_kcd as t
 
-for pk in ("15067461", "15165780", "15120897"):
-    print("\n===== %s" % pk, flush=True)
+for pk in sys.argv[1:]:
     try:
-        html = t.get("https://www.data.go.kr/data/%s/fileData.do" % pk)[0].decode("utf-8", "replace")
-        found = t.find_download(html, pk)
-        print("파일:", found)
-        if not found:
+        html = t.get("https://www.data.go.kr/data/%s/fileData.do" % pk).decode("utf-8", "replace")
+        import re
+        title = re.search(r"<title>(.*?)</title>", html, re.S)
+        print("==", pk, title.group(1).strip() if title else "")
+        rows = t.download_rows(pk)
+        if not rows:
+            print("  받지 못함")
             continue
-        raw, ctype = t.get("https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=%s&fileDetailSn=%s" % found)
-        print("형식:", ctype, "크기:", len(raw))
-        if raw[:2] == b"PK":
-            z = zipfile.ZipFile(io.BytesIO(raw))
-            print("압축 안:", z.namelist()[:10])
-            raw = z.read(z.namelist()[0])
-        for enc in ("utf-8-sig", "cp949"):
-            try:
-                text = raw.decode(enc); break
-            except UnicodeDecodeError:
-                continue
-        lines = text.splitlines()
-        print("줄 수:", len(lines))
-        for l in lines[:12]:
-            print("  ", l[:300])
+        print("  줄 수:", len(rows))
+        print("  열:", rows[0])
+        for r in rows[1:8]:
+            print("  ", r)
         import random
         random.seed(1)
-        for l in random.sample(lines[1:], min(15, len(lines) - 1)):
-            print(" ~", l[:300])
+        for r in random.sample(rows[1:], min(8, len(rows) - 1)):
+            print("  *", r)
     except Exception as e:
-        print("실패:", e)
+        print("  오류:", repr(e))
