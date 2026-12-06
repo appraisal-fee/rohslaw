@@ -282,17 +282,17 @@ def uishot(out_dir):
     pump(0.3)
     app.cfg["live_type"], app.mode, app.target = True, "toggle", None
     app.last_out, app.history = "", []
-    seen = []
+    steps = []
     for part in ("혈압은", "혈압은 백이", "혈압은 백이십에", "혈압은 백이십에 팔십", "혈압은 백이십에 팔십입니다"):
         app._handle("live", part)
         pump(0.15)
-        seen.append(text.get("1.0", "end-1c"))
+        steps.append(text.get("1.0", "end-1c"))
     app._handle("live_cut", None)
     app._handle("text", "혈압은 백이십에 팔십입니다")
     app._handle("seg_done", None)
     pump(0.4)
     final = text.get("1.0", "end-1c")
-    report.append("실시간 입력: 중간 %r → 최종 %r" % (seen, final))
+    report.append("실시간 입력: 중간 %r → 최종 %r" % (steps, final))
     # 말 명령이면 실시간 글을 지우고 명령만 한다.
     app._handle("live", "방금 말 지워")
     pump(0.15)
@@ -308,6 +308,24 @@ def uishot(out_dir):
     app._handle("seg_done", None)
     pump(0.3)
     report.append("실시간 입력 + 최종 글 없음: %r" % text.get("1.0", "end-1c"))
+    # 확인 창이 켜져 있으면 그 창에 실시간으로 받아 적는다 (회색), 말이 끝나면 최종 글로 바뀐다.
+    app.cfg["confirm"] = True
+    for part in ("어제부터", "어제부터 기침이", "어제부터 기침이 있어요"):
+        app._handle("live", part)
+        pump(0.1)
+    ed = app.editor
+    live_shown = ed.get() if ed is not None else None
+    shot("9m-live-confirm")
+    app._handle("live_cut", None)
+    app._handle("text", "어제부터 기침이 있어요")
+    app._handle("seg_done", None)
+    pump(0.2)
+    report.append("실시간 입력 (확인 창): 중간 %r → 최종 %r, 커서 자리 글 %r" % (
+        live_shown, ed.get() if ed is not None else None, text.get("1.0", "end-1c")))
+    if app.editor is not None:
+        app.editor.close()
+        app.editor = None
+    app.cfg["confirm"] = False
     app.cfg["live_type"], app.mode = False, None
 
     # 칸 채우기: 칸 여섯 개에 Tab으로 넘기며 활력징후를 넣는다 (호흡은 말하지 않아 빈칸).
