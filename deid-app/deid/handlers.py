@@ -21,7 +21,7 @@ from lxml import etree
 from PIL import Image, ImageDraw, ImageFont
 
 from . import ocr, visual
-from .detect import compact, find_spans, replace_text
+from .detect import classify_page, compact, count_in, find_spans, replace_text
 
 TEXT_EXT = {".txt", ".csv", ".tsv", ".log", ".md"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
@@ -180,13 +180,15 @@ class VPage:
         self.owner = None
         self.skipped = False  # 인식하지 않은 쪽
         self.page_text = text  # 이 쪽에서 읽은 글
+        self.kind = "의무기록"  # 쪽 종류: 의무기록 / 법원·기관 서류 / 기타
+        self.target = True  # 가릴 쪽인지
 
     def render(self, zoom: float) -> Image.Image:
         return self.owner.render_src(self.src, zoom)
 
     def hits(self, mapping: dict) -> list[Hit]:
         out = []
-        if self.skipped:
+        if self.skipped or not self.target:
             return out
         if self.text_page:
             ctext = compact(self.text)
@@ -208,6 +210,11 @@ class VPage:
                 rep, _, m = cmap[tgt]
                 out.append(Hit(rect, rep, m))
         return out
+
+
+def set_kind(vp, kind, records_only=True):
+    vp.kind = kind or "의무기록"
+    vp.target = (vp.kind != "법원·기관 서류") or not records_only
 
 
 def _overlap(a, b):
@@ -348,8 +355,8 @@ def analyze_image_frames(path, idxs, opts):
                 lines = [[(w, tuple(v / k for v in r)) for w, r in ln] for ln in lines]
         boxes = detect_visual(_resize(fr, 0.5) if max(fr.size) > 2400 else fr,
                               0.5 if max(fr.size) > 2400 else 1.0, lines, opts)
-        res.append({"i": i, "size": fr.size, "lines": lines, "boxes": boxes,
-                    "text": "\n".join(" ".join(w for w, _ in ln) for ln in lines)})
+        txt = "\n".join(" ".join(w for w, _ in ln) for ln in lines)
+        res.append({"i": i, "size": fr.size, "lines": lines, "boxes": boxes, "text": txt, "kind": classify_page(txt)})
     return res
 
 
@@ -385,6 +392,7 @@ class ImageDocument(Document):
             else:
                 vp = VPage(f"{i + 1}쪽", ("img", i), r["size"], r["lines"], text=r["text"])
                 vp.boxes = r["boxes"]
+                set_kind(vp, r.get("kind"))
                 self.ocr_used = self.ocr_used or bool(r["lines"])
             vp.owner = self
             self.vpages.append(vp)
@@ -400,6 +408,7 @@ class ImageDocument(Document):
         vp = self.vpages[idx]
         vp.label, vp.lines, vp.boxes, vp.skipped = f"{idx + 1}쪽", r["lines"], r["boxes"], False
         vp.page_text = vp.text = r["text"]
+        set_kind(vp, r.get("kind"), opts.get("records_only", True))
         self.rebuild_text()
         return r["text"]
 
@@ -408,6 +417,9 @@ class ImageDocument(Document):
         outs, n = [], 0
         for vp in self.vpages:
             if vp.skipped and getattr(self, "only_selected", False):
+                continue
+            if not vp.target:  # 가리지 않는 쪽은 그대로
+                outs.append(self.frame(vp.src[1]).copy())
                 continue
             hits = vp.hits(mapping)
             n += len(hits)
@@ -474,12 +486,14 @@ def analyze_pdf_pages(path, pnos, opts):
                         img = _pix_to_pil(page.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False))
                 boxes = detect_visual(img, z, word_lines, opts)
             res.append({"pno": pno, "text": t, "scan": is_scan, "lines": lines, "boxes": boxes,
-                        "size": (page.rect.width, page.rect.height)})
+                        "size": (page.rect.width, page.rect.height), "kind": classify_page(t)})
     return res
 
 
 def apply_pdf_page(page, vp, mapping, opts, mark_xref: list):
     """쪽 하나에 가림을 적용한다. 바꾼 곳 수를 돌려준다."""
+    if not vp.target:  # 법원·기관 서류 등 가리지 않는 쪽
+        return 0
     color = tuple(c / 255 for c in opts.get("mask_color", (0, 0, 0)))
     mark = load_mark(opts.get("mark"))
     for a in list(page.annots() or []):
@@ -645,11 +659,13 @@ class PdfDocument(Document):
                    text_page=not r["scan"], text="" if r["scan"] else r["text"])
         vp.page_text = r["text"]
         vp.boxes = r["boxes"]
+        set_kind(vp, r.get("kind"))
         return vp
 
     def recognize(self, pno, opts):
         r = analyze_pdf_pages(self.path, [pno], opts)[0]
         vp = self._vp_from(r)
+        set_kind(vp, r.get("kind"), opts.get("records_only", True))
         vp.owner = self
         self.vpages[pno] = vp
         self.rebuild_text()
@@ -1102,7 +1118,7 @@ def load_whole(path, opts):
     return d
 
 
-def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
+def recheck(out_path: str, findings, mapping, never_words, opts, keep_text: str = "") -> list[str]:
     """만든 파일을 다시 열어 남은 개인정보가 있는지 본다. (빠르게: 글자 층만 본다)"""
     from .detect import Collector
 
@@ -1119,6 +1135,9 @@ def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
     warns = []
     for f in findings:
         if f.masked and f.value in mapping and f.value in text:
+            # 가리지 않기로 한 쪽(법원 서류 등)에 원래 있던 만큼은 괜찮다
+            if count_in(text, f.value) <= count_in(keep_text, f.value):
+                continue
             warns.append(f"남아 있음 · {f.category}: {f.value}")
     reps = {v[0] for v in mapping.values()}
     c = Collector([], never_words)
@@ -1129,6 +1148,8 @@ def recheck(out_path: str, findings, mapping, never_words, opts) -> list[str]:
         if f.category in skip_cats or f.value in reps or f.value in known or any(f.value in r for r in reps):
             continue
         if c.exclusion_of(f.category, f.value) is not None:
+            continue
+        if keep_text and f.value in keep_text:
             continue
         if any(f.value == x.value for x in findings if x.masked):
             continue

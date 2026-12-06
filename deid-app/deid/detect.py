@@ -10,6 +10,7 @@ CATEGORIES = [
     "보호자 이름",
     "당사자 이름",
     "주민등록번호",
+    "생년월일",
     "등록번호",
     "전화번호",
     "주소",
@@ -19,7 +20,8 @@ CATEGORIES = [
     "기타 단어",
 ]
 METHODS = ["부분 가림", "전체 가림", "가명", "가리지 않음"]
-DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음"}  # 항목을 새로 넣었을 때 기본 방식
+DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림"}
+NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어")  # 항목을 새로 넣었을 때 기본 방식
 
 
 def default_method(category: str) -> str:
@@ -29,6 +31,7 @@ PSEUDO_PREFIX = {
     "보호자 이름": "보호자",
     "당사자 이름": "당사자",
     "사건번호": "사건",
+    "생년월일": "생년월일",
     "주민등록번호": "주민번호",
     "등록번호": "등록번호",
     "전화번호": "연락처",
@@ -60,10 +63,34 @@ _PROVINCES = (
 )
 
 RE_NAME_LABEL = re.compile(
-    r"(?:환\s*자\s*(?:성\s*명|이\s*름|명)|환\s*자\s*[:：]|성\s*명(?:\s*\(\s*한\s*글\s*\))?|이\s*름|"
-    r"수\s*진\s*자(?:\s*명)?|피\s*보\s*험\s*자(?:\s*명)?|피\s*검\s*자(?:\s*명)?)"
+    r"(?:환\s*자\s*(?:성\s*명|이\s*름|명)|환\s*자\s*[:：]|(?<![가-힣])(?<![가-힣] )(?:성\s*명(?:\s*\(\s*한\s*글\s*\))?|이\s*름)|"
+    r"수\s*진\s*자(?:\s*명)?|피\s*보\s*험\s*자(?:\s*명)?|피\s*검\s*자(?:\s*명)?|"
+    r"(?:Pt\.?|Patient)\s*Name|PATIENT\s*NAME|Name)"
     r"[ \t:：\)\]]*"
+    r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣])|[A-Z][A-Za-z]+(?:,? [A-Z][A-Za-z]+){1,3})"
+)
+_LATIN_STOP = {"DOB", "AGE", "SEX", "ID", "MRN", "NO", "DATE", "BIRTH", "M", "F"}
+# 의무기록 머리글: '12345678 홍길동 (M/45)', '홍길동 남/45세', '홍길동 F/67'
+RE_HEADER_ID_NAME = re.compile(
+    r"(?<![\d\-])(?P<id>[A-Za-z]?\d{6,10})[ \t,/|]+(?P<v>[가-힣]{2,4})(?![가-힣])[ \t]*[(\[]?[ \t]*(?:[MF남여]|남자|여자)[ \t]*[/,][ \t]*\d{1,3}"
+)
+RE_NAME_SEXAGE = re.compile(
+    r"(?<![가-힣])(?P<v>[가-힣]{2,4})[ \t]*[(\[][ \t]*(?:[MF남여]|남자|여자)[ \t]*[/,][ \t]*\d{1,3}[ \t]*(?:세|Y|y)?[ \t]*[)\]]"
+    r"|(?<![가-힣])(?P<w>[가-힣]{2,4})[ \t]+(?:[MF]|남|여)\s*/\s*\d{1,3}(?:세|Y)?(?![\d가-힣])"
+)
+RE_BIRTH = re.compile(
+    r"(?:생\s*년\s*월\s*일|생\s*일|D\.?\s*O\.?\s*B\.?|Birth\s*(?:Date|day)?|Date\s*of\s*Birth)[ \t:：\)\]]*"
+    r"(?P<v>(?:19|20)\d{2}\s*(?:[./\-]|년)\s*(?:0?[1-9]|1[0-2])\s*(?:[./\-]|월)\s*(?:0?[1-9]|[12]\d|3[01])(?:\s*일)?"
+    r"|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|\d{2}[./](?:0[1-9]|1[0-2])[./](?:0[1-9]|[12]\d|3[01]))",
+    re.IGNORECASE,
+)
+# 의료진(가리지 않을 이름)
+RE_STAFF = re.compile(
+    r"(?:주\s*치\s*의|담\s*당\s*의(?:\s*사)?|진\s*료\s*의|집\s*도\s*의|마\s*취\s*의|판\s*독\s*의|처\s*방\s*의|"
+    r"작\s*성\s*자|기\s*록\s*자|확\s*인\s*자|검\s*사\s*자|담\s*당\s*간\s*호\s*사|간\s*호\s*사|전\s*공\s*의|"
+    r"의\s*사|교\s*수|감\s*정\s*의(?:\s*사)?|판\s*사|Dr\.?|R\.?N\.?|M\.?D\.?)[ \t:：\)\]]*"
     r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
+    r"|(?<![가-힣])(?P<w>[가-힣]{2,4})\s*(?:교수|전공의|간호사|선생님|원장|과장|레지던트|인턴)(?![가-힣])"
 )
 RE_GUARD_LABEL = re.compile(
     r"(?:법\s*정\s*대\s*리\s*인|보\s*호\s*자|대\s*리\s*인)(?:\s*(?:성\s*명|이\s*름|명))?"
@@ -85,7 +112,7 @@ RE_RRN = re.compile(
     r"(?<![\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s?[-–‐]?\s?([1-8])(\d{6})(?![\d])"
 )
 RE_REGNO = re.compile(
-    r"(?:등\s*록\s*번\s*호|환\s*자\s*번\s*호|병\s*록\s*번\s*호|차\s*트\s*번\s*호|진\s*료\s*번\s*호|"
+    r"(?:(?:건\s*강\s*)?보\s*험\s*증\s*번\s*호|증\s*번\s*호|등\s*록\s*번\s*호|환\s*자\s*번\s*호|병\s*록\s*번\s*호|차\s*트\s*번\s*호|진\s*료\s*번\s*호|"
     r"의\s*무\s*기\s*록\s*번\s*호|환\s*자\s*I\s*D|등\s*록\s*No\.?|Pt\.?\s*No\.?|MRN|Chart\s*No\.?)"
     r"[ \t:：.#\)\]]*(?P<v>[A-Za-z]{0,2}\d[\d\-]{3,14}\d)",
     re.IGNORECASE,
@@ -156,13 +183,36 @@ def _trim_addr(v: str) -> str | None:
     return v
 
 
-def detect_text(text: str) -> list[tuple[str, str]]:
-    """글에서 (항목, 값) 목록을 찾는다."""
+def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
+    """글에서 (항목, 값) 목록을 찾는다. rules: 사용자가 가르친 규칙(compile_rules 결과)"""
     out: list[tuple[str, str]] = []
+    for cat, rx in rules or []:
+        for m in rx.finditer(text):
+            v = m.group("v").strip()
+            if cat in NAME_CATS[:3]:
+                v = _clean_name(v) if re.search(r"[가-힣]", v) else v
+            if v:
+                out.append((cat, v))
     for m in RE_NAME_LABEL.finditer(text):
+        v = m.group("v")
+        if re.search(r"[가-힣]", v):
+            v = _clean_name(v)
+        else:
+            v = re.sub(r"(?:,? (?:" + "|".join(_LATIN_STOP) + r"))+$", "", v.strip(), flags=re.I)
+            v = v if len(v.replace(",", " ").split()) >= 2 else None
+        if v and v.upper() not in ("NAME", "PATIENT"):
+            out.append(("환자 이름", v))
+    for m in RE_HEADER_ID_NAME.finditer(text):
         v = _clean_name(m.group("v"))
         if v:
             out.append(("환자 이름", v))
+            out.append(("등록번호", m.group("id")))
+    for m in RE_NAME_SEXAGE.finditer(text):
+        v = _clean_name(m.group("v") or m.group("w"))
+        if v:
+            out.append(("환자 이름", v))
+    for m in RE_BIRTH.finditer(text):
+        out.append(("생년월일", m.group("v").strip()))
     for cat, rx in (("보호자 이름", RE_GUARD_LABEL), ("당사자 이름", RE_PARTY)):
         for m in rx.finditer(text):
             v = _clean_name(m.group("v"))
@@ -205,6 +255,64 @@ def detect_text(text: str) -> list[tuple[str, str]]:
     return out
 
 
+VALUE_SHAPES = {
+    "이름": r"[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣])|[A-Z][A-Za-z]+(?:[ ,]+[A-Z][A-Za-z]+){0,3}",
+    "번호": r"[A-Za-z]{0,3}\d[\d\-]{2,24}\d",
+    "날짜": r"(?:19|20)\d{2}\s*(?:[./\-]|년)\s*\d{1,2}\s*(?:[./\-]|월)\s*\d{1,2}(?:\s*일)?|(?:19|20)\d{6}",
+    "줄 끝까지": r"[^\n\t]{1,80}?(?=\s{2,}|\t|\n|$)",
+}
+
+
+def compile_rules(rules) -> list:
+    """[[이름표, 항목, 값 모양, 메모]] → [(항목, 정규식)]"""
+    out = []
+    for r in rules or []:
+        label, cat, shape = (r + ["", "", ""])[:3]
+        lab = compact(label)
+        if not lab or cat not in CATEGORIES:
+            continue
+        pat = r"\s*".join(re.escape(ch) for ch in lab)
+        val = VALUE_SHAPES.get(shape, VALUE_SHAPES["줄 끝까지"])
+        try:
+            out.append((cat, re.compile(pat + r"[ \t:：.#\)\]]*(?P<v>" + val + ")")))
+        except re.error:
+            continue
+    return out
+
+
+def staff_names(text: str) -> set:
+    """주치의·간호사·작성자처럼 의료진으로 적힌 이름"""
+    out = set()
+    for m in RE_STAFF.finditer(text):
+        v = m.group("v") or m.group("w")
+        v = _clean_name(v) if v else None
+        if v:
+            out.add(compact(v))
+    return out
+
+
+_COURT_WORDS = ("법원", "촉탁", "감정인", "감정서", "원고", "피고", "사건", "재판", "판사", "소송", "귀하", "회신",
+                "송달", "전자소송", "검찰", "경찰서", "수사", "사실조회", "문서제출", "주의사항", "당사자", "변호사",
+                "감정료", "공문", "수신", "발신", "시행", "붙임")
+_MED_WORDS = ("등록번호", "환자번호", "진료과", "주치의", "병동", "병실", "입원", "퇴원", "경과기록", "간호기록", "처방",
+              "투약", "진단", "수술", "마취", "검사", "판독", "주호소", "현병력", "과거력", "활력", "혈압", "맥박", "체온",
+              "호흡", "의식", "Impression", "Plan", "Progress", "Order", "Vital", "BP", "HR", "BT", "RR", "SpO2", "mg",
+              "mL", "CT", "MRI", "Lab", "외래", "응급", "기록지", "의무기록", "진료기록", "소견", "증상", "치료")
+
+
+def classify_page(text: str) -> str:
+    """쪽 하나의 글로 종류를 어림한다: 의무기록 / 법원·기관 서류 / 기타"""
+    t = text or ""
+    ct = compact(t)
+    court = sum(ct.count(w) for w in _COURT_WORDS)
+    med = sum(t.count(w) if w.isascii() else ct.count(w) for w in _MED_WORDS)
+    if court >= 3 and court > med * 1.5:
+        return "법원·기관 서류"
+    if med >= 2 or len(ct) < 30:
+        return "의무기록"
+    return "기타"
+
+
 def compact(s: str) -> str:
     return re.sub(r"\s+", "", s)
 
@@ -221,7 +329,7 @@ def count_in(text: str, value: str) -> int:
 # ── 바꿀 내용 만들기 ─────────────────────────────────
 def _partial(category: str, v: str) -> str:
     c = compact(v)
-    if category in ("환자 이름", "보호자 이름"):
+    if category in ("환자 이름", "보호자 이름", "당사자 이름"):
         if len(c) == 2:
             return c[0] + MASK
         return c[0] + MASK * (len(c) - 2) + c[-1]
@@ -247,7 +355,7 @@ def _partial(category: str, v: str) -> str:
             if re.search(r"(시|군|구)$", t) and len(keep) >= 2:
                 break
         return " ".join(keep) + " " + MASK * 3
-    if category == "날짜":
+    if category in ("날짜", "생년월일"):
         return _date_mask(v, keep_year=True)  # 연도만 남김
     if category == "이메일":
         local, _, dom = v.partition("@")
@@ -280,7 +388,7 @@ def _date_mask(v: str, keep_year: bool) -> str:
 def _full(category: str, v: str) -> str:
     if category == "주민등록번호":
         return "******-*******"
-    if category == "날짜":
+    if category in ("날짜", "생년월일"):
         return _date_mask(v, keep_year=False)
     if category == "전화번호":
         return "***-****-****"
@@ -314,12 +422,12 @@ def build_mapping(findings: list[Finding], methods: dict[str, str]) -> dict[str,
             rep = _partial(f.category, f.value)
         elif m == "가명":
             book = pseudo_idx.setdefault(f.category, {})
-            key = _date_key(f.value) if f.category == "날짜" else compact(f.value)
+            key = _date_key(f.value) if f.category in ("날짜", "생년월일") else compact(f.value)
             if key not in book:
                 book[key] = len(book)
             i = book[key]
             pre = PSEUDO_PREFIX[f.category]
-            if f.category in ("환자 이름", "보호자 이름"):
+            if f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
                 rep = pre + _letters(i)
             else:
                 rep = f"[{pre}-{i + 1}]"
@@ -370,9 +478,13 @@ def find_spans(text: str, mapping: dict) -> list[tuple[int, int, str]]:
 class Collector:
     """여러 파일에서 찾은 값을 모은다(이름 전체 추적 포함)."""
 
-    def __init__(self, always_words: list[tuple[str, str]], exclusions: list):
-        """exclusions: [항목 또는 '전체', 값, 메모] 목록 (예전 형식인 글자 목록도 받음)"""
+    def __init__(self, always_words: list[tuple[str, str]], exclusions: list, rules=None, staff_exclude=False):
+        """exclusions: [항목 또는 '전체', 값, 메모] 목록 (예전 형식인 글자 목록도 받음)
+        rules: 사용자가 가르친 규칙 [[이름표, 항목, 값 모양, 메모]] / staff_exclude: 의료진 이름은 가리지 않음"""
         self.always = always_words
+        self.rules = compile_rules(rules)
+        self.staff_exclude = staff_exclude
+        self.staff: set = set()
         self.excl = []
         for e in exclusions or []:
             if isinstance(e, str):
@@ -402,7 +514,9 @@ class Collector:
 
     def add_text(self, path: str, text: str):
         self.texts[path] = self.texts.get(path, "") + "\n" + text
-        for cat, v in detect_text(text):
+        if self.staff_exclude:
+            self.staff |= staff_names(text)
+        for cat, v in detect_text(text, self.rules):
             self._mark(self.items.setdefault((cat, v), Finding(cat, v, "자동")))
         for cat, w in self.always:
             if w and count_in(text, w):
@@ -434,5 +548,10 @@ class Collector:
         for f in sorted(items, key=lambda f: order.get(f.category, 99)):
             best.setdefault(f.value, f)
         res = list(best.values())
+        if self.staff_exclude and self.staff:
+            for f in res:
+                if f.category in NAME_CATS and compact(f.value) in self.staff and f.excl not in ("이번만", "되돌림"):
+                    if not f.excluded:
+                        f.excluded, f.excl, f.excl_note = True, "의료진", "의료진 이름"
         res.sort(key=lambda f: (order.get(f.category, 99), -f.total, f.value))
         return res
