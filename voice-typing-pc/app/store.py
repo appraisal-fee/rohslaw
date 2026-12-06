@@ -59,6 +59,8 @@ DEFAULTS = {
     "engine": "fastest",        # fastest(아주 빠름, 한국어 전용) / fast(빠름) / accurate(정확)
     "engine_v2": True,          # 1.1.42에서 기본을 '아주 빠름'으로 바꿈 (한 번만)
     "end_wait": 0.45,           # 말 끝 기다림(초)
+    "gate_db": None,            # 주변 소리 거르기 기준(dB): 마이크 테스트로 맞춘다
+    "noise_filter": "보통",     # 끔 / 약하게 / 보통 / 강하게
     "live_type": False,         # 실시간 입력: 말하는 동안 바로 넣고 끝에 정확한 인식으로 고치기
     "input_mode": "type",       # type(직접 입력) / paste(붙여넣기)
     "newline": "enter",         # enter / shift_enter

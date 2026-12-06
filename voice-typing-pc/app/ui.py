@@ -170,7 +170,18 @@ class App:
                                "preview": bool(self.cfg.get("preview", True)),
                                "end_wait": float(self.cfg.get("end_wait", 0.45)),
                                "live": bool(self.cfg.get("live_type")),
+                               "gate_db": self.gate_level(),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
+
+    GATE_OFFSET = {"약하게": -6.0, "보통": 0.0, "강하게": 5.0}
+
+    def gate_level(self):
+        """주변 소리 거르기 기준(dB). 마이크 테스트로 맞추지 않았거나 '끔'이면 None."""
+        base = self.cfg.get("gate_db")
+        level = self.cfg.get("noise_filter", "보통")
+        if base is None or level not in self.GATE_OFFSET:
+            return None
+        return float(base) + self.GATE_OFFSET[level]
 
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
@@ -445,6 +456,12 @@ class App:
         if kind == "ready":
             self.ready = True
             self._show_idle()
+            if (self.cfg.get("first_run_done") and self.cfg.get("gate_db") is None and not self.cfg.get("gate_hint")
+                    and not self.headless):
+                # 이미 쓰던 PC: 목소리 크기를 아직 맞추지 않았으면 한 번 알려 준다.
+                self.cfg["gate_hint"] = True
+                store.save(self.cfg)
+                self._notice("주변 소리가 들어가면: 설정 › 일반 › 마이크 '테스트'로 목소리 크기 맞추기", 9000)
         elif kind == "load_error":
             self._status("인식 엔진을 불러오지 못했습니다", DOT_IDLE)
             messagebox.showerror("말로 쓰는 키보드 PC", "인식 엔진을 불러오지 못했습니다.\n\n%s" % value)
@@ -2331,6 +2348,7 @@ def mic_names():
 class SettingsWindow(tk.Toplevel):
     DEFAULT_MIC = "기본 마이크"
     TEST_SECONDS = 5
+    QUIET_SECONDS = 3
     TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
 
     def __init__(self, app, first_run=False):
@@ -2445,7 +2463,7 @@ class SettingsWindow(tk.Toplevel):
         banner.columnconfigure(0, weight=1)
         tk.Label(banner, text="처음 설정 · 마이크부터 맞춥니다", bg="#E8EFFD", fg="#1E3A8A",
                  font=FONT_BOLD, anchor="w").grid(row=0, column=0, sticky="w")
-        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 5초 말하기  →  ③ 글이 나오면 '저장'\n"
+        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 3초 조용히, 5초 말하기  →  ③ 글이 나오면 '저장'\n"
                               "④ '옮기기' 탭의 직종별 시작 세트(내과·외과·치과의사·간호사)로 서식·문구를 한 번에 넣을 수 있습니다",
                  bg="#E8EFFD", fg="#28467E", font=FONT, anchor="w", justify="left").grid(row=1, column=0, sticky="w", pady=(4, 0))
         ttk.Button(banner, text="나중에 하기", width=12, command=self._first_run_later).grid(row=0, column=1, rowspan=2, sticky="e")
@@ -2475,6 +2493,8 @@ class SettingsWindow(tk.Toplevel):
         new["punct"] = bool(self.v_punct.get())
         mic = self.mic.get()
         new["mic"] = "" if mic == self.DEFAULT_MIC else mic
+        if getattr(self, "_calib", None) is not None:
+            new["gate_db"] = self._calib          # 마이크 테스트로 맞춘 주변 소리 거르기 기준
         self.app.apply_settings(new)
         if self.first_run:
             self.first_run = False
@@ -2505,8 +2525,8 @@ class SettingsWindow(tk.Toplevel):
             self.meter.configure(value=0)
             self.test_text.configure(text="이 마이크를 열 수 없습니다.\n다른 마이크를 고르거나, 마이크가 꽂혀 있는지 확인해 주세요.")
             return
-        self._test = {"stream": stream, "src": src, "audio": audio, "chunks": [], "peak": 0.0,
-                      "start": time.time(), "result": None}
+        self._test = {"stream": stream, "src": src, "audio": audio, "chunks": [], "quiet": [], "peak": 0.0,
+                      "start": time.time(), "result": None, "phase": "quiet"}
         self.test_button.configure(state="disabled")
         self._test_tick()
 
@@ -2515,20 +2535,32 @@ class SettingsWindow(tk.Toplevel):
         if test is None:
             return
         level = 0.0
+        quiet = test["phase"] == "quiet"
         try:
             while True:
                 chunk = test["audio"].get_nowait()
-                test["chunks"].append(chunk)
+                test["quiet" if quiet else "chunks"].append(chunk)
                 if len(chunk):
                     level = max(level, float(abs(chunk).max()))
         except queue.Empty:
             pass
-        test["peak"] = max(test["peak"], level)
+        if not quiet:
+            test["peak"] = max(test["peak"], level)
         # 소리 크기를 0~100으로: -50dB 이하는 0, 0dB는 100.
         self.meter.configure(value=max(0.0, min(100.0, (20 * math.log10(level + 1e-6) + 50) * 2)))
+        if quiet:
+            left = self.QUIET_SECONDS - (time.time() - test["start"])
+            if left > 0:
+                self.test_text.configure(text="① 주변 소리 재는 중… 말하지 말고 %d초만 조용히 계세요.\n"
+                                              "(평소 진료실처럼 주변 소리는 그대로 두세요)" % math.ceil(left))
+                self.after(50, self._test_tick)
+                return
+            test["phase"], test["start"] = "voice", time.time()
+            self.after(50, self._test_tick)
+            return
         left = self.TEST_SECONDS - (time.time() - test["start"])
         if left > 0:
-            self.test_text.configure(text="지금 말해 보세요… %d초 남음\n막대가 움직이면 이 마이크로 소리가 들어오는 것입니다." % math.ceil(left))
+            self.test_text.configure(text="② 이제 평소 크기로 말해 보세요… %d초 남음\n막대가 움직이면 이 마이크로 소리가 들어오는 것입니다." % math.ceil(left))
             self.after(50, self._test_tick)
             return
         self._close_test_stream()
@@ -2536,16 +2568,23 @@ class SettingsWindow(tk.Toplevel):
         if test["peak"] < 0.02:
             self._test_done("소리가 거의 들리지 않습니다.\n다른 마이크를 골라 다시 테스트해 보세요.")
             return
+        import numpy as np
+        quiet_s = engine.resample(np.concatenate(test["quiet"]), test["src"]) if test["quiet"] else np.zeros(0, np.float32)
+        voice_s = engine.resample(np.concatenate(test["chunks"]), test["src"]) if test["chunks"] else np.zeros(0, np.float32)
+        gate, noise, talk = engine.calibrate(quiet_s, voice_s)
+        self._calib = gate
+        test["level"] = "주변 소리 %.0fdB · 목소리 %.0fdB → %.0fdB보다 작은 소리는 거릅니다." % (noise, talk, gate)
+        if talk - noise < 10:
+            test["level"] += "\n주변 소리가 커서 목소리와 잘 구분되지 않습니다. 마이크를 입 가까이 대 보세요."
         rec = self.app.dictation.rec
         if rec is None or not test["chunks"]:
-            self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n(인식 엔진을 준비하는 중이라 글자 확인은 건너뛰었습니다.)")
+            self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n" + test["level"])
             return
         self.test_text.configure(text="소리가 들립니다.\n글자로 바꾸는 중…")
 
         def work():
             try:
-                import numpy as np
-                samples = engine.resample(np.concatenate(test["chunks"]), test["src"])
+                samples = engine.NoiseGate(gate).process(voice_s)    # 실제 쓸 때처럼 주변 소리를 거른 뒤 인식
                 opts = self.app.dictation.opts
                 parts = [engine.recognize(rec, engine.prepare(seg, opts.get("agc", True), opts.get("denoise", False)))
                          for seg in engine.split_speech(engine.new_vad(), samples)]
@@ -2565,9 +2604,10 @@ class SettingsWindow(tk.Toplevel):
             return
         if test["result"]:
             shown = test["result"] if len(test["result"]) <= 60 else test["result"][:59] + "…"
-            self._test_done("소리가 들립니다. 이 마이크를 쓰려면 '저장'을 누르세요.\n인식된 글: %s" % shown)
+            self._test_done("이 마이크를 쓰려면 '저장'을 누르세요. 인식된 글: %s\n%s" % (shown, test["level"]))
         else:
-            self._test_done("소리는 들리지만 말을 알아듣지 못했습니다.\n마이크에 조금 더 가까이 대고 다시 테스트해 보세요.")
+            self._test_done("소리는 들리지만 말을 알아듣지 못했습니다. 마이크에 조금 더 가까이 대고 다시 테스트해 보세요.\n"
+                            + test["level"])
 
     # ── 내 목소리 등록 (화자 구분) ──
     ENROLL_SECONDS = 10
@@ -3089,6 +3129,16 @@ class SettingsWindow(tk.Toplevel):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
             ttk.Checkbutton(tab, text=text, variable=var).grid(row=r, column=1, sticky="w", pady=6)
         r = len(rows) + 1
+        ttk.Label(tab, text="주변 소리 거르기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        grow = ttk.Frame(tab)
+        grow.grid(row=r, column=1, sticky="w", pady=6)
+        self.gate_combo = ttk.Combobox(grow, values=["끔", "약하게", "보통", "강하게"], state="readonly", width=10)
+        self.gate_combo.set(cfg.get("noise_filter", "보통"))
+        self.gate_combo.grid(row=0, column=0, sticky="w")
+        base = cfg.get("gate_db")
+        ttk.Label(grow, foreground="#5C6573", text=("맞춘 기준 %.0fdB · 다시 맞추기: 일반 탭 '테스트'" % base) if base is not None
+                  else "아직 맞추지 않음 · 일반 탭에서 '테스트'를 누르면 맞춰집니다").grid(row=0, column=1, sticky="w", padx=(10, 0))
+        r += 1
         ttk.Label(tab, text="말 끝 기다림", width=20).grid(row=r, column=0, sticky="w", pady=6)
         self.end_combo = ttk.Combobox(tab, values=[t for _v, t in self.END_CHOICES], state="readonly", width=10)
         self.end_combo.set(min(self.END_CHOICES, key=lambda c: abs(c[0] - float(cfg.get("end_wait", 0.45))))[1])
@@ -3118,7 +3168,9 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 실시간 입력: 확인 창·서식 창·대화 요약 창이 열려 있으면 그 창에 받아 적고(회색 글), 아니면 커서 자리에 바로 넣습니다.\n"
+        hint = ("· 주변 소리 거르기: 마이크 테스트 때 잰 내 목소리보다 작은 소리(옆 사람 말, 복도 소리)는 받아 적지 않습니다.\n"
+                "  내 말이 끊기거나 빠지면 '약하게', 주변 말이 계속 들어가면 '강하게'로 바꾸세요.\n"
+                "· 실시간 입력: 확인 창·서식 창·대화 요약 창이 열려 있으면 그 창에 받아 적고(회색 글), 아니면 커서 자리에 바로 넣습니다.\n"
                 "  커서 자리에 바로 넣는 중에 키보드·마우스를 쓰면 그 문장은 더 고치지 않습니다.\n"
                 "· 말 끝 기다림: 말을 멈춘 뒤 이만큼 조용하면 글을 넣습니다. 짧을수록 빠르지만 말 중간에 쉬면 나눠 들어갈 수 있습니다.\n"
                 "· 말 없으면 끄기: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 정한 시간 동안 말이 없으면 저절로 끕니다.\n"
@@ -3142,6 +3194,7 @@ class SettingsWindow(tk.Toplevel):
                                  "preview": bool(self.v_preview.get()),
                                  "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.45),
                                  "live_type": bool(self.v_live.get()),
+                                 "noise_filter": self.gate_combo.get(),
                                  "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
