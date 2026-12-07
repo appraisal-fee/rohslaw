@@ -113,7 +113,8 @@ class Pack:
         for spoken, abbr in list(self.user) + list(self.abbr):
             alts = sorted((a.strip() for a in spoken.split("|") if a.strip()), key=len, reverse=True)
             body = "|".join(r"[ \t]*".join(re.escape(ch) for ch in a.replace(" ", "")) for a in alts)
-            rules.append((re.compile(r"(?<![가-힣])(?:%s)" % body), abbr))
+            # 낱말 한가운데는 바꾸지 않는다 (피오글리타존 → PO글리타존 같은 일). 뒤에 조사만 붙는 것은 괜찮다.
+            rules.append((re.compile(r"(?<![가-힣])(?:%s)(?=(?:으로|에서|에게|[은는이가을를의로에과와도만])?(?:[^가-힣]|$))" % body), abbr))
         self.rules = rules
         self.units = [(re.compile(_NUM + r"[ \t]*" + u + r"(?![가-힣])"), "\\1" + rep) for u, rep in UNITS]
 
@@ -422,6 +423,11 @@ class Drugs:
                 continue
             form = _FORM.search(stem) or _DOSE_AFTER.match(text[m.end():m.end() + 8])
             c = self.candidate(stem)
+            fm = _FORM.search(stem)
+            if not c and fm and len(stem) - len(fm.group(0)) >= 3:
+                # 제품명 + 제형 (타이레롤정 → 타이레놀 + 정)
+                c0 = self.candidate(stem[:fm.start()])
+                c = c0 + fm.group(0) if c0 else None
             if c and (form or context or c in self.core):
                 out.append(text[last:m.start()])
                 out.append(c + _josa(c, tail))

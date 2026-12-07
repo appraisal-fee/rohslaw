@@ -58,7 +58,8 @@ def main():
                 asyncio.run(edge_tts.Communicate(s, lb.VOICES[i % len(lb.VOICES)]).save(mp3)); break
             except Exception:
                 pass
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "16000", wav], check=True)
+        if subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "16000", wav]).returncode:
+            continue      # 음성합성이 실패한 문장은 건너뛴다
         a, _ = sf.read(wav, dtype="float32")
         p = float(np.mean(a ** 2)) + 1e-9
         n = rng.normal(0, 1, len(a)).astype(np.float32)
