@@ -9,6 +9,7 @@ CATEGORIES = [
     "환자 이름",
     "보호자 이름",
     "당사자 이름",
+    "의료인 이름",
     "주민등록번호",
     "생년월일",
     "나이",
@@ -16,6 +17,7 @@ CATEGORIES = [
     "전화번호",
     "주소",
     "이메일",
+    "계좌·카드번호",
     "날짜",
     "사건번호",
     "기타 단어",
@@ -25,10 +27,19 @@ DEMO_METHOD = "나이·성별로"  # 이름 항목에만 있는 방식
 NAME_STYLES = ["홍○동(남/40대)", "환자A(남/40대)", "40대 남성 환자"]
 
 
+REL_DATE = "경과일로"  # 날짜 항목에만: 가장 이른 날을 D+0으로 둔 경과일(간격은 유지)
+
+
 def methods_for(category: str) -> list:
-    return METHODS + ([DEMO_METHOD] if category in ("환자 이름", "보호자 이름", "당사자 이름") else [])
-DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림", "나이": "부분 가림"}
-NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어")  # 항목을 새로 넣었을 때 기본 방식
+    extra = []
+    if category in ("환자 이름", "보호자 이름", "당사자 이름"):
+        extra = [DEMO_METHOD]
+    elif category == "날짜":
+        extra = [REL_DATE]
+    return METHODS + extra
+DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림", "나이": "부분 가림",
+                  "의료인 이름": "가리지 않음", "계좌·카드번호": "전체 가림"}
+NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어", "의료인 이름")  # 항목을 새로 넣었을 때 기본 방식
 
 
 def default_method(category: str) -> str:
@@ -38,6 +49,8 @@ PSEUDO_PREFIX = {
     "보호자 이름": "보호자",
     "당사자 이름": "당사자",
     "사건번호": "사건",
+    "의료인 이름": "의료인",
+    "계좌·카드번호": "계좌",
     "생년월일": "생년월일",
     "나이": "나이",
     "주민등록번호": "주민번호",
@@ -60,7 +73,7 @@ NAME_STOP = {
     "기록", "날짜", "일자", "확인", "동의", "해당", "내용", "부", "모", "처", "남편", "아내", "배우자",
     "아들", "딸", "자녀", "형제", "자매", "기타", "직접", "대리인", "신청인", "환자명", "성명",
     "이름", "한글", "영문", "주민", "번호", "보호자명", "가족", "친척", "지인", "미기재", "불명",
-    "병원", "측", "회사", "법인", "주식회사", "학교법인", "재단법인", "의료법인", "사단법인", "대한민국", "법무법인", "법률사무소", "소송", "소송대리인", "대리인", "변호사", "들", "등", "외", "본인",
+    "병원", "측", "회사", "법인", "주식회사", "학교법인", "재단법인", "의료법인", "사단법인", "대한민국", "법무법인", "법률사무소", "면허", "면허번호", "소견", "소견서", "진찰", "진료", "서명", "확인", "판독", "검사", "처방", "기록", "소송", "소송대리인", "대리인", "변호사", "들", "등", "외", "본인",
 }
 
 _PROVINCES = (
@@ -96,7 +109,7 @@ RE_BIRTH = re.compile(
 RE_STAFF = re.compile(
     r"(?:주\s*치\s*의|담\s*당\s*의(?:\s*사)?|진\s*료\s*의|집\s*도\s*의|마\s*취\s*의|판\s*독\s*의|처\s*방\s*의|"
     r"작\s*성\s*자|기\s*록\s*자|확\s*인\s*자|검\s*사\s*자|담\s*당\s*간\s*호\s*사|간\s*호\s*사|전\s*공\s*의|"
-    r"의\s*사|교\s*수|감\s*정\s*의(?:\s*사)?|판\s*사|Dr\.?|R\.?N\.?|M\.?D\.?)[ \t:：\)\]]*"
+    r"의\s*사|교\s*수|감\s*정\s*의(?:\s*사)?|Dr\.?|R\.?N\.?|M\.?D\.?)[ \t:：\)\]]*"
     r"(?P<v>[가-힣]{2,4}(?![가-힣])|[가-힣](?: [가-힣]){1,3}(?![가-힣]))"
     r"|(?<![가-힣])(?P<w>[가-힣]{2,4})\s*(?:교수|전공의|간호사|선생님|원장|과장|레지던트|인턴)(?![가-힣])"
 )
@@ -120,7 +133,7 @@ RE_RRN = re.compile(
     r"(?<![\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s?[-–‐]?\s?([1-8])(\d{6})(?![\d])"
 )
 RE_REGNO = re.compile(
-    r"(?:(?:건\s*강\s*)?보\s*험\s*증\s*번\s*호|증\s*번\s*호|등\s*록\s*번\s*호|환\s*자\s*번\s*호|병\s*록\s*번\s*호|차\s*트\s*번\s*호|진\s*료\s*번\s*호|"
+    r"(?:(?:건\s*강\s*)?보\s*험\s*증\s*번\s*호|증\s*번\s*호|면\s*허\s*번\s*호|등\s*록\s*번\s*호|환\s*자\s*번\s*호|병\s*록\s*번\s*호|차\s*트\s*번\s*호|진\s*료\s*번\s*호|"
     r"의\s*무\s*기\s*록\s*번\s*호|환\s*자\s*I\s*D|등\s*록\s*No\.?|Pt\.?\s*No\.?|MRN|Chart\s*No\.?)"
     r"[ \t:：.#\)\]]*(?P<v>[A-Za-z]{0,2}\d[\d\-]{3,14}\d)",
     re.IGNORECASE,
@@ -128,6 +141,16 @@ RE_REGNO = re.compile(
 RE_PHONE = re.compile(
     r"(?<![\d\-])(?P<v>(?:\(?0(?:1[016789]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|50\d)\)?)[\-.\s)]{0,2}\d{3,4}[\-.\s]\d{4}"
     r"|01[016789]\d{7,8})(?![\d])"
+)
+RE_CARD = re.compile(r"(?<![\d\-])(?P<v>\d{4}[\- ]\d{4}[\- ]\d{4}[\- ]\d{3,4})(?![\d\-])")
+RE_ACCOUNT = re.compile(
+    r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금\s*계\s*좌|환\s*불\s*계\s*좌|(?:은행|농협|국민|신한|우리|하나|기업|우체국|새마을|신협|수협|카카오|토스|케이뱅크)\s*)"
+    r"[ \t:：]*(?P<v>\d[\d\-]{8,20}\d)"
+)
+# 희귀·유전질환 등 특이정보(경고만)
+RE_SPECIAL = re.compile(
+    r"희귀\s*질환|희귀\s*난치|극희귀|산정\s*특례|유전\s*(?:질환|자\s*검사|자\s*변이)|염색체\s*이상|"
+    r"(?<![A-Za-z0-9])V\d{3}(?![0-9])|(?:BRCA[12]|HLA-[A-Z]\*?\d*)"
 )
 RE_EMAIL = re.compile(r"(?P<v>[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})")
 RE_ADDR_LABEL = re.compile(
@@ -265,6 +288,16 @@ def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
         out.append(("전화번호", v))
     for m in RE_DATE.finditer(text):
         out.append(("날짜", m.group("v").strip()))
+    for rx in (RE_CARD, RE_ACCOUNT):
+        for m in rx.finditer(text):
+            v = m.group("v")
+            if not RE_RRN.fullmatch(v):
+                out.append(("계좌·카드번호", v))
+    for m in RE_STAFF.finditer(text):  # 주치의·간호사·작성자 등 의료인 이름
+        v = m.group("v") or m.group("w")
+        v = _clean_name(v) if v else None
+        if v:
+            out.append(("의료인 이름", v))
     for m in RE_EMAIL.finditer(text):
         out.append(("이메일", m.group("v")))
     for rx in (RE_ADDR_LABEL, RE_ADDR_FREE):
@@ -533,17 +566,41 @@ def demo_text(f: Finding, style: str, letter: str) -> str:
     return f"{head}({info})" if info else head
 
 
+def _parse_date(v: str):
+    import datetime as _dt
+
+    nums = re.findall(r"\d+", v)
+    if len(nums) >= 3:
+        try:
+            return _dt.date(int(nums[0]), int(nums[1]), int(nums[2]))
+        except ValueError:
+            return None
+    if len(nums) == 1 and len(nums[0]) == 8:
+        try:
+            return _dt.date(int(nums[0][:4]), int(nums[0][4:6]), int(nums[0][6:]))
+        except ValueError:
+            return None
+    return None
+
+
 def build_mapping(findings: list[Finding], methods: dict[str, str], name_style: str = NAME_STYLES[0]) -> dict:
     """값 → (바뀔 내용, 항목, 방식). 같은 값은 늘 같은 가명이 된다."""
     mapping: dict[str, tuple[str, str, str]] = {}
     pseudo_idx: dict[str, dict[str, int]] = {}
+    # 경과일 기준일: 처리하는 날짜 가운데 가장 이른 날
+    days = [_parse_date(f.value) for f in findings if f.category == "날짜" and f.masked]
+    days = [d for d in days if d]
+    d0 = min(days) if days else None
     for f in findings:
         if not f.masked:
             continue
         m = methods.get(f.category) or default_method(f.category)
         if m == "가리지 않음":
             continue
-        if m == DEMO_METHOD and f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
+        if m == REL_DATE and f.category == "날짜":
+            d = _parse_date(f.value)
+            rep = f"D+{(d - d0).days}" if d and d0 else _date_mask(f.value, keep_year=False)
+        elif m == DEMO_METHOD and f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
             book = pseudo_idx.setdefault(f.category, {})
             book.setdefault(compact(f.value), len(book))
             rep = demo_text(f, name_style, _letters(book[compact(f.value)]))
@@ -612,8 +669,8 @@ class Collector:
         rules: 사용자가 가르친 규칙 [[이름표, 항목, 값 모양, 메모]] / staff_exclude: 의료진 이름은 가리지 않음"""
         self.always = always_words
         self.rules = compile_rules(rules)
-        self.staff_exclude = staff_exclude
-        self.staff: set = set()
+        self.staff_exclude = staff_exclude  # (예전 설정, 지금은 '의료인 이름' 항목의 처리 방식으로 정함)
+        self.special: dict = {}  # 희귀·유전질환 등 특이정보 낱말 → {파일: 횟수}
         self.excl = []
         for e in exclusions or []:
             if isinstance(e, str):
@@ -643,8 +700,10 @@ class Collector:
 
     def add_text(self, path: str, text: str):
         self.texts[path] = self.texts.get(path, "") + "\n" + text
-        if self.staff_exclude:
-            self.staff |= staff_names(text)
+        for m in RE_SPECIAL.finditer(text):
+            k = m.group(0)
+            self.special.setdefault(k, {})
+            self.special[k][path] = self.special[k].get(path, 0) + 1
         for cat, v in detect_text(text, self.rules):
             self._mark(self.items.setdefault((cat, v), Finding(cat, v, "자동")))
         for cat, w in self.always:
@@ -686,10 +745,5 @@ class Collector:
                 s, a = demo.get(compact(f.value), ("", None))
                 if s or a is not None:
                     f.sex, f.age, f.demo_src = s, a, "자동"
-        if self.staff_exclude and self.staff:
-            for f in res:
-                if f.category in NAME_CATS and compact(f.value) in self.staff and f.excl not in ("이번만", "되돌림"):
-                    if not f.excluded:
-                        f.excluded, f.excl, f.excl_note = True, "의료진", "의료진 이름"
         res.sort(key=lambda f: (order.get(f.category, 99), -f.total, f.value))
         return res

@@ -9,7 +9,7 @@ import sys
 import traceback
 
 from PIL import Image
-from PySide6.QtCore import QObject, QRectF, Qt, QThread, Signal
+from PySide6.QtCore import QObject, QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QFont, QIcon, QImage, QPen, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
@@ -20,10 +20,10 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import engine, ocr, report, secure, shell
+from . import engine, guideline, ocr, report, secure, shell
 from . import handlers as H
 from .config import APP_NAME, APP_VER, DEVELOPER, MASK_COLORS, Settings, app_dir
-from .detect import (CATEGORIES, METHODS, NAME_CATS, NAME_STYLES, VISUAL_KINDS, Collector, age_band, build_mapping,
+from .detect import (CATEGORIES, NAME_CATS, NAME_STYLES, VISUAL_KINDS, Collector, age_band, build_mapping,
                      compact, default_method, find_spans, methods_for, replace_text)
 from .handlers import SUPPORTED, VBox, cleanup_tmp, draw_on_image, load_mark, session_tmp
 
@@ -219,9 +219,9 @@ class PageView(QGraphicsView):
                 sc.addItem(it)
         msg = None
         if getattr(vpage, "skipped", False):
-            msg = "인식하지 않은 쪽입니다. 위의 [이 쪽 인식]을 누르면 개인정보를 찾습니다."
+            msg = "인식하지 않은 쪽 · [이 쪽 인식]을 누르면 찾습니다"
         elif not getattr(vpage, "target", True):
-            msg = f"{vpage.kind}로 보여 이 쪽은 그대로 둡니다. 가리려면 위의 [이 쪽 가림]을 켜세요."
+            msg = f"{vpage.kind}로 보여 그대로 둡니다 · [이 쪽 가림]으로 켤 수 있음"
         if msg:
             t = sc.addText(msg)
             t.setTextWidth(max(sc.sceneRect().width() - 40, 120))
@@ -680,9 +680,11 @@ class SettingsDialog(QDialog):
         self.rec_only.setChecked(settings.data.get("records_only", True))
         grid.addWidget(self.rec_only, 3, 1)
         grid.addWidget(self._lab("의료진 이름"), 4, 0)
-        self.staff = QCheckBox("주치의·간호사·작성자·판독의 등 의료진 이름은 가리지 않음")
-        self.staff.setChecked(settings.data.get("staff_exclude", True))
-        grid.addWidget(self.staff, 4, 1)
+        sl = QLabel("주치의·간호사·작성자 등은 '의료인 이름' 항목으로 찾습니다. 가릴지는 ② 처리 방식에서 정합니다.\n"
+                    "(법원·경찰 제출용은 기본으로 남기고, 연구·교육용은 가이드라인에 따라 지웁니다)")
+        sl.setObjectName("Hint")
+        sl.setWordWrap(True)
+        grid.addWidget(sl, 4, 1)
         lay.addWidget(g)
 
         gm = QGroupBox("가림 표시와 이름 대신 넣을 모양 — 용도(기관)마다 따로 정할 수 있습니다")
@@ -887,7 +889,6 @@ class SettingsDialog(QDialog):
         self.s["name_styles"] = self.nstyles
         self.s["force_ocr"] = self.force.isChecked()
         self.s["records_only"] = self.rec_only.isChecked()
-        self.s["staff_exclude"] = self.staff.isChecked()
         self.s.save()
         super().accept()
 
@@ -1079,12 +1080,12 @@ class MainWindow(QMainWindow):
             grid.addWidget(lb, r, col)
             cb = QComboBox()
             cb.addItems(methods_for(c))
+            cb.setStyleSheet("QComboBox{min-height:18px;padding:1px 6px;}")
             cb.currentTextChanged.connect(self.methods_changed)
             grid.addWidget(cb, r, col + 1)
             self.method_box[c] = cb
-        self.example = QLabel()
+        self.example = QLabel("칸에 마우스를 올리면 바뀌는 모양의 예시가 보입니다.")
         self.example.setObjectName("Hint")
-        self.example.setWordWrap(True)
         grid.addWidget(self.example, (len(CATEGORIES) + 1) // 2, 0, 1, 4)
         lv.addWidget(g2, 0)
 
@@ -1105,6 +1106,8 @@ class MainWindow(QMainWindow):
         self.c_fast = QCheckBox("빠른 모드 (도장·바코드 찾기·재검사 생략)")
         self.c_fast.setToolTip("스캔본이 많을 때 빠르게 처리합니다. 작은 글씨를 놓칠 가능성이 조금 커지니 미리보기로 꼭 확인하세요.")
         self.c_fast.toggled.connect(self._fast_toggled)
+        for c in (self.c_visual, self.c_recheck, self.c_map, self.c_fast):
+            c.toggled.connect(lambda *_: self.fill_guideline())
         cg.addWidget(self.c_fast, 2, 0, 1, 2)
         v3.addLayout(cg)
         mk = QHBoxLayout()
@@ -1248,6 +1251,39 @@ class MainWindow(QMainWindow):
         xh2.setObjectName("Hint")
         xv.addWidget(xh2)
         self.tabs.addTab(xf, "제외 목록")
+
+        # 가이드라인 점검
+        gf = QWidget()
+        gv = QVBoxLayout(gf)
+        gtop = QHBoxLayout()
+        self.g_summary = QLabel()
+        self.g_summary.setStyleSheet(f"color:{NAVY};font-weight:bold;")
+        self.g_summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        gtop.addWidget(self.g_summary, 1)
+        b_fit = QPushButton("연구용 기준으로 맞추기")
+        b_fit.setToolTip("연구·학회용 용도로 바꾸고, 가이드라인 안전기준에 맞는 처리 방식으로 모두 맞춥니다")
+        b_fit.clicked.connect(self.fit_guideline)
+        gtop.addWidget(b_fit)
+        gv.addLayout(gtop)
+        self.gtable = QTableWidget(0, 4)
+        self.gtable.setHorizontalHeaderLabels(["점검 항목", "지금 처리", "결과", "기준·설명"])
+        gh = self.gtable.horizontalHeader()
+        for i, w in enumerate((170, 0, 78, 0)):
+            if w:
+                gh.setSectionResizeMode(i, QHeaderView.Fixed)
+                self.gtable.setColumnWidth(i, w)
+            else:
+                gh.setSectionResizeMode(i, QHeaderView.Stretch)
+        self.gtable.verticalHeader().hide()
+        self.gtable.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.gtable.setWordWrap(True)
+        gv.addWidget(self.gtable)
+        gsrc = QLabel(f"기준: {guideline.GUIDE_NAME}의 정형 의료데이터 가명처리 안전기준(보도 내용 기준). "
+                      "최종 판단은 병원 DRB·IRB가 합니다.")
+        gsrc.setObjectName("Hint")
+        gsrc.setWordWrap(True)
+        gv.addWidget(gsrc)
+        self.tabs.addTab(gf, "가이드라인 점검")
 
         # 미리보기
         pv = QWidget()
@@ -1456,13 +1492,26 @@ class MainWindow(QMainWindow):
         self.refresh_mapping()
 
     def _update_example(self):
-        ex = {"나이·성별로": "이름 → " + self.s.name_style(),
-              "부분 가림": "홍○동 · 850101-1****** · 2024-○○-○○",
-              "전체 가림": "●●● · ******-******* · 검정 상자",
-              "가명": "환자A · [주민번호-1] · [날짜-1]"}
-        order = METHODS + ["나이·성별로"]
-        used = [m for m in sorted(set(self.methods().values()), key=order.index) if m in ex]
-        self.example.setText("예) " + "\n예) ".join(f"{m}: {ex[m]}" for m in used))
+        """각 칸에 마우스를 올리면 그 항목·방식의 예시를 보여 준다."""
+        sample = {"환자 이름": "홍길동", "보호자 이름": "김순자", "당사자 이름": "이몽룡", "의료인 이름": "박의사",
+                  "주민등록번호": "850101-1234567", "생년월일": "1985-01-01", "나이": "M/45", "등록번호": "12345678",
+                  "전화번호": "010-1234-5678", "주소": "경기도 부천시 원미구 ○○로 12", "이메일": "abc@mail.com",
+                  "계좌·카드번호": "1234-5678-9012-3456", "날짜": "2024-08-14", "사건번호": "2024가단123456",
+                  "기타 단어": "홍길동"}
+        from .detect import Finding
+
+        for c, cb in self.method_box.items():
+            m = cb.currentText()
+            f = Finding(c, sample.get(c, "예시"))
+            f.sex, f.age = "남", 45
+            if m == "경과일로":
+                tip = "가장 이른 날을 D+0으로: 2024-08-14 → D+0, 2024-08-26 → D+12"
+            elif m == "가리지 않음":
+                tip = "찾기만 하고 그대로 둡니다"
+            else:
+                rep = build_mapping([f], {c: m}, self.s.name_style()).get(f.value, ("",))[0]
+                tip = f"예) {f.value} → {rep}"
+            cb.setToolTip(f"{c} · {m}\n{tip}")
 
     def open_wordbook(self):
         if WordBookDialog(self, self.s).exec():
@@ -1760,6 +1809,7 @@ class MainWindow(QMainWindow):
         self.docs, self.errors, self.collector, old = res
         self.__dict__.pop("_rcache", None)
         self.apply_targets()
+        QTimer.singleShot(0, self.fill_guideline)
         self.findings = self.collector.findings()
         self._restore_states(old)
         for p in self.files:
@@ -1859,6 +1909,46 @@ class MainWindow(QMainWindow):
     def refresh_mapping(self):
         self.fill_table()
         self.render_preview()
+        self.fill_guideline()
+
+    def guide_rows(self):
+        opts = {"visual": self.c_visual.isChecked() and not self.c_fast.isChecked(),
+                "recheck": self.c_recheck.isChecked() and not self.c_fast.isChecked(), "map_saved": self.c_map.isChecked()}
+        special = self.collector.special if self.collector else {}
+        return guideline.check(self.methods(), self.s.name_style(), self.findings, special, opts)
+
+    def fill_guideline(self):
+        if not hasattr(self, "gtable"):
+            return
+        rows = self.guide_rows()
+        self.gtable.setRowCount(len(rows))
+        col = {guideline.OK: "#1E7B46", guideline.WARN: "#B26A00", guideline.BAD: "#C0392B"}
+        for r, row in enumerate(rows):
+            for c, v in enumerate(row):
+                it = QTableWidgetItem(v)
+                it.setToolTip(v)
+                if c == 2:
+                    it.setTextAlignment(Qt.AlignCenter)
+                    it.setForeground(QColor(col.get(v, "#1F2430")))
+                self.gtable.setItem(r, c, it)
+        self.gtable.resizeRowsToContents()
+        self.g_summary.setText(guideline.summary(rows))
+        bad = any(r[2] == guideline.BAD for r in rows)
+        i = self.tabs.indexOf(self.gtable.parentWidget())
+        self.tabs.setTabText(i, "가이드라인 점검 ✗" if bad else "가이드라인 점검")
+
+    def fit_guideline(self):
+        self.preset.setCurrentText("연구·학회용")
+        self.apply_preset()
+        for c, cb in self.method_box.items():
+            cb.blockSignals(True)
+            cb.setCurrentText(guideline.RESEARCH_METHODS.get(c, cb.currentText()))
+            cb.blockSignals(False)
+        self.c_fast.setChecked(False)
+        self.c_visual.setChecked(True)
+        self.c_recheck.setChecked(True)
+        self.methods_changed(from_preset=True)
+        self.status.setText("연구·학회용(가이드라인 기준) 처리 방식으로 맞췄습니다.")
 
     def table_double(self, row, col):
         if col != 4:
@@ -2293,6 +2383,7 @@ class MainWindow(QMainWindow):
         preset = self.preset.currentText()
         methods = self.methods()
         mask_label = self.s.mask_label().replace(" (기본)", "")
+        guide_rows = self.guide_rows()
 
         def job(progress):
             now = dt.datetime.now()
@@ -2347,7 +2438,8 @@ class MainWindow(QMainWindow):
                                               "counts": counts, "boxes": boxes, "visual": opts["visual"],
                                               "recheck": do_check, "map_saved": bool(password), "mask_label": mask_label,
                                               "excluded": (sum(1 for f in findings if f.excluded),
-                                                           sum(f.total for f in findings if f.excluded))})
+                                                           sum(f.total for f in findings if f.excluded)),
+                                              "guide": guide_rows})
             return results, dirs, map_path, rep_path
 
         self.status.setText("비식별 파일을 만드는 중…")
@@ -2442,8 +2534,6 @@ def main():
         w.showMaximized()  # 17인치 등 작은 화면은 꽉 채워 연다
     else:
         w.show()
-    from PySide6.QtCore import QTimer
-
     QTimer.singleShot(300, engine.warm_up)
     rc = app.exec()
     cleanup_tmp()
