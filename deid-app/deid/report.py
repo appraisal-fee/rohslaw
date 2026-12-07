@@ -35,6 +35,18 @@ class _Writer:
             s = s[:-2] + "…"
         return s
 
+    def wrap(self, s, width, size):
+        """칸 너비에 맞춰 줄을 나눈다"""
+        lines, cur = [], ""
+        for ch in str(s):
+            if FONT.text_length(cur + ch, size) > width and cur:
+                lines.append(cur)
+                cur = ch
+            else:
+                cur += ch
+        lines.append(cur)
+        return lines[:4]
+
     def table(self, cols, widths, rows, size=9.5):
         rh = 20
         self.need(rh * 2)
@@ -44,15 +56,18 @@ class _Writer:
             self.page.insert_text((x + 6, self.y + 13.5), c, fontname="kr", fontsize=size, color=(0.1, 0.17, 0.35))
             x += w
         self.y += rh
+        lh = size * 1.45
         for row in rows:
-            self.need(rh)
+            cells = [self.wrap(c, w - 12, size) for c, w in zip(row, widths)]
+            h = max(rh, int(max(len(c) for c in cells) * lh + 8))
+            self.need(h)
             x = L
-            for c, w in zip(row, widths):
-                self.page.insert_text((x + 6, self.y + 13.5), self.fit(str(c), w - 10, size), fontname="kr",
-                                      fontsize=size)
+            for lines, w in zip(cells, widths):
+                for k, ln in enumerate(lines):
+                    self.page.insert_text((x + 6, self.y + 13.5 + k * lh), ln, fontname="kr", fontsize=size)
                 x += w
-            self.page.draw_line((L, self.y + rh), (R, self.y + rh), color=(0.85, 0.85, 0.88), width=0.5)
-            self.y += rh
+            self.page.draw_line((L, self.y + h), (R, self.y + h), color=(0.85, 0.85, 0.88), width=0.5)
+            self.y += h
         self.y += 14
 
 
@@ -97,6 +112,15 @@ def make_report(path: str, job: dict):
     for f in job["files"]:
         frows.append((f["name"], f["kind"], f"{f['changed']}곳", f["check"]))
     w.table(["파일 이름", "형식", "바꾼 곳", "재검사"], [230, 70, 70, 113], frows)
+    if job.get("guide"):
+        from .guideline import GUIDE_NAME, summary
+
+        w.need(60)
+        w.text(L, "3. 가이드라인 안전기준 점검", 12, (0.12, 0.2, 0.42))
+        w.y += 16
+        w.text(L, f"{GUIDE_NAME} · {summary(job['guide'])}", 8.5, (0.35, 0.38, 0.45))
+        w.y += 8
+        w.table(["점검 항목", "결과", "기준·설명"], [150, 60, 273], [(r[0], r[2], r[3]) for r in job["guide"]], size=8.5)
     w.need(60)
     w.text(L, "※ 이 보고서에는 개인정보 원문을 적지 않았습니다.", 9, (0.4, 0.4, 0.45))
     w.y += 14
