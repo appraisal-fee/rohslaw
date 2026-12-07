@@ -33,7 +33,8 @@ def synth_med():
                     break
                 except Exception:
                     time.sleep(2)
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "16000", wav], check=True)
+            if subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "16000", wav]).returncode:
+                continue
         a, _ = sf.read(wav, dtype="float32")
         # 진료실 잡음: 낮은 웅웅거림 + 흰 잡음, 신호 대 잡음비 약 20dB
         p = float(np.mean(a ** 2)) + 1e-9
