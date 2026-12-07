@@ -433,7 +433,40 @@ class Drugs:
                 out.append(c + _josa(c, tail))
                 last = m.end()
         out.append(text[last:])
-        return "".join(out)
+        text = "".join(out)
+        if context:
+            text = self._fix_split(text)
+        return text
+
+    _PAIR = re.compile(r"([가-힣]{1,6})[ \t]+([가-힣]{1,7})")
+
+    def _fix_split(self, text):
+        """받아쓰기가 약 이름을 띄어 적은 경우 (세프트리 약손 → 세프트리악손, 압노 디핀 → 암로디핀)."""
+        try:
+            import grammar
+            common = grammar._zipf()
+        except Exception:  # noqa: BLE001
+            common = set()
+        pos = 0
+        while True:
+            m = self._PAIR.search(text, pos)
+            if not m:
+                return text
+            a, b = m.group(1), m.group(2)
+            joined = a + b
+            stem, tail = joined, ""
+            pm = _PARTICLE.search(joined)
+            if pm and len(joined) - len(pm.group(0)) >= 3:
+                stem, tail = joined[:pm.start()], pm.group(0)
+            c = None
+            if len(stem) >= 4 and not (a in common and (b in common or b[:-1] in common)):
+                c = stem if stem in self.words else self.candidate(stem)
+            if c and c in self.core:
+                rep = c + _josa(c, tail)
+                text = text[:m.start()] + rep + text[m.end():]
+                pos = m.start() + len(rep)
+            else:
+                pos = m.start(2)
 
 
 def _jamo_flat(word):
