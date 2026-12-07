@@ -129,6 +129,8 @@ class Pack:
         s = _tooth(s)
         s = diseases().fix(s)
         s = drugs().fix(s)
+        # 단위: 받아쓰기가 cc를 '큐빅센티미터', 'cmcm', '씨씨'로 적는 경우
+        s = re.sub(r"(\d)\s*(?:큐빅\s?센티미터|cmcm|씨씨|시시)(?![a-z])", r"\1cc", s)
         # 혈압: "BP 120에 80", "혈압 백이십 오버 팔십"이 숫자로 적힌 경우 → 120/80
         s = re.sub(r"(BP|혈압)[ \t]*(\d{2,3})[ \t]*(?:에|오버|/|의)[ \t]*(\d{2,3})", r"\1 \2/\3", s)
         # 체온: "36.8도" → 36.8℃ (34~42도 사이 소수일 때만)
@@ -350,30 +352,38 @@ def save_user_drugs(data_dir, names):
 
 
 class Drugs:
-    """약 이름 낱말 목록. 의학용어 모드에서 약 이름이 자모 하나 틀리게 적히면 바로잡는다 (타이레롤정 → 타이레놀정).
+    """약 이름 낱말 목록. 의학용어 모드에서 약 이름이 자모 하나 틀리게 적히면 바로잡는다 (암노디핀 → 암로디핀).
 
-    엉뚱한 낱말을 바꾸지 않도록, 낱말 끝이 정·캡슐·시럽 같은 제형이거나 바로 뒤에 용량·투여 말이 올 때만 바꾼다.
+    목록: ① 자주 쓰는 약 핵심 목록(drug_core.txt) ② 심평원 약가마스터 주성분(drug_names.txt, 공공누리 제1유형)
+    ③ 병원 원내 약품 목록(사용자가 불러온 것). 엉뚱한 낱말을 바꾸지 않도록
+    - 흔한 낱말(국어 빈도 목록)은 건드리지 않고,
+    - 자모 하나 차이(긴 이름은 둘)이며 후보가 하나뿐일 때만,
+    - 제형·용량·투여 말이 붙었거나, 문장에 복용·처방·투여 같은 말이 있거나, 핵심 목록의 약일 때만 바꾼다.
     """
 
-    def __init__(self, path=None, extra=None):
+    def __init__(self, path=None, extra=None, core=None):
         self.words = set()
+        self.core = set()
         self.index = {}
-        for p in (path, extra):
+        for p, is_core in ((core, True), (path, False), (extra, True)):
             if p and os.path.exists(p):
                 with open(p, encoding="utf-8") as f:
                     for line in f:
                         w = line.strip()
-                        if w and not w.startswith("#"):
+                        if w and not w.startswith("#") and len(w) >= 3:
                             self.words.add(w)
-            for w in self.words:
-                self.index.setdefault((len(w), w[0]), []).append(w)
-                self.index.setdefault((len(w), "$" + w[-1]), []).append(w)
+                            if is_core:
+                                self.core.add(w)
+        for w in self.words:
+            for L in (len(w) - 1, len(w), len(w) + 1):
+                self.index.setdefault((L, w[0]), set()).add(w)
+                self.index.setdefault((L, "$" + w[-1]), set()).add(w)
 
     def count(self):
         return len(self.words)
 
     def candidate(self, word):
-        if word in self.words:
+        if word in self.words or len(word) < 3:
             return None
         try:
             import grammar
@@ -381,31 +391,81 @@ class Drugs:
                 return None
         except Exception:  # noqa: BLE001
             pass
-        jw = _jamo(word)
-        best, bd, tie = None, 2, False
-        for w in set(self.index.get((len(word), word[0]), []) + self.index.get((len(word), "$" + word[-1]), [])):
-            d = _dist(jw, _jamo(w), 1)
-            if d < bd:
-                best, bd, tie = w, d, False
-            elif d == bd:
-                tie = True
-        return best if best and bd <= 1 and not tie else None
+        jw = _jamo_flat(word)
+        limit = 2 if len(word) >= 6 else 1
+        found = {}
+        for w in self.index.get((len(word), word[0]), set()) | self.index.get((len(word), "$" + word[-1]), set()):
+            d = _dist(jw, _jamo_flat(w), limit)
+            if d <= limit:
+                found.setdefault(d, []).append(w)
+        if not found:
+            return None
+        best = found[min(found)]
+        core = [w for w in best if w in self.core]
+        if len(core) == 1:
+            return core[0]
+        return best[0] if len(best) == 1 else None
 
     def fix(self, text):
         if not self.words:
             return text
+        context = bool(_DRUG_CONTEXT.search(text))
         out, last = [], 0
         for m in _HANGUL_WORD.finditer(text):
             tok = m.group(0)
-            if tok in self.words or not (_FORM.search(tok) or _DOSE_AFTER.match(text[m.end():m.end() + 8])):
+            stem, tail = tok, ""
+            if tok not in self.words:
+                pm = _PARTICLE.search(tok)
+                if pm and len(tok) - len(pm.group(0)) >= 3:
+                    stem, tail = tok[:pm.start()], pm.group(0)
+            if stem in self.words:
                 continue
-            c = self.candidate(tok)
-            if c:
+            form = _FORM.search(stem) or _DOSE_AFTER.match(text[m.end():m.end() + 8])
+            c = self.candidate(stem)
+            if c and (form or context or c in self.core):
                 out.append(text[last:m.start()])
-                out.append(c)
+                out.append(c + _josa(c, tail))
                 last = m.end()
         out.append(text[last:])
         return "".join(out)
+
+
+def _jamo_flat(word):
+    """받침과 첫소리를 같은 글자로 본다 (암옥시실린 ↔ 아목시실린이 자모 하나 차이가 되게)."""
+    cho = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+    jung = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+    jong = ["", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅍ", "ㄹㅎ",
+            "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+    out = []
+    for ch in word:
+        o = ord(ch) - 0xAC00
+        if 0 <= o < 11172:
+            c = cho[o // 588]
+            out.append("" if c == "ㅇ" else c)       # 첫소리 ㅇ은 소리가 없다
+            out.append(jung[(o % 588) // 28])
+            out.append(jong[o % 28])
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+_JOSA_PAIRS = {"은": ("은", "는"), "는": ("은", "는"), "이": ("이", "가"), "가": ("이", "가"), "을": ("을", "를"),
+               "를": ("을", "를"), "과": ("과", "와"), "와": ("과", "와"), "으로": ("으로", "로"), "로": ("으로", "로")}
+
+
+def _josa(word, tail):
+    """바꾼 낱말의 받침에 맞게 조사를 고친다 (크레아티닌는 → 크레아티닌은)."""
+    if tail not in _JOSA_PAIRS:
+        return tail
+    o = ord(word[-1]) - 0xAC00
+    jong = o % 28 if 0 <= o < 11172 else 0
+    with_b, without = _JOSA_PAIRS[tail]
+    if tail in ("으로", "로"):
+        return without if jong in (0, 8) else with_b          # ㄹ 받침 뒤에는 '로'
+    return with_b if jong else without
+
+
+_DRUG_CONTEXT = re.compile(r"복용|처방|투여|투약|주사|주입|먹고|드시|밀리그램|mg|그램|정씩|알씩|용량|부작용|알레르기")
 
 
 DRUG_USER_DIR = None   # 화면이 시작할 때 사용자 폴더를 알려 준다
@@ -421,5 +481,12 @@ def drugs():
             if os.path.exists(p):
                 path = p
                 break
-        _DRUG = Drugs(path, user_drug_file(DRUG_USER_DIR) if DRUG_USER_DIR else None)
+        core = os.path.join(os.path.dirname(path), "drug_core.txt") if path else None
+        if not core or not os.path.exists(core):
+            for p in (os.path.join(base, "data", "drug_core.txt"),
+                      os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "drug_core.txt")):
+                if os.path.exists(p):
+                    core = p
+                    break
+        _DRUG = Drugs(path, user_drug_file(DRUG_USER_DIR) if DRUG_USER_DIR else None, core)
     return _DRUG

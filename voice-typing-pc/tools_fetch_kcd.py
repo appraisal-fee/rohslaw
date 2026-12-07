@@ -134,8 +134,45 @@ def drugs():
     print("약 이름 낱말 %d개를 저장했습니다." % len(words))
 
 
+HIRA_DRUG_ID = "15067461"   # 건강보험심사평가원_약가마스터_의약품주성분 (공공누리 제1유형)
+
+
+def drugs_hira():
+    """주성분 일반명(대부분 영어)을 한글 표기로 바꿔 약 이름 낱말 목록을 만든다."""
+    import tools_translit as tl
+    rows = download_rows(HIRA_DRUG_ID)
+    if not rows:
+        print("약가마스터 주성분을 받지 못했습니다.")
+        return
+    head = [h.strip() for h in rows[0]]
+    if "일반명" not in head:
+        print("일반명 열이 없습니다:", head)
+        return
+    col = head.index("일반명")
+    words = set()
+    skip = {"밀리그램", "마이크로그램", "그램", "밀리리터", "킬로그램", "국제단위", "엑스", "추출물", "건조엑스", "농축액"}
+    for r in rows[1:]:
+        if col >= len(r):
+            continue
+        g = r[col]
+        for w in re.findall(r"[가-힣]{3,}", g):          # 한글로 적힌 일반명은 그대로
+            if w not in skip:
+                words.add(w)
+        for b in tl.base_names(g):
+            k = tl.translit(b)
+            if len(k) >= 3:
+                words.add(k)
+    os.makedirs(DATA, exist_ok=True)
+    with open(os.path.join(DATA, "drug_names.txt"), "w", encoding="utf-8") as f:
+        f.write("# 출처: 건강보험심사평가원_약가마스터_의약품주성분 (공공데이터포털, 공공누리 제1유형)\n")
+        f.write("# 영어 일반명은 한글 표기 규칙으로 바꾼 근사치입니다.\n")
+        f.write("\n".join(sorted(words)) + "\n")
+    print("약 이름 낱말 %d개를 저장했습니다 (주성분 %d줄)." % (len(words), len(rows) - 1))
+
+
 def main():
     kcd()
+    drugs_hira()
     # 국민건강보험공단_약가DB기본(15120897)은 공개 파일이 32줄짜리 견본뿐이라 받지 않는다.
     # 약 이름은 각 병원의 원내 약품 목록(엑셀)을 '의학용어' 탭에서 불러와 쓴다.
     return 0

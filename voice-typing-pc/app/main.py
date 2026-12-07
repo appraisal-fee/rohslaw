@@ -90,7 +90,7 @@ def selftest(out_path):
         import medterms
         d = medterms.diseases()
         lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
-        lines.append("약 이름 낱말 %d개, 바로잡기 시험: %r" % (medterms.drugs().count(), medterms.Pack().apply("타이레롤정 오백 밀리그램 투여")))
+        lines.append("약 이름 낱말 %d개, 바로잡기 시험: %r" % (medterms.drugs().count(), medterms.Pack().apply("타이레롤정 오백 밀리그램 투여, 암노디핀을 복용, 반코미신 1그램 투여")))
     except Exception as e:  # noqa: BLE001
         import traceback
         ok = False
