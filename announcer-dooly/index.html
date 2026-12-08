@@ -19,6 +19,17 @@ body.big{font-size:19px;--h:48px}
 body.big .tabs button{height:52px;font-size:18px}
 body.big .ctrl button{height:58px;font-size:19px}
 body.simple .adv{display:none!important}
+.bkPage{display:grid;grid-template-columns:96px 1fr 34px;gap:10px;align-items:start;padding:10px 0;border-top:1px dashed var(--line)}
+.bkPage img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.bkPage textarea{min-height:96px;margin:0}
+.bkPage .pn{font-weight:bold;color:var(--sub);font-size:.9em;margin-bottom:4px}
+.bkNow{border:2px solid var(--c1);border-radius:14px;padding:18px 16px;background:var(--soft);font-size:1.55em;line-height:1.7;min-height:96px;text-align:center;font-weight:bold;word-break:keep-all}
+.bkNowP{text-align:center;color:var(--sub);margin-top:6px;font-size:.95em}
+.bkShelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.bkItem{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card,#fff);text-align:center}
+.bkItem img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:var(--soft)}
+.bkItem b{display:block;margin:6px 0 2px;word-break:keep-all}
+.bkItem .row2{display:flex;gap:6px;justify-content:center;margin-top:6px}
 header{background:var(--main);color:#fff;padding:12px 20px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 16px}
 header h1{margin:0;font-size:20px;letter-spacing:-.3px}
 header .org{font-size:13px;opacity:.85}
@@ -206,6 +217,7 @@ th,td{border-color:var(--line)}
 
   <div class="tabs" id="tabs">
     <button data-t="ann" class="on">📢 안내방송</button>
+    <button data-t="book" id="tabBook">📚 동화책</button>
     <button data-t="emer" class="em">🚨 긴급 방송</button>
     <button data-t="call" id="tabCall">🔔 환자 호출</button>
     <button data-t="sch" class="adv">⏰ 예약·기록</button>
@@ -520,6 +532,41 @@ th,td{border-color:var(--line)}
     <div class="card">
       <h2>읽는 위치</h2>
       <div class="reader" id="docReader" style="max-height:420px"></div>
+    </div>
+  </section>
+
+  <!-- ===== 동화책 ===== -->
+  <section class="panel" id="p-book">
+    <div class="card">
+      <h2>📷 동화책 찍기 <span class="badge">한 쪽씩 찍으면 글자를 읽어 냅니다</span></h2>
+      <div class="form" style="grid-template-columns:110px minmax(0,1fr)">
+        <label>글자 읽는 방식</label>
+        <select id="bkEng" style="width:100%"><option value="auto">자동 (Google 먼저, 안 되면 무료)</option><option value="google">Google 글자 인식 (정확)</option><option value="free">무료 글자 인식 (이 기기 안에서)</option></select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="p" id="bkCam" style="width:100%;min-height:46px">📷 사진 찍기</button><button id="bkPick" style="width:100%;min-height:46px">🖼 사진 고르기</button></div>
+      <input type="file" id="bkCamIn" accept="image/*" capture="environment" style="display:none"><input type="file" id="bkPickIn" accept="image/*" multiple style="display:none">
+      <div id="bkState" class="note" style="margin:10px 0 0">책을 펴서 글자가 잘 보이게, 그림자 없이 찍어 주세요. 사진 고르기는 여러 장을 한꺼번에 골라도 돼요.</div>
+    </div>
+    <div class="card">
+      <h2>📖 읽어 주기</h2>
+      <div class="form" style="grid-template-columns:110px minmax(0,1fr)">
+        <label>책 제목</label><input type="text" id="bkTitle" placeholder="예: 구름빵">
+        <label>읽는 속도</label><div class="row nw" style="gap:8px"><input type="range" id="bkRate" min="0.6" max="1.2" step="0.05" value="0.85" style="flex:1"><span id="bkRateV" style="width:48px;text-align:right">0.85</span></div>
+      </div>
+      <div class="bkNow" id="bkNow" style="margin-top:12px">사진을 찍으면 여기에 읽는 문장이 크게 나와요</div>
+      <div class="bkNowP" id="bkNowP"></div>
+      <div class="ctrl">
+        <button class="p" id="bkPlay">▶ 처음부터 읽기</button>
+        <button id="bkResume">⏯ 이어서 읽기</button>
+        <button id="bkPause">⏸ 일시정지</button>
+        <button class="d" id="bkStop">■ 정지</button>
+      </div>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="p" id="bkSave">📚 책장에 저장</button><button class="s d" id="bkNew">새 책 시작</button><span class="note" style="margin:0;align-self:center">읽어 낸 글자는 아래에서 고칠 수 있어요.</span></div>
+      <div id="bkPages" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h2>📚 연서의 책장 <span class="badge">저장한 책은 찍지 않고 바로 다시 들어요</span></h2>
+      <div class="bkShelf" id="bkShelf"></div>
     </div>
   </section>
 
@@ -2026,7 +2073,114 @@ function initClone(){if(!$('cloneCard'))return;if(ED.id!=='d'){$('cloneCard').re
   $('clOn').onchange=()=>{store.set('cloneOn',$('clOn').checked);if($('clOn').checked&&$('engine').value!=='google'){$('engine').value='google';store.set('engine','google')}};
   $('clTest').onclick=()=>{if(!store.get('cloneKey',''))return toast('먼저 목소리 키를 만들거나 붙여 넣어 주세요');speakText('연서야, 오빠야! 오빠 목소리 잘 들려?')};
   clState()}
+
+/* ---------- 📚 동화책 읽어주기 ---------- */
+var BOOK={pages:[],pos:0,id:null};
+function bkSet(t){$('bkState').textContent=t}
+function bkImg(file,max){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};im.onerror=()=>no(new Error('사진을 열 수 없습니다'));im.src=u})}
+function bkThumb(c){const t=document.createElement('canvas'),z=160,k=z/Math.max(c.width,c.height);t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',0.7)}
+function bkClean(t){
+  const lines=String(t||'').replace(/\r/g,'').split('\n').map(x=>x.trim());
+  const out=[];let cur='';
+  for(const l of lines){
+    if(!l){if(cur){out.push(cur);cur=''}continue}
+    if(/^[\d\s\-–—·.()]+$/.test(l))continue;               // 쪽 번호
+    if(!/[가-힣A-Za-z0-9]/.test(l))continue;              // 기호만
+    cur=cur?cur+' '+l:l;
+    if(/[.!?…。"”’」』)]$/.test(l)){out.push(cur);cur=''}
+  }
+  if(cur)out.push(cur);
+  return out.join('\n').replace(/ {2,}/g,' ').trim();
+}
+async function bkGoogle(c){
+  const key=getKey();if(!key)throw new Error('Google 키가 없습니다');
+  const b64=c.toDataURL('image/jpeg',0.88).split(',')[1];
+  const r=await fetch('https://vision.googleapis.com/v1/images:annotate?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({requests:[{image:{content:b64},features:[{type:'DOCUMENT_TEXT_DETECTION'}],imageContext:{languageHints:['ko']}}]})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||(j.responses&&j.responses[0]&&j.responses[0].error)){const m=(j.error&&j.error.message)||(j.responses&&j.responses[0].error&&j.responses[0].error.message)||r.status;
+    throw new Error(/blocked|not been used|disabled|PERMISSION|403/i.test(String(m))?'Google 글자 인식이 아직 켜져 있지 않습니다 (Vision API)':'Google 글자 인식 오류: '+m)}
+  return ((j.responses[0].fullTextAnnotation||{}).text)||'';
+}
+var _tw=null;
+function bkLoadTess(){return new Promise((ok,no)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('무료 글자 인식 프로그램을 불러오지 못했습니다 (인터넷 연결 확인)'));document.head.appendChild(sc)})}
+async function bkFree(c){
+  if(!_tw){bkSet('무료 글자 인식 준비 중… (처음 한 번은 1~2분 걸려요)');await bkLoadTess();
+    const to=(ms,msg)=>new Promise((_,no)=>setTimeout(()=>no(new Error(msg)),ms));
+    try{_tw=await Promise.race([to(240000,'무료 글자 인식 준비가 너무 오래 걸립니다 (인터넷 연결 확인)'),Tesseract.createWorker('kor',1,{errorHandler:()=>{},logger:m=>{if(m.status==='recognizing text')bkSet('글자 읽는 중… '+Math.round(m.progress*100)+'%');else if(/loading|initializ/.test(m.status))bkSet('무료 글자 인식 준비 중… '+Math.round((m.progress||0)*100)+'%')}})])}catch(e){_tw=null;throw new Error(String(e.message||e).includes('Network')?'무료 글자 인식 자료를 받지 못했습니다 (인터넷 연결 확인)':e.message||String(e))}}
+  const g=document.createElement('canvas');g.width=c.width;g.height=c.height;const x=g.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(c,0,0);
+  const r=await _tw.recognize(g);return (r.data.text||'').replace(/(?<=[가-힣]) (?=[가-힣] )/g,'');
+}
+async function bkOCR(c){
+  const eng=$('bkEng').value;
+  if(eng==='free')return {t:await bkFree(c),by:'무료'};
+  try{return {t:await bkGoogle(c),by:'Google'}}
+  catch(e){if(eng==='google')throw e;toast(e.message+' → 무료 글자 인식으로 읽습니다');return {t:await bkFree(c),by:'무료'}}
+}
+async function bkAdd(files){
+  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!files.length)return;
+  for(let i=0;i<files.length;i++){
+    bkSet('사진 '+(i+1)+'/'+files.length+' 읽는 중…');
+    try{const c=await bkImg(files[i],2000);const r=await bkOCR(c);const t=bkClean(r.t);
+      BOOK.pages.push({img:bkThumb(c),t});bkRender();
+      bkSet((t?'✔ '+BOOK.pages.length+'쪽 글자를 읽었습니다':'⚠ 글자를 찾지 못했습니다. 더 가까이, 밝게 찍어 보세요')+' ('+r.by+')')}
+    catch(e){bkSet('⚠ '+e.message)}
+  }
+  store.set('bkDraft',{title:$('bkTitle').value,pages:BOOK.pages,id:BOOK.id});
+}
+function bkRender(){
+  const box=$('bkPages');box.innerHTML='';
+  BOOK.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='bkPage';
+    d.innerHTML='<img alt=""><div><div class="pn">'+(i+1)+'쪽</div><textarea></textarea></div><button class="s d" title="이 쪽 지우기">✕</button>';
+    d.querySelector('img').src=p.img;const ta=d.querySelector('textarea');ta.value=p.t;
+    ta.oninput=()=>{p.t=ta.value;store.set('bkDraft',{title:$('bkTitle').value,pages:BOOK.pages,id:BOOK.id})};
+    d.querySelector('button').onclick=()=>{if(!confirm((i+1)+'쪽을 지울까요?'))return;BOOK.pages.splice(i,1);bkRender();store.set('bkDraft',{title:$('bkTitle').value,pages:BOOK.pages,id:BOOK.id})};
+    box.appendChild(d)});
+  if(!BOOK.pages.length){$('bkNow').textContent='사진을 찍으면 여기에 읽는 문장이 크게 나와요';$('bkNowP').textContent=''}
+}
+function bkSegs(){const segs=[];BOOK.pages.forEach((p,pi)=>{const ss=segsFor(p.t,'ko');ss.forEach((x,k)=>{x.page=pi;if(k===ss.length-1)x.pause=1500;segs.push(x)})});return segs}
+async function bkRead(start){
+  const segs=bkSegs();if(!segs.length)return toast('먼저 책을 찍어 주세요');
+  if(start>=segs.length)start=0;
+  await speakSegs(segs,{start,rate:+$('bkRate').value,label:'동화책 읽는 중',onSeg:i=>{BOOK.pos=i;$('bkNow').textContent=segs[i].t;$('bkNowP').textContent=(segs[i].page+1)+'쪽 / '+BOOK.pages.length+'쪽';store.set('bkPos',i)},
+    onEnd:()=>{BOOK.pos=0;store.set('bkPos',0);$('bkNow').textContent='끝! 재미있었니? 🌙';$('bkNowP').textContent=''}});
+}
+function bkShelf(){
+  const L=store.get('books',[]),box=$('bkShelf');box.innerHTML='';
+  if(!L.length){box.innerHTML='<div class="note" style="margin:0">아직 저장한 책이 없어요. 책을 찍고 [📚 책장에 저장]을 누르세요.</div>';return}
+  L.forEach(b=>{const d=document.createElement('div');d.className='bkItem';
+    d.innerHTML='<img alt=""><b></b><span class="note" style="margin:0"></span><div class="row2"><button class="p">▶ 읽기</button><button class="s d">지우기</button></div>';
+    d.querySelector('img').src=(b.pages[0]||{}).img||'';d.querySelector('b').textContent=b.title||'제목 없음';d.querySelector('.note').textContent=b.pages.length+'쪽 · '+(b.date||'');
+    const [r,x]=d.querySelectorAll('button');
+    r.onclick=()=>{BOOK={pages:JSON.parse(JSON.stringify(b.pages)),pos:0,id:b.id};$('bkTitle').value=b.title||'';bkRender();window.scrollTo({top:0,behavior:'smooth'});bkRead(0)};
+    x.onclick=()=>{if(!confirm('「'+(b.title||'제목 없음')+'」을 책장에서 지울까요?'))return;store.set('books',store.get('books',[]).filter(y=>y.id!==b.id));bkShelf()};
+    box.appendChild(d)});
+}
+function bkSave(){
+  if(!BOOK.pages.length)return toast('저장할 쪽이 없어요');
+  const title=$('bkTitle').value.trim()||('책 '+todayStr());const L=store.get('books',[]);
+  const id=BOOK.id||('b'+Date.now());const b={id,title,date:todayStr(),pages:BOOK.pages};
+  const i=L.findIndex(x=>x.id===id);if(i>=0)L[i]=b;else L.unshift(b);
+  try{localStorage.setItem(P+'books',JSON.stringify(L));BOOK.id=id;bkShelf();toast('📚 「'+title+'」을 책장에 저장했어요')}catch(e){toast('저장 공간이 부족합니다. 오래된 책을 지워 주세요.')}
+}
+function initBook(){
+  if(!$('p-book'))return;if(ED.id!=='d'){$('p-book').remove();$('tabBook')&&$('tabBook').remove();return}
+  $('bkEng').value=store.get('bkEng','auto');$('bkEng').onchange=()=>store.set('bkEng',$('bkEng').value);
+  $('bkRate').value=store.get('bkRate',0.85);$('bkRateV').textContent=(+$('bkRate').value).toFixed(2);
+  $('bkRate').oninput=()=>{$('bkRateV').textContent=(+$('bkRate').value).toFixed(2);store.set('bkRate',+$('bkRate').value)};
+  $('bkCam').onclick=()=>$('bkCamIn').click();$('bkPick').onclick=()=>$('bkPickIn').click();
+  $('bkCamIn').onchange=e=>{bkAdd(e.target.files);e.target.value=''};$('bkPickIn').onchange=e=>{bkAdd(e.target.files);e.target.value=''};
+  $('p-book').addEventListener('dragover',e=>e.preventDefault());$('p-book').addEventListener('drop',e=>{e.preventDefault();bkAdd(e.dataTransfer.files)});
+  $('bkPlay').onclick=()=>bkRead(0);$('bkResume').onclick=()=>bkRead(store.get('bkPos',0));
+  $('bkPause').onclick=()=>{togglePause();$('bkPause').textContent=paused?'▶ 다시 읽기':'⏸ 일시정지'};$('bkStop').onclick=()=>{stopAll();$('bkPause').textContent='⏸ 일시정지'};
+  $('bkSave').onclick=bkSave;
+  $('bkNew').onclick=()=>{if(BOOK.pages.length&&!confirm('지금 찍은 쪽을 비우고 새 책을 시작할까요? (책장에 저장한 책은 그대로 있어요)'))return;stopAll();BOOK={pages:[],pos:0,id:null};$('bkTitle').value='';store.set('bkDraft',null);store.set('bkPos',0);bkRender()};
+  $('bkTitle').oninput=()=>store.set('bkDraft',{title:$('bkTitle').value,pages:BOOK.pages,id:BOOK.id});
+  const d=store.get('bkDraft',null);if(d&&d.pages){BOOK.pages=d.pages;BOOK.id=d.id||null;$('bkTitle').value=d.title||''}
+  bkRender();bkShelf();
+}
 async function startV5(){
+  initBook();
   initClone();
   try{const m=location.hash.match(/^#gk=([A-Za-z0-9_\-]{30,})$/);if(m){store.set('gkey',m[1]);store.set('engine','google');$('engine').value='google';history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('🔌 Google 키를 이 기기에 저장했습니다. 이제 AI 음성으로 읽습니다.'),800);try{gkStatus()}catch(e){}}}catch(e){}
   if(!ED.emergencies.length){document.querySelector('#tabs [data-t="emer"]')?.remove();$('p-emer')?.remove()}
