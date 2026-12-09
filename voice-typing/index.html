@@ -58,10 +58,17 @@ details img{display:block;width:100%;max-width:540px;margin:14px auto 0;border:1
 
     <div class="dl">
       <div class="meta">
-        <b id="pc-name">말로 쓰는 키보드 PC 1.1.54</b>
+        <b id="pc-name">말로 쓰는 키보드 PC 1.1.56</b>
         <small id="pc-info">voice-typing-pc.zip · 약 900MB</small>
       </div>
-      <a class="btn" id="pc-link" href="https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.54/voice-typing-pc.zip">PC용 내려받기</a>
+      <a class="btn" id="pc-link" href="https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.56/voice-typing-pc.zip">PC용 내려받기</a>
+    </div>
+    <div class="dl">
+      <div class="meta">
+        <b id="pcl-name">가벼운 설치 파일 (메모리 4GB PC용)</b>
+        <small id="pcl-info">voice-typing-pc-light.zip · 큰 인식 모델을 뺀 것</small>
+      </div>
+      <a class="btn" id="pcl-link" href="https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.56/voice-typing-pc-light.zip">가벼운 판 내려받기</a>
     </div>
 
     <table>
@@ -76,7 +83,7 @@ details img{display:block;width:100%;max-width:540px;margin:14px auto 0;border:1
       <li>위 단추로 zip 파일을 내려받습니다. 파일이 커서 몇 분 걸릴 수 있습니다.</li>
       <li>zip 파일을 오른쪽 단추로 눌러 <b>압축 풀기</b>를 합니다. 폴더를 통째로 바탕 화면이나 문서에 둡니다.</li>
       <li>폴더 안의 <b>말로쓰는키보드PC.exe</b>를 실행합니다. 화면 아래쪽에 작은 검은 막대가 나타납니다.</li>
-      <li>막대의 <b>설정</b>에서 마이크를 고르고 <b>테스트</b>를 눌러 5초 동안 말해 봅니다. 인식된 글이 맞게 나오면 <b>저장</b>을 누릅니다.</li>
+      <li>막대의 <b>설정</b>에서 마이크를 고르고 <b>테스트</b>를 누른 뒤, 3초 동안 조용히 있다가 5초 동안 말해 봅니다. 인식된 글이 맞게 나오면 <b>저장</b>을 누릅니다.</li>
       <li>글자를 넣을 곳에 커서를 두고 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>를 누른 뒤 말합니다.</li>
     </ol>
 
@@ -119,6 +126,8 @@ details img{display:block;width:100%;max-width:540px;margin:14px auto 0;border:1
   var targets = [
     { prefix: 'voice-typing-pc-v', asset: 'voice-typing-pc.zip', link: 'pc-link', name: 'pc-name', info: 'pc-info',
       title: '말로 쓰는 키보드 PC ', extra: '' },
+    { prefix: 'voice-typing-pc-v', asset: 'voice-typing-pc-light.zip', link: 'pcl-link', name: 'pcl-name', info: 'pcl-info',
+      title: '가벼운 설치 파일 (메모리 4GB PC용) ', extra: ' · 큰 인식 모델을 뺀 것' },
     { prefix: 'voice-keyboard-v', asset: 'voice-keyboard.apk', link: 'ph-link', name: 'ph-name', info: 'ph-info',
       title: '말로 쓰는 키보드 ', extra: ' · 갤럭시 등 안드로이드 8 이상' }
   ];
