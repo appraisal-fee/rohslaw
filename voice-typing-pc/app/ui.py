@@ -2449,7 +2449,7 @@ class SettingsWindow(tk.Toplevel):
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
         self._radio_row(tab, 2, "인식 방식", self.v_engine,
-                        (("accurate", "정확 (기본)"), ("fast", "빠름"), ("fastest", "아주 빠름")))
+                        (("auto", "자동"), ("accurate", "정확"), ("light", "가벼움"), ("fastest", "아주 빠름")))
         self.v_input = tk.StringVar(value=cfg["input_mode"])
         self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
                         (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
@@ -2478,9 +2478,13 @@ class SettingsWindow(tk.Toplevel):
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
-                "· 인식 방식: '정확'이 가장 잘 알아듣습니다. 느리게 느껴지면 소리 탭의 '실시간 입력'으로 말하는 동안 바로 보이게 하세요.\n"
+                "· 인식 방식: '자동'은 메모리 6GB 이하 PC에서 '가벼움'(작은 모델, 메모리 약 3분의 1), 그 이상은 '정확'(큰 모델)을 씁니다.\n"
+                "  이 PC: %s\n"
                 "· 마이크를 바꾼 뒤에는 '저장'을 눌러야 적용됩니다.")
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
+        ram = engine.total_ram_gb()
+        auto = {"light": "가벼움", "accurate": "정확"}.get(engine.resolve_kind("auto"), "정확")
+        pc = ("메모리 %.0fGB → 자동이면 '%s'" % (ram, auto)) if ram else ("자동이면 '%s'" % auto)
+        ttk.Label(tab, text=hint % pc, foreground="#5C6573", justify="left").grid(
             row=9, column=0, columnspan=5, sticky="w", pady=(10, 10))
 
         buttons = ttk.Frame(tab)
@@ -2491,7 +2495,7 @@ class SettingsWindow(tk.Toplevel):
     def _radio_row(self, tab, row, label, var, options):
         ttk.Label(tab, text=label, width=20).grid(row=row, column=0, sticky="w", pady=6)
         # 첫 선택지는 열 1~2, 둘째는 열 3, 셋째는 열 4: 단축키 줄의 칸과 세로로 맞는다.
-        places = ((1, 2), (3, 2)) if len(options) == 2 else ((1, 2), (3, 1), (4, 1))
+        places = {2: ((1, 2), (3, 2)), 3: ((1, 2), (3, 1), (4, 1))}.get(len(options), [(c, 1) for c in range(1, len(options) + 1)])
         for (value, text), (col, span) in zip(options, places):
             ttk.Radiobutton(tab, text=text, value=value, variable=var).grid(
                 row=row, column=col, columnspan=span, sticky="w", pady=6)

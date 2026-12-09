@@ -62,6 +62,8 @@ class FWRecognizer:
 
     def __init__(self, path, beam, lang):
         from faster_whisper import WhisperModel
+        for other in [p for p in _FW_MODELS if p != path]:
+            del _FW_MODELS[other]          # 다른 모델로 바꾸면 앞 모델 메모리를 돌려준다
         if path not in _FW_MODELS:
             _FW_MODELS[path] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=_threads())
         self.model = _FW_MODELS[path]
@@ -80,13 +82,59 @@ def has_fw(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "fw-turbo", "model.bin"))
 
 
+def has_fw_small(mdir=None):
+    return os.path.exists(os.path.join(mdir or model_dir(), "fw-small", "model.bin"))
+
+
+def total_ram_gb():
+    """이 PC의 전체 메모리(GB). 모르면 None."""
+    try:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        m = MS()
+        m.dwLength = ctypes.sizeof(MS)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return m.ullTotalPhys / 1024 ** 3
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
+    except (ValueError, OSError, AttributeError):
+        return None
+
+
+LIGHT_RAM_GB = 6.5     # 이보다 메모리가 적은 PC는 '자동'에서 가벼운 모델을 쓴다
+
+
+def resolve_kind(kind, mdir=None):
+    """'자동'을 이 PC에 맞는 실제 방식으로 바꾼다."""
+    if kind == "fast":
+        kind = "light"           # 예전 설정 '빠름'
+    if kind == "auto":
+        ram = total_ram_gb()
+        kind = "light" if (ram is not None and ram < LIGHT_RAM_GB) else "accurate"
+    if kind == "accurate" and not has_fw(mdir) and has_fw_small(mdir):
+        kind = "light"           # 가벼운 설치 파일 (큰 모델 없음)
+    if kind == "light" and not has_fw_small(mdir) and has_fw(mdir):
+        kind = "accurate"
+    return kind
+
+
 def load_recognizer(kind, mdir=None, lang="ko"):
     """lang='ko'이면 한국어로 고정, ''이면 말마다 언어를 스스로 판단 (영어 섞어 말하기)."""
     mdir = mdir or model_dir()
     if kind == "fastest" and has_fastest(mdir):
         return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
-    if kind in ("accurate", "fast") and has_fw(mdir):
-        return FWRecognizer(os.path.join(mdir, "fw-turbo"), 5 if kind == "accurate" else 1, lang)
+    kind = resolve_kind(kind, mdir)
+    if kind == "light" and has_fw_small(mdir):
+        return FWRecognizer(os.path.join(mdir, "fw-small"), 5, lang)
+    if kind == "accurate" and has_fw(mdir):
+        return FWRecognizer(os.path.join(mdir, "fw-turbo"), 5, lang)
     # 예전 배포(sherpa-onnx 위스퍼 모델)만 있을 때
     if kind in ("fast", "fastest"):
         d = os.path.join(mdir, "whisper-small")
@@ -351,7 +399,8 @@ class Dictation:
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
                 # 미리보기는 늘 가벼운 한국어 모델로 돌린다: 미리보기가 본 인식을 붙잡아 글이 늦게 들어가는 일을 막는다.
                 quick = rec if kind == "fastest" else None
-                if quick is None and has_fastest():
+                # 실시간 입력이 켜져 있으면 막대 미리보기는 실시간 글로 보여 주므로 미리보기 모델을 따로 띄우지 않는다 (메모리 약 140MB 절약).
+                if quick is None and has_fastest() and not self.opts.get("live"):
                     try:
                         quick = _zipformer(model_dir())
                     except Exception:  # noqa: BLE001

@@ -40,7 +40,7 @@ def selftest(out_path):
                 while lrec.is_ready(ls):
                     lrec.decode_stream(ls)
         lines.append("실시간 인식: %.1f초, 결과 %r" % (time.time() - t, lrec.get_result(ls)))
-        for kind in ("fastest", "accurate", "fast"):
+        for kind in ("fastest", "accurate", "light"):
             t = time.time()
             rec = engine.load_recognizer(kind)
             loaded = time.time() - t

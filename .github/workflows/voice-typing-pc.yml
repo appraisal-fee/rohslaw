@@ -56,7 +56,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: voice-typing-pc/models
-          key: voice-typing-models-v4
+          key: voice-typing-models-v5
       - name: 인식 모델 받기
         run: python fetch_models.py
       - name: 실행 파일 만들기
@@ -78,4 +78,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "voice-typing-pc-v1.1.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag voice-typing-pc.zip voice-typing-pc-update.zip --title "말로 쓰는 키보드 PC 1.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 exe를 실행하세요. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false
+          gh release create $tag voice-typing-pc.zip voice-typing-pc-light.zip voice-typing-pc-update.zip --title "말로 쓰는 키보드 PC 1.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 exe를 실행하세요. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false

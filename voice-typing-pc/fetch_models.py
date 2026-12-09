@@ -16,6 +16,9 @@ TMP = os.path.join(HERE, "_download")
 # 한국어 시험 문장 40개 비교에서 글자 오류율이 sherpa-onnx turbo 6.5% → 2.6%로 줄었다.
 FW_REPO = "https://huggingface.co/Zoont/faster-whisper-large-v3-turbo-int8-ct2/resolve/main/"
 FW_FILES = ["config.json", "preprocessor_config.json", "tokenizer.json", "vocabulary.json", "model.bin"]
+# '가벼움' 인식 (메모리 4GB PC용): Whisper small (OpenAI, MIT)의 CTranslate2 판. 메모리 약 260MB, 문장당 3~4배 빠르다.
+FW_SMALL_REPO = "https://huggingface.co/Systran/faster-whisper-small/resolve/main/"
+FW_SMALL_FILES = ["config.json", "tokenizer.json", "vocabulary.txt", "model.bin"]
 
 PACKS = {
     # 한국어 전용 Zipformer (k2-fsa, Apache-2.0): 위스퍼보다 열 배 넘게 빠르다 ('아주 빠름'·미리보기)
@@ -51,6 +54,10 @@ def main():
     os.makedirs(fw, exist_ok=True)
     for f in FW_FILES:
         get(FW_REPO + f, os.path.join(fw, f))
+    small = os.path.join(OUT, "fw-small")
+    os.makedirs(small, exist_ok=True)
+    for f in FW_SMALL_FILES:
+        get(FW_SMALL_REPO + f, os.path.join(small, f))
     for pack, (name, files) in PACKS.items():
         target = os.path.join(OUT, name)
         if all(os.path.exists(os.path.join(target, os.path.basename(f))) for f in files):
