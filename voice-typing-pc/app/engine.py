@@ -1,5 +1,6 @@
 """오프라인 음성 인식: 마이크 → 말 구간 나누기 → 글자. 인터넷을 쓰지 않고 음성을 저장하지 않는다."""
 import os
+import re
 import queue
 import threading
 import time
@@ -67,15 +68,32 @@ class FWRecognizer:
         if path not in _FW_MODELS:
             _FW_MODELS[path] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=_threads())
         self.model = _FW_MODELS[path]
+        self.path = path
         self.beam = beam
         self.lang = lang or None
         self.prompt = None
 
     def text(self, samples):
+        # 작은 모델은 같은 말을 되풀이해 적는 버릇이 있어 반복을 막는다.
+        small = "small" in os.path.basename(self.path)
         segs, _info = self.model.transcribe(
             samples, language=self.lang, beam_size=self.beam, vad_filter=False, without_timestamps=True,
-            condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4], initial_prompt=self.prompt)
-        return " ".join(s.text.strip() for s in segs).strip()
+            condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4], initial_prompt=self.prompt,
+            no_repeat_ngram_size=4 if small else 0, repetition_penalty=1.1 if small else 1.0)
+        return _no_repeat(" ".join(s.text.strip() for s in segs).strip())
+
+
+def _no_repeat(text):
+    """'…빛깔고, 여기저기…빛깔고, 여기저기…'처럼 같은 덩이가 잇달아 되풀이되면 한 번만 남긴다."""
+    parts = re.split(r"(?<=[,.?!])\s+", text)
+    out = []
+    for p in parts:
+        if out and p.strip(" ,.") and p.strip(" ,.") == out[-1].strip(" ,."):
+            continue
+        out.append(p)
+    text = " ".join(out)
+    # 쉼표 없이 되풀이되는 긴 덩이 (8글자 이상이 3번 넘게)
+    return re.sub(r"(.{8,}?)(?:\s*\1){2,}", r"\1", text)
 
 
 def has_fw(mdir=None):
