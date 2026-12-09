@@ -2388,7 +2388,7 @@ class SettingsWindow(tk.Toplevel):
     DEFAULT_MIC = "기본 마이크"
     TEST_SECONDS = 5
     QUIET_SECONDS = 3
-    TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
+    TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 3초 조용히 있다가 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
 
     def __init__(self, app, first_run=False):
         super().__init__(app.root)
