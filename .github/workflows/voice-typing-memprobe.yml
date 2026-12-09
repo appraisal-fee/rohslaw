@@ -1,0 +1,31 @@
+name: 말로 쓰는 키보드 메모리 재기
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-bench/memprobe.py'
+      - '.github/workflows/voice-typing-memprobe.yml'
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  mem:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 설치
+        working-directory: voice-typing-pc
+        run: |
+          pip install -r requirements.txt
+          pip install psutil soundfile huggingface_hub
+          python fetch_models.py
+          python -c "import tools_fetch_kcd as t; t.main()"
+      - name: 재기
+        working-directory: voice-typing-bench
+        run: python memprobe.py
