@@ -127,7 +127,9 @@ def main():
 
 def make_zip():
     """처음 설치용(모델 포함)과 업데이트용(프로그램만, 모델 빼고) 두 가지를 만든다."""
-    for out_name, with_models in (("voice-typing-pc.zip", True), ("voice-typing-pc-update.zip", False)):
+    # 전체(모델 모두) · 가벼운 설치(큰 모델 빼고, 메모리 4GB PC용) · 업데이트(위스퍼 모델 빼고)
+    for out_name, with_models in (("voice-typing-pc.zip", True), ("voice-typing-pc-light.zip", "light"),
+                                  ("voice-typing-pc-update.zip", False)):
         out = os.path.join(HERE, out_name)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
             z.writestr(FOLDER + "/사용법.txt", GUIDE.replace("\n", "\r\n"))
@@ -144,6 +146,8 @@ def make_zip():
                         continue
                     # 업데이트용에는 큰 위스퍼 모델만 뺀다 (작은 모델은 새로 생길 수 있어 함께 넣는다).
                     if not with_models and rel.startswith(("models/whisper-", "models/fw-")):
+                        continue
+                    if with_models == "light" and rel.startswith("models/fw-turbo/"):
                         continue
                     z.write(full, FOLDER + "/" + rel)
         print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)
