@@ -28,6 +28,21 @@ body.simple .adv{display:none!important}
 .bkCastRow b{word-break:keep-all}
 .bkCastRow select{margin:0}
 .bkSpk{text-align:center;font-weight:bold;color:var(--c1);margin-top:12px;min-height:1.4em}
+.sgList{display:grid;gap:6px}
+.sgRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
+.sgRow:first-child{border-top:0}
+.sgRow b{word-break:keep-all}
+.sgRow .sub{display:block;color:var(--sub);font-size:.85em;font-weight:normal}
+.sgBtns{display:flex;gap:6px;flex-wrap:nowrap}
+.sgBtns button{min-width:40px;padding:6px 10px;margin:0}
+.sgLyr{border:2px solid var(--c1);border-radius:14px;padding:16px;background:var(--soft);text-align:center;min-height:120px;display:flex;flex-direction:column;justify-content:center}
+.sgLyr .now{font-size:1.6em;font-weight:bold;line-height:1.5;word-break:keep-all}
+.sgLyr .next{color:var(--sub);margin-top:8px;word-break:keep-all}
+#sgNight{position:fixed;inset:0;background:#0b1026;color:#e8ecff;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px}
+#sgNight .moon{font-size:64px}
+#sgNight .msg{font-size:1.5em;font-weight:bold;word-break:keep-all}
+#sgNight .lyr{font-size:1.2em;opacity:.85;min-height:1.6em;word-break:keep-all}
+#sgNight button{background:#262d55;color:#fff;border:1px solid #4b5596;min-width:160px;min-height:48px;border-radius:12px}
 .bkNowP{text-align:center;color:var(--sub);margin-top:6px;font-size:.95em}
 .bkShelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .bkItem{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card,#fff);text-align:center}
@@ -222,6 +237,7 @@ th,td{border-color:var(--line)}
   <div class="tabs" id="tabs">
     <button data-t="ann" class="on">📢 안내방송</button>
     <button data-t="book" id="tabBook">📚 동화책</button>
+    <button data-t="song" id="tabSong">🎵 노래</button>
     <button data-t="emer" class="em">🚨 긴급 방송</button>
     <button data-t="call" id="tabCall">🔔 환자 호출</button>
     <button data-t="sch" class="adv">⏰ 예약·기록</button>
@@ -584,6 +600,44 @@ th,td{border-color:var(--line)}
       <h2>📚 연서의 책장 <span class="badge">저장한 책은 찍지 않고 바로 다시 들어요</span></h2>
       <div class="bkShelf" id="bkShelf"></div>
     </div>
+  </section>
+
+  <!-- ===== 노래 ===== -->
+  <section class="panel" id="p-song">
+    <div class="card">
+      <h2>🎤 지금 나오는 노래</h2>
+      <div class="sgLyr"><div class="now" id="sgNow">노래를 고르면 노랫말이 여기에 크게 나와요</div><div class="next" id="sgNext"></div></div>
+      <div class="ctrl" style="margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <button id="sgPrev">◀ 이전 줄</button><button id="sgNextL">다음 줄 ▶</button><button class="d" id="sgStop">■ 정지</button>
+      </div>
+      <div class="form" style="grid-template-columns:110px minmax(0,1fr);margin-top:6px">
+        <label>멜로디 빠르기</label><div class="row nw" style="gap:8px"><input type="range" id="sgTempo" min="60" max="140" step="5" value="96" style="flex:1"><span id="sgTempoV" style="width:48px;text-align:right">96</span></div>
+        <label>반복</label><select id="sgRep" style="width:100%"><option value="1">한 번</option><option value="2">두 번</option><option value="3">세 번</option><option value="99">계속</option></select>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🎼 오르골 멜로디 <span class="badge">앱이 직접 연주해요 · 노랫말은 연서용으로 새로 지었어요</span></h2>
+      <div class="sgList" id="sgTunes"></div>
+    </div>
+    <div class="card">
+      <h2>💿 연서 노래 목록 <span class="badge">갖고 있는 동요 파일 · 오빠가 부른 노래</span></h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="p" id="sgAdd" style="width:100%;min-height:46px">➕ 노래 파일 넣기</button><button id="sgRec" style="width:100%;min-height:46px">🎙 오빠 노래 녹음</button></div>
+      <input type="file" id="sgFile" accept="audio/*" multiple style="display:none">
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button id="sgAll">▶ 목록 전체 듣기</button><label style="font-weight:normal;align-self:center"><input type="checkbox" id="sgShuf"> 섞어서</label></div>
+      <div class="sgList" id="sgFiles" style="margin-top:6px"></div>
+      <p class="note">노래 파일은 이 기기 안에만 저장돼요. ✎를 눌러 노랫말을 넣으면 함께 부르기 화면에 나와요.</p>
+    </div>
+    <div class="card">
+      <h2>🌙 잠자리 모드 <span class="badge">노래 → 동화책 → 잘 자 인사, 시간이 되면 천천히 꺼져요</span></h2>
+      <div class="form" style="grid-template-columns:110px minmax(0,1fr)">
+        <label>노래</label><select id="bdSong" style="width:100%"></select>
+        <label>동화책</label><select id="bdBook" style="width:100%"></select>
+        <label>잘 자 인사</label><input type="text" id="bdBye">
+        <label>끄기</label><select id="bdTimer" style="width:100%"><option value="0">다 들으면 끄기</option><option value="15">15분 뒤 끄기</option><option value="30">30분 뒤 끄기</option><option value="45">45분 뒤 끄기</option><option value="60">60분 뒤 끄기</option></select>
+      </div>
+      <button class="p" id="bdGo" style="width:100%;min-height:52px;margin-top:10px">🌙 잠자리 모드 시작</button>
+    </div>
+    <div id="sgNight"><div class="moon">🌙</div><div class="msg" id="sgNightMsg">잘 자, 연서야</div><div class="lyr" id="sgNightLyr"></div><button id="sgNightStop">■ 그만하기</button></div>
   </section>
 
   <!-- ===== 설정 ===== -->
@@ -2266,7 +2320,128 @@ function initBook(){
   const d=store.get('bkDraft',null);if(d&&d.pages){BOOK.pages=d.pages;BOOK.id=d.id||null;BOOK.cast=d.cast||{};$('bkTitle').value=d.title||''}
   bkRender();bkShelf();
 }
+
+/* ---------- 🎵 노래 ---------- */
+const TUNES=[
+ {id:'t1',name:'꼬마 별',from:'반짝반짝 작은별 가락',ph:[['C4 C4 G4 G4 A4 A4 G4/2','반짝 반짝 꼬마 별'],['F4 F4 E4 E4 D4 D4 C4/2','연서 방에 놀러 와'],['G4 G4 F4 F4 E4 E4 D4/2','창문 밖에 빛나며'],['G4 G4 F4 F4 E4 E4 D4/2','좋은 꿈을 주어요'],['C4 C4 G4 G4 A4 A4 G4/2','반짝 반짝 꼬마 별'],['F4 F4 E4 E4 D4 D4 C4/2','연서 곁에 있어 줘']]},
+ {id:'t2',name:'자장자장 연서야',from:'새로 지은 자장가',lull:1,ph:[['E4 E4 D4 C4 D4 E4 E4/2','자장자장 연서야'],['D4 D4 E4 F4 E4 D4/2','꿈나라로 가요'],['G4 G4 F4 E4 F4 G4/2','별님 달님 함께'],['E4 D4 D4 E4 D4 C4/3','잘 자요 연서야']]},
+ {id:'t3',name:'생일 축하해요',from:'생일 축하 노래 가락',ph:[['G4/0.75 G4/0.25 A4 G4 C5 B4/2','생일 축하해요'],['G4/0.75 G4/0.25 A4 G4 D5 C5/2','생일 축하해요'],['G4/0.75 G4/0.25 G5 E5 C5 B4 A4/2','사랑하는 연서야'],['F5/0.75 F5/0.25 E5 C5 D5 C5/2','생일 축하해요']]},
+ {id:'t4',name:'오빠랑 걸어요',from:'메리의 어린 양 가락',ph:[['E4 D4 C4 D4 E4 E4 E4/2','연서가 걸어가요'],['D4 D4 D4/2 E4 G4 G4/2','아장 아장 가요'],['E4 D4 C4 D4 E4 E4 E4 E4','오빠 손을 잡고 같이'],['D4 D4 E4 D4 C4/4','함께 걸어요']]},
+ {id:'t5',name:'아침 종',from:'프레르 자크 가락',ph:[['C4 D4 E4 C4','일어나요'],['C4 D4 E4 C4','일어나요'],['E4 F4 G4/2','해 떴어'],['E4 F4 G4/2','해 떴어'],['G4/0.5 A4/0.5 G4/0.5 F4/0.5 E4 C4','참새가 노래해'],['G4/0.5 A4/0.5 G4/0.5 F4/0.5 E4 C4','참새가 노래해'],['C4 G3 C4/2','딩 동 댕'],['C4 G3 C4/2','딩 동 댕']]},
+ {id:'t6',name:'노를 저어요',from:'노 젓기 노래 가락',lull:1,ph:[['C4/1.5 C4/1.5 C4 D4/0.5 E4/1.5','노를 저어요'],['E4 D4/0.5 E4 F4/0.5 G4/3','강을 따라서'],['C5/0.5 C5/0.5 C5/0.5 G4/0.5 G4/0.5 G4/0.5 E4/0.5 E4/0.5 E4/0.5 C4/0.5 C4/0.5 C4/0.5','즐겁게 즐겁게 즐겁게 즐겁게'],['G4 F4/0.5 E4 D4/0.5 C4/3','꿈나라 가요']]},
+ {id:'t7',name:'기쁜 마음',from:'환희의 송가 가락',ph:[['E4 E4 F4 G4 G4 F4 E4 D4','기쁜 마음 가득 안고'],['C4 C4 D4 E4 E4/1.5 D4/0.5 D4/2','연서랑 노래해요'],['E4 E4 F4 G4 G4 F4 E4 D4','하늘 높이 날아올라'],['C4 C4 D4 E4 D4/1.5 C4/0.5 C4/2','구름 위를 걸어요']]},
+ {id:'t8',name:'흔들 다리',from:'런던 다리 가락',ph:[['G4/1.5 A4/0.5 G4 F4 E4 F4 G4/2','흔들흔들 다리가'],['D4 E4 F4/2 E4 F4 G4/2','조심조심 건너'],['G4/1.5 A4/0.5 G4 F4 E4 F4 G4/2','흔들흔들 다리가'],['D4/2 G4/2 E4 C4/3','꼭 잡아요']]}
+];
+const NOTE={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function nfreq(n){const m=n.match(/^([A-G])(#|b)?(\d)$/);if(!m)return 0;const mid=12*(+m[3]+1)+NOTE[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*Math.pow(2,(mid-69)/12)}
+var SG={tok:0,master:null,el:null,lines:[],li:0,timers:[],fade:null};
+function sgClearTimers(){SG.timers.forEach(clearTimeout);SG.timers=[]}
+function sgShow(i){SG.li=Math.max(0,Math.min(i,SG.lines.length-1));const a=SG.lines[SG.li]||'',b=SG.lines[SG.li+1]||'';$('sgNow').textContent=a||'🎵';$('sgNext').textContent=b;$('sgNightLyr').textContent=a}
+function sgStop(){SG.tok++;sgClearTimers();if(SG.master){try{SG.master.gain.cancelScheduledValues(0);SG.master.gain.value=0;SG.master.disconnect()}catch(e){}SG.master=null}if(SG.el){SG.el.pause();SG.el=null}}
+function sgBox(t,f){return new Promise(r=>{const id=setTimeout(r,t);SG.timers.push(id)})}
+async function sgPlayTune(tn,tok,reps){
+  const a=ac();if(!a)return toast('이 기기에서는 멜로디를 낼 수 없어요');
+  const bpm=+$('sgTempo').value*(tn.lull?0.85:1),q=60/bpm;
+  SG.lines=[];for(let r=0;r<reps;r++)tn.ph.forEach(p=>SG.lines.push(p[1]));sgShow(0);
+  const m=a.createGain();m.gain.value=Math.min(1,+$('volume').value)*0.55;m.connect(a.destination);SG.master=m;
+  let t=a.currentTime+0.15,li=0;
+  for(let r=0;r<reps;r++){for(const [notes,ly] of tn.ph){
+    const at=t,idx=li++;SG.timers.push(setTimeout(()=>{if(tok===SG.tok)sgShow(idx)},Math.max(0,(at-a.currentTime)*1000)));
+    for(const tokn of notes.trim().split(/\s+/)){const [n,d]=tokn.split('/');const dur=(d?+d:1)*q,f=nfreq(n);
+      if(f){[[1,1],[2,.25],[3,.08]].forEach(([h,amp])=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f*h;
+        g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+0.01);g.gain.exponentialRampToValueAtTime(0.0008,t+Math.max(0.6,dur*1.6));
+        o.connect(g).connect(m);o.start(t);o.stop(t+Math.max(0.7,dur*1.7))})}
+      t+=dur}
+    t+=q*0.25}}
+  await sgBox((t-a.currentTime+0.8)*1000);
+}
+async function sgPlayFile(rec,tok){
+  SG.lines=(rec.lyrics||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  if(SG.lines.length)sgShow(0);else{$('sgNow').textContent='🎵 '+rec.name;$('sgNext').textContent='';$('sgNightLyr').textContent='🎵 '+rec.name}
+  const el=new Audio(URL.createObjectURL(rec.blob));el.volume=Math.min(1,+$('volume').value);SG.el=el;
+  await new Promise(res=>{el.onended=el.onerror=()=>res();el.onloadedmetadata=()=>{if(SG.lines.length>1&&isFinite(el.duration)){const step=el.duration/SG.lines.length;SG.lines.forEach((_,i)=>{if(i)SG.timers.push(setTimeout(()=>{if(tok===SG.tok)sgShow(i)},i*step*1000))})}};
+    el.play().catch(()=>res());const chk=setInterval(()=>{if(tok!==SG.tok){clearInterval(chk);res()}},300)});
+  if(SG.el===el)SG.el=null;
+}
+async function sgRun(items,opt={}){ // items: [{k:'tune',tn}|{k:'file',rec}]
+  stopAll();sgStop();const tok=SG.tok;const reps=opt.once?1:+$('sgRep').value;
+  let n=0;do{for(const it of items){if(tok!==SG.tok)return false;
+      if(it.k==='tune')await sgPlayTune(it.tn,tok,Math.min(reps,3));else await sgPlayFile(it.rec,tok);
+      if(tok!==SG.tok)return false;await sgBox(600)}n++}
+  while(tok===SG.tok&&(reps===99||(items.length===1&&items[0].k==='file'&&n<reps)));
+  if(tok===SG.tok){$('sgNow').textContent='끝! 🎵';$('sgNext').textContent=''}
+  return tok===SG.tok;
+}
+/* IDB */
+function sgDB(){return new Promise((ok,no)=>{const r=indexedDB.open('dooly_songs',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function sgAll(){const db=await sgDB();return new Promise(ok=>{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>ok(q.result.sort((a,b)=>(a.ord??0)-(b.ord??0)));q.onerror=()=>ok([])})}
+async function sgPut(r){const db=await sgDB();return new Promise(ok=>{const t=db.transaction('songs','readwrite');t.objectStore('songs').put(r);t.oncomplete=ok;t.onerror=()=>{toast('저장 공간이 부족해요');ok()}})}
+async function sgDel(id){const db=await sgDB();return new Promise(ok=>{const t=db.transaction('songs','readwrite');t.objectStore('songs').delete(id);t.oncomplete=ok})}
+function sgRow(title,sub,btns){const d=document.createElement('div');d.className='sgRow';d.innerHTML='<div><b></b><span class="sub"></span></div><div class="sgBtns"></div>';
+  d.querySelector('b').textContent=title;d.querySelector('.sub').textContent=sub;const bx=d.querySelector('.sgBtns');
+  btns.forEach(([lb,fn,cls,tip])=>{const b=document.createElement('button');b.textContent=lb;if(cls)b.className=cls;if(tip)b.title=tip;b.onclick=fn;bx.appendChild(b)});return d}
+function sgTunesRender(){const box=$('sgTunes');box.innerHTML='';TUNES.forEach(tn=>box.appendChild(sgRow('🎼 '+tn.name,tn.from+(tn.lull?' · 자장가':''),[['▶ 듣기',()=>{window.scrollTo({top:0,behavior:'smooth'});sgRun([{k:'tune',tn}])},'p']])))}
+async function sgFilesRender(){const L=await sgAll(),box=$('sgFiles');box.innerHTML='';
+  if(!L.length){box.innerHTML='<div class="note" style="margin:0">아직 노래가 없어요. ➕ 노래 파일 넣기나 🎙 오빠 노래 녹음을 눌러 보세요.</div>'}
+  L.forEach((r,i)=>box.appendChild(sgRow((r.rec?'🎙 ':'💿 ')+r.name,(r.lyrics?'노랫말 있음':'노랫말 없음'),[
+    ['▶',()=>{window.scrollTo({top:0,behavior:'smooth'});sgRun([{k:'file',rec:r}])},'p','듣기'],
+    ['✎',async()=>{const t=prompt('「'+r.name+'」 노랫말 (한 줄에 한 소절)',r.lyrics||'');if(t==null)return;r.lyrics=t;await sgPut(r);sgFilesRender()},'','노랫말·이름'],
+    ['↑',async()=>{if(!i)return;const o=L[i-1];[r.ord,o.ord]=[i-1,i];await sgPut(r);await sgPut(o);sgFilesRender()},'','위로'],
+    ['✕',async()=>{if(!confirm('「'+r.name+'」을 지울까요?'))return;await sgDel(r.id);sgFilesRender();bdFill()},'d','지우기']])));
+  bdFill()}
+async function sgAddFiles(files){let n=(await sgAll()).length;for(const f of files){await sgPut({id:'s'+Date.now()+Math.random().toString(36).slice(2,6),name:f.name.replace(/\.[^.]+$/,''),blob:f,lyrics:'',ord:n++})}toast('노래 '+files.length+'곡을 넣었어요');sgFilesRender()}
+var sgRecSt=null;
+async function sgRecord(){const b=$('sgRec');
+  if(sgRecSt){sgRecSt.stop();return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast('마이크를 쓸 수 없어요. 마이크 권한을 허용해 주세요')}
+  const rec=new MediaRecorder(st),ch=[];rec.ondataavailable=e=>ch.push(e.data);sgRecSt=rec;b.textContent='■ 녹음 끝내기';b.classList.add('d');
+  rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());sgRecSt=null;b.textContent='🎙 오빠 노래 녹음';b.classList.remove('d');
+    const blob=new Blob(ch,{type:rec.mimeType||'audio/webm'});if(blob.size<2000)return toast('녹음이 너무 짧아요');
+    const name=prompt('노래 이름을 적어 주세요','오빠 노래 '+todayStr())||('오빠 노래 '+todayStr());
+    await sgPut({id:'s'+Date.now(),name,blob,lyrics:'',rec:1,ord:(await sgAll()).length});toast('🎙 「'+name+'」을 저장했어요');sgFilesRender()};
+  rec.start();toast('녹음 중이에요. 노래가 끝나면 ■ 녹음 끝내기를 누르세요')}
+/* 잠자리 모드 */
+async function bdFill(){const L=await sgAll(),s=$('bdSong'),v=s.value||store.get('bdSong','t2');s.innerHTML='';
+  [['none','노래 없이'],['lull','자장가 멜로디 (자장자장·노를 저어요)'],...TUNES.map(t=>['tune:'+t.id,'🎼 '+t.name]),...(L.length?[['files','💿 연서 노래 목록 전체']]:[]),...L.map(r=>['file:'+r.id,'💿 '+r.name])].forEach(([k,lb])=>{const o=document.createElement('option');o.value=k;o.textContent=lb;s.appendChild(o)});
+  s.value=[...s.options].some(o=>o.value===v)?v:'lull';
+  const bk=$('bdBook'),bv=bk.value||store.get('bdBook','none');bk.innerHTML='';[['none','동화책 없이'],...store.get('books',[]).map(b=>[b.id,'📚 '+(b.title||'제목 없음')])].forEach(([k,lb])=>{const o=document.createElement('option');o.value=k;o.textContent=lb;bk.appendChild(o)});
+  bk.value=[...bk.options].some(o=>o.value===bv)?bv:'none'}
+var BD={tok:0,end:null,fadeT:null};
+function bdFade(sec){const a=actx;if(SG.master&&a){SG.master.gain.cancelScheduledValues(a.currentTime);SG.master.gain.setTargetAtTime(0,a.currentTime,sec/4)}
+  if(SG.el){const el=SG.el,v0=el.volume,t0=Date.now();const f=setInterval(()=>{const k=1-(Date.now()-t0)/(sec*1000);if(k<=0||SG.el!==el){clearInterval(f);return}el.volume=Math.max(0,v0*k)},250)}}
+function bdOff(msg){BD.tok++;clearTimeout(BD.end);clearTimeout(BD.fadeT);sgStop();stopAll();$('sgNightMsg').textContent=msg||'잘 자, 연서야';$('sgNightLyr').textContent='';
+  setTimeout(()=>{$('sgNight').style.display='none'},msg?4000:0)}
+async function bdStart(){
+  const tok=++BD.tok;store.set('bdSong',$('bdSong').value);store.set('bdBook',$('bdBook').value);store.set('bdBye',$('bdBye').value);store.set('bdTimer',$('bdTimer').value);
+  $('sgNight').style.display='flex';$('sgNightMsg').textContent='🎵 노래 시간이에요';
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+  const min=+$('bdTimer').value;if(min){BD.fadeT=setTimeout(()=>bdFade(60),(min*60-60)*1000);BD.end=setTimeout(()=>bdOff('🌙 잘 자, 연서야'),min*60*1000)}
+  const sv=$('bdSong').value,L=await sgAll();let items=[];
+  if(sv==='lull')items=TUNES.filter(t=>t.lull).map(tn=>({k:'tune',tn}));else if(sv.startsWith('tune:'))items=[{k:'tune',tn:TUNES.find(t=>'tune:'+t.id===sv)}];
+  else if(sv==='files')items=L.map(rec=>({k:'file',rec}));else if(sv.startsWith('file:'))items=L.filter(r=>'file:'+r.id===sv).map(rec=>({k:'file',rec}));
+  if(items.length){await sgRun(items,{once:1});if(tok!==BD.tok)return}
+  const b=store.get('books',[]).find(x=>x.id===$('bdBook').value);
+  if(b){$('sgNightMsg').textContent='📚 '+(b.title||'동화책');BOOK={pages:JSON.parse(JSON.stringify(b.pages)),pos:0,id:b.id,cast:JSON.parse(JSON.stringify(b.cast||{}))};$('bkTitle').value=b.title||'';bkRender();
+    $('sgNightLyr').textContent='';await bkRead(0);if(tok!==BD.tok)return}
+  const bye=$('bdBye').value.trim();if(bye){$('sgNightMsg').textContent='🌙 '+bye;await speakText(bye);if(tok!==BD.tok)return}
+  if(!min)bdOff('🌙 잘 자, 연서야');else{$('sgNightMsg').textContent='🌙 잘 자, 연서야';$('sgNightLyr').textContent=''}
+}
+function initSong(){
+  if(!$('p-song'))return;if(ED.id!=='d'){$('p-song').remove();$('tabSong')&&$('tabSong').remove();return}
+  $('sgTempo').value=store.get('sgTempo',96);$('sgTempoV').textContent=$('sgTempo').value;$('sgTempo').oninput=()=>{$('sgTempoV').textContent=$('sgTempo').value;store.set('sgTempo',+$('sgTempo').value)};
+  $('sgRep').value=store.get('sgRep','1');$('sgRep').onchange=()=>store.set('sgRep',$('sgRep').value);
+  $('sgStop').onclick=()=>{sgStop();stopAll();$('sgNow').textContent='정지했어요';$('sgNext').textContent=''};
+  $('sgPrev').onclick=()=>sgShow(SG.li-1);$('sgNextL').onclick=()=>sgShow(SG.li+1);
+  $('sgAdd').onclick=()=>$('sgFile').click();$('sgFile').onchange=e=>{if(e.target.files.length)sgAddFiles([...e.target.files]);e.target.value=''};
+  $('sgRec').onclick=sgRecord;
+  $('sgAll').onclick=async()=>{let L=await sgAll();if(!L.length)return toast('목록에 노래가 없어요');if($('sgShuf').checked)L=L.sort(()=>Math.random()-.5);window.scrollTo({top:0,behavior:'smooth'});sgRun(L.map(rec=>({k:'file',rec})))};
+  $('bdBye').value=store.get('bdBye','잘 자, 연서야. 오빠가 많이 사랑해. 좋은 꿈 꿔.');$('bdTimer').value=store.get('bdTimer','30');
+  $('bdGo').onclick=bdStart;$('sgNightStop').onclick=()=>bdOff();
+  document.querySelector('#tabs [data-t="song"]').addEventListener('click',()=>bdFill());
+  sgTunesRender();sgFilesRender();
+}
 async function startV5(){
+  initSong();
   initBook();
   initClone();
   try{const m=location.hash.match(/^#gk=([A-Za-z0-9_\-]{30,})$/);if(m){store.set('gkey',m[1]);store.set('engine','google');$('engine').value='google';history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('🔌 Google 키를 이 기기에 저장했습니다. 이제 AI 음성으로 읽습니다.'),800);try{gkStatus()}catch(e){}}}catch(e){}
