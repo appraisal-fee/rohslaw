@@ -603,6 +603,13 @@ th,td{border-color:var(--line)}
       <div class="bkShelf" id="bkShelf"></div>
     </div>
     <div class="card">
+      <h2>📋 읽을 순서 <span class="badge">책장에서 ➕ 순서를 누르면 차례대로 이어서 읽어요</span></h2>
+      <div class="sgList" id="bkQ"></div>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><button class="p" id="bkQPlay">▶ 차례로 읽기</button><button id="bkQFrom" title="고른 책부터">⏭ 이어서</button><button class="s d" id="bkQClear">비우기</button>
+        <label style="font-weight:normal"><input type="checkbox" id="bkQRep"> 끝나면 처음부터 다시</label></div>
+      <p class="note">책과 책 사이에 "다음 책은 ○○이야." 하고 알려 줘요. 🌙 잠자리 모드에서도 '읽을 순서대로'를 고를 수 있어요.</p>
+    </div>
+    <div class="card">
       <h2>🧹 빼고 읽는 글자 <span class="badge">그림 속 글자·소리 글자·책 정보는 자동으로 빼요</span></h2>
       <p class="note" style="margin:0 0 8px">자동으로 빼는 것: 그림 속 효과음('쾅!' '냠냠'), 그림 무늬를 글자로 잘못 읽은 것, 영어·숫자만 있는 간판·시계, 뒷장이 비친 거꾸로 글자, 흐린 글자, 쪽 번호, 글·그림·출판사 표시. 따옴표가 있는 대사는 글자가 크거나 기울어도 읽어요. 표지의 큰 제목은 책 제목 칸에 넣어요. 읽어 낸 글에서 줄을 지우면 [📌 다음에도 빼기]가 나와요. 누르면 아래 목록에 배워 둬요.</p>
       <div class="bkDrop" id="bkIgn"></div>
@@ -1048,8 +1055,10 @@ async function googleTTS(text,lang,rate,pitch,vo){
     let m='';try{m=(await r.json()).error.message}catch(e){}toast('오빠 목소리 오류: '+(m||r.status)+' → 기본 AI 음성으로 읽습니다');
   }
   _gMime='audio/mp3';
-  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({input:{text},voice:{languageCode:lc,name},audioConfig:{audioEncoding:'MP3',speakingRate:rate,pitch:vo&&vo.st!=null?vo.st:(pitch-1)*20}})});
+  const go=(nm,withPitch)=>{const ac={audioEncoding:'MP3',speakingRate:rate};if(withPitch&&!/Chirp3/.test(nm))ac.pitch=vo&&vo.st!=null?vo.st:(pitch-1)*20;
+    return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:{text},voice:{languageCode:lc,name:nm},audioConfig:ac})})};
+  let r=await go(name,true);
+  if(!r.ok&&vo&&vo.name){const d=GV[lang]()[1];r=await go(d,true);if(r.ok&&!window._vpWarn){window._vpWarn=1;toast('일부 목소리를 쓸 수 없어 기본 목소리로 읽어요')}}
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('AI 음성 오류: '+(m||r.status))}
   return (await r.json()).audioContent;
 }
@@ -2155,9 +2164,24 @@ function initClone(){if(!$('cloneCard'))return;if(ED.id!=='d'){$('cloneCard').re
 /* ---------- 📚 동화책 읽어주기 ---------- */
 var BOOK={pages:[],pos:0,id:null,cast:{}};
 /* ---------- 🎭 등장인물 목소리 ---------- */
-const VP={storyF:['차분한 여자 해설',{name:'ko-KR-Neural2-A',st:0,rm:1}],storyM:['차분한 남자 해설',{name:'ko-KR-Wavenet-C',st:-1,rm:1}],nar:['설정 목소리',{}],dlg:['기본 대사',{name:'ko-KR-Neural2-B',st:2,rm:1.03}],girl:['여자아이',{name:'ko-KR-Neural2-B',st:5,rm:1.08}],boy:['남자아이',{name:'ko-KR-Neural2-C',st:6,rm:1.08}],
-  woman:['여자 어른',{name:'ko-KR-Wavenet-B',st:1,rm:1}],man:['남자 어른',{name:'ko-KR-Wavenet-D',st:-1,rm:0.97}],grandma:['할머니',{name:'ko-KR-Wavenet-A',st:-3,rm:0.85}],grandpa:['할아버지',{name:'ko-KR-Wavenet-C',st:-5,rm:0.85}],
-  high:['아기·작은 동물',{name:'ko-KR-Neural2-B',st:10,rm:1.12}],low:['큰 동물·괴물',{name:'ko-KR-Wavenet-D',st:-9,rm:0.88}]};
+const VP={
+  storyF:['차분한 여자 해설',{name:'ko-KR-Neural2-A',st:0,rm:1},'📖 해설'],storyM:['차분한 남자 해설',{name:'ko-KR-Wavenet-C',st:-1,rm:1},'📖 해설'],
+  hdKore:['다정한 엄마 (자연스러운)',{name:'ko-KR-Chirp3-HD-Kore',rm:0.95},'📖 해설'],hdAoede:['이야기 언니 (자연스러운)',{name:'ko-KR-Chirp3-HD-Aoede',rm:1},'📖 해설'],
+  hdLeda:['조곤조곤 선생님 (자연스러운)',{name:'ko-KR-Chirp3-HD-Leda',rm:0.92},'📖 해설'],hdZephyr:['밝은 누나 (자연스러운)',{name:'ko-KR-Chirp3-HD-Zephyr',rm:1.02},'📖 해설'],
+  hdCharon:['든든한 아빠 (자연스러운)',{name:'ko-KR-Chirp3-HD-Charon',rm:0.95},'📖 해설'],hdOrus:['부드러운 삼촌 (자연스러운)',{name:'ko-KR-Chirp3-HD-Orus',rm:0.97},'📖 해설'],
+  hdPuck:['장난꾸러기 형 (자연스러운)',{name:'ko-KR-Chirp3-HD-Puck',rm:1.05},'📖 해설'],hdFenrir:['굵직한 아저씨 (자연스러운)',{name:'ko-KR-Chirp3-HD-Fenrir',rm:0.95},'📖 해설'],
+  nar:['설정 목소리',{},'📖 해설'],
+  girl:['여자아이',{name:'ko-KR-Neural2-B',st:5,rm:1.08},'🧒 아이'],girl2:['꼬마 여자아이',{name:'ko-KR-Wavenet-A',st:7,rm:1.1},'🧒 아이'],
+  boy:['남자아이',{name:'ko-KR-Neural2-C',st:6,rm:1.08},'🧒 아이'],boy2:['씩씩한 남자아이',{name:'ko-KR-Wavenet-D',st:8,rm:1.1},'🧒 아이'],
+  baby:['아기',{name:'ko-KR-Neural2-B',st:11,rm:1.05},'🧒 아이'],dlg:['기본 대사',{name:'ko-KR-Neural2-B',st:2,rm:1.03},'🧒 아이'],
+  woman:['여자 어른',{name:'ko-KR-Wavenet-B',st:1,rm:1},'👩 어른'],man:['남자 어른',{name:'ko-KR-Wavenet-D',st:-1,rm:0.97},'👩 어른'],
+  teacher:['상냥한 선생님',{name:'ko-KR-Neural2-A',st:2,rm:0.98},'👩 어른'],uncle:['허허 아저씨',{name:'ko-KR-Wavenet-C',st:-3,rm:0.93},'👩 어른'],
+  grandma:['할머니',{name:'ko-KR-Wavenet-A',st:-3,rm:0.85},'👩 어른'],grandpa:['할아버지',{name:'ko-KR-Wavenet-C',st:-5,rm:0.85},'👩 어른'],
+  princess:['공주님',{name:'ko-KR-Neural2-B',st:4,rm:0.98},'✨ 재미있는'],prince:['왕자님',{name:'ko-KR-Neural2-C',st:2,rm:0.98},'✨ 재미있는'],
+  king:['임금님',{name:'ko-KR-Wavenet-D',st:-6,rm:0.88},'✨ 재미있는'],witch:['마녀',{name:'ko-KR-Wavenet-A',st:-6,rm:1.08},'✨ 재미있는'],
+  fairy:['요정',{name:'ko-KR-Neural2-A',st:10,rm:1.15},'✨ 재미있는'],robot:['로봇',{name:'ko-KR-Standard-C',st:-2,rm:0.88},'✨ 재미있는'],
+  high:['아기·작은 동물',{name:'ko-KR-Neural2-B',st:10,rm:1.12},'✨ 재미있는'],mid:['귀여운 동물',{name:'ko-KR-Neural2-C',st:9,rm:1.15},'✨ 재미있는'],
+  low:['큰 동물·괴물',{name:'ko-KR-Wavenet-D',st:-9,rm:0.88},'✨ 재미있는'],ghost:['도깨비',{name:'ko-KR-Wavenet-C',st:-8,rm:1.05},'✨ 재미있는']};
 const BK_STOP=new Set(['그때','그러자','그리고','그래서','갑자기','모두','다시','이번에는','그','그녀','나','내','우리','너','저','제','누군가','아무도','하나','둘','이렇게','그렇게','조용히','크게','작게','큰소리로','작은','다들','친구들이','아이들','오늘','어느날','어느','날','정말','깜짝','엉엉','하하','호호','깔깔','살며시','또','다','곧','함께','같이']);
 const BK_VERB=/(말했|말하|외쳤|외치|소리쳤|소리치|물었|묻|대답|속삭|중얼|웃으며|울며|투덜|소리를|부르|불렀|했어|했지|했다|했습니다|하였|했단다|하네|한다|하고는|대꾸|맞장구|타일렀|꾸짖|이야기했)/;
 function bkName(str){ // 문장 속 말하는 사람 이름
@@ -2168,8 +2192,9 @@ function bkName(str){ // 문장 속 말하는 사람 이름
   return null}
 function bkGuess(n){
   if(/할머니|할멈/.test(n))return 'grandma';if(/할아버지|영감/.test(n))return 'grandpa';
-  if(/엄마|어머니|이모|고모|누나|언니|공주|여왕|왕비|선생님|아줌마|아주머니|마녀|요정|소녀|딸/.test(n))return /누나|언니|공주|소녀|딸/.test(n)?'girl':'woman';
-  if(/아빠|아버지|삼촌|임금|왕$|아저씨|농부|사냥꾼|어부|선장|거인|도깨비/.test(n))return 'man';
+  if(/공주/.test(n))return 'princess';if(/왕자/.test(n))return 'prince';if(/임금|왕$|여왕/.test(n))return 'king';if(/마녀/.test(n))return 'witch';if(/요정/.test(n))return 'fairy';if(/로봇/.test(n))return 'robot';if(/도깨비|귀신/.test(n))return 'ghost';if(/선생님/.test(n))return 'teacher';if(/아기$|아가/.test(n))return 'baby';
+  if(/엄마|어머니|이모|고모|누나|언니|여왕|왕비|아줌마|아주머니|소녀|딸/.test(n))return /누나|언니|소녀|딸/.test(n)?'girl':'woman';
+  if(/삼촌|아저씨/.test(n))return 'uncle';if(/아빠|아버지|농부|사냥꾼|어부|선장|거인/.test(n))return 'man';
   if(/여동생|누이/.test(n))return 'girl';if(/형|오빠|왕자|소년|아들|동생/.test(n))return 'boy';
   if(/호랑|곰|늑대|사자|괴물|코끼리|하마|공룡|용$|악어/.test(n))return 'low';
   if(/아기|병아리|쥐|토끼|다람쥐|새$|참새|개구리|강아지|고양이|나비|벌|개미|오리|햄스터|생쥐/.test(n))return 'high';
@@ -2193,7 +2218,7 @@ function bkCastScan(){
   BOOK.pages.forEach(pg=>bkParts(pg.t).forEach(p=>{if(p.d&&p.sp&&!names.includes(p.sp))names.push(p.sp)}));
   let alt=0;names.forEach(n=>{if(!BOOK.cast[n])BOOK.cast[n]=bkGuess(n)||(alt++%2?'boy':'girl')});
   Object.keys(BOOK.cast).forEach(n=>{if(!names.includes(n)&&n!=='?'&&n!=='@nar')delete BOOK.cast[n]});
-  if(!BOOK.cast['?'])BOOK.cast['?']='dlg';if(!BOOK.cast['@nar'])BOOK.cast['@nar']='storyF';
+  if(!BOOK.cast['?'])BOOK.cast['?']='dlg';if(!BOOK.cast['@nar'])BOOK.cast['@nar']=store.get('bkNarDef','storyF');
   return names}
 function bkCastRender(){
   const box=$('bkCast');if(!box)return;const names=bkCastScan();box.innerHTML='';
@@ -2202,8 +2227,8 @@ function bkCastRender(){
   rows.forEach(([n,v,fixed])=>{const d=document.createElement('div');d.className='bkCastRow';
     const key=v==='?k'?'?':fixed?'@nar':n;const val=BOOK.cast[key];
     d.innerHTML='<b></b><select></select><button class="s" title="들어보기">▶</button>';d.querySelector('b').textContent=(fixed?'📖 ':v==='?k'?'❔ ':'🗣 ')+n;
-    const sel=d.querySelector('select');Object.entries(VP).forEach(([k,[lb]])=>{if(fixed&&!['storyF','storyM','nar','grandma','grandpa'].includes(k))return;if(!fixed&&['nar','storyF','storyM'].includes(k))return;const o=document.createElement('option');o.value=k;o.textContent=lb;sel.appendChild(o)});
-    sel.value=val;sel.onchange=()=>{BOOK.cast[key]=sel.value;bkDraftSave()};
+    const sel=d.querySelector('select');const grp={};Object.entries(VP).forEach(([k,[lb,,g]])=>{if(!fixed&&k==='nar')return;if(!grp[g]){grp[g]=document.createElement('optgroup');grp[g].label=g;sel.appendChild(grp[g])}const o=document.createElement('option');o.value=k;o.textContent=lb;grp[g].appendChild(o)});
+    sel.value=val;sel.onchange=()=>{BOOK.cast[key]=sel.value;if(fixed)store.set('bkNarDef',sel.value);bkDraftSave();bkAutoSave()};
     d.querySelector('button').onclick=()=>{const vk=BOOK.cast[key];speakSegs([{t:fixed?'옛날 옛날에, 작은 마을이 있었어요.':(key==='?'?'안녕, 반가워!':'안녕, 나는 '+n+'야.'),voice:VP[vk][1]}],{label:'목소리 들어보기'})};
     box.appendChild(d)});
 }
@@ -2336,14 +2361,14 @@ async function bkAdd(files){
       bkSet((t?'✔ '+BOOK.pages.length+'쪽 글자를 읽었습니다':'⚠ 글자를 찾지 못했습니다. 더 가까이, 밝게 찍어 보세요')+' ('+r.by+')'+((r.drop||[]).length?' · 그림 속 글자 등 '+r.drop.length+'개는 뺐어요':''))}
     catch(e){bkSet('⚠ '+e.message)}
   }
-  bkDraftSave();
+  bkDraftSave();bkAutoSave();
 }
 function bkRender(){
   const box=$('bkPages');box.innerHTML='';setTimeout(bkCastRender,0);
   BOOK.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='bkPage';
     d.innerHTML='<img alt=""><div><div class="pn">'+(i+1)+'쪽</div><textarea></textarea><div class="bkDrop"></div><div class="bkLearn"></div></div><button class="s d" title="이 쪽 지우기">✕</button>';
     d.querySelector('img').src=p.img;const ta=d.querySelector('textarea');ta.value=p.t;
-    ta.oninput=()=>{p.t=ta.value;bkDraftSave();clearTimeout(ta._t);ta._t=setTimeout(bkCastRender,700)};
+    ta.oninput=()=>{p.t=ta.value;bkDraftSave();clearTimeout(ta._t);ta._t=setTimeout(()=>{bkCastRender();bkAutoSave()},900)};
     const dz=d.querySelector('.bkDrop');(p.drop||[]).forEach((x,k)=>{const c=document.createElement('button');c.className='chip';c.title='눌러서 다시 넣기 ('+x.why+')';c.textContent='🧹 '+x.t.replace(/\s+/g,' ').slice(0,18);
       c.onclick=()=>{p.t=(p.t?p.t+'\n':'')+x.t;p.drop.splice(k,1);bkRender();bkDraftSave();toast('다시 넣었어요')};dz.appendChild(c)});
     if((p.drop||[]).length){const h=document.createElement('span');h.className='note';h.style.margin='0 4px 0 0';h.textContent='뺀 글자:';dz.prepend(h)}
@@ -2363,7 +2388,7 @@ async function bkRead(start){
   const segs=bkSegs();if(!segs.length)return toast('먼저 책을 찍어 주세요');
   if(start>=segs.length)start=0;
   await speakSegs(segs,{start,rate:+$('bkRate').value,label:'동화책 읽는 중',onSeg:i=>{BOOK.pos=i;$('bkNow').textContent=segs[i].t;$('bkSpk').textContent=segs[i].spk?'🗣 '+segs[i].spk:'📖 해설';$('bkNowP').textContent=(segs[i].page+1)+'쪽 / '+BOOK.pages.length+'쪽';store.set('bkPos',i)},
-    onEnd:()=>{BOOK.pos=0;store.set('bkPos',0);$('bkNow').textContent='끝! 재미있었니? 🌙';$('bkSpk').textContent='';$('bkNowP').textContent=''}});
+    onEnd:()=>{BOOK._ended=1;BOOK.pos=0;store.set('bkPos',0);$('bkNow').textContent='끝! 재미있었니? 🌙';$('bkSpk').textContent='';$('bkNowP').textContent=''}});
 }
 
 /* ---------- 📗 기본 동화 (옛이야기를 연서용으로 새로 씀) ---------- */
@@ -2380,13 +2405,17 @@ function bkShelf(){
   const groups=[['옛이야기','📗 우리 옛이야기'],['이솝 우화','📘 이솝 우화'],['세계 명작','📙 세계 명작']];
   const all=[...L.map(b=>({b})),...groups.flatMap(([c,t])=>[{h:t},...BUILTIN_BOOKS.filter(b=>b.cat===c).map(b=>({b}))])];
   all.forEach(({b,h})=>{if(h)return head(h);const d=document.createElement('div');d.className='bkItem';
-    d.innerHTML='<img alt=""><b></b><span class="note" style="margin:0"></span><div class="row2"><button class="p">▶ 읽기</button><button class="s d">지우기</button></div>';
+    d.innerHTML='<img alt=""><b></b><span class="note" style="margin:0"></span><div class="row2"><button class="p">▶ 읽기</button><button class="s" title="읽을 순서에 넣기">➕ 순서</button><button class="s d">지우기</button></div>';
     d.querySelector('img').src=(b.pages[0]||{}).img||'';d.querySelector('b').textContent=b.title||'제목 없음';d.querySelector('.note').textContent=b.pages.length+'쪽 · '+(b.date||'');
-    const [r,x]=d.querySelectorAll('button');if(b.builtin)x.remove();
+    const [r,qa,x]=d.querySelectorAll('button');if(b.builtin)x.remove();qa.onclick=()=>{const Q=store.get('bkQueue',[]);Q.push(b.id);store.set('bkQueue',Q);bkQRender();toast('📋 「'+(b.title||'제목 없음')+'」을 '+Q.length+'번째로 넣었어요')};
     r.onclick=()=>{BOOK={pages:JSON.parse(JSON.stringify(b.pages)),pos:0,id:b.id,cast:JSON.parse(JSON.stringify(b.cast||{}))};$('bkTitle').value=b.title||'';bkRender();window.scrollTo({top:0,behavior:'smooth'});bkRead(0)};
-    x.onclick=()=>{if(!confirm('「'+(b.title||'제목 없음')+'」을 책장에서 지울까요?'))return;store.set('books',store.get('books',[]).filter(y=>y.id!==b.id));bkShelf()};
+    x.onclick=()=>{if(!confirm('「'+(b.title||'제목 없음')+'」을 책장에서 지울까요?'))return;store.set('books',store.get('books',[]).filter(y=>y.id!==b.id));store.set('bkQueue',store.get('bkQueue',[]).filter(q=>q!==b.id));bkShelf();bkQRender()};
     box.appendChild(d)});
 }
+function bkAutoSave(){if(!BOOK.pages.length||(BOOK.id&&/^pd\d/.test(BOOK.id)))return;
+  const title=$('bkTitle').value.trim()||('찍은 책 '+todayStr());const L=store.get('books',[]);const id=BOOK.id||('b'+Date.now());
+  const b={id,title,date:todayStr(),pages:BOOK.pages,cast:BOOK.cast||{}};const i=L.findIndex(x=>x.id===id);if(i>=0)L[i]=b;else L.unshift(b);
+  try{localStorage.setItem(P+'books',JSON.stringify(L));const isNew=!BOOK.id;BOOK.id=id;bkDraftSave();clearTimeout(bkAutoSave._t);bkAutoSave._t=setTimeout(()=>{bkShelf();bkQRender()},400);if(isNew)toast('📚 책장에 자동으로 저장했어요')}catch(e){toast('저장 공간이 부족해요. 오래된 찍은 책을 지워 주세요.')}}
 function bkSave(){
   if(!BOOK.pages.length)return toast('저장할 쪽이 없어요');
   const title=$('bkTitle').value.trim()||('책 '+todayStr());const L=store.get('books',[]);
@@ -2400,13 +2429,39 @@ function bkPaste(){
   const raw=$('bkPasteTxt').value.replace(/\r/g,'').trim();if(!raw)return toast('붙여 넣은 글이 없어요');
   const pages=raw.split(/\n\s*\n\s*\n+|\f/).map(x=>x.trim()).filter(Boolean);
   pages.forEach(t=>BOOK.pages.push({img:BK_TXT_IMG,t:bkClean(t)||t}));
-  $('bkPasteTxt').value='';bkRender();bkDraftSave();
+  $('bkPasteTxt').value='';bkRender();bkDraftSave();bkAutoSave();
   bkSet('✔ 글자 '+pages.length+'쪽을 넣었어요. ▶ 처음부터 읽기를 누르세요');
 }
 
 function bkIgnRender(){const box=$('bkIgn');if(!box)return;box.innerHTML='';const L=bkIgnoreGet();
   if(!L.length){box.innerHTML='<span class="note" style="margin:0">아직 배운 글자가 없어요.</span>';return}
   L.forEach((w,k)=>{const c=document.createElement('button');c.className='chip';c.textContent=w.slice(0,20)+' ✕';c.title='목록에서 빼기';c.onclick=()=>{const M=bkIgnoreGet();M.splice(k,1);store.set('bkIgnore',M);bkIgnRender()};box.appendChild(c)})}
+
+/* ---------- 📋 읽을 순서 ---------- */
+var BQ={tok:0,cur:-1};
+function bkFind(id){return bkAllBooks().find(b=>b.id===id)}
+function bkQRender(){const box=$('bkQ');if(!box)return;const Q=store.get('bkQueue',[]).filter(id=>bkFind(id));store.set('bkQueue',Q);box.innerHTML='';
+  if(!Q.length){box.innerHTML='<div class="note" style="margin:0">아직 비어 있어요. 아래 책장에서 ➕ 순서를 눌러 넣어 보세요.</div>';return}
+  Q.forEach((id,i)=>{const b=bkFind(id);box.appendChild(sgRow((i===BQ.cur?'▶ ':'')+(i+1)+'. '+(b.title||'제목 없음'),b.pages.length+'쪽'+(b.builtin?' · 기본 동화':' · 찍은 책'),[
+    ['▶',()=>bkQPlay(i),'p','여기부터 읽기'],
+    ['↑',()=>{if(!i)return;const q=store.get('bkQueue',[]);[q[i-1],q[i]]=[q[i],q[i-1]];store.set('bkQueue',q);bkQRender()},'','위로'],
+    ['↓',()=>{const q=store.get('bkQueue',[]);if(i>=q.length-1)return;[q[i+1],q[i]]=[q[i],q[i+1]];store.set('bkQueue',q);bkQRender()},'','아래로'],
+    ['✕',()=>{const q=store.get('bkQueue',[]);q.splice(i,1);store.set('bkQueue',q);bkQRender()},'d','빼기']]))})}
+async function bkQPlay(from=0,ext){
+  const tok=++BQ.tok;let Q=store.get('bkQueue',[]).filter(id=>bkFind(id));if(!Q.length)return toast('읽을 순서가 비어 있어요');
+  let i=Math.max(0,Math.min(from,Q.length-1));
+  while(tok===BQ.tok&&(!ext||ext())){
+    const b=bkFind(Q[i]);if(!b)break;BQ.cur=i;store.set('bkQPos',i);bkQRender();
+    BOOK={pages:JSON.parse(JSON.stringify(b.pages)),pos:0,id:b.id,cast:JSON.parse(JSON.stringify(b.cast||{}))};$('bkTitle').value=b.title||'';bkRender();
+    if($('sgNight')&&$('sgNight').style.display==='flex')$('sgNightMsg').textContent='📚 '+(b.title||'동화책');
+    await speakText((i===from?'오늘 읽을 책은 ':'다음 책은 ')+'「'+(b.title||'동화책')+'」이야.');if(tok!==BQ.tok)break;
+    BOOK._ended=0;await bkRead(0);if(tok!==BQ.tok||!BOOK._ended)break;
+    i++;if(i>=Q.length){if($('bkQRep').checked&&!ext){i=0;Q=store.get('bkQueue',[]).filter(id=>bkFind(id))}else{BQ.cur=-1;store.set('bkQPos',0);bkQRender();return true}}
+    await new Promise(r=>setTimeout(r,1200));
+  }
+  BQ.cur=-1;bkQRender();return false;
+}
+function bkQStop(){BQ.tok++;BQ.cur=-1;bkQRender()}
 function initBook(){
   if(!$('p-book'))return;if(ED.id!=='d'){$('p-book').remove();$('tabBook')&&$('tabBook').remove();return}
   $('bkEng').value=store.get('bkEng','auto');$('bkEng').onchange=()=>store.set('bkEng',$('bkEng').value);
@@ -2416,14 +2471,18 @@ function initBook(){
   $('bkCamIn').onchange=e=>{bkAdd(e.target.files);e.target.value=''};$('bkPickIn').onchange=e=>{bkAdd(e.target.files);e.target.value=''};
   $('p-book').addEventListener('dragover',e=>e.preventDefault());$('p-book').addEventListener('drop',e=>{e.preventDefault();bkAdd(e.dataTransfer.files)});
   $('bkPlay').onclick=()=>bkRead(0);$('bkResume').onclick=()=>bkRead(store.get('bkPos',0));
-  $('bkPause').onclick=()=>{togglePause();$('bkPause').textContent=paused?'▶ 다시 읽기':'⏸ 일시정지'};$('bkStop').onclick=()=>{stopAll();$('bkPause').textContent='⏸ 일시정지'};
+  $('bkPause').onclick=()=>{togglePause();$('bkPause').textContent=paused?'▶ 다시 읽기':'⏸ 일시정지'};$('bkStop').onclick=()=>{bkQStop();stopAll();$('bkPause').textContent='⏸ 일시정지'};
   $('bkSave').onclick=bkSave;
+  $('bkQRep').checked=store.get('bkQRep',false);$('bkQRep').onchange=()=>store.set('bkQRep',$('bkQRep').checked);
+  $('bkQPlay').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});bkQPlay(0)};$('bkQFrom').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});bkQPlay(store.get('bkQPos',0))};
+  $('bkQClear').onclick=()=>{if(confirm('읽을 순서를 비울까요? (책장의 책은 그대로 있어요)')){store.set('bkQueue',[]);bkQRender()}};
+  bkQRender();
   bkIgnRender();$('bkIgnAdd').onclick=()=>{const v=$('bkIgnIn').value.trim();if(!v)return;const L=bkIgnoreGet();L.push(v);store.set('bkIgnore',L);$('bkIgnIn').value='';bkIgnRender()};
   $('bkPasteAdd').onclick=bkPaste;
   $('bkClip').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return toast('복사한 글이 없어요');$('bkPasteTxt').value=($('bkPasteTxt').value?$('bkPasteTxt').value+'\n\n\n':'')+t;toast('붙여 넣었어요. 확인 후 ➕ 책에 넣기를 누르세요')}catch(e){toast('이 기기에서는 버튼으로 못 붙여요. 글 칸을 길게 눌러 [붙여넣기] 하세요');$('bkPasteTxt').focus()}};
   $('bkSplit').checked=store.get('bkSplit',true);$('bkSplit').onchange=()=>{store.set('bkSplit',$('bkSplit').checked);bkCastRender()};
   $('bkNew').onclick=()=>{if(BOOK.pages.length&&!confirm('지금 찍은 쪽을 비우고 새 책을 시작할까요? (책장에 저장한 책은 그대로 있어요)'))return;stopAll();BOOK={pages:[],pos:0,id:null,cast:{}};$('bkTitle').value='';store.set('bkDraft',null);store.set('bkPos',0);bkRender()};
-  $('bkTitle').oninput=()=>bkDraftSave();
+  $('bkTitle').oninput=()=>{bkDraftSave();clearTimeout($('bkTitle')._t);$('bkTitle')._t=setTimeout(bkAutoSave,900)};
   const d=store.get('bkDraft',null);if(d&&d.pages){BOOK.pages=d.pages;BOOK.id=d.id||null;BOOK.cast=d.cast||{};$('bkTitle').value=d.title||''}
   bkRender();bkShelf();
 }
@@ -2511,12 +2570,12 @@ async function sgRecord(){const b=$('sgRec');
 async function bdFill(){const L=await sgAll(),s=$('bdSong'),v=s.value||store.get('bdSong','t2');s.innerHTML='';
   [['none','노래 없이'],['lull','자장가 멜로디 (자장자장·노를 저어요)'],...TUNES.map(t=>['tune:'+t.id,'🎼 '+t.name]),...(L.length?[['files','💿 연서 노래 목록 전체']]:[]),...L.map(r=>['file:'+r.id,'💿 '+r.name])].forEach(([k,lb])=>{const o=document.createElement('option');o.value=k;o.textContent=lb;s.appendChild(o)});
   s.value=[...s.options].some(o=>o.value===v)?v:'lull';
-  const bk=$('bdBook'),bv=bk.value||store.get('bdBook','none');bk.innerHTML='';[['none','동화책 없이'],...bkAllBooks().map(b=>[b.id,(b.builtin?b.emo+' ':'📚 ')+(b.title||'제목 없음')])].forEach(([k,lb])=>{const o=document.createElement('option');o.value=k;o.textContent=lb;bk.appendChild(o)});
+  const bk=$('bdBook'),bv=bk.value||store.get('bdBook','none');bk.innerHTML='';[['none','동화책 없이'],...(store.get('bkQueue',[]).length?[['queue','📋 읽을 순서대로 전부']]:[]),...bkAllBooks().map(b=>[b.id,(b.builtin?b.emo+' ':'📚 ')+(b.title||'제목 없음')])].forEach(([k,lb])=>{const o=document.createElement('option');o.value=k;o.textContent=lb;bk.appendChild(o)});
   bk.value=[...bk.options].some(o=>o.value===bv)?bv:'none'}
 var BD={tok:0,end:null,fadeT:null};
 function bdFade(sec){const a=actx;if(SG.master&&a){SG.master.gain.cancelScheduledValues(a.currentTime);SG.master.gain.setTargetAtTime(0,a.currentTime,sec/4)}
   if(SG.el){const el=SG.el,v0=el.volume,t0=Date.now();const f=setInterval(()=>{const k=1-(Date.now()-t0)/(sec*1000);if(k<=0||SG.el!==el){clearInterval(f);return}el.volume=Math.max(0,v0*k)},250)}}
-function bdOff(msg){BD.tok++;clearTimeout(BD.end);clearTimeout(BD.fadeT);sgStop();stopAll();$('sgNightMsg').textContent=msg||'잘 자, 연서야';$('sgNightLyr').textContent='';
+function bdOff(msg){BD.tok++;bkQStop();clearTimeout(BD.end);clearTimeout(BD.fadeT);sgStop();stopAll();$('sgNightMsg').textContent=msg||'잘 자, 연서야';$('sgNightLyr').textContent='';
   setTimeout(()=>{$('sgNight').style.display='none'},msg?4000:0)}
 async function bdStart(){
   const tok=++BD.tok;store.set('bdSong',$('bdSong').value);store.set('bdBook',$('bdBook').value);store.set('bdBye',$('bdBye').value);store.set('bdTimer',$('bdTimer').value);
@@ -2527,6 +2586,7 @@ async function bdStart(){
   if(sv==='lull')items=TUNES.filter(t=>t.lull).map(tn=>({k:'tune',tn}));else if(sv.startsWith('tune:'))items=[{k:'tune',tn:TUNES.find(t=>'tune:'+t.id===sv)}];
   else if(sv==='files')items=L.map(rec=>({k:'file',rec}));else if(sv.startsWith('file:'))items=L.filter(r=>'file:'+r.id===sv).map(rec=>({k:'file',rec}));
   if(items.length){await sgRun(items,{once:1});if(tok!==BD.tok)return}
+  if($('bdBook').value==='queue'){await bkQPlay(0,()=>tok===BD.tok);if(tok!==BD.tok)return}
   const b=bkAllBooks().find(x=>x.id===$('bdBook').value);
   if(b){$('sgNightMsg').textContent='📚 '+(b.title||'동화책');BOOK={pages:JSON.parse(JSON.stringify(b.pages)),pos:0,id:b.id,cast:JSON.parse(JSON.stringify(b.cast||{}))};$('bkTitle').value=b.title||'';bkRender();
     $('sgNightLyr').textContent='';await bkRead(0);if(tok!==BD.tok)return}
