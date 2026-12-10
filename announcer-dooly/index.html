@@ -43,6 +43,8 @@ body.simple .adv{display:none!important}
 #sgNight .msg{font-size:1.5em;font-weight:bold;word-break:keep-all}
 #sgNight .lyr{font-size:1.2em;opacity:.85;min-height:1.6em;word-break:keep-all}
 #sgNight button{background:#262d55;color:#fff;border:1px solid #4b5596;min-width:160px;min-height:48px;border-radius:12px}
+.bkDrop,.bkLearn{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 10px;font-size:.85em;min-height:30px;margin:0}
 .bkNowP{text-align:center;color:var(--sub);margin-top:6px;font-size:.95em}
 .bkShelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .bkItem{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card,#fff);text-align:center}
@@ -599,6 +601,12 @@ th,td{border-color:var(--line)}
     <div class="card">
       <h2>📚 연서의 책장 <span class="badge">저장한 책은 찍지 않고 바로 다시 들어요</span></h2>
       <div class="bkShelf" id="bkShelf"></div>
+    </div>
+    <div class="card">
+      <h2>🧹 빼고 읽는 글자 <span class="badge">그림 속 글자·소리 글자·책 정보는 자동으로 빼요</span></h2>
+      <p class="note" style="margin:0 0 8px">자동으로 빼는 것: 그림 속 크거나 아주 작은 글자, 기울어진 글자, 흐린 글자, '쾅!'처럼 짧은 소리 글자, 쪽 번호, 출판사·ISBN. 읽어 낸 글에서 줄을 지우면 [📌 다음에도 빼기]가 나와요. 누르면 아래 목록에 배워 둬요.</p>
+      <div class="bkDrop" id="bkIgn"></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px"><input type="text" id="bkIgnIn" placeholder="직접 넣기 (예: 출판사 이름)"><button id="bkIgnAdd">➕ 넣기</button></div>
     </div>
   </section>
 
@@ -2217,6 +2225,41 @@ function bkClean(t){
   if(cur)out.push(cur);
   return out.join('\n').replace(/ {2,}/g,' ').trim();
 }
+
+/* ---------- 🧹 그림 속 글자 빼기 (규칙 + 배운 규칙) ---------- */
+function bkNorm(t){return String(t||'').replace(/[\s.,!?…~'"“”‘’()\-]/g,'')}
+function bkIgnoreGet(){return store.get('bkIgnore',[])}
+function bkIgnored(t){const n=bkNorm(t);if(!n)return false;return bkIgnoreGet().some(w=>{const m=bkNorm(w);return m&&(n===m||(m.length>=4&&n.includes(m)))})}
+function bkMed(a){a=a.filter(x=>x>0).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:0}
+function bkFilter(items){ // items:[{t,conf,h,ang}] (h: 글자 높이)
+  const keep=[],drop=[];
+  const M=bkMed(items.flatMap(it=>Array(Math.max(1,Math.min(30,bkNorm(it.t).length))).fill(it.h)));
+  for(const it of items){
+    const t=it.t.trim(),n=bkNorm(t),letters=(t.match(/[가-힣A-Za-z0-9]/g)||[]).length,why=[];
+    if(!n)continue;
+    if(bkIgnored(t))why.push('배운 규칙');
+    else if(/^[\d\s\-–—·.()]+$/.test(t))why.push('쪽 번호');
+    else if(it.conf!=null&&it.conf<0.55)why.push('흐린 글자');
+    else if(it.ang!=null&&it.ang>12&&n.length<25)why.push('기울어진 글자');
+    else if(letters/Math.max(1,t.replace(/\s/g,'').length)<0.5)why.push('기호');
+    else if(M&&it.h&&n.length<25&&(it.h>M*1.9||it.h<M*0.45))why.push(it.h>M?'그림 속 큰 글자':'작은 글자');
+    else if(n.length<=4&&!/[.!?…"”’]$/.test(t)&&!/[“"‘']/.test(t)&&items.length>2)why.push('짧은 소리 글자');
+    else if(/(출판|펴낸|글\s*[·ㆍ]\s*그림|ISBN|©|copyright|www\.|\.com|\.co\.kr)/i.test(t))why.push('책 정보');
+    (why.length?drop:keep).push(why.length?{t,why:why[0]}:t);
+  }
+  return {t:keep.join('\n\n'),drop};
+}
+function bkAngle(v){if(!v||v.length<2)return 0;const dx=(v[1].x||0)-(v[0].x||0),dy=(v[1].y||0)-(v[0].y||0);let a=Math.abs(Math.atan2(dy,dx)*180/Math.PI);return a>90?180-a:a}
+function bkVH(v){if(!v||v.length<4)return 0;return Math.hypot((v[3].x||0)-(v[0].x||0),(v[3].y||0)-(v[0].y||0))}
+function bkFromVision(fta){const items=[];
+  (fta.pages||[]).forEach(pg=>(pg.blocks||[]).forEach(bl=>(bl.paragraphs||[]).forEach(pa=>{
+    let t='',hs=[];(pa.words||[]).forEach(w=>{hs.push(bkVH(w.boundingBox&&w.boundingBox.vertices));(w.symbols||[]).forEach(sy=>{t+=sy.text;const br=sy.property&&sy.property.detectedBreak&&sy.property.detectedBreak.type;if(br)t+=/LINE|EOL/.test(br)?'\n':' '})});
+    items.push({t:t.trim(),conf:pa.confidence!=null?pa.confidence:bl.confidence,h:bkMed(hs),ang:bkAngle(pa.boundingBox&&pa.boundingBox.vertices)})})));
+  return items}
+function bkFromTess(d){const items=[];
+  (d.blocks||[]).forEach(bl=>(bl.paragraphs||[]).forEach(pa=>{const hs=[];let ts=[];(pa.lines||[]).forEach(l=>{ts.push(l.text);(l.words||[]).forEach(w=>hs.push(w.bbox?w.bbox.y1-w.bbox.y0:0))});
+    items.push({t:ts.join('\n').replace(/(?<=[가-힣]) (?=[가-힣] )/g,'').trim(),conf:pa.confidence!=null?pa.confidence/100:null,h:bkMed(hs),ang:null})}));
+  return items}
 async function bkGoogle(c){
   const key=getKey();if(!key)throw new Error('Google 키가 없습니다');
   const b64=c.toDataURL('image/jpeg',0.88).split(',')[1];
@@ -2225,7 +2268,8 @@ async function bkGoogle(c){
   const j=await r.json().catch(()=>({}));
   if(!r.ok||(j.responses&&j.responses[0]&&j.responses[0].error)){const m=(j.error&&j.error.message)||(j.responses&&j.responses[0].error&&j.responses[0].error.message)||r.status;
     throw new Error(/blocked|not been used|disabled|PERMISSION|403/i.test(String(m))?'Google 글자 인식이 아직 켜져 있지 않습니다 (Vision API)':'Google 글자 인식 오류: '+m)}
-  return ((j.responses[0].fullTextAnnotation||{}).text)||'';
+  const fta=j.responses[0].fullTextAnnotation||{};const it=bkFromVision(fta);
+  return it.length?bkFilter(it):{t:fta.text||'',drop:[]};
 }
 var _tw=null;
 function bkLoadTess(){return new Promise((ok,no)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('무료 글자 인식 프로그램을 불러오지 못했습니다 (인터넷 연결 확인)'));document.head.appendChild(sc)})}
@@ -2234,21 +2278,22 @@ async function bkFree(c){
     const to=(ms,msg)=>new Promise((_,no)=>setTimeout(()=>no(new Error(msg)),ms));
     try{_tw=await Promise.race([to(240000,'무료 글자 인식 준비가 너무 오래 걸립니다 (인터넷 연결 확인)'),Tesseract.createWorker('kor',1,{errorHandler:()=>{},logger:m=>{if(m.status==='recognizing text')bkSet('글자 읽는 중… '+Math.round(m.progress*100)+'%');else if(/loading|initializ/.test(m.status))bkSet('무료 글자 인식 준비 중… '+Math.round((m.progress||0)*100)+'%')}})])}catch(e){_tw=null;throw new Error(String(e.message||e).includes('Network')?'무료 글자 인식 자료를 받지 못했습니다 (인터넷 연결 확인)':e.message||String(e))}}
   const g=document.createElement('canvas');g.width=c.width;g.height=c.height;const x=g.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(c,0,0);
-  const r=await _tw.recognize(g);return (r.data.text||'').replace(/(?<=[가-힣]) (?=[가-힣] )/g,'');
+  const r=await _tw.recognize(g,{},{text:true,blocks:true});const it=bkFromTess(r.data);
+  return it.length?bkFilter(it):{t:(r.data.text||'').replace(/(?<=[가-힣]) (?=[가-힣] )/g,''),drop:[]};
 }
 async function bkOCR(c){
   const eng=$('bkEng').value;
-  if(eng==='free')return {t:await bkFree(c),by:'무료'};
-  try{return {t:await bkGoogle(c),by:'Google'}}
-  catch(e){if(eng==='google')throw e;toast(e.message+' → 무료 글자 인식으로 읽습니다');return {t:await bkFree(c),by:'무료'}}
+  if(eng==='free')return {...await bkFree(c),by:'무료'};
+  try{return {...await bkGoogle(c),by:'Google'}}
+  catch(e){if(eng==='google')throw e;toast(e.message+' → 무료 글자 인식으로 읽습니다');return {...await bkFree(c),by:'무료'}}
 }
 async function bkAdd(files){
   files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!files.length)return;
   for(let i=0;i<files.length;i++){
     bkSet('사진 '+(i+1)+'/'+files.length+' 읽는 중…');
     try{const c=await bkImg(files[i],2000);const r=await bkOCR(c);const t=bkClean(r.t);
-      BOOK.pages.push({img:bkThumb(c),t});bkRender();
-      bkSet((t?'✔ '+BOOK.pages.length+'쪽 글자를 읽었습니다':'⚠ 글자를 찾지 못했습니다. 더 가까이, 밝게 찍어 보세요')+' ('+r.by+')')}
+      BOOK.pages.push({img:bkThumb(c),t,t0:t,drop:r.drop||[]});bkRender();
+      bkSet((t?'✔ '+BOOK.pages.length+'쪽 글자를 읽었습니다':'⚠ 글자를 찾지 못했습니다. 더 가까이, 밝게 찍어 보세요')+' ('+r.by+')'+((r.drop||[]).length?' · 그림 속 글자 등 '+r.drop.length+'개는 뺐어요':''))}
     catch(e){bkSet('⚠ '+e.message)}
   }
   bkDraftSave();
@@ -2256,9 +2301,15 @@ async function bkAdd(files){
 function bkRender(){
   const box=$('bkPages');box.innerHTML='';setTimeout(bkCastRender,0);
   BOOK.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='bkPage';
-    d.innerHTML='<img alt=""><div><div class="pn">'+(i+1)+'쪽</div><textarea></textarea></div><button class="s d" title="이 쪽 지우기">✕</button>';
+    d.innerHTML='<img alt=""><div><div class="pn">'+(i+1)+'쪽</div><textarea></textarea><div class="bkDrop"></div><div class="bkLearn"></div></div><button class="s d" title="이 쪽 지우기">✕</button>';
     d.querySelector('img').src=p.img;const ta=d.querySelector('textarea');ta.value=p.t;
     ta.oninput=()=>{p.t=ta.value;bkDraftSave();clearTimeout(ta._t);ta._t=setTimeout(bkCastRender,700)};
+    const dz=d.querySelector('.bkDrop');(p.drop||[]).forEach((x,k)=>{const c=document.createElement('button');c.className='chip';c.title='눌러서 다시 넣기 ('+x.why+')';c.textContent='🧹 '+x.t.replace(/\s+/g,' ').slice(0,18);
+      c.onclick=()=>{p.t=(p.t?p.t+'\n':'')+x.t;p.drop.splice(k,1);bkRender();bkDraftSave();toast('다시 넣었어요')};dz.appendChild(c)});
+    if((p.drop||[]).length){const h=document.createElement('span');h.className='note';h.style.margin='0 4px 0 0';h.textContent='뺀 글자:';dz.prepend(h)}
+    ta.onblur=()=>{if(p.t0==null)return;const now=new Set(p.t.split('\n').map(bkNorm));const gone=p.t0.split('\n').map(x=>x.trim()).filter(x=>x&&!now.has(bkNorm(x))&&bkNorm(x).length<=30&&!bkIgnored(x));
+      const lz=d.querySelector('.bkLearn');lz.innerHTML='';gone.slice(0,3).forEach(g=>{const b=document.createElement('button');b.className='chip';b.textContent='📌 「'+g.slice(0,16)+'」 다음에도 빼기';
+        b.onclick=()=>{const L=bkIgnoreGet();L.push(g);store.set('bkIgnore',L);b.remove();bkIgnRender();toast('배웠어요! 다음 사진부터 「'+g.slice(0,16)+'」는 빼고 읽어요')};lz.appendChild(b)})};
     d.querySelector('button').onclick=()=>{if(!confirm((i+1)+'쪽을 지울까요?'))return;BOOK.pages.splice(i,1);bkRender();bkDraftSave()};
     box.appendChild(d)});
   if(!BOOK.pages.length){$('bkNow').textContent='사진을 찍으면 여기에 읽는 문장이 크게 나와요';$('bkNowP').textContent=''}
@@ -2312,6 +2363,10 @@ function bkPaste(){
   $('bkPasteTxt').value='';bkRender();bkDraftSave();
   bkSet('✔ 글자 '+pages.length+'쪽을 넣었어요. ▶ 처음부터 읽기를 누르세요');
 }
+
+function bkIgnRender(){const box=$('bkIgn');if(!box)return;box.innerHTML='';const L=bkIgnoreGet();
+  if(!L.length){box.innerHTML='<span class="note" style="margin:0">아직 배운 글자가 없어요.</span>';return}
+  L.forEach((w,k)=>{const c=document.createElement('button');c.className='chip';c.textContent=w.slice(0,20)+' ✕';c.title='목록에서 빼기';c.onclick=()=>{const M=bkIgnoreGet();M.splice(k,1);store.set('bkIgnore',M);bkIgnRender()};box.appendChild(c)})}
 function initBook(){
   if(!$('p-book'))return;if(ED.id!=='d'){$('p-book').remove();$('tabBook')&&$('tabBook').remove();return}
   $('bkEng').value=store.get('bkEng','auto');$('bkEng').onchange=()=>store.set('bkEng',$('bkEng').value);
@@ -2323,6 +2378,7 @@ function initBook(){
   $('bkPlay').onclick=()=>bkRead(0);$('bkResume').onclick=()=>bkRead(store.get('bkPos',0));
   $('bkPause').onclick=()=>{togglePause();$('bkPause').textContent=paused?'▶ 다시 읽기':'⏸ 일시정지'};$('bkStop').onclick=()=>{stopAll();$('bkPause').textContent='⏸ 일시정지'};
   $('bkSave').onclick=bkSave;
+  bkIgnRender();$('bkIgnAdd').onclick=()=>{const v=$('bkIgnIn').value.trim();if(!v)return;const L=bkIgnoreGet();L.push(v);store.set('bkIgnore',L);$('bkIgnIn').value='';bkIgnRender()};
   $('bkPasteAdd').onclick=bkPaste;
   $('bkClip').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return toast('복사한 글이 없어요');$('bkPasteTxt').value=($('bkPasteTxt').value?$('bkPasteTxt').value+'\n\n\n':'')+t;toast('붙여 넣었어요. 확인 후 ➕ 책에 넣기를 누르세요')}catch(e){toast('이 기기에서는 버튼으로 못 붙여요. 글 칸을 길게 눌러 [붙여넣기] 하세요');$('bkPasteTxt').focus()}};
   $('bkSplit').checked=store.get('bkSplit',true);$('bkSplit').onchange=()=>{store.set('bkSplit',$('bkSplit').checked);bkCastRender()};
