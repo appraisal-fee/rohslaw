@@ -330,6 +330,23 @@ def uishot(out_dir):
     pump(0.3)
     report.append("실시간 입력 (겹침): %r → %r → %r" % (mid, mid2, text.get("1.0", "end-1c")))
 
+    # 자동(빠르게 넣고 뒤에서 고치기): 앞 문장을 정확한 글로 고쳐도 뒤 문장은 그대로 남는지.
+    app.cfg["live_type"] = False
+    text.delete("1.0", "end")
+    app.last_out, app.history, app.hist_meta = "", [], []
+    app.input_at = 0.0
+    pump(0.2)
+    app._handle("seg_id", 901)
+    app._handle("text", "타이레롤 오백 밀리그램 처방합니다.")
+    app._handle("seg_id", 902)
+    app._handle("text", "다음 주에 다시 오세요.")
+    pump(0.3)
+    before = text.get("1.0", "end-1c")
+    app._handle("refine", (901, "타이레놀 오백 밀리그램을 처방합니다."))
+    pump(0.4)
+    report.append("뒤에서 고치기: %r → %r" % (before, text.get("1.0", "end-1c")))
+    app.cfg["live_type"] = True
+
     # 확인 창이 켜져 있으면 그 창에 실시간으로 받아 적는다 (회색), 말이 끝나면 최종 글로 바뀐다.
     app.cfg["confirm"] = True
     for part in ("어제부터", "어제부터 기침이", "어제부터 기침이 있어요"):
