@@ -1,0 +1,33 @@
+name: 말로 쓰는 키보드 속도 비교
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - 'voice-typing-bench/speedbench.py'
+      - '.github/workflows/voice-typing-speedbench.yml'
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  speed:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 설치
+        shell: bash
+        run: |
+          cd voice-typing-pc
+          pip install -r requirements.txt
+          pip install soundfile huggingface_hub
+          python fetch_models.py
+          cd ../voice-typing-bench
+          curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2 | tar xj
+      - name: 비교
+        working-directory: voice-typing-bench
+        run: python speedbench.py
