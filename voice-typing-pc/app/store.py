@@ -57,7 +57,8 @@ DEFAULTS = {
     "eng_terms": True,          # 한글 발음 영어 의학용어 → 영어 (의학용어 모드)
     "mixed_lang": False,        # 영어 섞어 말하기 (인식 엔진이 언어를 스스로 판단)             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
     "engine": "auto",           # auto(이 PC 메모리에 맞춤) / accurate(정확, 큰 모델) / light(가벼움, 작은 모델) / fastest(아주 빠름)
-    "engine_v4": True,          # 1.1.55: 4GB PC에서 버벅인다는 의견으로 '자동'을 기본으로 (한 번만)
+    "engine_v4": True,
+    "engine_v5": True,          # 1.1.57: 변환이 더디다는 의견으로 '자동' = 빠르게 넣고 뒤에서 정확하게 고치기 (한 번만)          # 1.1.55: 4GB PC에서 버벅인다는 의견으로 '자동'을 기본으로 (한 번만)
     "engine_v2": True,
     "engine_v3": True,          # 1.1.48: 잘 못 알아듣는다는 의견으로 '정확 + 실시간 입력'을 기본으로 (한 번만)
     "end_wait": 0.7,            # 말 끝 기다림(초)
@@ -153,6 +154,9 @@ def load():
             if not saved.get("engine_v4") and data.get("engine") in ("accurate", "fast"):
                 data["engine"] = "auto"
             data["engine_v4"] = True
+            if not saved.get("engine_v5"):
+                data["engine"] = "auto"
+            data["engine_v5"] = True
     except (OSError, ValueError):
         pass
     if isinstance(saved, dict) and not saved.get("cleaned_v3"):

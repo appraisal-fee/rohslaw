@@ -61,12 +61,12 @@ _FW_MODELS = {}
 class FWRecognizer:
     """faster-whisper(CTranslate2)로 돌리는 Whisper large-v3-turbo. '정확'은 빔 5, '빠름'은 빔 1."""
 
-    def __init__(self, path, beam, lang):
+    def __init__(self, path, beam, lang, threads=None):
         from faster_whisper import WhisperModel
         for other in [p for p in _FW_MODELS if p != path]:
             del _FW_MODELS[other]          # 다른 모델로 바꾸면 앞 모델 메모리를 돌려준다
         if path not in _FW_MODELS:
-            _FW_MODELS[path] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=_threads())
+            _FW_MODELS[path] = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=threads or _threads())
         self.model = _FW_MODELS[path]
         self.path = path
         self.beam = beam
@@ -98,6 +98,23 @@ def _no_repeat(text):
 
 def has_fw(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "fw-turbo", "model.bin"))
+
+
+def has_sensevoice(mdir=None):
+    return os.path.exists(os.path.join(mdir or model_dir(), "sensevoice", "model.int8.onnx"))
+
+
+def load_sensevoice(mdir=None, lang="ko"):
+    """SenseVoice: 한 번에 계산하는 빠른 인식 (말이 끝나면 곧바로 글을 내놓는다)."""
+    d = os.path.join(mdir or model_dir(), "sensevoice")
+    return sherpa_onnx.OfflineRecognizer.from_sense_voice(
+        model=os.path.join(d, "model.int8.onnx"), tokens=os.path.join(d, "tokens.txt"),
+        language=lang or "auto", use_itn=True, num_threads=_threads())
+
+
+def refine_kind(mdir=None):
+    """'자동'에서 뒤에서 다시 들어 고칠 정확한 모델: 메모리가 넉넉하면 큰 모델, 아니면 작은 모델."""
+    return resolve_kind("auto_accurate", mdir)
 
 
 def has_fw_small(mdir=None):
@@ -133,7 +150,14 @@ def resolve_kind(kind, mdir=None):
     """'자동'을 이 PC에 맞는 실제 방식으로 바꾼다."""
     if kind == "fast":
         kind = "light"           # 예전 설정 '빠름'
+    if kind == "fastest":
+        kind = "sensevoice" if has_sensevoice(mdir) else "fastest"   # 예전 설정 '아주 빠름'
     if kind == "auto":
+        # 자동: 빠른 인식으로 바로 넣고 정확한 모델로 뒤에서 고친다 (빠른 모델이 없으면 예전처럼)
+        if has_sensevoice(mdir):
+            return "auto"
+        kind = "auto_accurate"
+    if kind == "auto_accurate":
         ram = total_ram_gb()
         kind = "light" if (ram is not None and ram < LIGHT_RAM_GB) else "accurate"
     if kind == "accurate" and not has_fw(mdir) and has_fw_small(mdir):
@@ -149,6 +173,8 @@ def load_recognizer(kind, mdir=None, lang="ko"):
     if kind == "fastest" and has_fastest(mdir):
         return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
     kind = resolve_kind(kind, mdir)
+    if kind in ("auto", "sensevoice"):
+        return load_sensevoice(mdir, lang)
     if kind == "light" and has_fw_small(mdir):
         return FWRecognizer(os.path.join(mdir, "fw-small"), 5, lang)
     if kind == "accurate" and has_fw(mdir):
@@ -405,6 +431,10 @@ class Dictation:
         self.quick = None
         self.live_rec = None
         self._live_loading = False
+        self.refiner = None       # '자동'에서 뒤에서 다시 들어 고칠 정확한 모델
+        self._refine_q = queue.Queue()
+        self._uid = 0
+        threading.Thread(target=self._refine_loop, daemon=True).start()
         self.post = None          # 최종 글을 한 번 더 다듬는 함수 (AI 교정). 인식 스레드에서 부른다.
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
@@ -416,7 +446,7 @@ class Dictation:
                 # 첫 인식이 느리지 않도록 미리 한 번 돌려 둔다.
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
                 # 미리보기는 늘 가벼운 한국어 모델로 돌린다: 미리보기가 본 인식을 붙잡아 글이 늦게 들어가는 일을 막는다.
-                quick = rec if kind == "fastest" else None
+                quick = rec if resolve_kind(kind) in ("auto", "sensevoice", "fastest") else None
                 # 실시간 입력이 켜져 있으면 막대 미리보기는 실시간 글로 보여 주므로 미리보기 모델을 따로 띄우지 않는다 (메모리 약 140MB 절약).
                 if quick is None and has_fastest() and not self.opts.get("live"):
                     try:
@@ -425,7 +455,20 @@ class Dictation:
                         quick = None
                 with self._lock:
                     self.rec, self.kind, self.quick = rec, kind, quick
+                    self.refiner = None
                 self.on_event("ready", kind)
+                if resolve_kind(kind) == "auto":
+                    # 정확한 모델은 준비가 끝난 뒤 뒤에서 불러온다 (그동안에도 빠른 인식으로 바로 쓸 수 있다).
+                    try:
+                        rk = refine_kind()
+                        path = os.path.join(model_dir(), "fw-turbo" if rk == "accurate" else "fw-small")
+                        ref = FWRecognizer(path, 5, lang, threads=max(1, _threads() - 1))
+                        with self._lock:
+                            if self.kind == kind:
+                                self.refiner = ref
+                        self.on_event("refine_ready", rk)
+                    except Exception:  # noqa: BLE001
+                        pass
             except Exception as e:  # noqa: BLE001
                 self.on_event("load_error", str(e))
         with self._lock:
@@ -644,6 +687,20 @@ class Dictation:
         if session == self._session and not self._listening:
             self.on_event("state", "idle" if idle else "busy")
 
+    def _refine_loop(self):
+        """빠른 인식으로 넣은 글을 정확한 모델로 다시 들어 본다. 밀리면 오래된 것은 건너뛴다."""
+        while True:
+            job = self._refine_q.get()
+            while self._refine_q.qsize() > 2:
+                job = self._refine_q.get()          # 너무 밀리면 최근 것만 고친다
+            uid, seg, refiner = job
+            try:
+                text = recognize(refiner, prepare(seg, self.opts.get("agc", True), self.opts.get("denoise", False)))
+            except Exception:  # noqa: BLE001
+                continue
+            if text:
+                self.on_event("refine", (uid, text))
+
     def _recognize_loop(self):
         while True:
             seg = self._segments.get()
@@ -689,6 +746,12 @@ class Dictation:
                 except Exception:  # noqa: BLE001
                     self.on_event("speaker", None)
             if text:
+                with self._lock:
+                    refiner = self.refiner
+                if refiner is not None:
+                    self._uid += 1
+                    self.on_event("seg_id", self._uid)      # 바로 뒤의 글이 몇 번째 덩이인지 (뒤에서 고칠 때 찾으려고)
+                    self._refine_q.put((self._uid, seg, refiner))
                 self.on_event("text", text)
             self.on_event("seg_done", None)     # 실시간 입력: 이 덩이의 최종 글 처리가 끝났다
             with self._lock:

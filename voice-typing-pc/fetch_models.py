@@ -21,6 +21,9 @@ FW_SMALL_REPO = "https://huggingface.co/Systran/faster-whisper-small/resolve/mai
 FW_SMALL_FILES = ["config.json", "tokenizer.json", "vocabulary.txt", "model.bin"]
 
 PACKS = {
+    # 빠른 인식: SenseVoice Small (Alibaba Group, FunASR Model License v1.1 — 출처·모델 이름 표시 조건으로 사용 허락)
+    # 한국어 시험 문장 12초짜리를 0.7초에 처리한다 (위스퍼 turbo는 14초).
+    "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17": ("sensevoice", ["model.int8.onnx", "tokens.txt"]),
     # 한국어 전용 Zipformer (k2-fsa, Apache-2.0): 위스퍼보다 열 배 넘게 빠르다 ('아주 빠름'·미리보기)
     "sherpa-onnx-zipformer-korean-2024-06-24": ("zipformer-ko", [
         "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.int8.onnx", "joiner-epoch-99-avg-1.int8.onnx",

@@ -126,6 +126,10 @@ class App:
         self.live_pending = None    # 최종 글을 기다리는 실시간 글 (끊긴 덩이)
         self.live_pending_frozen = False
         self._live_erase = None     # 최종 글을 넣을 때 고쳐 쓸 실시간 글
+        self.input_at = 0.0         # 사용자가 마지막으로 키보드·마우스를 쓴 때 (뒤에서 고치기를 멈추는 기준)
+        self.hist_meta = []         # history와 나란히: (덩이 번호, 넣은 때, 넣은 창)
+        self._seg_uid = None        # 지금 들어오는 최종 글의 덩이 번호
+        self.editor_uids = {}       # 확인 창에 넣은 덩이 번호 → 글
         self.folded = False
         self._bar_touch = time.monotonic()
         self.side = winio.SideButton()
@@ -507,6 +511,12 @@ class App:
             if self.live_typed and not self.live_frozen:
                 self._live_backspace(self.live_typed)
             self.live_typed, self.live_frozen, self.live_latest = "", False, ""
+        elif kind == "seg_id":
+            self._seg_uid = value
+        elif kind == "refine":
+            self._refine(*value)
+        elif kind == "refine_ready":
+            pass
         elif kind == "seg_done":
             if self.live_pending is not None:      # 최종 글 없이 끝난 덩이: 실시간 글을 지운다
                 self._live_clear_windows()
@@ -625,6 +635,7 @@ class App:
         now = time.monotonic()
         if self.watch.poll(bool(self.cfg.get("pause_move_2s", True)), 2.0) and now - self.listen_at > 0.8:
             self.active_at = now
+            self.input_at = now
             if not self.paused:
                 self.paused = True
                 if self.live_typed:
@@ -828,10 +839,66 @@ class App:
 
     def _output(self, raw):
         self._live_erase = self._live_take()
+        self._cur_uid, self._seg_uid = self._seg_uid, None
         try:
             self._output_main(raw)
         finally:
             self._live_flush()
+            self._cur_uid = None
+
+    def _process(self, raw):
+        """받아쓴 말 → 넣을 글 (교정 사전·숫자·의학용어·맞춤법)."""
+        eff = self.rule()
+        out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
+        if self.cfg.get("numfmt", True):
+            out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
+        if eff["medical"]:
+            out = self.medpack().apply(out)
+            if self.cfg.get("eng_terms", True):
+                out = engterms.terms().apply(out)
+        if self.cfg.get("grammar", True):
+            out = grammar.fix_text(out)[0]
+        return out
+
+    def _refine(self, uid, raw):
+        """빠른 인식으로 넣은 글을 정확한 모델이 다시 들은 글로 고친다.
+        넣은 뒤 키보드·마우스를 썼거나 다른 창으로 옮겼으면 손대지 않는다 (커서가 움직였을 수 있음)."""
+        if self.summary is not None or textproc.is_noise(raw) or self._maybe_command(raw):
+            return
+        new = self._process(raw)
+        if not new:
+            return
+        if uid in self.editor_uids and self.editor is not None:
+            old = self.editor_uids.pop(uid)
+            if old.strip() != new.strip():
+                self.editor.replace(old.strip(), new.strip())
+            return
+        idx = next((i for i, m in enumerate(self.hist_meta) if m[0] == uid), None)
+        if idx is None or self.editor is not None or self.live_frozen:
+            return
+        _uid, typed_at, hwnd = self.hist_meta[idx]
+        if self.input_at > typed_at:
+            return
+        try:
+            if hwnd is not None and winio.foreground()[0] != hwnd:
+                return
+        except Exception:  # noqa: BLE001
+            return
+        old = self.history[idx]
+        if old[:1] == " " and new[:1] != " ":
+            new = " " + new
+        if old == new:
+            return
+        tail = "".join(self.history[idx + 1:]) + (self.live_pending or "") + self.live_typed
+        self._live_replace(old + tail, new + tail)
+        self.history[idx] = new
+        if idx == len(self.history) - 1:
+            self.last_out = new
+        for j in range(len(self.log) - 1, -1, -1):
+            if self.log[j][1] == old.strip():
+                self.log[j] = (self.log[j][0], new.strip())
+                break
+        self._check_alert(new)
 
     def _output_main(self, raw):
         if textproc.is_noise(raw):
@@ -852,16 +919,7 @@ class App:
                 self._live_flush()            # 말 명령이면 실시간으로 넣은 글을 먼저 지운다
             if self._command(raw):
                 return
-        eff = self.rule()
-        out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
-        if self.cfg.get("numfmt", True):
-            out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
-        if eff["medical"]:
-            out = self.medpack().apply(out)
-            if self.cfg.get("eng_terms", True):
-                out = engterms.terms().apply(out)
-        if self.cfg.get("grammar", True):
-            out = grammar.fix_text(out)[0]
+        out = self._process(raw)
         if not out:
             return
         if holding and self.editor is None:
@@ -875,6 +933,8 @@ class App:
         if self.editor is not None:
             self._live_flush()
             self.editor.add(out)
+            if getattr(self, "_cur_uid", None):
+                self.editor_uids[self._cur_uid] = out
             return
         if attach and self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
             out = " " + out
@@ -887,6 +947,11 @@ class App:
         """넣은 글을 기억한다 (말로 고치기, 오늘 넣은 글 목록)."""
         self.last_out = out
         self.history = (self.history + [out])[-30:]
+        try:
+            hwnd = winio.foreground()[0]
+        except Exception:  # noqa: BLE001
+            hwnd = None
+        self.hist_meta = (self.hist_meta + [(getattr(self, "_cur_uid", None), time.monotonic(), hwnd)])[-30:]
         if self.cfg.get("log_today") and out.strip():
             today = time.strftime("%Y-%m-%d")
             if self.log_day != today:
@@ -1264,6 +1329,8 @@ class App:
             self._notice("지울 말을 찾지 못했습니다")
             return
         last = self.history.pop()
+        if self.hist_meta:
+            self.hist_meta.pop()
         winio.send_backspaces(len(last))
         self.last_out = self.history[-1] if self.history else ""
         if self.log and self.log[-1][1] == last.strip():
@@ -2449,7 +2516,7 @@ class SettingsWindow(tk.Toplevel):
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
         self._radio_row(tab, 2, "인식 방식", self.v_engine,
-                        (("auto", "자동"), ("accurate", "정확"), ("light", "가벼움"), ("fastest", "아주 빠름")))
+                        (("auto", "자동"), ("accurate", "정확"), ("light", "가벼움"), ("sensevoice", "빠름")))
         self.v_input = tk.StringVar(value=cfg["input_mode"])
         self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
                         (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
@@ -2478,12 +2545,12 @@ class SettingsWindow(tk.Toplevel):
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
                 "· 글자가 들어가지 않는 프로그램에서는 글자 넣는 방식을 '붙여넣기'로 바꿔 보세요.\n"
                 "· 메신저처럼 Enter가 '보내기'인 곳에서는 줄바꿈 키를 'Shift+Enter'로 바꿔 쓰세요.\n"
-                "· 인식 방식: '자동'은 메모리 6GB 이하 PC에서 '가벼움'(작은 모델, 메모리 약 3분의 1), 그 이상은 '정확'(큰 모델)을 씁니다.\n"
-                "  이 PC: %s\n"
+                "· 인식 방식 '자동': 말이 끝나면 빠른 인식으로 바로 넣고, 뒤에서 정확한 모델이 다시 들어 틀린 곳만 그 자리에서 고칩니다.\n"
+                "  (넣은 뒤 키보드·마우스를 쓰면 그 글은 더 고치지 않습니다) 이 PC: %s\n"
                 "· 마이크를 바꾼 뒤에는 '저장'을 눌러야 적용됩니다.")
         ram = engine.total_ram_gb()
-        auto = {"light": "가벼움", "accurate": "정확"}.get(engine.resolve_kind("auto"), "정확")
-        pc = ("메모리 %.0fGB → 자동이면 '%s'" % (ram, auto)) if ram else ("자동이면 '%s'" % auto)
+        auto = {"light": "가벼움", "accurate": "정확"}.get(engine.refine_kind(), "정확")
+        pc = ("메모리 %.0fGB → 고칠 때 '%s' 모델" % (ram, auto)) if ram else ("고칠 때 '%s' 모델" % auto)
         ttk.Label(tab, text=hint % pc, foreground="#5C6573", justify="left").grid(
             row=9, column=0, columnspan=5, sticky="w", pady=(10, 10))
 
@@ -3784,7 +3851,8 @@ class SettingsWindow(tk.Toplevel):
                 "Silero VAD (MIT), ONNX Runtime (MIT), PortAudio·sounddevice (MIT), pystray (LGPL-3.0),\n"
                 "맞춤법 다듬기의 낱말 빈도: wordfreq (CC BY-SA 4.0, Robyn Speer)\n"
                 "질병명: 건강보험심사평가원_상병마스터 (공공데이터포털, 공공누리 제1유형)\n"
-                "화자 구분: 3D-Speaker CAM++ (Apache-2.0), 한국어 빠른 인식: k2-fsa Zipformer (Apache-2.0)")
+                "화자 구분: 3D-Speaker CAM++ (Apache-2.0), 한국어 빠른 인식: k2-fsa Zipformer (Apache-2.0),\n"
+                   "빠른 인식: SenseVoice Small (Alibaba Group · FunASR, FunASR Model License v1.1)")
         ttk.Label(tab, text=text, justify="left").grid(row=1, column=0, sticky="w", pady=(10, 0))
 
         upd = ttk.LabelFrame(tab, text="새 버전", padding=10)
