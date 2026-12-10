@@ -27,7 +27,7 @@ jobs:
           pip install soundfile huggingface_hub
           python fetch_models.py
           cd ../voice-typing-bench
-          curl -sL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2 | tar xj
+          python -c "import urllib.request,tarfile,io; d=urllib.request.urlopen('https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2').read(); tarfile.open(fileobj=io.BytesIO(d),mode='r:bz2').extractall('.')"
       - name: 비교
         working-directory: voice-typing-bench
         run: python speedbench.py
