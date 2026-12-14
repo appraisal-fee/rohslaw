@@ -16,7 +16,19 @@ async function ghPut(data){const c=pubCfg(),tok=pubTok();if(!c.repo)throw new Er
   const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path;const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   let sha;try{const r=await fetch(api+'?ref='+c.branch,{headers:H,cache:'no-store'});if(r.ok)sha=(await r.json()).sha;else if(r.status!==404)throw ghE(r)}catch(e){if(e.gh)throw e;throw new Error('GitHub에 접속하지 못했습니다(인터넷·병원 보안 프로그램). 「파일로 받기」 후 GitHub 웹에 직접 올리세요.')}
   const body={message:'병동 당직표 갱신 '+new Date().toLocaleString('ko-KR'),content:b64e(new TextEncoder().encode(JSON.stringify(data))),branch:c.branch,...(sha?{sha}:{})};
-  const r=await fetch(api,{method:'PUT',headers:H,body:JSON.stringify(body)});if(!r.ok)throw ghE(r);return true}
+  const r=await fetch(api,{method:'PUT',headers:H,body:JSON.stringify(body)});if(!r.ok){if(r.status===403||r.status===404){const D2=await ghDiag(tok,c.repo);const e=new Error(D2.ok?'GitHub가 쓰기를 거절했습니다('+r.status+'). 열쇠 권한을 방금 바꿨다면 1~2분 뒤 다시 올리세요. 계속되면 열쇠의 「Contents: Read and write」와 저장소 선택을 확인하세요.':D2.msg);e.gh=true;throw e}throw ghE(r)}return true}
+/* GitHub 열쇠 점검: 어떤 설정이 틀렸는지 알려 주기 */
+async function ghDiag(tok,repo){const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};const owner=String(repo||'').split('/')[0];
+  try{const u=await fetch('https://api.github.com/user',{headers:H,cache:'no-store'});if(u.status===401)return{ok:false,msg:'열쇠가 틀렸거나 기간이 끝났습니다 — GitHub에서 새 열쇠를 만들어 넣으세요.'};
+    const me=u.ok?(await u.json()).login:'';const fine=/^github_pat_/.test(tok);
+    const r=await fetch('https://api.github.com/repos/'+repo,{headers:H,cache:'no-store'});
+    if(r.status===404){if(me&&owner&&me.toLowerCase()!==owner.toLowerCase())return{ok:false,me,msg:'열쇠를 만든 GitHub 계정('+me+')이 저장소 주인('+owner+')과 다릅니다 — '+owner+' 계정으로 로그인해서 열쇠를 다시 만드세요.'};
+      return{ok:false,me,msg:'이 열쇠로는 저장소('+repo+')가 보이지 않습니다 — 열쇠 설정의 「Repository access」에서 「Only select repositories」 → '+repo.split('/')[1]+'을(를) 고르세요.'}}
+    if(r.ok){const j=await r.json();if(j.permissions&&!j.permissions.push)return{ok:false,me,msg:'열쇠가 읽기만 할 수 있습니다 — 열쇠 설정의 「Repository permissions」에서 「Contents」를 「Read and write」로 바꾸세요.'};
+      if(fine&&me&&owner&&me.toLowerCase()!==owner.toLowerCase())return{ok:false,me,msg:'열쇠를 만든 계정('+me+')이 저장소 주인('+owner+')과 다릅니다 — '+owner+' 계정에서 만든 열쇠가 필요합니다.'};
+      return{ok:true,me,msg:'열쇠 확인 완료 — '+(me?me+' 계정, ':'')+repo+' 쓰기 가능'}}
+    return{ok:false,me,msg:'GitHub 응답 오류('+r.status+') — 잠시 뒤 다시 해 보세요.'}}
+  catch{return{ok:false,msg:'GitHub에 접속하지 못했습니다(인터넷·병원 보안 프로그램) — 잠시 뒤 다시 해 보세요.'}}}
 function ghE(r){const e=new Error(r.status===401?'열쇠(토큰)가 틀렸거나 기간이 끝났습니다. 새 열쇠를 넣으세요.':r.status===403||r.status===404?'열쇠에 팀 저장소 쓰기 권한이 없습니다 (Contents: Read and write).':'GitHub 응답 오류 ('+r.status+')');e.gh=true;return e}
 function pubHtml(){if(!planA()||!staff())return '';const c=pubCfg();const pw=pubPw(),tok=pubTok();const L=S.pubM||[];
   return '<details class="panel" id="pubBox"'+(S.pubOpen?' open':'')+'><summary><b>⚙ 병동 보기 설정</b> <span class="hint">처음 한 번 — 비밀번호·보안 QR·병동별 주 진료과·GitHub 열쇠</span></summary>'+
@@ -55,8 +67,3 @@ function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.spl
     const up=tok.toUpperCase().replace(/\s/g,'');let d=CODE_DEPT[up]||(/^IM[A-Z]$/.test(up)?'내과':'')||(known||[]).find(k=>k===tok||k.startsWith(tok)||tok.startsWith(k.replace(/과$/,'')));
     if(d){if(!main.includes(d))main.push(d);if(sub)notes.push((/^[A-Z]+$/.test(up)?up+' ':'')+sub)}else unk.push(tok)}
   return{name,main:main.slice(0,5),note:[...new Set(notes)].join(' · '),codes:rest.replace(/\s+/g,' ').trim(),unk}}
-function extGuess(rows){const ws=wardList(),D=deptChoices(),cand=[];for(const r of rows){const cells=r.map(v=>String(v??'').trim()).filter(Boolean);if(!cells.length)continue;const num=cells.find(v=>/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,'')));if(!num)continue;cand.push({label:cells.filter(v=>v!==num).join(' '),num:num.replace(/\s/g,'')})}
-  const pick=(test,pref)=>{const L=cand.filter(c=>test(c.label.replace(/\s/g,'')));return(L.find(c=>pref.test(c.label))||L[0])?.num||''};
-  const out={dept:{},ward:{},edu:''};for(const d of D){const dd=d.replace(/\s/g,'');const v=pick(l=>l.includes(dd)&&!new RegExp('[가-힣]'+dd).test(l.replace(dd,'')),/의국|전공의|당직|의사실|레지던트/);if(v)out.dept[d]=v}
-  for(const w of ws){const m=w.name.match(/^([가나])0?(\d{1,2})$/);const lab=w.label||wardLabel(w.name);const fl=m?(+m[2]):null;const v=pick(l=>l.includes(w.name)||(m&&(l.includes(m[1]+m[2])||(lab&&l.includes(lab.replace(/\s/g,''))))),/병동|스테이션|간호|NS/i);if(v)out.ward[w.name]=v}
-  out.edu=pick(l=>/수련교육/.test(l),/수련교육/);return{out,n:cand.length}}

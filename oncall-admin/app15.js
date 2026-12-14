@@ -8,8 +8,9 @@ async function impRead(src,file){let ym=S.month||curYm();let rows,sheets=[];if(s
   const pk=pickYm(sheets);if(pk){ym=pk.ym;rows=pk.rows}else rows=sheets[0]||[];
   const g=parseGrid(rows,ym);if(!g){S.imp={ym,any:1,err:'이 파일에서 당직표 날짜 줄을 찾지 못했습니다. 첫 열에 날짜(1, 1일, 12/1, 2026-12-01 등)가 있고, 위쪽 한 줄에 당직 그룹 이름이 있는 「날짜별(전체 게시용)」 표여야 합니다. 월이 맞는지도 확인하세요.'};render();return}
   const sl=slots(ym);let MEM={};try{MEM=JSON.parse(localStorage.getItem('ocImpMap')||'{}')}catch{}g.heads.forEach(h=>{const k=normH(h.head),m=MEM[k];const fx=IN26_HEAD[String(h.head).trim()];h.map=fx&&sl.some(s=>s.id===fx)?fx:m&&(m==='skip'||sl.some(s=>s.id===m))?m:guessSlot(h.head,sl.filter(s=>s.mode!=='turn'))});S.imp={ym,any:1,...g,extra:S.impExtra&&S.impExtra.ym===ym?S.impExtra:null,fname:S.impName};S.month=ym;if(S.multi)return;render();impCheck()}
-function changeNotice(ym,A,B,wasPub){const sl=slots(ym),nm=v=>v?(pName(v)?.name||String(v)):'—',L=[];const first=!wasPub||!Object.values(A).some(r=>Object.keys(r||{}).some(k=>!isTurnId(k)));
+function changeNotice(ym,A,B,wasPub){const sl=slots(ym),nm=v=>v?(pName(v)?.name||String(v)):'—',L=[];let first=!wasPub||!Object.values(A).some(r=>Object.keys(r||{}).some(k=>!isTurnId(k)));
   if(!first)for(const d of mDays(ym))for(const s of sl){if(s.mode==='turn')continue;const a=A[d]?.[s.id]||'',b=B[d]?.[s.id]||'';if(a!==b)L.push(fmtD(d)+' '+s.name.replace(/^인턴\s*/,'인턴 ')+': '+nm(a)+' → '+nm(b))}
+  if(!first&&L.length>20&&L.every(x=>x.includes(': — → ')))first=true,L.length=0;
   const y=ym.slice(0,4),m=+ym.slice(5),ver=S.sched[ym]?.ver;const url=pubCfg().url;
   const txt=first?'[수련교육부] '+y+'년 '+m+'월 당직표를 올렸습니다.\n병동에서는 간호스테이션 보안 QR로, 전공의·인턴은 앱에서 내 이름을 등록하면 내 당직을 바로 볼 수 있습니다.\n'+url
     :L.length?'[수련교육부] '+y+'년 '+m+'월 당직표 변경 안내'+(ver?' (ver.'+ver+')':'')+'\n'+L.slice(0,40).map(x=>'- '+x).join('\n')+(L.length>40?'\n- 외 '+(L.length-40)+'건':'')+'\n앱에서 바로 확인하세요. '+url:'';
