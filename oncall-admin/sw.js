@@ -1,6 +1,6 @@
 /* 병동 당직 의사 찾기 — 오프라인 캐시 (앱 화면·라이브러리만; 당직 데이터는 Firestore 자체 캐시) */
 const C='oncall-v4';
-const CORE=['./','./index.html','./style.css','./app01.js','./app02.js','./app03.js','./app04.js','./app05.js','./app06.js','./app07.js','./app08.js','./app09.js','./app10.js','./app11.js','./app12.js','./app13.js','./app14.js','./app15.js','./app16.js','./app17.js','./app18.js','./app19.js','./app20.js','./app21.js','./app22.js','./app23.js','./firebase-config.js','./qrcode.js','./manifest.webmanifest','./icons/icon192.png','./icons/icon512.png'];
+const CORE=['./','./index.html','./style.css','./app01.js','./app02.js','./app03.js','./app04.js','./app05.js','./app06.js','./app07.js','./app08.js','./app09.js','./app10.js','./app11.js','./app12.js','./app13.js','./app14.js','./app15.js','./app16.js','./app17.js','./app18.js','./app19.js','./app20.js','./app21.js','./app22.js','./app23.js','./app24.js','./firebase-config.js','./qrcode.js','./manifest.webmanifest','./icons/icon192.png','./icons/icon512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;

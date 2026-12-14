@@ -1,143 +1,148 @@
-const normHm=v=>{const m=String(v||'').replace(/\s/g,'').match(/^(\d{1,2}):?(\d{2})$/);if(!m||+m[1]>23||+m[2]>59)return null;return pad(+m[1])+':'+m[2]};
+document.addEventListener('change',async e=>{const t=e.target;const ym=S.month||curYm();
+ try{
+  if(t.dataset.aid){await BE.updateAccount(t.dataset.aid,{[t.dataset.k]:t.value});logAct(t.dataset.aid+' 계정 '+t.dataset.k+' 변경');return}
+  if(t.matches('#grid select,#grid input')){if(isDept()&&S.sched[ym]?.pub){alertMsg('확정된 달은 과에서 바꿀 수 없습니다. 수련교육부에 요청하세요.');render();return}if(isDept()&&['제출','점검완료'].includes(S.sched[ym]?.deptSt?.[S.me.ward]?.st)){alertMsg('제출한 당직표입니다. 고치려면 「제출 취소」를 먼저 누르세요.');render();return}const sc=S.sched[ym]||{a:{}};const a=structuredClone(sc.a||{});(a[t.dataset.d]??={});if(t.value)a[t.dataset.d][t.dataset.s]=t.value.trim();else delete a[t.dataset.d][t.dataset.s];await setSched(ym,a);
+    logAct(fmtD(t.dataset.d)+' '+(slots(ym).find(x=>x.id===t.dataset.s)?.name||'')+' → '+(pName(t.value)?.name||t.value||'(비움)'));return}
+  if(t.dataset.si!==undefined){const s=ED.slots[t.dataset.si];s[t.dataset.k]=t.dataset.k==='level'?+t.value:t.value;render();return}
+  if(t.dataset.wi!==undefined){ED.wards[t.dataset.wi].name=t.value;return}
+  if(t.dataset.dow){const k=$('#rSel').value,Rr=structuredClone(S.rosters[k]);const v=[...new Set([...t.value].filter(c=>'월화수목금토일'.includes(c)))].join('');t.value=v;Rr.people[t.dataset.i][t.dataset.dow]=v;await BE.set('rosters/'+k,Rr);logAct(Rr.people[t.dataset.i].name+' '+(t.dataset.dow==='dowOff'?'불가':'고정')+' 요일 '+(v||'없음'));return}
+  if(t.dataset.nn!==undefined){const k=$('#rSel').value,R=structuredClone(S.rosters[k]);R.people[t.dataset.nn].noNight=t.checked;await BE.set('rosters/'+k,R);logAct(R.people[t.dataset.nn].name+' 야간·휴일 제외 '+(t.checked?'설정':'해제'));return}
+  if(t.id==='hrDept'){HR.by[HR.dept]=hrRead($('#hrDeptForm'),true);HR.dept=t.value;$('#hrDeptForm').innerHTML=hrForm(HR.by[HR.dept]||{},true);render();return}
+  if(t.closest&&t.closest('#hrCommon')){HR.common=hrRead($('#hrCommon'),false);return}
+  if(t.closest&&t.closest('#hrDeptForm')){HR.by[HR.dept]=hrRead($('#hrDeptForm'),true);return}
+  if(t.id==='hrYm'){render();return}
+  if(t.id==='shDate'){const d=normDate(t.value);if(d)t.value=d.replaceAll('-','');render();return}
+  if(['sFrom','sTo'].includes(t.id)){const d=normDate(t.value);if(d)t.value=d.replaceAll('-','');render();return}
+  if(t.id==='sWard'||t.id==='tWard'){render();return}
+  if(t.id==='fTel'){t.value=telFmt(t.value);return}
+  if(t.id==='rSel'){REG.edit=null;render();return}
+  if(['rSel','showTel','swTo','swKind','stYear','stGrp','cOnlyNo','tMode'].includes(t.id)){render();return}
+  if(t.id==='spDate'){const d=normDate(t.value);if(d)t.value=d.replace(/-/g,'');return}
+  if(['lvD','rqD'].includes(t.id)){t.value=parseDates(t.value).map(d=>d.replaceAll('-','')).join(', ')||t.value;return}
+  if(['cFrom','cTo'].includes(t.id)){const d=normDate(t.value);if(d)t.value=d.replaceAll('-','');render();return}
+  if(t.id==='xfile'&&t.files[0])readXlsx(t.files[0]);
+ }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
+$('#q').addEventListener('input',render);$('#sQ').addEventListener('input',render);
+addEventListener('hashchange',render);
+
+/* =====================================================================
+   고도화: 공휴일 자동 · 교수 당직 · 병동 QR · 변경 알림 · 캘린더(.ics)
+           확정 결재 · 실제 근무 기록 · 인력 보고서 · 평가 자료 · 앱 설치
+   ===================================================================== */
+
+/* ---------- 공휴일 자동 계산 (관공서의 공휴일에 관한 규정) ----------
+   음력 날짜: 한국천문연구원 월력 기준. 노동절·제헌절은 2027년부터 반영(2026년 법 개정). */
+const LUNAR={2025:['2025-01-29','2025-10-06','2025-05-05'],2026:['2026-02-17','2026-09-25','2026-05-24'],2027:['2027-02-07','2027-09-15','2027-05-13'],
+  2028:['2028-01-27','2028-10-03','2028-05-02'],2029:['2029-02-13','2029-09-22','2029-05-20'],2030:['2030-02-03','2030-09-12','2030-05-09']};
+const HOLC={};
+const OLD_DEF_HOL='2026-12-25, 2027-01-01, 2027-02-05~2027-02-08, 2027-03-01, 2027-05-05, 2027-05-13, 2027-06-06, 2027-08-15, 2027-08-16, 2027-09-14~2027-09-16, 2027-10-03, 2027-10-04, 2027-10-09, 2027-10-11, 2027-12-25, 2027-12-27';
+const HS={k:null,s:null};
+
+/* ---------- 교수(전문의) 당직 ---------- */
+const profOf=v=>{if(!v)return null;const s=String(v).trim();const p=(S.profs||[]).find(x=>x.name===s);return p?{id:s,name:p.name,dept:p.dept,tel:p.tel||'',year:'',note:'',prof:true}:null};
+
+/* ---------- 병동 QR ---------- */
+const qrUrl=k=>location.origin+location.pathname+'?w='+k;
+addEventListener('afterprint',()=>{document.body.classList.remove('qrprint','a3','rpprint')});
+
+/* ---------- 변경 알림 ---------- */
+S.alerts=S.alerts||[];
+const chgLine=(h,ym)=>fmtD(h.d)+' '+(slots(ym).find(s=>s.id===h.s)?.name||'')+': '+(pName(h.from)?.name||h.from||'(빈칸)')+' → '+(pName(h.to)?.name||h.to||'(빈칸)');
+
+/* ---------- 확정 결재 ---------- */
+const isAppr=()=>!!S.me&&(S.me.role==='admin'||(S.me.role==='edu'&&!!S.me.appr));
+const apprSt=sc=>sc?.pub?'확정':sc?.appr?.st==='요청'?'요청':sc?.appr?.st==='반려'?'반려':'작성';
+
+/* ---------- 앱 설치 · 알림 권한 · 오프라인 ---------- */
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#instBtn').hidden=false});
+addEventListener('appinstalled',()=>{$('#instBtn').hidden=true});addEventListener('online',()=>render());addEventListener('offline',()=>render());
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!inFrame&&!new URLSearchParams(location.search).has('nosw'))navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
+
+/* ---------- 새 기능 버튼 ---------- */
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
-  if(t.id==='genBtn'&&!isDept()){const ym=S.month||curYm();const und=specialDays(ym).filter(x=>!spOf(x.d));if(und.length){e.stopPropagation();S.spWait=true;render();setTimeout(()=>{$('#spPanel').scrollIntoView({block:'center'});$('#genMsg').textContent=fmtD(und[0].d)+' '+und[0].name+' 당직 기준을 먼저 정하세요.'},60)}return}
-  if(D.spsave){try{await spSave(D.spsave)}catch(x){alertMsg('저장하지 못했습니다: '+x.message)}return}
-  if(D.spedit){S.spEdit=D.spedit;t.blur();render();return}
-  if(D.spcancel){S.spEdit=null;S.spWait=false;t.blur();render();return}},true);
+ try{
+  if(t.id==='instBtn'&&instEv){instEv.prompt();await instEv.userChoice;instEv=null;t.hidden=true;return}
+  if(t.id==='ntfBtn'){const p=await Notification.requestPermission();t.hidden=p!=='default';if(p==='granted')osNote('당직 변경 알림이 켜졌습니다','앱이 열려 있으면 당직이 바뀔 때 알려 드립니다.');return}
+  if(D.adismiss){S.alerts=S.alerts.filter(a=>a.id!==D.adismiss);render();return}
+  if(t.id==='icsBtn'){const{text,n}=icsFor(S.me.pid);if(!n){$('#icsMsg').textContent='넣을 당직이 없습니다.';return}saveFile('내당직_'+ymd(NOW()).replace(/-/g,'')+'.ics',text,'text/calendar;charset=utf-8');$('#icsMsg').textContent='당직 '+n+'건을 파일로 받았습니다. 파일을 열면 휴대폰·구글 캘린더에 들어갑니다. 당직이 바뀌면 다시 받아 열면 고쳐집니다.';return}
+  /* 결재 */
+  if(t.id==='apprNo'){const ym=S.month||curYm();const sc=S.sched[ym];if(!sc)return;const memo=$('#apprMemo').value.trim();await setSched(ym,sc.a||{},{appr:{...(sc.appr||{}),st:'반려',noBy:S.me.id,noName:S.me.name||S.me.id,noAt:Date.now(),memo}});$('#apprMemo').value='';logAct(ym+' 당직표 결재 반려'+(memo?': '+memo:''));return}
+  /* 변경 알림 */
+  if(t.id==='ntfCopy'){const L=pendingNotes(S.month||curYm());try{await navigator.clipboard.writeText(L.map(x=>x.p.name+'\t'+(x.p.tel||'')+'\t'+x.msg).join('\n'));t.textContent='복사됨'}catch(_){t.textContent='복사 실패'}return}
+  if(t.id==='ntfCsv'){const ym=S.month||curYm();download('당직변경_문자_'+ym.replace('-','')+'.csv',csv([['이름','휴대폰','문구'],...pendingNotes(ym).map(x=>[x.p.name,x.p.tel||'',x.msg])]));return}
+  if(t.id==='ntfDone'){const ym=S.month||curYm();const sc=S.sched[ym];const idx=new Set(pendingNotes(ym).flatMap(x=>x.idx));const hist=(sc.hist||[]).map((h,i)=>idx.has(i)?{...h,sent:Date.now()}:h);await BE.merge('sched/'+ym,{hist});logAct(ym+' 변경 알림 보냄 표시 ('+idx.size+'건)');return}
+  /* 교수 당직 */
+  if(t.id==='pfPrev'||t.id==='pfNext'){S.pfMonth=shiftYm(S.pfMonth||curYm(),t.id==='pfPrev'?-1:1);render();return}
+  if(t.id==='pfAdd'){const name=$('#pfName').value.trim(),dept=$('#pfDept').value.trim(),tel=telFmt($('#pfTel').value);if(!name||!dept){$('#pfMsg').textContent='이름과 진료과를 넣으세요.';return}
+    const items=[...(S.profs||[])];if(items.some(p=>p.name===name)){$('#pfMsg').textContent='같은 이름이 이미 있습니다. 동명이인은 「이름(과)」처럼 구분해 넣으세요.';return}items.push({name,dept,tel});await BE.set('profs/list',{items,at:Date.now()});['#pfName','#pfTel'].forEach(s=>$(s).value='');$('#pfMsg').textContent=name+' 교수를 추가했습니다.';logAct('교수 명단 추가: '+name+' ('+dept+')');return}
+  if(D.pfdel!==undefined){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더';return}const items=[...(S.profs||[])];const p=items.splice(+D.pfdel,1)[0];await BE.set('profs/list',{items,at:Date.now()});logAct('교수 명단 삭제: '+p.name);return}
+  if(t.id==='pfFill'){const ym=S.pfMonth||curYm(),sid=$('#pfSlot').value;if(!sid)return;const W=[0,1,2,3,4,5,6].map(i=>$('#pfW'+i).value.trim()),WH=$('#pfWH').value.trim();const a=structuredClone(S.sched[ym]?.a||{});let n=0;
+    for(const d of mDays(ym)){const v=isHol(d)&&WH?WH:W[pd(d).getDay()];if(!v)continue;(a[d]??={})[sid]=v;n++}await setSched(ym,a,null,'교수 당직 요일 채우기');$('#pfMsg').textContent=n+'일을 채웠습니다.';logAct(ym+' 교수 당직 요일 채우기 '+n+'일');return}
+  if(t.id==='pfPasteBtn'){const ym=S.pfMonth||curYm(),sid=$('#pfSlot').value;if(!sid)return;const a=structuredClone(S.sched[ym]?.a||{});let n=0,bad=0;
+    for(const line of $('#pfPaste').value.split(/\r?\n/)){const c=line.split(/\t|,|\s{2,}/).map(x=>x.trim()).filter(Boolean);if(c.length<2)continue;let d=normDate(c[0]);if(!d&&/^\d{1,2}$/.test(c[0]))d=ym+'-'+pad(+c[0]);if(!d||ymOf(d)!==ym){bad++;continue}(a[d]??={})[sid]=c[1];n++}
+    await setSched(ym,a,null,'교수 당직 붙여넣기');$('#pfMsg').textContent=n+'일을 넣었습니다'+(bad?' · 이 달이 아니거나 날짜를 못 읽은 줄 '+bad+'개':'')+'.';$('#pfPaste').value='';return}
+  if(t.id==='pfMk'){if(S.me.role!=='admin'){$('#pfMsg').textContent='당직 그룹 추가는 관리자만 할 수 있습니다.';return}const ym=curYm();const sl=structuredClone(slots(ym)),ws=structuredClone(wards(ym));let n=0;
+    for(const d of [...new Set(sl.filter(s=>s.dept!=='인턴'&&s.dept).map(s=>s.dept))]){if(sl.some(s=>s.dept===d&&s.mode!=='auto'&&+s.level===3))continue;const id='p-'+d;sl.push({id,name:d+' 교수 당직',dept:d,sub:'',years:'',mode:'manual',level:3});n++;
+      for(const w of ws)if(w.slots.some(x=>sl.find(s=>s.id===x)?.dept===d))w.slots.push(id)}
+    await BE.merge('app/config',{slots:sl,wards:ws,at:Date.now()});ED.slots=null;ED.wards=null;$('#pfMsg').textContent=n?n+'개 과에 교수 당직 그룹을 만들고 그 과를 보는 병동에 연결했습니다.':'모든 과에 이미 교수 당직 그룹이 있습니다.';logAct('교수 당직 그룹 '+n+'개 추가');return}
+  /* QR */
+  if(D.qrshow){await qrShow(D.qrshow);return}
+  if(D.qrnew){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='옛 QR이 막힙니다 — 한 번 더';return}await qrMake(D.qrnew,true);await qrShow(D.qrnew);return}
+  if(D.qrprint){await qrPrint([D.qrprint]);return}
+  if(t.id==='qrAll'){await qrPrint((cfg().wards||wards(curYm())).map(w=>w.name));renderQrList();return}
+  /* 공휴일 */
+  if(t.id==='holApiBtn'){const key=$('#holKey').value.trim();if(!key){$('#holMsg').textContent='공공데이터포털 인증키를 넣으세요.';return}t.disabled=true;$('#holMsg').textContent='불러오는 중…';
+    try{await BE.set('app/private',{...(S.priv||{}),holKey:key,at:Date.now()});S.priv={...(S.priv||{}),holKey:key};await holAuto(true);$('#holMsg').innerHTML='<span class="good">불러왔습니다. 앞으로 30일마다 관리자 접속 때 자동으로 갱신합니다.</span>'}
+    catch(x){$('#holMsg').innerHTML='<span class="bad">불러오지 못했습니다 ('+esc(x.message)+'). 인증키(일반 인증키 Decoding)를 확인하세요. 기본 계산 공휴일은 그대로 쓰입니다.</span>'}finally{t.disabled=false}return}
+  /* 보고서·평가 자료 */
+  if(t.id==='rpPrint'){document.body.classList.add('rpprint');pageSize('A4 portrait');setTimeout(()=>doPrint(),60);return}
+  if(t.id==='evalXlsx'){t.disabled=true;const yy=$('#stYear').value;try{for(const k of tyMonths(+yy))watch('actual/'+k);await new Promise(r=>setTimeout(r,300));await exportEval(yy);$('#evalMsg').textContent=yy+'년 자료를 받았습니다.'}catch(x){$('#evalMsg').innerHTML='<span class="bad">'+esc(x.message)+'</span>'}finally{t.disabled=false}return}
+  if(t.id==='actDel'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더 눌러 지우기';return}const ym=S.month||curYm();await BE.del('actual/'+ym);S.actual[ym]=null;t.dataset.arm='';t.textContent='이 달 기록 지우기';logAct(ym+' 실제 근무 기록 삭제');render();return}
+ }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
+document.addEventListener('change',async e=>{const t=e.target;
+ try{
+  if(t.dataset.pd){const ym=ymOf(t.dataset.pd);const a=structuredClone(S.sched[ym]?.a||{});(a[t.dataset.pd]??={});const v=t.value.trim();if(v)a[t.dataset.pd][t.dataset.ps]=v;else delete a[t.dataset.pd][t.dataset.ps];await setSched(ym,a,null,'교수 당직 입력');t.classList.toggle('nopf',!!v&&!profOf(v));return}
+  if(t.id==='pfTel'){t.value=telFmt(t.value);return}
+  if(t.id==='actFile'&&t.files[0]){await readActual(t.files[0],S.month||curYm());t.value='';return}
+  if(t.id==='rpYm'){render();return}
+  if(t.id==='qrCfg'||t.id==='apprCfg'){await BE.merge('app/config',{[t.id==='qrCfg'?'qr':'approval']:t.checked,at:Date.now()});logAct((t.id==='qrCfg'?'QR 보기 ':'확정 결재 ')+(t.checked?'사용':'끔'));return}
+  if(t.dataset.aid&&t.dataset.k==='appr'){await BE.updateAccount(t.dataset.aid,{appr:t.checked});logAct(t.dataset.aid+' 결재권자 '+(t.checked?'지정':'해제'));e.stopImmediatePropagation();return}
+ }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}},true);
+
+/* =====================================================================
+   달력 표시: 토(파랑)·일/공휴일(빨강) · 음력 · 24절기 · 가톨릭 교회력
+   다운로드: 엑셀(.xlsx, 색·테두리) · 이미지(고화질·중화질 PNG)
+   ===================================================================== */
+const dayCls=(d,H=holSet())=>{const w=pd(d).getDay();return w===0||H.has(d)?'hol':w===6?'sat':''};
+/* 음력: 브라우저 내장 한국 음력(dangi), 없으면 중국 음력 */
+const LUNF=(()=>{for(const c of ['dangi','chinese'])try{const f=new Intl.DateTimeFormat('ko-KR-u-ca-'+c,{month:'numeric',day:'numeric',timeZone:'Asia/Seoul'});if(f.resolvedOptions().calendar===c)return f}catch(e){}return null})();
+/* 24절기: 태양 겉보기 황경(Meeus 근사, 오차 수 분)이 15°의 배수를 지나는 한국 시각 날짜 */
+const TERMS=['춘분','청명','곡우','입하','소만','망종','하지','소서','대서','입추','처서','백로','추분','한로','상강','입동','소설','대설','동지','소한','대한','입춘','우수','경칩'];
+const STC={};
+const advent1=y=>{let d=y+'-12-03';while(pd(d).getDay())d=add(d,-1);return d};
+const LITC={};
+const litDay=d=>litYear(+d.slice(0,4))[d]||null;
+const litCycle=d=>{const y=+d.slice(0,4),Y=d>=advent1(y)?y+1:y;return ['다해','가해','나해'][Y%3]};
+const LCOL={백:'#f5f5f5',자:'#7b3fb0',녹:'#2e8b57',홍:'#d32f2f',장미:'#e07aa5'};
+const LNAME={백:'백색',자:'자색',녹:'녹색',홍:'홍색',장미:'장미색'};
+/* 표시 옵션 (사람마다 이 브라우저에 기억) */
+const calOpt=()=>({lunar:false,term:false,lit:false,...(LS.get('calopt')||{})});
+const shortLit=n=>n.replace(/ \(.*\)$/,'').replace('원죄 없이 잉태되신 복되신 동정 마리아 대축일','원죄 없으신 마리아 대축일').replace('천주의 성모 마리아 대축일','성모 마리아 대축일').replace('그리스도의 성체 성혈 대축일','성체 성혈 대축일');
+
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.calopt){const o=calOpt();o[t.dataset.calopt]=t.checked;LS.set('calopt',o);$$('[data-calopt="'+t.dataset.calopt+'"]').forEach(x=>x.checked=t.checked);document.body.classList.toggle('calx',o.lunar||o.term||o.lit);render()}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.id==='demoBtn'){await loadDemo();return}
-  if(t.dataset.demoreset){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='모두 지워집니다 — 한 번 더';return}try{for(const k of Object.keys(localStorage))if(k.startsWith('oncall:'))localStorage.removeItem(k)}catch(_){}location.hash='';location.reload();return}
-  if(t.dataset.qrtry){const k=S.priv?.qr?.[t.dataset.qrtry];if(!k)return;await BE.logout();S.me=await BE.loginQr(k);S.ward=S.me.ward;LS.set('ward',S.me.ward);startWatches();location.hash='#now';render();return}});
+  const dl={tXlsx:'x',tImgH:'h',tImgM:'m'}[t.id];if(!dl&&t.id!=='csvBtn')return;
+  if(t.id==='csvBtn')e.stopPropagation();
+  const ym=t.id==='csvBtn'?(S.month||curYm()):(S.tMonth||curYm()),cur=t.id==='csvBtn'?'전체':($('#tWard').value||'전체');const old=t.textContent;t.disabled=true;t.textContent='만드는 중…';
+  try{if(dl==='h'){const r=await exportImage(ym,cur,3,'고화질');t.title=r.w+'×'+r.h}else if(dl==='m'){const r=await exportImage(ym,cur,1.5,'중화질');t.title=r.w+'×'+r.h}else await exportXlsx(ym,cur,$('#tPaper')?.value)}
+  catch(x){console.error(x);alertMsg('받지 못했습니다: '+(x.message||x))}finally{t.disabled=false;t.textContent=old}},true);
 
-/* =====================================================================
-   말로 찾기 — "지금 내과 당직 누구야", "내일 밤 정형외과", "5병동 오늘 밤",
-   "홍길동 다음 당직" 을 듣고, 찾아서 화면에 보여 주고 읽어 준다.
-   듣기: 미리보기 창은 플랫폼 받아쓰기(dictation), 설치본은 브라우저 음성 인식(태블릿 크롬·삼성 인터넷·아이패드 사파리)
-   읽기: 미리보기 창은 플랫폼 읽기(tts), 설치본은 브라우저 음성(speechSynthesis)
-   ===================================================================== */
-const VC={dict:null,tts:null,rec:null,on:false,buf:'',alts:[],timer:0,speak:LS.get('vspeak')!==false,ready:false};
-const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
-(async()=>{if(window.claude?.use){try{VC.dict=await window.claude.use('dictation')}catch(e){}try{VC.tts=await window.claude.use('tts')}catch(e){}
-    if(VC.dict){VC.dict.onPartial(({text})=>{if(text)vcHeard(VC.buf+text,true)});VC.dict.onFinal(({text})=>{VC.buf+=text;vcHeard(VC.buf,false);clearTimeout(VC.timer);VC.timer=setTimeout(()=>VC.dict.stop().catch(()=>{}),900)});
-      VC.dict.onState(({state,reason})=>{VC.on=state!=='idle';vcMicUI();if(state==='idle'){const t=VC.buf.trim();VC.buf='';if(t)vcAsk(t);else if(reason&&!/stopped/.test(reason))vcMsg(reason==='not_granted'?'마이크를 쓸 수 없습니다. 아래에 입력해 찾으세요.':'잘 듣지 못했습니다. 다시 눌러 말하거나 아래에 입력하세요.')}})}}
-  VC.ready=true;vcMicUI()})();
-
-/* ---------- 말 → 찾을 조건 ---------- */
-const KN={'영':0,'공':0,'일':1,'이':2,'삼':3,'사':4,'오':5,'육':6,'륙':6,'칠':7,'팔':8,'구':9};
-const DEPT_ALIAS={'내과':['내과','아이엠','IM'],'외과':['일반외과','외과','지에스','GS'],'정형외과':['정형외과','정형','OS'],'신경외과':['신경외과','신경외','엔에스','NS'],'신경과':['신경과','뉴로'],'산부인과':['산부인과','산부','산과','부인과','오비','OBGY'],'소아청소년과':['소아청소년과','소아과','소아','피디','PD'],'비뇨의학과':['비뇨의학과','비뇨기과','비뇨','URO'],'이비인후과':['이비인후과','이비인후','ENT'],'안과':['안과'],'피부과':['피부과','피부'],'성형외과':['성형외과','성형'],'마취통증의학과':['마취통증의학과','마취통증','마취과','마취'],'영상의학과':['영상의학과','영상','방사선과'],'응급의학과':['응급의학과','응급의학','응급실','응급','ER'],'재활의학과':['재활의학과','재활'],'흉부외과':['흉부외과','흉부','CS'],'가정의학과':['가정의학과','가정의학','가정의'],'정신건강의학과':['정신건강의학과','정신과'],'진단검사의학과':['진단검사의학과','진검'],'병리과':['병리과','병리'],'핵의학과':['핵의학과','핵의학'],'방사선종양학과':['방사선종양학과','방종']};
-const telSay=t=>String(t||'').replace(/[^\d]/g,'').replace(/\d/g,x=>'공일이삼사오육칠팔구'[+x]).replace(/^(.{3})(.{3,4})(.{4})$/,'$1, $2, $3');
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.id==='vcFab'){vcOpen();return}
-  if(t.id==='vcMic'){vcStart();return}
-  if(t.id==='vcClose'){vcClose();return}
-  if(t.dataset.vcex){$('#vcText').value=t.dataset.vcex;vcAsk(t.dataset.vcex);return}});
-document.addEventListener('submit',e=>{if(e.target.id!=='vcForm')return;e.preventDefault();const v=$('#vcText').value.trim();if(v){stopSpeak();vcAsk(v)}});
-document.addEventListener('change',e=>{if(e.target.id==='vcSpeak'){VC.speak=e.target.checked;LS.set('vspeak',VC.speak);if(!VC.speak)stopSpeak()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#vcBox').hidden&&!VC.tts?.active?.()){e.preventDefault();vcClose()}});
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='qdPrev'||t.id==='qdNext'){S.qrMonth=shiftYm(S.qrMonth||curYm(),t.id==='qdPrev'?-1:1);render()}if(t.dataset.qdr){LS.set('qdRange',t.dataset.qdr);if(t.dataset.qdr==='month')S.qrMonth=ymOf(dutyNow().date);render()}});
-
-/* ---------- 가톨릭중앙의료원 전공의 수련규정(2026.5.14.) 반영 ---------- */
-const LEAVE_SUB={
-  '경조사':[['본인 결혼',7],['자녀 결혼',2],['본인·배우자 부모·조부모 회갑·칠순·팔순',1],['배우자 출산 (3회 분할, 출산일부터 120일 안)',20],['배우자·본인과 배우자의 부모·자녀 상',7],['본인과 배우자의 조부모·외조부모 상',4],['본인과 배우자의 형제자매 상',3]],
-  '공가':[['징병검사·예비군·민방위 교육',0],['기관(법원·검찰·경찰 등) 소환·출두',0],['선거권 행사',0],['천재지변·교통두절',0],['국내 학술대회 참가 (제32조)',0]],
-  '출산전후휴가':[['단태아',90],['미숙아',100],['다태아',120]],
-  '유산·사산휴가':[['임신 15주 이내',10],['16~21주',30],['22~27주',60],['28주 이상',90]]};
-const LEAVE_HINT={'연차':'근로기준법 연차, 준거기간은 수련연도(3월~다음 해 2월) — 수련규정 제38조','병가':'6일 이상이면 병원이 지정한 의사의 진단서를 붙입니다 — 제39조②','공가':'사유별로 필요한 기간 — 제40조 (전문의 시험 당일은 수련일로 인정)','경조사':'일수는 자동으로 채워집니다. 경조휴가 기간과 주휴일이 겹치면 하나만 인정, 당일 1/2 이상 수련 후 생기면 다음 날부터 — 제41조','포상휴가':'위원회 심의·병원장 승인 포상 — 제48조','출산전후휴가':'출산 후 45일(다태아 60일) 이상이 되도록 — 제43조⑤','유산·사산휴가':'진단서를 붙여 청구 — 제43조⑦','학회':'부서장 추천·병원장 승인 후 공가 처리, 평일 정규 수련시간 내 인정 — 제32조③','파견':'수련계획서 보고·수련환경평가위원회 승인 — 제31조','기타':''};
-/* 추가수련 대상 계산에서 빼는 것: 수련으로 인정되는 학회·파견·교육 */
-const TRAINING_LEAVE=/학회|파견|교육/;
-const nwm=(p,r=cfg().rules)=>isErP(p)?Math.max(4,r.nightWkMax):r.nightWkMax;
-/* 수련연도: 3월 1일 ~ 다음 해 2월 말 (제20조①) */
-const tyOf=ym=>+ym.slice(5)>=3?+ym.slice(0,4):+ym.slice(0,4)-1;
-const tyMonths=y=>Array.from({length:12},(_,i)=>i<10?y+'-'+pad(i+3):(y+1)+'-'+pad(i-9));
-document.addEventListener('change',e=>{if(e.target.id==='rqT')rqSubUI();if(e.target.id==='rqSub')rqSubFill()});
-
-/* ---------- 레지던트는 과에서 작성, 수련교육부는 점검 / 인턴은 수련교육부 작성 ---------- */
-const isDept=()=>S.me?.role==='dept';
-const resByDept=()=>hrDoc().resByDept!==false;
-const resDepts=ym=>[...new Set(slots(ym).filter(s=>s.mode==='auto'&&s.dept!=='인턴').map(s=>s.dept))];
-const DST={작성중:'rulec',제출:'rulec',점검완료:'good',보완요청:'bad'};
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset,ym=S.month||curYm();
- try{
-  if(D.dsub){await setDeptSt(ym,S.me.ward,D.dsub==='send'?{st:'제출',subBy:S.me.id,subAt:Date.now(),memo:''}:{st:'작성중'});logAct(S.me.ward+' 당직표 '+(D.dsub==='send'?'제출':'제출 취소'));render();return}
-  if(D.dok){await setDeptSt(ym,D.dok,{st:'점검완료',chkBy:S.me.id,chkAt:Date.now(),memo:''});logAct(D.dok+' 당직표 점검 완료');render();return}
-  if(D.dno){const memo=$('#dMemo').value.trim();if(!memo){$('#dMemo').focus();$('#dMemo').placeholder='보완 요청 사유를 넣으세요';return}await setDeptSt(ym,D.dno,{st:'보완요청',chkBy:S.me.id,chkAt:Date.now(),memo});$('#dMemo').value='';logAct(D.dno+' 당직표 보완 요청: '+memo);render();return}
-  if(D.dview){S.grp=D.dview;render();setTimeout(()=>$('#grid')?.scrollIntoView({block:'start'}),60);return}
- }catch(x){alertMsg('처리하지 못했습니다: '+(x.message||x))}});
-document.addEventListener('change',async e=>{if(e.target.id==='resByDeptChk'){await BE.merge('app/hrules',{resByDept:e.target.checked});logAct('레지던트 과별 작성 '+(e.target.checked?'사용':'끔'));render()}});
-
-/* ---------- 과 작성 권한 (수련교육부가 부여·회수) ---------- */
-const deptAcc=()=>hrDoc().deptAcc||{};
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
- try{
-  if(D.dgrant){t.disabled=true;t.textContent='처리 중…';await grantDept(D.dgrant);return}
-  if(D.drevoke){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더 눌러 회수';return}await revokeDept(D.drevoke);return}
-  if(t.id==='dDueSave'){const ym=S.month||curYm();const d=normDate($('#dDue').value);if($('#dDue').value&&!d){$('#dDue').focus();return}const sc=S.sched[ym]||{ym,a:{}};await BE.merge('sched/'+ym,{ym,a:sc.a||{},deptDue:d||''});S.sched[ym]={...sc,deptDue:d||''};logAct(ym+' 과 작성 마감 '+(d||'없음'));render();return}
- }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x));render()}});
-
-document.addEventListener('toggle',e=>{if(e.target.id==='dAccBox')S.dAccOpen=e.target.open},true);
-
-const fmtStamp=t=>{if(!t)return '';const d=new Date(t);return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+'.('+'일월화수목금토'[d.getDay()]+') '+pad(d.getHours())+':'+pad(d.getMinutes())};
-/* =====================================================================
-   인턴 당직 운영 규칙 (수련교육부 게시글 → 규칙)
-   - 그룹별 근무 시각(예: MD 07:00~익일 07:00, ER 3N 15:00~익일 03:00)
-   - 주간 턴(예: MD 병동A·ICU 07~18, 토휴 오전 07~12): 당직·당직 다음 날·휴가·교육을 뺀 사람으로 자동 배치
-   - 콜 안내(시간대·구역 → 연락 순서, 「○○턴 미운영 날」 조건)
-   - 인턴 공백·교육 일정, 게시 공지·버전
-   ===================================================================== */
-const OPS=()=>hrDoc().ops||{};
-const isTurnId=k=>String(k).startsWith('t-');
-const DV=row=>Object.entries(row||{}).filter(([k])=>!isTurnId(k)).map(([,v])=>v);
-const turnOn=(t,d)=>t.days==='all'||(t.days==='ho'?isHol(d):!isHol(d));
-const effHand=lenH=>{const r=cfg().rules;return Math.max(0,Math.min(60,+r.handover||0,Math.round((r.contMax-lenH)*60)))};
-const hasTimes=s=>!!(OPS().times||{})[s.id];
-const brkFor=h=>{const r=cfg().rules;return h>=16?+r.breakDuty:h>=8?+r.breakDay:h>=4?.5:0};
-const isErP=p=>!!hr(p.dept).er||(p.dept==='인턴'&&codes(rot(p)).includes('ER'));
-/* ----- 공백·교육 ----- */
-const gapsOf=ym=>[...(S.sched[shiftYm(ym,-1)]?.gaps||[]),...(S.sched[ym]?.gaps||[])];
-const gMin=v=>{const[d,t]=String(v).split(' ');return di(d)*1440+toMin(t||'00:00')};
-const gapWho=(g,p)=>g.who==='intern'?p.dept==='인턴':g.who==='all'?true:g.who==='ids'?(g.ids||[]).includes(p.id):false;
-const gapPersonal=(G,p,x,y)=>G.filter(g=>g.who==='ids'&&(g.ids||[]).includes(p.id)&&gMin(g.s)<y&&gMin(g.e)>x);
-/* ----- 2026 하반기 인턴 당직 운영 (게시글 반영 기본값) ----- */
-const OPS_PRESET={
-  slots:[{id:'int-md',name:'인턴 MD 당직 (병동B)',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'MD',exRot:'',code:'당'},
-    {id:'int-gs',name:'인턴 GS 당직',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'GS',exRot:'',code:'당'},
-    {id:'int-pd',name:'인턴 PD·마이너2조 당직 (병동·수술실)',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'PD,CS,RM,NU,EY,AN,PS,UR,ET',exRot:'',code:'당'},
-    {id:'int-or',name:'인턴 GY·마이너1조 수술실 반당직',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'GY,OS,NS',exRot:'',code:'반'},
-    {id:'int-er',name:'인턴 ER 3N 시프트 (브릿지)',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'ER',exRot:'',code:'3N'}],
-  wardMap:{'int-sx':['int-gs','int-pd','int-or'],'int-gp':['int-pd','int-or']},
-  ops:{times:{'int-md':{wdS:'07:00',wdE:'07:00',hoS:'07:00',hoE:'07:00',memo:'평일 07~18 병동B(나04~나06) 근무 후 18~익일 07 모든 MD 콜 · 토휴 07~21 가병동 후 21~익일 07 모든 MD 콜'},
-      'int-er':{wdS:'15:00',wdE:'03:00',hoS:'15:00',hoE:'03:00',memo:'15시 출근 익일 03시 퇴근 브릿지 근무 (응급실 수련: 1회 최대 12시간, 수련 후 같은 시간 이상 휴식, 야간 주 평균 4회 이하)'}},
-    turns:[{id:'t-md-a',parent:'int-md',name:'MD 병동A턴 (가06~가10·나07~나10)',days:'wd',s:'07:00',e:'18:00',prio:1,code:'A'},
-      {id:'t-md-icu',parent:'int-md',name:'MD ICU턴',days:'wd',s:'07:00',e:'18:00',prio:2,code:'ICU'},
-      {id:'t-md-am',parent:'int-md',name:'MD 토휴 오전 (가병동)',days:'ho',s:'07:00',e:'12:00',prio:1,code:'오전'}],
-    routes:[{id:'r1',days:'wd',s:'07:00',e:'18:00',area:'가06~가10 · 나07~나10 MD',to:['t-md-a'],scope:'int-md'},
-      {id:'r2',days:'wd',s:'07:00',e:'18:00',area:'나04~나06 MD (병동B)',to:['int-md'],scope:'int-md'},
-      {id:'r3',days:'wd',s:'07:00',e:'18:00',area:'ICU MD',to:['t-md-icu'],scope:'int-md'},
-      {id:'r4',days:'wd',s:'07:00',e:'18:00',area:'ICU 인턴 업무',to:[],text:'해당 파트별 SN 콜',cond:'t-md-icu',scope:'int-md',note:'휴가자 있는 주차'},
-      {id:'r5',days:'wd',s:'07:00',e:'18:00',area:'ER/ICU 복수천자',to:['int-md'],cond:'t-md-icu',scope:'int-md',note:'휴가자 있는 주차'},
-      {id:'r6',days:'wd',s:'16:30',e:'17:00',area:'항암주사실',to:['int-md','t-md-icu'],scope:'int-md'},
-      {id:'r7',days:'wd',s:'18:00',e:'07:00',area:'모든 MD 콜',to:['int-md'],scope:'int-md'},
-      {id:'r8',days:'ho',s:'07:00',e:'12:00',area:'가병동 MD',to:['t-md-am','int-md'],scope:'int-md'},
-      {id:'r9',days:'ho',s:'12:00',e:'21:00',area:'가병동 MD',to:['int-md'],scope:'int-md'},
-      {id:'r10',days:'ho',s:'07:00',e:'21:00',area:'나병동 MD (나07 케모포트 제외)',to:['int-or'],scope:'int-md',note:'GY·마이너1조 당직인턴이 수술실 콜과 함께'},
-      {id:'r11',days:'ho',s:'07:00',e:'21:00',area:'나07 케모포트',to:['int-md'],scope:'int-md'},
-      {id:'r12',days:'ho',s:'21:00',e:'07:00',area:'모든 MD 콜',to:['int-md'],scope:'int-md'}]}};
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
- try{
-  if(D.oadd){const{o}=opsRead();if(D.oadd==='turn')o.turns.push({id:'t-'+Date.now().toString(36),parent:'',name:'새 턴',days:'wd',s:'07:00',e:'18:00',prio:9,code:''});else o.routes.push({id:'r'+Date.now().toString(36),days:'wd',s:'07:00',e:'18:00',area:'새 콜 안내',to:[],text:'',cond:'',scope:'',note:''});S.hr={...(S.hr||{}),ops:o};$('#opsWrap').innerHTML=opsEditorHtml();return}
-  if(D.odel){const[k,id]=D.odel.split(':');const{o}=opsRead();o[k==='turn'?'turns':'routes']=o[k==='turn'?'turns':'routes'].filter(x=>x.id!==id);S.hr={...(S.hr||{}),ops:o};$('#opsWrap').innerHTML=opsEditorHtml();return}
-  if(t.id==='opsSave'){const{o,bad}=opsRead();if(bad){$('#opsMsg').innerHTML='<span class="bad">시각은 07:00처럼 넣으세요 (주황 테두리 칸).</span>';return}await BE.merge('app/hrules',{ops:o});S.hr={...(S.hr||{}),ops:o};logAct('인턴 당직 운영 규칙 저장');$('#opsMsg').innerHTML='<span class="good">저장했습니다. 다음 자동 편성부터 반영됩니다.</span>';render();return}
-  if(t.id==='opsPreset'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='인턴 당직 그룹을 바꿉니다 — 한 번 더';return}await applyPreset();$('#opsWrap').innerHTML=opsEditorHtml();$('#opsMsg').innerHTML='<span class="good">적용했습니다. 인턴 당직 그룹이 MD·GS·PD+마이너2조·GY+마이너1조·ER 3N으로 바뀌었습니다.</span>';render();return}
- }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
-document.addEventListener('toggle',e=>{if(e.target.id==='ntcBox')S.ntcOpen=e.target.open},true);
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const ym=S.month||curYm();
- try{
-  if(t.id==='ntcSave'){await schedMerge(ym,{notice:$('#ntcText').value});logAct(ym+' 게시 공지 저장');t.textContent='저장됨';return}
-  if(t.id==='ntcVer'){const sc=S.sched[ym]||{};const v=(+sc.ver||0)+1;await schedMerge(ym,{notice:$('#ntcText').value,ver:v,verAt:Date.now(),verMemo:$('#ntcMemo').value.trim(),verHist:[...(sc.verHist||[]),{v,at:Date.now(),memo:$('#ntcMemo').value.trim(),by:S.me.id}]});logAct(ym+' 당직표 ver.'+v+' 게시');render();return}
-  if(t.id==='gAdd'){const s=parseDT($('#gS').value),en=parseDT($('#gE').value);if(!s||!en||en<=s){$('#gS').focus();alertMsg('시작·끝을 202608251800처럼 넣으세요 (끝이 시작보다 뒤).');return}const who=$('#gWho').value;const g={s,e:en,who,title:$('#gTitle').value.trim(),cover:$('#gCover').value.trim()};
-    if(who==='ids'){const names=$('#gIds').value.split(/[,\s·]+/).filter(Boolean);const ppl=people(ym);const ids=[],miss=[];for(const n of names){const p=ppl.find(x=>x.name===n);p?ids.push(p.id):miss.push(n)}if(!ids.length){alertMsg('명단에서 이름을 찾지 못했습니다: '+names.join(', '));return}if(miss.length)alertMsg('명단에 없는 이름은 뺐습니다: '+miss.join(', '));g.ids=ids}
-    if(who==='slots')g.slots=[$('#gSlots').value];const gy=ymOf(s.slice(0,10));await schedMerge(gy,{gaps:[...(S.sched[gy]?.gaps||[]),g]});logAct('인턴 공백 등록: '+gapLine(g));S.ntcOpen=true;['#gS','#gE','#gIds','#gTitle','#gCover'].forEach(x=>$(x).value='');render();return}
-  if(t.dataset.gdel){const G=[...(S.sched[ym]?.gaps||[])];const g=G.splice(+t.dataset.gdel,1)[0];await schedMerge(ym,{gaps:G});logAct('인턴 공백 삭제: '+gapLine(g));render();return}
- }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
-/* ----- 사람별(개별확인용) 표 ----- */
-const slotCode=s=>s.code||(s.mode==='turn'?s.name.replace(/^MD /,'').slice(0,3):'당');
+/* ---------- 병원 기념일 (개원 기념일: 5월 11일이 든 주(월~일)의 금요일) ----------
+   그 달을 처음 자동 편성할 때 당직 기준을 묻고, 답은 그 달 당직표(sched/{ym}.special)에 남김 */
+const annivCfg=()=>({on:true,name:'개원 기념일',note:'오전 진료',...(cfg().anniv||{})});
+/* 5/11이 든 주(월~일)의 금요일. 단 5/11이 일요일이면 돌아오는 금요일(5/16) */
+const annivDate=y=>{const d=y+'-05-11';return pd(d).getDay()===0?add(d,5):add(weekKey(d),4)};
+const annivSaved=ym=>Object.entries(S.sched[ym]?.special||{}).find(([,x])=>x.anniv)?.[0]||null;
+const spOf=d=>S.sched[ymOf(d)]?.special?.[d]||null;
+const nsOf=d=>{const x=spOf(d);return x?.mode==='half'&&x.start?x.start:cfg().rules.nightStart};
+const SPM={half:'오전 진료 후 당직',holiday:'휴일과 같게',weekday:'평일과 같게'};
