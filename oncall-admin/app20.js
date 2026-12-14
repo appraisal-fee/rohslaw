@@ -1,3 +1,14 @@
+const dowList=s=>[...String(s||'')].map(ch=>DOWS.indexOf(ch)).filter(x=>x>=0);
+let GEN_ONLY=null;
+
+/* 내 당직 (전공의) */
+const stCls=st=>/승인|접수|완료|응답/.test(st)?'good':/반려|거절|무응답/.test(st)?'bad':'';
+
+/* 편성 규칙 화면 */
+const HR={dept:null,common:null,by:null};
+
+/* 명단 */
+let impBuf=null;
 /* ===== 근무조별 보기 ===== */
 const hm=m=>pad(Math.floor(((m%1440)+1440)%1440/60))+':'+pad(((m%1440)+1440)%1440%60);
 

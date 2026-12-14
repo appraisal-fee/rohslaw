@@ -6,6 +6,11 @@ function render(){if(!D)return;document.body.classList.remove('locked');document
   {const t=new Date(D.made);$('#foot').innerHTML='<span>자료 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+' 기준</span> · <span>수련교육부 확정 당직표</span><span class="cred"><span class="nw">개발 팀장 김은선(나04병동Unit)</span> · <span class="nw">팀원 김지은 UM(나04병동Unit)</span> · <span class="nw">노상엽(원무팀 법무Unit)</span></span>'}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-all')){ALL=!ALL;render();return}
+  if(b.hasAttribute('data-mded')){MDED=true;MDTMP=mainDepts().slice();render();return}
+  if(b.dataset.mdt){const d=b.dataset.mdt;MDTMP=MDTMP||[];const i=MDTMP.indexOf(d);i>=0?MDTMP.splice(i,1):MDTMP.push(d);render();return}
+  if(b.hasAttribute('data-mdsave')){const w=$('#ward').value;if(w){if(!MDTMP||!MDTMP.length){LS.set('md:'+w,null)}else LS.set('md:'+w,JSON.stringify(MDTMP))}MDED=false;MDTMP=null;ALL=false;render();return}
+  if(b.hasAttribute('data-mdreset')){const w=$('#ward').value;if(w)LS.set('md:'+w,null);MDED=false;MDTMP=null;render();return}
+  if(b.hasAttribute('data-mdx')){MDED=false;MDTMP=null;render();return}
   if(b.dataset.v){V=b.dataset.v;LS.set('view',V);render();return}
   if(b.dataset.r){RANGE=b.dataset.r;LS.set('range',RANGE);render();return}
   if(b.dataset.tm){LS.set('tym',b.dataset.tm);render();return}

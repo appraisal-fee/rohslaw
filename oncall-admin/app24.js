@@ -72,12 +72,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
       if(t.id==='pubFile'){await fileOut('data.json',new Blob([JSON.stringify(d)],{type:'application/json'}));msg('<span class="good">받았습니다. GitHub 웹 팀 저장소 → oncall 폴더에 덮어 올리세요.</span>')}
       else{await ghPutV(d);snapSave();logAct('병동 보기 주소에 당직표 올림 ('+Object.keys(d.months).join(', ')+')');msg('<span class="good">올렸습니다. 1~2분 뒤 병동 화면에 반영됩니다.</span>')}}
     catch(x){msg('<span class="bad">'+esc(x.message||x)+'</span>')}finally{t.disabled=false}return}
-  if(t.id==='pubQr'){await qrPrint((cfg().wards||wards(curYm())).map(w=>w.name));return}
+  if(t.id==='pubQr'){await qrPrint(wards(curYm()).map(w=>w.name));return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
 
 
 /* ----- 병동별 주 진료과(최대 3) · QR ----- */
-const wardList=()=>(cfg().wards||wards(curYm()));
+const wardList=()=>wards(curYm());
 const deptChoices=()=>[...new Set([...slots(curYm()).filter(s=>s.mode!=='turn'&&s.dept&&s.dept!=='인턴'&&s.dept!=='기타').map(s=>s.dept),...wardList().flatMap(w=>w.main||[])])].sort((a,b)=>a.localeCompare(b,'ko'));
 const autoMain=w=>[...new Set(slots(curYm()).filter(s=>w.slots.includes(s.id)&&s.dept&&s.dept!=='인턴'&&s.mode!=='turn').map(s=>s.dept))].slice(0,5);
 const mainOf=w=>(w.main&&w.main.length?w.main:autoMain(w));

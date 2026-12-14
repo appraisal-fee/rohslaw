@@ -22,7 +22,7 @@ async function buildPub(){const M=(await pubMonths()).filter(x=>x.pub);if(!M.len
       else{const t=String(v);const ph=t.match(TEL_RE);const clean=t.replace(TEL_RE,'').replace(/\s{2,}/g,' ').replace(/[\s,/·-]+$/,'').trim();if(ph)mt[d+'|'+s.id]=ph.join(', ');cells.push([d,s.id,null,clean||'—',absT(d,x),absT(d,y)])}}}
     const rts=[];for(const d of mDays(ym))for(const rt of OPS().routes||[]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;if(rt.cond&&sc.a?.[d]?.[rt.cond])continue;if(rt.need&&!sc.a?.[d]?.[rt.need])continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;rts.push([absT(d,x),absT(d,y),rt.area,rt.to||[],rt.text||'',rt.note||'',rt.scope||''])}
     months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts}}
-  const ws=(cfg().wards||wards(M[0].ym)).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
+  const ws=wards(M[0].ym).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
   if(pubQrOn()&&!pubQrKey())throw new Error('보안 QR 열쇠가 없습니다 — 「처음 설정」에서 받은 열쇠를 넣으세요');const secrets=pubQrOn()?[pubQrKey()]:[pw];
   const inner={v:2,app:'병동 당직 의사 찾기',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet(),skills:OPS().skills||null};
   return{v:2,app:'병동 당직 의사 찾기',made:inner.made,sealed:await pubSeal(inner,secrets)}}

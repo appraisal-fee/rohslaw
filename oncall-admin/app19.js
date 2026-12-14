@@ -116,6 +116,7 @@ const rot=p=>String(p.note||'').trim().split(/\s+/)[0]||'';
 const yr=p=>/^\d+$/.test(String(p.year))?+p.year:0;
 const codes=v=>String(v||'').split(/[,\s/]+/).filter(Boolean).map(x=>x.toUpperCase());
 const slots=ym=>{const b=(cfg().slots||defaultSlots(people(ym||curYm()))).filter(s=>s.mode!=='turn');return [...b,...turnSlots(b)]};
+const SPECIAL_WARDS=[{line:'중환자실 (3층 MSICU·NSICU) IM, NS, GS, CS',label:'3층 MSICU·NSICU',ints:['int-md','int-gs','int-or','int-pd','int-sx','int-gp']},{line:'응급실 EM',label:'응급의학과',ints:['int-er-d','int-er-3n','int-er-n3','int-er-n','int-er']}];
 const LV=l=>(+l===3?'3차(교수)':+l===2?'2차 콜':'1차 콜');
 
 /* ================= 당직 시각 ================= */
@@ -135,14 +136,4 @@ const HR_FIELDS=[
 const hrDoc=()=>S.hr||{};
 const qkey=p=>p.dept==='인턴'?'intern':yr(p)?String(yr(p)):'etc';
 const isChief=p=>/의국장|인턴장/.test(p.note||'');
-const DOWS='일월화수목금토';const dowList=s=>[...String(s||'')].map(ch=>DOWS.indexOf(ch)).filter(x=>x>=0);
-let GEN_ONLY=null;
-
-/* 내 당직 (전공의) */
-const stCls=st=>/승인|접수|완료|응답/.test(st)?'good':/반려|거절|무응답/.test(st)?'bad':'';
-
-/* 편성 규칙 화면 */
-const HR={dept:null,common:null,by:null};
-
-/* 명단 */
-let impBuf=null;
+const DOWS='일월화수목금토';

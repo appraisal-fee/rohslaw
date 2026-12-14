@@ -89,7 +89,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(D.qrshow){await qrShow(D.qrshow);return}
   if(D.qrnew){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='옛 QR이 막힙니다 — 한 번 더';return}await qrMake(D.qrnew,true);await qrShow(D.qrnew);return}
   if(D.qrprint){await qrPrint([D.qrprint]);return}
-  if(t.id==='qrAll'){await qrPrint((cfg().wards||wards(curYm())).map(w=>w.name));renderQrList();return}
+  if(t.id==='qrAll'){await qrPrint(wards(curYm()).map(w=>w.name));renderQrList();return}
   /* 공휴일 */
   if(t.id==='holApiBtn'){const key=$('#holKey').value.trim();if(!key){$('#holMsg').textContent='공공데이터포털 인증키를 넣으세요.';return}t.disabled=true;$('#holMsg').textContent='불러오는 중…';
     try{await BE.set('app/private',{...(S.priv||{}),holKey:key,at:Date.now()});S.priv={...(S.priv||{}),holKey:key};await holAuto(true);$('#holMsg').innerHTML='<span class="good">불러왔습니다. 앞으로 30일마다 관리자 접속 때 자동으로 갱신합니다.</span>'}

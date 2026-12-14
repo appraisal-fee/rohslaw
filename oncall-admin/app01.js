@@ -20,7 +20,9 @@ function defaultSlots(ppl){const out=[{id:'int-md',name:'인턴 내과계 당직
     if(d==='내과')out.push({id:id+'-1',name:'내과 1차',dept:d,sub:'',years:'1,2',mode:'auto',level:1},{id:id+'-2',name:'내과 2차',dept:d,sub:'',years:'3,4',mode:'auto',level:2});
     else out.push({id,name:d+' 당직',dept:d,sub:'',years:'',mode:n>=3?'auto':'manual',level:1})}
   return out}
-function wards(ym){const w=cfg().wards;if(w)return w;const sl=slots(ym),ints=sl.filter(s=>s.dept==='인턴'&&s.mode!=='turn').map(s=>s.id);return WARD_PRESET.split('\n').map(l=>{const o=parseWardLine(l,[]);return{name:o.name,label:wardLabel(o.name),note:o.note,codes:o.codes,main:o.main,slots:[...sl.filter(s=>o.main.includes(s.dept)&&s.mode!=='turn').map(s=>s.id),...ints]}})}
+function withSpecial(list,ym){const sl=slots(ym);const have=new Set(list.map(w=>w.name));const add=[];for(const W of SPECIAL_WARDS){const o=parseWardLine(W.line,[]);if(have.has(o.name))continue;const ints=new Set(sl.map(s=>s.id));add.push({name:o.name,label:W.label,note:o.note,codes:o.codes,main:o.main,slots:[...sl.filter(s=>o.main.includes(s.dept)&&s.mode!=='turn'&&s.dept!=='인턴').map(s=>s.id),...W.ints.filter(id=>ints.has(id))]})}return add.length?[...list,...add]:list}
+function wards(ym){const w=cfg().wards;if(w)return withSpecial(w,ym);return withSpecial(wards0(ym),ym)}
+function wards0(ym){const sl=slots(ym),ints=sl.filter(s=>s.dept==='인턴'&&s.mode!=='turn').map(s=>s.id);return WARD_PRESET.split('\n').map(l=>{const o=parseWardLine(l,[]);return{name:o.name,label:wardLabel(o.name),note:o.note,codes:o.codes,main:o.main,slots:[...sl.filter(s=>o.main.includes(s.dept)&&s.mode!=='turn').map(s=>s.id),...ints]}})}
 function pool(slot,ppl){const ys=String(slot.years||'').split(/[,\s]+/).filter(Boolean).map(Number);const ex=codes(slot.exRot),inc=codes(slot.incRot);
   return ppl.filter(p=>{if(p.noNight||p.dept!==slot.dept||(slot.sub&&p.sub!==slot.sub)||(ys.length&&!ys.includes(yr(p))))return false;
     if(slot.dept==='인턴'){const rc=codes(rot(p));if(ex.some(x=>rc.includes(x)))return false;if(inc.length&&!inc.some(x=>rc.includes(x)))return false}return true})}

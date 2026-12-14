@@ -54,5 +54,5 @@ async function impCheck(){const I=S.imp;if(!I||I.err)return;try{const r=await ap
     const cnt=x=>raw.filter(y=>(y.pid||'')===(x.pid||'')&&y.msg.replace(/[\d.]+/g,'#')===x.msg.replace(/[\d.]+/g,'#')).length;I.warn={hard:hard.length,rule:rule.length,list:iss.slice(0,15).map(x=>{const c=cnt(x);return (x.pid?(pName(x.pid)?.name||'')+' — ':'')+x.msg+(c>1?' (첫 날 '+fmtD(x.d)+' 외 '+(c-1)+'일)':' ('+fmtD(x.d)+')')})};if(S.imp===I)render()}catch(x){console.warn(x)}}
 async function applyIn26(){const ym=curYm();const base=(cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept!=='인턴'&&s.mode!=='turn');const sl=[...IN26.slots,...base];
   const oldInt=new Set((cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept==='인턴').map(s=>s.id));
-  const ws=(cfg().wards||wards(ym)).map(w=>({...w,slots:[...w.slots.filter(id=>!oldInt.has(id)&&!isTurnId(id)),...IN26.ward]}));
+  const ws=(cfg().wards||wards0(ym)).filter(w=>!SPECIAL_WARDS.some(W=>W.line.startsWith(w.name+' '))).map(w=>({...w,slots:[...w.slots.filter(id=>!oldInt.has(id)&&!isTurnId(id)),...IN26.ward]}));
   await BE.merge('app/config',{slots:sl,wards:ws,at:Date.now()});const ops=structuredClone(IN26.ops);await BE.merge('app/hrules',{ops});S.hr={...(S.hr||{}),ops};ED.slots=null;ED.wards=null;logAct('인턴 근무표(2026.12) 운영 규칙 적용 — 시간대별 콜·술기 분장')}

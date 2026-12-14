@@ -42,7 +42,7 @@ function routeHtml(ward){const L=routesNow(ward);if(!L.length)return '';const t=
     return '<div class="rt"><div class="rt-a"><b>'+esc(rt.area)+'</b><span class="hint num">'+esc(rt.s)+'~'+esc(rt.e)+(rt.cond?' · '+esc((slots(curYm()).find(x=>x.id===rt.cond)?.name||rt.cond))+' 미운영 날':'')+'</span>'+(rt.note?'<span class="hint">'+esc(rt.note)+'</span>':'')+'</div><div class="rt-b">'+who+'</div></div>'}).join('')+'</div>'}
 function gapNowHtml(){const G=gapsNow();return G.map(g=>'<p class="banner gapb"><b>지금 인턴 공백</b> · '+esc(gapLine(g))+'</p>').join('')}
 async function applyPreset(){const ym=curYm();const base=(cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept!=='인턴'&&s.mode!=='turn');const sl=[...OPS_PRESET.slots,...base];
-  const ws=(cfg().wards||wards(ym)).map(w=>{const ids=new Set();for(const id of w.slots){if(OPS_PRESET.wardMap[id])OPS_PRESET.wardMap[id].forEach(x=>ids.add(x));else ids.add(id)}return{...w,slots:[...ids]}});
+  const ws=(cfg().wards||wards0(ym)).map(w=>{const ids=new Set();for(const id of w.slots){if(OPS_PRESET.wardMap[id])OPS_PRESET.wardMap[id].forEach(x=>ids.add(x));else ids.add(id)}return{...w,slots:[...ids]}});
   await BE.merge('app/config',{slots:sl,wards:ws,at:Date.now()});await BE.merge('app/hrules',{ops:structuredClone(OPS_PRESET.ops)});S.hr={...(S.hr||{}),ops:structuredClone(OPS_PRESET.ops)};ED.slots=null;ED.wards=null;logAct('2026 하반기 인턴 당직 운영 적용')}
 /* ----- 운영 규칙 편집 (수련교육부) ----- */
 function opsEditorHtml(){const o=OPS(),ym=curYm(),ints=slots(ym).filter(s=>s.dept==='인턴'&&s.mode!=='turn'),tgt=slots(ym).filter(s=>s.dept==='인턴');const T=o.times||{};
