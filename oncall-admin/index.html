@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>병동 당직 의사 찾기</title>
+<meta name="claude:search" content="병원 병동에서 지금 연락할 인턴·전공의 당직 의사를 찾고, 수련교육부가 전공의법 규칙대로 월 당직표를 자동으로 짜는 업무용 웹앱입니다. 월별 당직표 한 장 보기, 준수 점검표, 인력 현황 보고서, 교수 당직, 병동 QR 보기를 담았습니다. 표와 카드로 된 병원 당직 관리 도구, 온콜 스케줄러.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06222e">
+<link rel="apple-touch-icon" href="icons/icon192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>병동 당직 의사 찾기</h1>
+  <div><div class="clock num" id="clock">--:--</div><div class="phase" id="phase">불러오는 중</div></div>
+  <span class="mode" id="mode"></span>
+  <button class="hb" id="instBtn" hidden>앱 설치</button><button class="hb" id="ntfBtn" hidden>알림 켜기</button>
+  <span class="who" id="who" hidden><b id="whoName"></b><button id="pwBtn">비밀번호 변경</button><button id="outBtn">로그아웃</button></span>
+</div></header>
+
+<div class="gate" id="gate">
+  <form id="loginForm" autocomplete="on">
+    <h2>병동 당직 의사 찾기</h2>
+    <p class="hint" id="gateMsg" style="margin:0">불러오는 중…</p>
+    <label id="lgIdRow">아이디 (전공의는 사번)<input id="lgId" autocomplete="username" autocapitalize="none"></label>
+    <label id="lgPwRow"><span id="lgPwLabel">비밀번호 <span class="hint">(비우면 지금 당직 보기 전용)</span></span><input id="lgPw" type="password" autocomplete="current-password"></label>
+    <label id="lgPw2Row" hidden>새 비밀번호 (8자 이상)<input id="lgPw2" type="password" autocomplete="new-password"></label>
+    <button class="pri" id="lgBtn" disabled>로그인</button>
+    <button type="button" id="lgCancel" hidden>취소</button>
+    <button type="button" id="demoBtn" hidden>예시 자료로 바로 둘러보기</button>
+    <p class="bad" id="lgErr" style="margin:0;min-height:1.5em"></p>
+  </form>
+</div>
+
+<div class="wrap">
+  <nav class="tabs" aria-label="화면">
+    <a href="#now">지금 당직</a><a href="#table">이달 당직표</a><a href="#search">당직 검색</a><a href="#mine">내 당직·신청</a><a href="#month">월 당직표·편성</a><a href="#rules">편성 규칙</a><a href="#requests">신청 처리 <span class="badge" id="reqBadge" hidden></span></a><a href="#calls">콜 기록</a><a href="#prof">교수 당직</a><a href="#stats">연간 통계</a><a href="#report">인력 보고서</a><a href="#roster">인턴·전공의 등록</a><a href="#setup">규칙·병동 설정</a><a href="#accounts">계정 관리</a>
+  </nav>
+  <div id="banner"></div>
+</div>
+
+<main class="wrap">
+<!-- 지금 당직 -->
+<section class="view" id="v-now">
+  <div class="row" style="justify-content:space-between">
+    <h2 id="nowTitle" style="margin:8px 0">지금 당직</h2>
+    <input id="q" type="search" placeholder="진료과·이름 검색 (예: 내과, 정형)" style="flex:0 1 320px" aria-label="검색">
+  </div>
+  <div class="chips" id="wardChips" aria-label="병동 선택"></div>
+  <div class="row" style="margin:-4px 0 14px"><div class="chips" id="shiftChips" aria-label="근무조" style="margin:0"></div><input id="shDate" class="num" style="width:150px" placeholder="날짜 20270105" aria-label="근무 날짜"></div>
+  <div id="nowRoutes"></div>
+  <div id="nowBoard"></div>
+  <p class="hint" id="nowNote"></p>
+  <div id="qrDays" hidden></div>
+</section>
+
+<!-- 이달 당직표 (한 장) -->
+<section class="view" id="v-table">
+  <div class="row noprint"><button id="tPrev" aria-label="이전 달">◀</button><b class="num" id="tLabel" style="font-size:20px;min-width:100px;text-align:center"></b><button id="tNext" aria-label="다음 달">▶</button>
+    <select id="tWard" aria-label="범위" style="flex:0 1 220px"></select><select id="tMode" aria-label="보기 방식" style="flex:0 1 200px"><option value="date">날짜별 (전체 게시용)</option><option value="person">사람별 (개별 확인용)</option></select><span style="flex:1"></span><select id="tPaper" aria-label="용지"><option value="A4">A4 가로</option><option value="A3">A3 가로</option></select><button id="tPrint">인쇄</button></div>
+  <div class="row noprint" style="margin-top:6px"><span class="hint">표시</span><label class="optck"><input type="checkbox" data-calopt="lunar"> 음력</label><label class="optck"><input type="checkbox" data-calopt="term"> 절기</label><label class="optck"><input type="checkbox" data-calopt="lit"> 가톨릭 교회력</label><span style="flex:1"></span><span class="hint">받기</span><button id="tXlsx">엑셀</button><button id="tImgH">이미지 고화질</button><button id="tImgM">이미지 중화질</button></div>
+  <div class="titlerow"><div><h2 id="tTitle" style="margin:14px 0 4px"></h2>
+  <p class="hint" id="tInfo" style="margin:0 0 10px"></p></div><div id="tAppr" style="margin-bottom:10px"></div></div>
+  <div id="tNotice" class="tnotice"></div>
+  <div class="scroll"><table class="mt" id="tTable"></table></div>
+  <div class="panel pagebreak" id="tReport"></div>
+  <h3 id="tHistH">수정 이력</h3>
+  <div class="panel"><ul class="issues" id="tHist" style="max-height:none"></ul></div>
+</section>
+
+<!-- 당직 검색 -->
+<section class="view" id="v-search">
+  <h2 style="margin:8px 0">당직 검색</h2>
+  <div class="row">
+    <input id="sFrom" class="num" style="width:150px" placeholder="시작일 20270101" aria-label="시작일"><span>~</span><input id="sTo" class="num" style="width:150px" placeholder="끝일 20270107" aria-label="끝일">
+    <input id="sQ" type="search" style="flex:1 1 200px" placeholder="이름·진료과 (예: 박상진, 정형)" aria-label="이름·진료과">
+    <select id="sWard" aria-label="범위"></select>
+  </div>
+  <div class="chips" style="margin:10px 0"><button class="chip" data-sq="today">오늘</button><button class="chip" data-sq="tomorrow">내일</button><button class="chip" data-sq="week">이번 주</button><button class="chip" data-sq="next">다음 주</button><button class="chip" data-sq="month">이번 달</button></div>
+  <p class="hint" id="sInfo"></p>
+  <div class="scroll"><table class="stack" id="sTable"></table></div>
+</section>
+
+<!-- 내 당직 (전공의) -->
+<section class="view" id="v-mine">
+  <h2 style="margin:8px 0" id="mineTitle">내 당직</h2>
+  <div class="row" style="margin:4px 0 8px"><button id="myPrev" aria-label="이전 달">◀</button><b class="num" id="myLabel" style="font-size:18px;min-width:100px;text-align:center"></b><button id="myNext" aria-label="다음 달">▶</button><span class="hint" id="myInfo"></span><span style="flex:1"></span><label class="optck"><input type="checkbox" data-calopt="lunar"> 음력</label><label class="optck"><input type="checkbox" data-calopt="term"> 절기</label><label class="optck"><input type="checkbox" data-calopt="lit"> 교회력</label></div>
+  <div class="scroll"><table class="cal" id="myCal"></table></div>
+  <div class="row noprint" style="margin:8px 0"><button id="icsBtn">내 캘린더에 넣기 (.ics)</button><span class="hint" id="icsMsg">휴대폰·구글 캘린더에 당직이 들어가고 1시간 전에 알려 줍니다.</span></div>
+  <div class="panel" id="myChg" hidden></div>
+  <h3>앞으로의 당직</h3>
+  <div class="board" id="mineDuty"></div>
+  <div class="panel" id="swapForm" hidden>
+    <b id="swapTitle"></b>
+    <div class="row" style="margin-top:8px">
+      <select id="swKind" aria-label="방식"><option value="맞교환">맞교환 (서로 날짜 바꾸기)</option><option value="대신">대신 서 주기 (양도)</option></select>
+      <select id="swTo" aria-label="상대 전공의" style="flex:1 1 180px"></select>
+      <select id="swDate2" aria-label="상대 당직일" style="flex:1 1 180px"></select>
+      <button class="pri" id="swSend">교환 신청</button><button id="swClose">닫기</button>
+    </div>
+    <p class="hint" id="swMsg" style="margin:8px 0 0">상대가 동의하면 수련교육부가 규칙을 확인해 승인합니다.</p>
+  </div>
+  <h3 class="bonly">받은·보낸 교환 신청</h3>
+  <div class="scroll bonly"><table class="stack" id="mySwaps"></table></div>
+  <div id="myReqWrap" class="bonly"></div>
+  <h3 class="bonly">휴가·연차·공가 신청 <span class="hint">(불가·희망일을 날짜로 적어도 됩니다)</span></h3>
+  <div class="panel bonly">
+    <div class="row">
+      <select id="rqT" aria-label="종류"><optgroup label="휴가 (승인 필요)"><option>연차</option><option>병가</option><option>공가</option><option>경조사</option><option>포상휴가</option><option>출산전후휴가</option><option>유산·사산휴가</option><option>학회</option><option>파견</option><option>기타</option></optgroup><optgroup label="희망 (편성에 반영)"><option>당직 불가 희망</option><option>당직 희망</option></optgroup></select>
+      <select id="rqSub" hidden aria-label="세부 종류" style="flex:1 1 220px"></select>
+      <input id="rqD" placeholder="날짜: 20261224~20261226, 20261230" style="flex:2 1 260px" aria-label="날짜">
+      <input id="rqWhy" placeholder="사유 (공가·학회명 등)" style="flex:2 1 200px" aria-label="사유">
+      <button class="pri" id="rqAdd">신청</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0"><span id="rqHint">근로기준법 연차, 준거기간은 수련연도(3월~다음 해 2월) — 수련규정 제38조</span> <b id="rqMsg2"></b></p>
+    <p class="hint" style="margin:4px 0 0" id="rqMsg"></p>
+  </div>
+  <div class="scroll bonly"><table class="stack" id="rqTable"></table></div>
+</section>
+
+<!-- 월 당직표 -->
+<section class="view" id="v-month">
+  <div class="row">
+    <h2 style="margin:8px 0;flex:1">월 당직표</h2>
+    <button id="mPrev" aria-label="이전 달">◀</button><b class="num" id="mLabel" style="font-size:22px;min-width:110px;text-align:center"></b><button id="mNext" aria-label="다음 달">▶</button>
+  </div>
+  <div id="impWrap"></div>
+  <div class="chips" id="grpChips" aria-label="진료과 묶음"></div>
+  <div class="panel bonly" id="deptPanel" hidden></div>
+  <div id="pubWrap"></div>
+  <div id="reqWrap"></div>
+  <div class="panel" id="buildPanel">
+    <div class="row">
+      <button class="hot bonly" id="genBtn">규칙대로 자동 편성</button>
+      <label class="row bonly" style="gap:6px;font-size:14px"><input type="checkbox" id="keepChk" checked style="min-height:auto"> 이미 넣은 칸은 그대로 두기</label>
+      <button id="pubBtn" class="staffonly"></button><input id="apprMemo" placeholder="반려 사유" style="flex:0 1 200px" hidden aria-label="반려 사유"><button id="apprNo" hidden>반려</button><button id="csvBtn">엑셀로 받기</button><button id="copyBtn">표 복사</button>
+    </div>
+    <p class="hint staffonly bonly" id="apprInfo" style="margin:8px 0 0"></p><div class="panel" id="spPanel" hidden style="margin:10px 0 0;border-color:#b45309"></div><div id="feasSum" class="hint bonly" style="margin:8px 0 0"></div><p class="hint bonly" id="genMsg" style="margin:8px 0 0">자동 편성은 전공의법 기준(연속 이틀 금지·주 3회 이하·4주 평균 상한), 승인된 휴가, 당직 불가 희망, 올해 누적 주말·공휴일 당직을 함께 고려합니다.</p>
+  </div>
+  <div id="ntcWrap"></div>
+  <div class="panel" id="ntfPanel" hidden><h3 style="margin-top:0">변경 알림 보내기 <span class="hint">— 확정 후 바뀐 당직</span></h3>
+    <p class="hint" style="margin:0 0 8px">앱을 열어 둔 전공의·병동에는 자동으로 알림이 뜹니다. 앱을 닫은 사람에게는 아래 문구를 문자로 보내세요 (휴대폰에서 「문자」, PC에서는 문자 발송 시스템용 CSV).</p>
+    <div id="ntfList"></div><div class="row" style="margin-top:8px"><button id="ntfCopy">전체 문구 복사</button><button id="ntfCsv">문자 발송용 CSV</button><button class="pri" id="ntfDone">보냄으로 표시</button></div></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <p class="hint">빨간 테두리: 전공의법 위반 · 주황 테두리: 병원 편성 규칙을 못 지킨 칸 · 노란 테두리: 본인 「당직 불가 희망」 날<span class="aonly"> — 플랜 A에서는 참고로만 보여 주고 막지 않습니다</span></p>
+  <div id="unmetWrap"></div>
+  <h3 class="staffonly bonly">휴가·학회·파견 등 당직 제외일 <span class="hint">(수련교육부 직접 입력)</span></h3>
+  <div class="panel staffonly bonly" id="leavePanel">
+    <div class="row">
+      <select id="lvP" aria-label="전공의" style="flex:1 1 200px"></select>
+      <input id="lvD" placeholder="날짜: 20261214~20261216, 20261220" style="flex:2 1 280px" aria-label="제외 날짜">
+      <select id="lvR" aria-label="사유"><option>연차</option><option>병가</option><option>공가</option><option>경조사</option><option>출산전후휴가</option><option>휴직</option><option>학회</option><option>파견</option><option>교육</option><option>기타</option></select>
+      <button class="pri" id="lvAdd">추가</button>
+    </div>
+    <ul class="issues" id="lvList"></ul>
+  </div>
+  <div id="eqPanel" class="bonly"></div>
+  <h3 class="staffonly bonly">실제 근무 기록 <span class="hint">(출퇴근·근태 자료)</span></h3>
+  <div class="panel staffonly bonly"><div class="row"><input type="file" id="actFile" accept=".csv,.xlsx,.xls" aria-label="실제 근무 기록 파일"><button id="actDel" hidden>이 달 기록 지우기</button></div>
+    <p class="hint" style="margin:6px 0 0">열: 사번(또는 성명)·날짜·출근·퇴근. 근태 시스템이나 NU에서 내려받은 엑셀·CSV를 그대로 넣으면 머리글을 찾아 읽습니다. 퇴근이 출근보다 이르면 다음 날 퇴근으로 봅니다. <span id="actMsg"></span></p><div id="actSum"></div></div>
+  <h3>규칙 검사 <span class="hint">— 전공의별 근무 추정치 (정규 수련시간은 설정값 기준)</span></h3>
+  <div class="panel"><ul class="issues" id="issueList"></ul></div>
+  <div class="scroll"><table id="stat"></table></div>
+</section>
+
+<!-- 편성 규칙 -->
+<section class="view" id="v-rules">
+  <h2 style="margin:8px 0">근무 규칙·편성 규칙</h2>
+  <div id="ruleBook"></div>
+  <div id="opsBook"></div>
+  <div id="opsWrap"></div>
+  <p class="hint bonly">자동 편성은 <b>전공의법 기준</b>(연속 이틀 금지·주 3회·4주 평균 시간·휴가·임산부 보호)을 절대 어기지 않습니다. 아래 <b>병원 규칙</b>은 지키는 사람을 먼저 배정하고, 지킬 사람이 없는 날만 가장 덜 어기는 사람을 넣은 뒤 당직표에 <span style="color:#c2410c;font-weight:700">주황 테두리</span>로 표시합니다.</p>
+  <div class="panel"><h3 style="margin-top:0">병원 공통 규칙</h3><div id="hrCommon"></div></div>
+  <div class="panel"><div class="row"><h3 style="margin:0;flex:1">과별 예외</h3><select id="hrDept" aria-label="예외를 둘 과"></select></div>
+    <p class="hint" style="margin:6px 0 10px">비워 둔 칸은 공통 규칙을 따릅니다. 인턴도 여기서 따로 정할 수 있습니다.</p><div id="hrDeptForm"></div>
+    <p class="hint" id="hrDeptList" style="margin:8px 0 0"></p></div>
+  <div class="panel"><div class="row"><h3 style="margin:0;flex:1">편성 전 점검</h3><select id="hrYm" aria-label="점검할 달"></select></div><p class="hint" style="margin:6px 0 10px">저장된 규칙과 그달 명단·휴가로 계산합니다. 주황·빨강 줄은 규칙을 완화하거나 인원(교수 당직·과 통합)을 보강해야 하는 곳입니다.</p><div id="hrFeas"></div></div>
+  <div class="panel"><h3 style="margin-top:0">개인별 요일</h3><p class="hint" style="margin:0">외래·수술 요일 등 사람마다 피하거나 고정할 요일은 <a href="#roster">전공의 명단</a>의 「불가 요일·고정 요일」 칸에 적습니다 (예: 화목).</p></div>
+  <div class="row"><button class="pri" id="hrSave">규칙 저장</button><span class="hint" id="hrMsg"></span></div>
+</section>
+
+<!-- 신청 처리 -->
+<section class="view" id="v-requests">
+  <h2 style="margin:8px 0">신청 처리</h2>
+  <h3>당직 교환·양도</h3>
+  <div class="panel"><ul class="issues" id="swapList"></ul></div>
+  <h3>휴가·연차·공가</h3>
+  <div class="panel"><ul class="issues" id="reqList"></ul></div>
+  <h3>당직 희망·불가일 <span class="hint">(승인 없이 자동 편성에 반영)</span></h3>
+  <div class="panel"><ul class="issues" id="prefList"></ul></div>
+</section>
+
+<!-- 콜 기록 -->
+<section class="view" id="v-calls">
+  <div class="row"><h2 style="margin:8px 0;flex:1">병동 콜 기록</h2>
+    <input id="cFrom" class="num" placeholder="시작일 20261201" style="width:150px" aria-label="시작일"><input id="cTo" class="num" placeholder="끝일 20261231" style="width:150px" aria-label="끝일">
+    <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="cOnlyNo" style="min-height:auto"> 무응답만</label>
+    <button id="cCsv">엑셀로 받기(CSV)</button></div>
+  <p class="hint">병동이 「연락함」을 누른 시각, 응답 여부, 다음 단계로 넘긴 기록입니다. 환자안전 보고·분쟁 대응 때 근거로 씁니다.</p>
+  <div class="scroll"><table class="stack" id="callTable"></table></div>
+</section>
+
+<!-- 교수 당직 -->
+<section class="view" id="v-prof">
+  <div class="row"><h2 style="margin:8px 0;flex:1">교수(전문의) 당직</h2><button id="pfPrev" aria-label="이전 달">◀</button><b class="num" id="pfLabel" style="font-size:20px;min-width:100px;text-align:center"></b><button id="pfNext" aria-label="다음 달">▶</button></div>
+  <p class="hint">병동 「지금 당직」에 1·2차 콜과 함께 3차(교수) 연락처로 나옵니다. 칸에 아래 명단의 이름을 넣으면 연락처가 함께 보입니다 (주황 테두리: 명단에 없는 이름).</p>
+  <div class="panel"><h3 style="margin-top:0">한꺼번에 채우기</h3>
+    <div class="row"><label class="row" style="gap:6px">당직 그룹 <select id="pfSlot" aria-label="교수 당직 그룹"></select></label></div>
+    <div class="row" style="margin-top:8px"><input id="pfW1" list="profNames" placeholder="월" style="flex:1 1 90px" aria-label="월요일"><input id="pfW2" list="profNames" placeholder="화" style="flex:1 1 90px" aria-label="화요일"><input id="pfW3" list="profNames" placeholder="수" style="flex:1 1 90px" aria-label="수요일"><input id="pfW4" list="profNames" placeholder="목" style="flex:1 1 90px" aria-label="목요일"><input id="pfW5" list="profNames" placeholder="금" style="flex:1 1 90px" aria-label="금요일"><input id="pfW6" list="profNames" placeholder="토" style="flex:1 1 90px" aria-label="토요일"><input id="pfW0" list="profNames" placeholder="일" style="flex:1 1 90px" aria-label="일요일"><input id="pfWH" list="profNames" placeholder="공휴일" style="flex:1 1 90px" aria-label="공휴일"><button class="pri" id="pfFill">요일대로 이 달 채우기</button></div>
+    <p class="hint" style="margin:6px 0 10px">비운 요일은 그대로 둡니다.</p>
+    <textarea id="pfPaste" rows="3" style="width:100%" placeholder="엑셀에서 「날짜(또는 일) · 이름」 두 열을 복사해 붙여넣기 — 예: 20270104	김교수" aria-label="붙여넣기"></textarea>
+    <div class="row" style="margin-top:6px"><button id="pfPasteBtn">붙여넣은 내용을 위 당직 그룹에 넣기</button><span class="hint" id="pfMsg"></span></div></div>
+  <div id="pfDl"></div>
+  <div class="scroll"><table class="grid" id="pfGrid"></table></div>
+  <h3>교수(전문의) 명단</h3>
+  <div class="panel"><div class="row"><input id="pfName" placeholder="이름" style="flex:1 1 120px" aria-label="이름"><input id="pfDept" placeholder="진료과" list="pfDepts" style="flex:1 1 140px" aria-label="진료과"><input id="pfTel" placeholder="연락처" class="num" style="flex:1 1 160px" aria-label="연락처"><button class="pri" id="pfAdd">추가</button></div>
+    <div class="scroll" style="margin-top:8px"><table class="stack" id="pfList"></table></div></div>
+  <div class="row"><button id="pfMk">진료과마다 교수 당직 그룹 만들기 (관리자)</button></div>
+</section>
+
+<!-- 인력 보고서 -->
+<section class="view" id="v-report">
+  <div class="row noprint"><h2 style="margin:8px 0;flex:1">인력 현황 보고서</h2><select id="rpYm" aria-label="보고 월"></select><button class="pri" id="rpPrint">인쇄 (A4 세로)</button></div>
+  <p class="hint noprint">보직자 회의·인력 요청용 한 장 보고서입니다. 정원·현원은 명단 엑셀 아래쪽 표에서, 부족 인원은 편성 규칙으로 계산합니다.</p>
+  <div class="panel" id="rpBody"></div>
+</section>
+
+<!-- 연간 통계 -->
+<section class="view" id="v-stats">
+  <div class="row"><h2 style="margin:8px 0;flex:1">연간 당직 통계</h2>
+    <select id="stYear" aria-label="연도"></select><select id="stGrp" aria-label="묶음"></select><button id="stCsv">엑셀로 받기(CSV)</button><button class="pri" id="evalXlsx">수련환경평가 자료 (엑셀)</button></div>
+  <p class="hint" id="evalMsg" style="margin:0"></p>
+  <p class="hint">월별 당직 횟수(주말·공휴일 포함 횟수), 휴가 일수, 받은 콜·무응답 건수입니다. 자동 편성은 올해 누적 주말·공휴일 당직이 적은 사람에게 먼저 배정합니다.</p>
+  <div class="scroll"><table id="yearTable"></table></div>
+</section>
+
+<!-- 명단 -->
+<section class="view" id="v-roster">
+  <div class="row"><h2 style="margin:8px 0;flex:1">인턴·전공의 등록</h2>
+    <select id="rSel" aria-label="명단 기준월"></select><button id="rNewMonth">새 달 명단 만들기</button>
+    <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="showTel" style="min-height:auto"> 연락처 보이기</label></div>
+  <p class="hint" style="margin:0 0 8px">명단은 달마다 따로 둡니다. 당직 편성은 그달(없으면 가장 가까운 이전 달) 명단으로 합니다. 「새 달 명단 만들기」는 마지막 명단을 다음 달로 복사합니다.</p>
+  <div class="row" style="margin:6px 0 10px">
+    <div class="chips" id="rKind" style="margin:0"></div><span style="flex:1"></span>
+    <button class="pri" id="rAdd">등록</button><button id="rAcc">로그인 계정 없는 사람 만들기</button>
+  </div>
+  <div class="panel" id="pForm" hidden></div>
+  <p class="hint" id="rMsg"></p>
+  <div class="scroll"><table class="stack" id="rTable"></table></div>
+  <details class="panel" style="margin-top:16px"><summary><b>월별 명단 엑셀로 한꺼번에 불러오기</b></summary>
+    <div class="row" style="margin-top:10px"><input type="file" id="xfile" accept=".xlsx,.xls" aria-label="명단 엑셀 파일"></div>
+    <p class="hint" style="margin:6px 0 0">「전공의 현황」 양식(임상과·구분·성명·연차·비고·연락처·사번)을 그대로 읽습니다. 인턴의 비고(예: MD, GS)는 그달 순환과로 씁니다.</p>
+    <div id="importPrev"></div></details>
+</section>
+
+<!-- 설정 -->
+<section class="view" id="v-setup">
+  <h2 style="margin:8px 0">규칙·병동 설정</h2>
+  <div id="planWrap"></div>
+  <div id="bkWrap"></div>
+  <p class="hint">기본값은 전공의법(2026. 2. 21. 시행 개정 포함)과 수련규칙 표준안 기준입니다. 병원 수련규칙에 맞게 고친 뒤 <b>설정 저장</b>을 누르세요.</p>
+  <div class="panel"><h3 style="margin-top:0">근무 규칙</h3><div class="form2" id="ruleForm"></div></div>
+  <div class="panel"><h3 style="margin-top:0">공개 범위</h3>
+    <label class="row" style="gap:8px"><input type="checkbox" id="idOnly" style="min-height:auto"> 비밀번호 없이 아이디만으로 「지금 당직」 보기 허용</label>
+    <label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="idOnlyTel" style="min-height:auto"> 아이디만·QR 보기에서도 연락처 보이기</label>
+    <label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="apprCfg" style="min-height:auto"> 당직표 확정에 결재 사용 (수련교육부 결재 요청 → 결재권자 승인)</label>
+    <p class="hint" style="margin:6px 0 0">인터넷에 올린 경우 병동 아이디를 아는 사람은 누구나 볼 수 있습니다. 연락처까지 열지는 병원 개인정보 기준에 맞춰 정하세요.</p></div>
+  <div class="panel"><h3 style="margin-top:0">병동 QR 코드 <span class="hint">— 병동은 아이디 없이 QR로 봅니다</span></h3>
+    <label class="row" style="gap:8px"><input type="checkbox" id="qrCfg" style="min-height:auto"> QR로 보기 허용</label>
+    <p class="hint" style="margin:6px 0 8px">간호스테이션에 붙인 QR을 휴대폰 카메라로 찍으면 그 병동의 지금 당직이 로그인 없이 바로 열립니다. QR이 밖으로 새면 「새로 만들기」를 누르세요 — 옛 QR은 바로 막힙니다. 병동 이름을 바꾸면 QR도 새로 만드세요.</p>
+    <div id="qrList"></div><div class="row bonly" style="margin-top:8px"><button id="qrAll">모든 병동 QR 인쇄 (한 장에 한 병동)</button></div>
+    <div class="panel" id="qrShow" hidden style="margin-top:10px"></div></div>
+  <div class="panel"><h3 style="margin-top:0">병동 근무조</h3>
+    <input id="shiftsCfg" style="width:100%" aria-label="병동 근무조" placeholder="Day 07:00-15:00, Evening 15:00-23:00, Night 23:00-07:00">
+    <p class="hint" style="margin:6px 0 0">병동 화면에서 근무조를 고르면 그 시간 동안의 당직 의사를 시간대별로 보여 줍니다. 「이름 시작-끝」을 쉼표로 나눠 적습니다.</p>
+    <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="callLogCfg" style="min-height:auto"> 병동 「연락함」 콜 기록·무응답 안내 사용</label></div>
+  <div class="panel"><h3 style="margin-top:0">공휴일 <span class="hint">— 법정 공휴일·대체공휴일은 자동 계산 (노동절·제헌절 포함)</span></h3>
+    <div id="holAuto" class="hint" style="margin:0 0 8px"></div>
+    <label style="display:grid;gap:4px;font-size:14px">추가·제외 <span class="hint">임시공휴일·선거일·병원 휴무일을 넣고, 빼려면 앞에 - (예: 20270303, -20270503)</span><textarea id="hol" rows="2" style="width:100%" aria-label="추가·제외 공휴일"></textarea></label>
+    <div class="row" style="margin-top:8px"><input id="holKey" placeholder="공공데이터포털 특일정보 인증키 (선택)" style="flex:1 1 260px" aria-label="공공데이터포털 인증키" autocomplete="off"><button id="holApiBtn">임시공휴일·선거일 자동 불러오기</button></div>
+    <div class="row" style="margin-top:10px"><label class="optck"><input type="checkbox" id="annOn"> 병원 기념일: 5월 11일이 든 주(월~일)의 금요일을</label><input id="annName" style="flex:0 1 160px" aria-label="기념일 이름"><span>(</span><input id="annNote" style="flex:0 1 140px" aria-label="진료 메모"><span>)로 표시하고, 그 달 편성 때 당직 기준을 묻기</span></div>
+    <p class="hint" style="margin:6px 0 0" id="holMsg">인증키를 넣으면 정부 발표 임시공휴일·선거일까지 30일마다 자동으로 반영합니다.</p></div>
+  <div class="panel"><h3 style="margin-top:0">당직 그룹 <span class="hint">— 자동: 명단에서 편성 / 수동: 교수·전문의 등 직접 입력 / 콜 단계: 무응답 때 다음 단계로 안내</span></h3>
+    <div class="scroll"><table id="slotTable"></table></div>
+    <div class="row" style="margin-top:10px"><button id="slotAdd">당직 그룹 추가</button><button id="slotReset">명단 기준으로 다시 만들기</button></div></div>
+  <div class="panel"><h3 style="margin-top:0">병동 ↔ 당직 연결</h3>
+    <p class="hint" style="margin-top:0">병동마다 연락할 당직 그룹을 누르세요. 아래 병동은 <b>예시</b>입니다.</p>
+    <div id="wardEd"></div><button id="wardAdd" style="margin-top:10px">병동 추가</button></div>
+  <div class="row"><button class="pri" id="saveCfg">설정 저장</button><span class="hint" id="cfgMsg"></span></div>
+</section>
+
+<!-- 계정 -->
+<section class="view" id="v-accounts">
+  <h2 style="margin:8px 0">계정 관리</h2>
+  <p class="hint">병동은 아이디 없이 <a href="#setup">병동 QR 코드</a>로 봅니다 (병동 계정은 꼭 필요할 때만 「계정 추가」). 전공의: 내 당직·교환·휴가·희망일 신청 · 수련교육부: 편성·명단·신청 처리·통계 · 관리자: 전체. 새 비밀번호는 한 번만 보여 줍니다.</p>
+  <div class="row" style="margin-bottom:10px"><button id="accBase">기본 계정 만들기 (수련교육부 2)</button><button id="accWard">병동 계정 만들기 (QR 대신 쓸 때)</button><button id="accDept">과 계정 만들기 (레지던트 당직 작성용)</button><button id="accRes">전공의 계정 일괄 만들기</button><button id="accAdd">계정 추가</button></div>
+  <div class="panel" id="accOut" hidden></div>
+  <div class="scroll"><table class="stack" id="accTable"></table></div>
+  <h3>변경 이력 <span class="hint">— 최근 90일</span></h3>
+  <div class="panel"><ul class="issues" id="logList"></ul></div>
+</section>
+</main>
+<div id="qrPrint"></div>
+<button id="vcFab" class="vcfab" hidden aria-label="말로 찾기"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg><span>말로 찾기</span></button>
+<div id="vcBox" class="vcbox" hidden role="dialog" aria-label="말로 찾기"><div class="vcin">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">말로 찾기</h2><span class="row" style="gap:8px"><label class="optck"><input type="checkbox" id="vcSpeak"> 소리 내어 읽기</label><button id="vcClose">닫기</button></span></div>
+  <button id="vcMic" class="vcbig" hidden><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg><span id="vcMicL">누르고 말하기</span></button>
+  <p class="hint" id="vcNoMic" hidden>이 화면에서는 마이크를 쓸 수 없습니다. 아래에 입력해 찾으세요. (태블릿·휴대폰의 크롬, 삼성 인터넷, 사파리에서는 말로 찾을 수 있습니다)</p>
+  <p id="vcHeard" class="vcheard" aria-live="polite"></p>
+  <form id="vcForm" class="row"><input id="vcText" placeholder="또는 입력: 내일 정형외과 당직" aria-label="찾을 말" style="flex:1 1 240px"><button class="pri">찾기</button></form>
+  <div class="chips" id="vcEx" style="margin:10px 0"></div>
+  <div id="vcOut" aria-live="polite"></div>
+  <p class="hint" style="margin:12px 0 0">이렇게 말해 보세요: 「지금 내과 당직 누구야」 「오늘 밤 외과 2차」 「내일 정형외과」 「토요일 소아과 교수」 「5병동 지금 당직」 「홍길동 다음 당직」</p>
+</div></div>
+<footer class="wrap hint" style="padding-bottom:28px">개발 팀장 김은선(나04병동Unit) · 팀원 김지은 UM(나04병동Unit), 노상엽(원무팀 법무Unit) · 연락처가 담긴 화면입니다. 주소는 병원 직원에게만 알려 주세요.</footer>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table')?.tHead?.rows[0]?.cells;let k=0,lab='';if(h)for(const x of h){if(k===i){lab=x.textContent;break}k+=x.colSpan}c.dataset.l=c.colSpan>1?'':lab}}).observe(document.documentElement,{childList:true,subtree:true})</script>
+<script src="firebase-config.js"></script>
+<script src="qrcode.js"></script>
+<script src="app01.js"></script>
+<script src="app02.js"></script>
+<script src="app03.js"></script>
+<script src="app04.js"></script>
+<script src="app05.js"></script>
+<script src="app06.js"></script>
+<script src="app07.js"></script>
+<script src="app08.js"></script>
+<script src="app09.js"></script>
+<script src="app10.js"></script>
+<script src="app11.js"></script>
+<script src="app12.js"></script>
+<script src="app13.js"></script>
+<script src="app14.js"></script>
+<script src="app15.js"></script>
+<script src="app16.js"></script>
+<script src="app17.js"></script>
+<script src="app18.js"></script>
+<script src="app19.js"></script>
+<script src="app20.js"></script>
+<script src="app21.js"></script>
+<script src="app22.js"></script>
+<script src="app23.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@
 - 진료일정 전자게시판(세로 모니터용): https://appraisal-fee.github.io/rohslaw/jinryo/tv/ (`jinryo/tv/` 폴더) — 위: 큰 화면용 진료일정(평일 4장+토요진료) 돌려 보이기, 아래: 오늘의 진료. 주소 뒤 `?sec=15&split=70&page=12&pages=4`로 넘김 초·위아래 비율·아래 쪽 넘김 초·평일 장 수 조정
 - 원내 전화번호 검색(보기 전용, 휴대폰용): https://appraisal-fee.github.io/rohslaw/phone/ (`phone/` 폴더, 홈 화면 설치 가능) — 전화번호부가 바뀌면 `phone/index.html`을 새로 만들어 교체
 - 병동 당직 의사 찾기(보기 전용, 보안 QR로만 열림): https://appraisal-fee.github.io/rohslaw/oncall/ (`oncall/` 폴더, 홈 화면 설치 가능) — 자료는 `oncall/data.json`(수련교육부 관리 앱이 암호화해 올림). 화면이 바뀌면 `oncall/sw.js`의 CACHE 번호를 올림
+- 병동 당직 의사 찾기 관리 앱(수련교육부, PC 크롬 권장): https://appraisal-fee.github.io/rohslaw/oncall-admin/ (`oncall-admin/` 폴더) — 당직표·명단은 연 기기 브라우저에만 저장, 「병동에 올리기」는 GitHub 열쇠가 있어야 됨. 화면이 바뀌면 `oncall-admin/sw.js`의 C 번호를 올림
 - 장애(장해)제도 길잡이(장애정도 판정기준 의사용·직원용 + 국민연금·산재 등 11개 제도, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/disability/ (`disability/` 폴더, 홈 화면 설치 가능) — 보건복지부 고시 제2025-228호 기준, 앱이 바뀌면 `disability/index.html`을 교체하고 `sw.js`의 CACHE 번호를 올림
 - 의료기관 폭행 등 해결도우미(현장 대응·사건 기록·진술서·법률지원 서식, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/violence/ (`violence/` 폴더, 홈 화면 설치 가능) — 앱이 바뀌면 `violence/index.html`을 교체하고 `sw.js`의 CACHE 번호를 올림
 - 진료거부 정당사유 판단 도우미(판단·요청서·사례 대장·판례 검색·음성 명령, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/refusal/ (`refusal/` 폴더, 홈 화면 설치 가능) — 앱이 바뀌면 `refusal/index.html`을 교체하고 `sw.js`의 CACHE 번호를 올림
