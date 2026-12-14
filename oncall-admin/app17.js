@@ -1,100 +1,44 @@
-function wideConvert(rows,ymGuess){
-  const isDay=v=>{const t=String(v??'').trim();return /^\d{1,2}$/.test(t)&&+t>=1&&+t<=31};
-  let r0=-1,best=0;for(let i=0;i<Math.min(rows.length,12);i++){const n=(rows[i]||[]).filter(isDay).length;if(n>best){best=n;r0=i}}if(best<15)return null;
-  const D=rows[r0];const dcol={};let firstK=1e9;(D||[]).forEach((v,k)=>{if(isDay(v)){dcol[k]=+String(v).trim();if(k<firstK)firstK=k}});
-  // 달 알아내기
-  let ym=ymHint(rows.slice(0,r0+1))||null;if(!ym){const pre=(D||[]).slice(0,firstK).map(v=>String(v??'')).find(v=>/^\d{1,2}\/\d{1,2}$/.test(v.trim()));if(pre){const m=+pre.split('/')[0]%12+1;const base=ymGuess||curYm();const y0=+base.slice(0,4);const c=[y0-1,y0,y0+1].map(y=>y+'-'+pad(m)).sort((a,b)=>Math.abs(ymDiff(a,base))-Math.abs(ymDiff(b,base)))[0];ym=c}}
-  ym=ym||ymGuess||curYm();
-  const labK=[];for(let k=0;k<firstK;k++){const t=String(D?.[k]??'').trim();if(/^\d{1,2}\/\d{1,2}$/.test(t))continue;labK.push(k)}
-  let body=rows.slice(r0+1).map((r,i)=>({r,i:r0+1+i}));
-  body=body.filter(({r})=>{const vs=Object.keys(dcol).map(k=>String(r[k]??'').trim()).filter(Boolean);if(vs.length&&vs.every(v=>/^[월화수목금토일]$/.test(v)))return false;return r.some(v=>String(v??'').trim()!=='')});
-  body=body.filter(({r})=>{const vs=Object.keys(dcol).map(k=>cleanV(r[k])).filter(Boolean);return !vs.length||vs.some(v=>/[가-힣]{2}/.test(v)||WCODE.test(v))});
-  {const subK=labK[labK.length-1];let last=-1;body.forEach((b,i)=>{const hasSub=String(b.r[subK]??'').trim()!=='';const hasV=Object.keys(dcol).some(k=>cleanV(b.r[k]));if(hasSub||hasV)last=i});body=body.slice(0,last+1);
-   body=body.filter(b=>!/^\s*[★※*]/.test(String(b.r[labK[0]]??''))||String(b.r[subK]??'').trim()||Object.keys(dcol).some(k=>cleanV(b.r[k])))}
-  const vals=[];body.forEach(({r})=>Object.keys(dcol).forEach(k=>{const v=cleanV(r[k]);if(v)vals.push(v)}));
-  const nCode=vals.filter(v=>WCODE.test(v)).length;const personal=vals.length&&nCode>=vals.length*0.4;
-  const out={},gaps=[],notes=new Set(),warn=[];const put=(day,head,v)=>{(out[day]??={});if(out[day][head]&&out[day][head]!==v)warn.push(day+'일 '+head+': '+out[day][head]+' / '+v);else out[day][head]=v};
-  const ppl=people(ym),byName=Object.fromEntries(ppl.map(p=>[p.name,p]));const inames=ppl.filter(p=>p.dept==='인턴').map(p=>p.name);
-  const fixN=n=>{if(byName[n]||!window.OCR)return n;const q=OCR.snapName(n,inames,2);return q?q.name:n};
-  const leave=(day,name)=>{const p=byName[name];const d0=ym+'-'+pad(day);if(!p){warn.push(day+"일 휴가: 명단에 없는 이름 "+name);return}gaps.push({s:d0+' 07:00',e:add(d0,1)+' 07:00',who:'ids',ids:[p.id],title:'휴가',src:'imp'})};
-  const etc=(day,v)=>{if(/필기/.test(v))notes.add(fmtD(ym+'-'+pad(day))+' '+(/R/.test(v)?'R 필기시험':'필기시험'));if(/휴가|연차|유가/.test(v)){for(const n0 of v.match(/[가-힣]{2,4}/g)||[]){if(/^(휴가|연차|유가)$/.test(n0))continue;const n=fixN(n0);if(byName[n])leave(day,n);else warn.push(day+'일 휴가: 명단에 없는 이름 '+n0)}}};
-  if(personal){
-    for(const{r}of body){const lab=labK.map(k=>String(r[k]??'')).join(' ');let nm=(lab.match(/[가-힣]{2,4}/g)||[]).find(n=>byName[n])||(lab.match(/[가-힣]{2,4}/g)||[]).filter(n=>!/^(정규|연차|당직|반당직|명단|구분|범위)$/.test(n)).pop();if(!nm){const vs=Object.entries(dcol).map(([k,day])=>[day,cleanV(r[k])]).filter(x=>x[1]);vs.forEach(([day,v])=>etc(day,v));if(vs.some(([,v])=>WCODE.test(v)&&!/필기|휴가/.test(v)))warn.push('이름을 읽지 못한 줄 — 사진의 이름 칸을 고쳐 주세요');continue}
-      const cds=Object.keys(dcol).map(k=>cleanV(r[k]));const has=re=>cds.some(c=>re.test(c));
-      const rc=byName[nm]?codes(rot(byName[nm])):[];const labG=(lab.toUpperCase().match(/\b(MD|GS|GY|OS|NS|PD|CS|RM|AN|PS|UR|ET|NU|EY|ER)\b/)||[])[1];
-      const grp=has(/^(ICU|병동)/)?'MD':has(/^(D|N|3N|N3)$/)?'ER':has(/^반당직/)?'1':has(/^저녁/)?'2':rc.includes('MD')||labG==='MD'?'MD':rc.includes('GS')||labG==='GS'?'GS':rc.some(x=>['GY','OS','NS'].includes(x))?'1':'2';
-      for(const[k,day]of Object.entries(dcol)){const c=cleanV(r[k]);if(!c||c==='OFF')continue;const sf=tSuf(c);
-        if(/^연차|휴가/.test(c)){leave(day,nm);continue}
-        let h=null;if(/^ICU/.test(c))h='MD ICU';else if(/^병동\s*A/.test(c))h='MD 병동A';else if(/^병동/.test(c))h='MD 병동B·당직';else if(/^오전/.test(c))h=grp==='GS'?'GS 토휴 오전':'MD 토휴 오전';
-        else if(/^저녁/.test(c))h='PD 저녁근무';else if(/^반당직/.test(c))h='GY·마이너1조 반당직';else if(/^N3/.test(c))h='ER N3 브릿지';else if(/^3N/.test(c))h='ER 3N 브릿지';else if(/^N$/.test(c))h='ER Night';else if(/^D$/.test(c))h='ER Day';
-        else if(/^당직/.test(c))h=grp==='MD'?'MD 병동B·당직':grp==='GS'?'GS 당직':grp==='1'?'GY·마이너1조 반당직':'PD·마이너2조 당직';
-        if(h)put(day,h,fixN(nm)+(/^(저녁|오전)/.test(c)?'':sf));else warn.push(day+'일 '+nm+': 「'+c+'」 알 수 없는 근무')}}}
-  else{
-    // 게시용: 「기타」 줄로 묶음을 나누고, 묶음 안 순서로 근무 이름 정하기
-    const TPL=[['MD',['MD ICU','MD 병동A','MD 병동B·당직','MD 토휴 오전']],['GS',['','GS 당직','GS 토휴 오전']],['GY',['','GY·마이너1조 반당직']],['PD',['','PD 저녁근무','PD·마이너2조 당직']],['ER',['ER Day','ER 3N 브릿지','ER N3 브릿지','ER Night']]];
-    const isEtc=r=>{const sub=String(r[labK[labK.length-1]]??'');const vs=Object.keys(dcol).map(k=>cleanV(r[k])).filter(Boolean);return /기\s*타/.test(sub)||(vs.length>0&&vs.every(v=>/휴가|연차|필기|시험|\(휴|유가/.test(v)))};
-    const blocks=[[]];for(const b of body){if(isEtc(b.r)){blocks[blocks.length-1].etc=b;blocks.push([])}else blocks[blocks.length-1].push(b)}if(!blocks[blocks.length-1].length&&!blocks[blocks.length-1].etc)blocks.pop();
-    const FULL=[...TPL.flatMap(t=>[...t[1],'#etc'])];
-    if(body.length===FULL.length){body.forEach((b,i)=>{const h=FULL[i];if(h==='#etc'){for(const[k,day]of Object.entries(dcol)){const v=cleanV(b.r[k]);if(v)etc(day,v)}return}if(!h)return;
-        for(const[k,day]of Object.entries(dcol)){const v=cleanV(b.r[k]);if(!v)continue;const nm=(v.match(/[가-힣]{2,4}/g)||[]).filter(n=>!/^(휴가|당직|익일)$/.test(n));if(!nm.length)continue;if(/휴가|연차/.test(v)){etc(day,v);continue}put(day,h,fixN(nm[0])+tSuf(v))}})}
-    else{
-    const subHead=(dept,sub)=>{const s=String(sub||'').replace(/\s+/g,'');if(/정규/.test(s))return '';
-      if(dept==='MD'){if(/ICU|1CU|IC/.test(s))return 'MD ICU';if(/병동A|동A/.test(s))return 'MD 병동A';if(/병동B|당직|익07/.test(s))return 'MD 병동B·당직';if(/오전|12/.test(s))return 'MD 토휴 오전'}
-      if(dept==='GS'){if(/오전|12/.test(s))return 'GS 토휴 오전';if(/반당직|21/.test(s))return null;if(/당직|익07/.test(s))return 'GS 당직'}
-      if(dept==='GY'&&/반당직|21/.test(s))return 'GY·마이너1조 반당직';
-      if(dept==='PD'){if(/저녁|18~당21|18~21/.test(s))return 'PD 저녁근무';if(/당직|익07/.test(s))return 'PD·마이너2조 당직'}
-      if(dept==='ER'){if(/N3/i.test(s))return 'ER N3 브릿지';if(/3N/i.test(s))return 'ER 3N 브릿지';if(/Day|07~19/i.test(s))return 'ER Day';if(/Night|익07/i.test(s))return 'ER Night'}return null};
-    blocks.forEach((B,bi)=>{const depTxt=B.map(b=>labK.slice(0,-1).map(k=>String(b.r[k]??'')).join(' ')).join(' ').toUpperCase();
-      let dept=/\bER\b/.test(depTxt)?'ER':/\bGS\b/.test(depTxt)?'GS':/\bMD\b/.test(depTxt)?'MD':/\bPD\b|AN|NU|CS|UR/.test(depTxt)?'PD':/GY|OS|NS/.test(depTxt)?'GY':null;
-      if(!dept&&blocks.length===5)dept=TPL[bi][0];if(!dept)return;const tpl=TPL.find(t=>t[0]===dept)[1];
-      B.forEach((b,i)=>{let h=subHead(dept,b.r[labK[labK.length-1]]);if(h==null&&B.length===tpl.length)h=tpl[i];if(!h)return;
-        for(const[k,day]of Object.entries(dcol)){const v=cleanV(b.r[k]);if(!v)continue;const nm=(v.match(/[가-힣]{2,4}/g)||[]).filter(n=>!/^(휴가|당직|익일)$/.test(n));if(!nm.length)continue;
-          if(/휴가|연차/.test(v)){etc(day,v);continue}put(day,h,fixN(nm[0])+tSuf(v))}});
-      if(B.etc)for(const[k,day]of Object.entries(dcol)){const v=cleanV(B.etc.r[k]);if(v)etc(day,v)}});
-  }}
-  const heads=Object.keys(IN26_HEAD).filter(h=>Object.values(out).some(o=>o[h]));if(!heads.length)return null;
-  const days=Object.keys(out).map(Number).concat(Object.values(dcol)).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
-  const grid=[[ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 인턴 근무표'],['날짜',...heads],...days.map(d=>[String(d),...heads.map(h=>out[d]?.[h]||'')])];
-  const seen=new Set();const G=gaps.filter(g=>{const k=g.s+g.ids.join();if(seen.has(k))return false;seen.add(k);return true});
-  return{grid,ym,kind:personal?'개인용':'게시용',gaps:G,notes:[...notes],warn}}
-/* ===== 전공의 명단·연락처 따로 올리기 (당직표 올리기 화면) ===== */
-async function rosterSave(buf){const{tel,...r}=buf;if(!r.quota)delete r.quota;await BE.set('rosters/'+r.ym,{...r,at:Date.now()});await BE.set('phones/'+r.ym,{ym:r.ym,tel});logAct('명단 저장: '+r.base)}
-async function rosQuick(f){S.rosRes={busy:1,name:f.name};render();
-  try{if(!/\.(xlsx|xls)$/i.test(f.name||''))throw new Error('명단은 엑셀(xlsx) 파일입니다.');if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-    const wb=XLSX.read(await f.arrayBuffer());let rows=null;for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null});if(isRosterRows(r)){rows=r;break}}
-    if(!rows){S.rosRes={err:'「전공의 현황」 명단 양식(임상과·구분·성명·연차·비고·연락처·사번)이 아닙니다. 근무표라면 오른쪽 「② 근무표」 칸에 넣으세요.',name:f.name};render();return}
-    const P=rosterParse(rows);await rosterSave(P.buf);const nTel=Object.values(P.buf.tel).filter(Boolean).length;
-    if(S.imp&&!S.qRes&&S.impSrc){try{await impRead(S.impSrc.src,S.impSrc.file)}catch{}}
-    S.rosRes={ok:1,name:f.name,base:P.buf.base,ym:P.buf.ym,n:P.ppl.length,ni:P.ppl.filter(p=>p.dept==='인턴').length,nTel,added:P.added.map(p=>p.name+'('+p.dept+')'),gone:P.gone.map(p=>p.name+'('+p.dept+')'),chg:P.chg.map(p=>p.name+': '+P.oi[p.id].note+' → '+p.note),first:!P.oldK}}
-  catch(x){S.rosRes={err:'명단을 읽지 못했습니다: '+(x.message||x),name:f.name}}render()}
-function rosStatus(){const ym=S.imp?.ym||S.month||curYm();const k=rosterKey(ym);if(!k)return '<span class="bad">'+(+ym.slice(5))+'월 명단이 아직 없습니다 — 근무표 이름에 전화번호를 붙이려면 먼저 올리세요</span>';
-  const r=S.rosters[k],ppl=r.people||[],tel=S.phones[k]?.tel||{};const nt=ppl.filter(p=>tel[p.id]).length;return '<span class="good">✓ '+esc(r.base||k)+' 명단</span> <span class="hint">'+ppl.length+'명 (인턴 '+ppl.filter(p=>p.dept==='인턴').length+') · 연락처 '+nt+'명'+(k!==ym?' · '+(+ym.slice(5))+'월 명단이 없어 가장 가까운 이전 명단을 씁니다':'')+'</span>'}
-function rosBoxHtml(){const R=S.rosRes;let res='';
-  if(R?.busy)res='<p class="hint">「'+esc(R.name)+'」 읽는 중…</p>';
-  else if(R?.err)res='<p class="bad">'+esc(R.err)+'</p>';
-  else if(R?.ok){const li=(l,c)=>l.length?'<li>'+c+' '+l.length+'명: '+esc(l.slice(0,8).join(', '))+(l.length>8?' 외':'')+'</li>':'';res='<ul class="qprog"><li class="good">✓ '+esc(R.base)+' 명단 저장 — '+R.n+'명 (인턴 '+R.ni+') · 연락처 '+R.nTel+'명</li>'+(R.first?'<li class="hint">처음 올린 명단입니다.</li>':li(R.added,'새로 들어옴')+li(R.gone,'빠짐')+li(R.chg,'순환과 바뀜'))+'</ul>'}
-  return '<div class="qcol"><label class="drop sm2" for="rosFile" id="qRosDrop"><b>① 전공의 명단·연락처</b><span>「전공의 현황」 엑셀을 누르거나 끌어다 놓으세요</span><span class="hint">달이 바뀌거나 사람이 바뀔 때만 올리면 됩니다</span></label><input type="file" id="rosFile" accept=".xlsx,.xls" hidden><p class="rosst">'+rosStatus()+'</p>'+res+'</div>'}
-/* ===== 올린 당직표 지우기 ===== */
-function upListHtml(){const L=Object.values(S.sched).filter(sc=>sc&&sc.pub&&sc.a&&Object.keys(sc.a).length).sort((a,b)=>a.ym<b.ym?-1:1);if(!L.length)return '';
-  return '<div class="uplist"><b>병동 화면에 올라간 당직표</b>'+L.map(sc=>'<div class="uprow"><span class="upm">'+sc.ym.slice(0,4)+'년 '+(+sc.ym.slice(5))+'월</span><span class="hint upf">'+esc((sc.files||[]).join(' · ')||'파일 이름 없음')+(sc.upAt?' · '+fmtT(sc.upAt):'')+'</span><button class="sm" data-updel="'+sc.ym+'">삭제</button></div>').join('')+'<p class="hint" style="margin:4px 0 0">삭제하면 그 달 당직표가 이 PC와 병동 화면에서 모두 빠집니다. 고칠 때는 지우지 말고 새 파일을 다시 올리면 덮어씁니다.</p></div>'}
-/* ===== 근무표 여러 개 한꺼번에 ===== */
-async function impMany(files){S.qRes=null;S.imp=null;S.impList=null;const xl=files.filter(f=>!isImg(f)),im=files.filter(isImg);const got=[],skip=[];S.multi=true;S.multiN={done:0,all:files.length};
-  try{for(const f of [...xl,...im]){S.multiN.cur=f.name;S.imp=null;
-      if(isImg(f)){S.multi=false;const ok=await new Promise(res=>{S.ocrWait=res;ocrTable(f)});S.multi=true;if(ok&&S.imp){got.push(S.imp)}else skip.push(f.name+' (취소)')}
-      else{S.impName=f.name;try{await impRead('file',f)}catch(x){skip.push(f.name+' — '+(x.message||x))}if(S.imp&&!S.imp.err)got.push(S.imp);else if(S.imp?.err)skip.push(f.name+' — 근무표를 찾지 못함');else if(S.rosRes?.ok&&S.rosRes.name===f.name)skip.push(f.name+' — 명단으로 저장함')}
-      S.multiN.done++}}
-  finally{S.multi=false}
-  S.impSrcs=got;const L=mergeImps(got);S.impList=L.length?L:null;S.impSkip=skip;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname}render();if(S.imp)impCheck()}
-function mergeImps(list){const by={};for(const I of list)(by[I.ym]??=[]).push(I);const out=[];
-  for(const[ym,G]of Object.entries(by).sort()){if(G.length===1){out.push(G[0]);continue}
-    const M={ym,any:1,heads:[],byDate:{},fname:G.map(I=>I.fname).filter(Boolean).join(' + '),files:G.length,extra:{kind:'파일 '+G.length+'개 합침',gaps:[],notes:[],warn:[]}};const idx={};const nv=v=>String(v??'').replace(/\s+/g,'');
-    for(const I of G){for(const h of I.heads){if(!h.map||h.map==='skip')continue;const key=h.map==='new'?'new:'+normH(h.head):h.map;let c=idx[key];if(c==null){c=idx[key]=M.heads.length;M.heads.push({c,head:h.head,map:h.map})}
-        for(const[d,row]of Object.entries(I.byDate||{})){const v=row?.[h.c];if(v==null||String(v).trim()==='')continue;const cur=M.byDate[d]?.[c];if(cur!=null&&String(cur).trim()!==''){if(nv(cur)!==nv(v))M.extra.warn.push(fmtD(d)+' '+h.head+': '+cur+' / '+v+' (앞 파일 내용으로 둠)')}else (M.byDate[d]??={})[c]=v}}
-      if(I.extra){M.extra.notes.push(...I.extra.notes);M.extra.warn.push(...I.extra.warn);M.extra.gaps.push(...I.extra.gaps);M.extra.kind=I.extra.kind+' 외 · 파일 '+G.length+'개 합침'}}
-    const seen=new Set();M.extra.gaps=M.extra.gaps.filter(g=>{const k=g.s+(g.ids||[]).join();if(seen.has(k))return false;seen.add(k);return true});M.extra.notes=[...new Set(M.extra.notes)];
-    for(const d of Object.keys(M.byDate))(M.byDate[d]??={});out.push(M)}
-  return out}
-function multiBarHtml(){const L=S.impList;const F=S.impSrcs||[];const fl=F.length>1?'<div class="filebar"><b>올린 파일 '+F.length+'개</b>'+F.map((I,i)=>'<span class="fchip">'+(+I.ym.slice(5))+'월 · '+esc(I.fname||'파일')+'<button class="sm" data-impdrop="'+i+'" title="이 파일 빼기" aria-label="'+esc(I.fname||'파일')+' 빼기">✕</button></span>').join('')+'</div>':'';if(!L||L.length<2&&!(L[0]?.files>1)&&!(S.impSkip||[]).length)return fl;
-  return '<div class="multibar"><b>한꺼번에 올릴 근무표 '+L.length+'개월</b>'+L.map((I,i)=>'<button class="sm'+(I===S.imp?' pri':'')+'" data-impsel="'+i+'">'+(+I.ym.slice(5))+'월'+(I.files>1?' · 파일 '+I.files+'개 합침':'')+'</button>').join('')+((S.impSkip||[]).length?'<span class="hint">빠진 파일: '+esc(S.impSkip.join(' · '))+'</span>':'')+'</div>'+fl}
-/* ===== 처음 설정 점검 · 병동 화면 반영 확인 ===== */
-function setupMiss(){const m=[];if(!pubTok())m.push('GitHub 열쇠');let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}if(pubQrOn()&&!k)m.push('보안 QR 열쇠');if(!pubCfg().repo||!pubCfg().url)m.push('저장소 주소');return m}
+function extHtml(){const E=extGet(),D=deptChoices(),ws=wardList();const row=(k,lab,v)=>'<tr><td>'+esc(lab)+'</td><td><input class="num" data-ext="'+esc(k)+'" value="'+esc(v||'')+'" placeholder="내선 4자리" style="width:150px;min-height:34px"></td></tr>';
+  return '<details style="margin-top:10px" id="extBox"'+(S.extOpen?' open':'')+'><summary><b>☎ 내선 번호 (원내 전화번호부)</b> <span class="hint">'+(Object.keys(E.dept||{}).length||Object.keys(E.ward||{}).length?'의국 '+Object.keys(E.dept||{}).length+' · 병동 '+Object.keys(E.ward||{}).length+'개 저장됨':'아직 없음')+'</span></summary>'+
+   '<p class="hint" style="margin:6px 0">원내 전화번호부 엑셀을 올리거나 표를 복사해 붙여 넣으면 과 의국·병동·수련교육부 내선을 자동으로 찾아 채웁니다. 병동 화면에서 「☎ 의국」으로 바로 걸 수 있고, 「응답 없음」 때 다음 연락처로 나옵니다. 4자리는 032-340-○○○○으로 걸립니다.</p>'+
+   '<div class="row"><input type="file" id="extFile" accept=".xlsx,.xls,.csv" aria-label="전화번호부 파일"><textarea id="extPaste" rows="2" placeholder="전화번호부 표를 복사해 붙여넣기" style="flex:1 1 240px"></textarea><button class="sm" id="extRead">찾아서 채우기</button><span class="hint" id="extMsg"></span></div>'+
+   '<div class="scroll" style="max-height:340px;margin-top:8px"><table class="stack"><thead><tr><th>이름</th><th>내선</th></tr></thead><tbody>'+row('edu','수련교육부',E.edu)+D.map(d=>row('dept:'+d,d+' 의국',E.dept?.[d])).join('')+ws.map(w=>row('ward:'+w.name,w.name+' 병동'+(w.label?' ('+w.label+')':''),E.ward?.[w.name])).join('')+'</tbody></table></div>'+
+   '<div class="row" style="margin-top:6px"><button class="sm pri" id="extSave">내선 저장</button><span class="hint">저장 뒤 「다시 올리기」를 누르면 병동 화면에 반영됩니다.</span></div></details>'}
+function extFromInputs(){const o={dept:{},ward:{},edu:''};for(const el of $$('[data-ext]')){const k=el.dataset.ext,v=el.value.trim();if(!v)continue;if(k==='edu')o.edu=v;else{const[t,...n]=k.split(':');o[t][n.join(':')]=v}}return o}
+async function extRead(){let rows=[];const f=$('#extFile').files[0];if(f){if(/\.csv$/i.test(f.name))rows=(await f.text()).split(/\r?\n/).map(l=>l.split(','));else{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null,raw:false});
+      for(const row of r){for(let i=0;i<row.length;i+=1){}rows.push(row)}}}}
+  else rows=$('#extPaste').value.split(/\r?\n/).map(l=>l.split('\t'));
+  /* 표가 여러 칸으로 나란히 있는 전화번호부(이름|번호|이름|번호…)도 쪼개서 읽음 */
+  const flat=[];for(const r of rows){const c=r.map(v=>String(v??'').trim());let buf=[];for(const v of c){buf.push(v);if(/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,''))){flat.push(buf);buf=[]}}}
+  const g=extGuess(flat);const E=extGet();const m={dept:{...(E.dept||{}),...g.out.dept},ward:{...(E.ward||{}),...g.out.ward},edu:g.out.edu||E.edu||''};extSet(m);S.extOpen=true;for(const el of $$('[data-ext]')){const k=el.dataset.ext;const v=k==='edu'?m.edu:(k.startsWith('dept:')?m.dept[k.slice(5)]:m.ward[k.slice(5)]);if(v)el.value=v}
+  setTimeout(()=>{const x=$('#extMsg');if(x)x.innerHTML='<span class="good">번호 '+g.n+'개를 읽어 의국 '+Object.keys(g.out.dept).length+' · 병동 '+Object.keys(g.out.ward).length+(g.out.edu?' · 수련교육부':'')+'를 채웠습니다. 확인 후 「내선 저장」.</span>'},80)}
+function snapSave(){const o={};for(const[ym,sc]of Object.entries(S.sched))if(sc?.pub&&sc.a)o[ym]={a:sc.a,n:sc.notice||'',g:JSON.stringify(sc.gaps||[])};try{localStorage.setItem('ocPubSnap',JSON.stringify(o));localStorage.setItem('ocPubAt',String(Date.now()))}catch{}}
+function pendingDiff(){const snap=snapGet(),out=[];for(const[ym,sc]of Object.entries(S.sched)){if(!sc?.pub)continue;if(!snap[ym]){out.push({ym,kind:'all'});continue}const A=snapA(snap[ym]),B=sc.a||{};if(snap[ym].a){if((snap[ym].n||'')!==(sc.notice||''))out.push({ym,kind:'notice'});if((snap[ym].g||'[]')!==JSON.stringify(sc.gaps||[]))out.push({ym,kind:'gaps'})}for(const d of mDays(ym))for(const s of slots(ym)){if(s.mode==='turn')continue;const a=A[d]?.[s.id]||'',b=B[d]?.[s.id]||'';if(a!==b)out.push({ym,d,s,a,b})}}return out}
+async function pushAll(){const miss=setupMiss();if(miss.length)throw new Error('처음 설정이 끝나지 않았습니다 ('+miss.join(', ')+') — 위 「처음 설정」에서 넣어 주세요');const d=await buildPub();await ghPutV(d);snapSave();return 'gh'}
+function pendingHtml(){if(!planA()||!staff())return '';const P=pendingDiff();if(!P.length)return '';const nm=v=>v?(pName(v)?.name||String(v)):'—';const mo=ym=>(+ym.slice(5))+'월';
+  const other=P.filter(x=>x.kind),cells=P.filter(x=>!x.kind);
+  return '<div class="panel pend"><div class="row" style="justify-content:space-between;align-items:center"><b>✏️ 병동 화면에 아직 반영되지 않은 내용 '+P.length+'건</b><button class="hot" id="pendGo">병동에 다시 올리기</button></div><ul class="issues" style="margin:6px 0 0">'+other.map(x=>'<li><b>'+mo(x.ym)+'</b> '+(x.kind==='all'?'당직표 전체가 아직 병동 화면에 없습니다':x.kind==='notice'?'게시 공지가 바뀌었습니다':'인턴 없는 날·교육 일정이 바뀌었습니다')+'</li>').join('')+cells.slice(0,8).map(x=>'<li><span class="num">'+esc(fmtD(x.d))+'</span> '+esc(x.s.name)+': '+esc(nm(x.a))+' → <b>'+esc(nm(x.b))+'</b></li>').join('')+(cells.length>8?'<li class="hint">외 '+(cells.length-8)+'칸</li>':'')+'</ul><p class="hint" style="margin:4px 0 0">아래 표에서 칸을 고치면 여기에 모입니다. 「병동에 다시 올리기」 한 번이면 병동 화면과 단체방 안내 문구까지 끝납니다.</p></div>'}
+function remindHtml(){if(!planA()||!staff())return '';const now=NOW(),L=[],cur=ymOf(ymd(now)),nx=shiftYm(cur,1),dd=now.getDate();const[ny,nm]=nx.split('-');
+  if(!S.sched[cur]?.pub)L.push('<li class="bad">이번 달('+(+cur.slice(5))+'월) 당직표가 병동 화면에 아직 없습니다.</li>');
+  if(dd>=25&&!S.sched[nx]?.pub)L.push('<li class="rulec">다음 달('+(+nm)+'월) 당직표를 아직 올리지 않았습니다 — '+(new Date(+ny,+nm-1,0).getDate()-dd)+'일 남음</li>');
+  const qa=qrKeyAt();if(pubQrOn()&&qa&&Date.now()-qa>180*864e5)L.push('<li class="rulec">보안 QR을 바꾼 지 '+Math.floor((Date.now()-qa)/(30*864e5))+'개월이 지났습니다. <button class="sm" id="qrRotate">보안 QR 교체 시작</button></li>');
+  if(BE.mode==='local'&&Date.now()-lastBk()>30*864e5)L.push('<li class="rulec">이 PC 자료를 백업한 지 30일이 넘었습니다. <button class="sm" id="bkSaveQ">백업하러 가기</button></li>');
+  return L.length?'<div class="panel remind"><b>🔔 알림</b><ul class="issues" style="margin:6px 0 0">'+L.join('')+'</ul></div>':''}
+/* --- 월간 통계 --- */
+function statAHtml(ym){if(!planA()||!staff())return '';const a=S.sched[ym]?.a;if(!a)return '';const sl=slots(ym).filter(s=>s.mode!=='turn'),byId=Object.fromEntries(people(ym).map(p=>[p.id,p]));const P={};
+  for(const d of mDays(ym)){const ho=isHol(d);for(const s of sl){const v=a[d]?.[s.id];if(!v)continue;const p=byId[v];const k=p?p.id:'t:'+v;const o=P[k]??={name:p?p.name:String(v).replace(TEL_RE,'').trim(),dept:p?(p.dept==='인턴'?'인턴':p.dept):s.dept,yr:p?.year||'',wd:0,ho:0};ho?o.ho++:o.wd++}}
+  const L=Object.values(P).sort((x,y)=>(x.dept===y.dept?0:x.dept==='인턴'?-1:y.dept==='인턴'?1:x.dept.localeCompare(y.dept,'ko'))||(y.wd+y.ho)-(x.wd+x.ho));if(!L.length)return '';
+  const G={};for(const o of L){const g=G[o.dept]??={n:0,t:0,h:0,mx:null,mn:null};const t=o.wd+o.ho;g.n++;g.t+=t;g.h+=o.ho;if(!g.mx||t>g.mx.t)g.mx={t,name:o.name};if(!g.mn||t<g.mn.t)g.mn={t,name:o.name}}
+  S.statRows=L;const[y,m]=ym.split('-');
+  return '<details class="panel" id="statBox"'+(S.statOpen?' open':'')+'><summary><b>📊 '+(+m)+'월 당직 통계</b> <span class="hint">과별 '+Object.keys(G).length+'곳 · '+L.length+'명</span></summary>'+
+   '<div class="scroll" style="margin-top:8px"><table class="stack stattab"><thead><tr><th>과</th><th class="n">인원</th><th class="n">당직 합계</th><th class="n">1인 평균</th><th class="n">토·휴일</th><th>가장 많음</th><th>가장 적음</th></tr></thead><tbody>'+Object.entries(G).map(([d,g])=>'<tr><td><b>'+esc(d)+'</b></td><td class="n">'+g.n+'</td><td class="n">'+g.t+'</td><td class="n">'+(g.t/g.n).toFixed(1)+'</td><td class="n">'+g.h+'</td><td>'+esc(g.mx.name)+' '+g.mx.t+'</td><td>'+esc(g.mn.name)+' '+g.mn.t+'</td></tr>').join('')+'</tbody></table></div>'+
+   '<details style="margin-top:8px"><summary class="hint">사람별 보기</summary><div class="scroll"><table class="stack stattab"><thead><tr><th>이름</th><th>과</th><th class="n">평일</th><th class="n">토·휴일</th><th class="n">합계</th></tr></thead><tbody>'+L.map(o=>'<tr><td>'+esc(o.name)+'</td><td>'+esc(o.dept)+(o.yr&&o.dept!=='인턴'?' '+esc(o.yr)+'년차':'')+'</td><td class="n">'+o.wd+'</td><td class="n">'+o.ho+'</td><td class="n"><b>'+(o.wd+o.ho)+'</b></td></tr>').join('')+'</tbody></table></div></details>'+
+   '<div class="row" style="margin-top:8px"><button class="sm" id="statCsv">엑셀(CSV)로 받기</button></div></details>'}
+/* --- 업로드 전 규칙 위반 미리 점검 --- */
+async function impCheck(){const I=S.imp;if(!I||I.err)return;try{const r=await applyImp(I,{dry:true});const v=validate(I.ym,r.a);const mapped=new Set(I.heads.map(h=>h.map));
+    const raw=v.issues.filter(x=>(x.hard||x.rule)&&!/빈칸|미달|일정이 겹칩니다/.test(x.msg)),seenK=new Set(),iss=[];for(const x of raw){const k=(x.pid||'')+'|'+x.msg.replace(/[\d.]+/g,'#');if(seenK.has(k))continue;seenK.add(k);iss.push(x)}const hard=iss.filter(x=>x.hard),rule=iss.filter(x=>!x.hard);const kinds={};for(const x of iss){const k=x.msg.replace(/[\d.]+/g,'#').replace(/\(.*?\)/g,'').slice(0,28);kinds[k]=(kinds[k]||0)+1}
+    const cnt=x=>raw.filter(y=>(y.pid||'')===(x.pid||'')&&y.msg.replace(/[\d.]+/g,'#')===x.msg.replace(/[\d.]+/g,'#')).length;I.warn={hard:hard.length,rule:rule.length,list:iss.slice(0,15).map(x=>{const c=cnt(x);return (x.pid?(pName(x.pid)?.name||'')+' — ':'')+x.msg+(c>1?' (첫 날 '+fmtD(x.d)+' 외 '+(c-1)+'일)':' ('+fmtD(x.d)+')')})};if(S.imp===I)render()}catch(x){console.warn(x)}}
+async function applyIn26(){const ym=curYm();const base=(cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept!=='인턴'&&s.mode!=='turn');const sl=[...IN26.slots,...base];
+  const oldInt=new Set((cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept==='인턴').map(s=>s.id));
+  const ws=(cfg().wards||wards0(ym)).filter(w=>!SPECIAL_WARDS.some(W=>W.line.startsWith(w.name+' '))).map(w=>({...w,slots:[...w.slots.filter(id=>!oldInt.has(id)&&!isTurnId(id)),...IN26.ward]}));
+  await BE.merge('app/config',{slots:sl,wards:ws,at:Date.now()});const ops=structuredClone(IN26.ops);await BE.merge('app/hrules',{ops});S.hr={...(S.hr||{}),ops};ED.slots=null;ED.wards=null;logAct('인턴 근무표(2026.12) 운영 규칙 적용 — 시간대별 콜·술기 분장')}

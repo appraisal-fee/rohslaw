@@ -1,3 +1,48 @@
+/* ---------- 이미지 (PNG, 직접 그려 줄·칸을 반듯하게) ---------- */
+async function exportImage(ym,cur,scale,qual){try{await document.fonts?.load?.('700 14px "Noto Sans KR"');await document.fonts?.ready}catch(e){}
+  const T=tableData(ym,cur),F='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';const cv=document.createElement('canvas'),g=cv.getContext('2d');
+  const fs=13,sub=10.5,padX=8,hasSub=T.rows.some(r=>r.sub.length);const rowH=hasSub?(T.o.lit?44:38):28,headH=34,M=24;
+  const mw=(t,f)=>{g.font=f;return g.measureText(t).width};const subTxt=r=>r.sub.map(x=>x.k==='lit'?shortLit(x.t):x.t).join(' · ');
+  const w0=Math.ceil(Math.max(mw('12/31(수)','700 '+fs+'px '+F),...T.rows.map(r=>mw(subTxt(r),sub+'px '+F)))+padX*2);
+  const ws=T.cols.map((_,j)=>Math.ceil(Math.max(64,mw(T.heads[j],'700 '+fs+'px '+F),...T.rows.map(r=>mw(r.cells[j].name,fs+'px '+F)+(r.cells[j].chg?30:0)))+padX*2));
+  const W=M*2+w0+ws.reduce((a,b)=>a+b,0),top=M+64,H=top+headH+rowH*T.rows.length+40+M+T.notes.length*20;
+  cv.width=Math.round(W*scale);cv.height=Math.round(H*scale);g.scale(scale,scale);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='middle';
+  g.fillStyle='#06222e';g.font='900 22px '+F;g.fillText(T.title,M,M+12);g.font='12.5px '+F;g.fillStyle='#4b6b78';g.fillText(T.info,M,M+42);
+  if(T.pub&&T.appr?.okName){const s='승인 '+T.appr.okName+' '+fmtT(T.appr.okAt||T.pubAt);g.textAlign='right';g.fillText(s,W-M,M+42);g.textAlign='left'}
+  const line='#b9cdd5';let x=M,y=top;g.fillStyle='#e3eef2';g.fillRect(M,y,W-M*2,headH);g.fillStyle='#06222e';g.font='700 '+fs+'px '+F;
+  const xs=[M,M+w0];ws.forEach(w=>xs.push(xs[xs.length-1]+w));
+  g.textAlign='center';g.fillText('날짜',M+w0/2,y+headH/2);T.heads.forEach((h,j)=>g.fillText(h,xs[j+1]+ws[j]/2,y+headH/2));y+=headH;
+  for(const r of T.rows){const col=r.cls==='hol'?'#d32f2f':r.cls==='sat'?'#1d5fd1':'#06222e';if(r.cls){g.fillStyle=r.cls==='hol'?'#fff4f4':'#f2f6ff';g.fillRect(M,y,W-M*2,rowH)}
+    g.textAlign='left';g.fillStyle=col;g.font='700 '+fs+'px '+F;const st=subTxt(r);g.fillText(r.label,M+padX,st?y+rowH*0.34:y+rowH/2);
+    if(st){g.font=sub+'px '+F;let sx=M+padX;for(const[k,s]of r.sub.entries()){const t=(k?' · ':'')+(s.k==='lit'?shortLit(s.t):s.t);if(s.k==='lit'){if(k){g.fillStyle=col;g.fillText(' · ',sx,y+rowH*0.72);sx+=mw(' · ',sub+'px '+F)}g.beginPath();g.arc(sx+4,y+rowH*0.72,3.6,0,7);g.fillStyle=LCOL[s.c];g.fill();g.strokeStyle='#999';g.lineWidth=.6;g.stroke();sx+=11;g.fillStyle=col;g.fillText(shortLit(s.t),sx,y+rowH*0.72);sx+=mw(shortLit(s.t),sub+'px '+F)}else{g.fillStyle=col;g.fillText(t,sx,y+rowH*0.72);sx+=mw(t,sub+'px '+F)}}}
+    g.textAlign='center';g.font=fs+'px '+F;r.cells.forEach((c,j)=>{const cx=xs[j+1];if(c.chg){g.fillStyle='#ede4ff';g.fillRect(cx+1,y+1,ws[j]-2,rowH-2);g.fillStyle='#7c3aed';g.fillRect(cx+1,y+1,3,rowH-2)}
+      g.fillStyle='#06222e';g.fillText(c.name,cx+ws[j]/2-(c.chg?12:0),y+rowH/2);if(c.chg){g.font='700 9.5px '+F;g.fillStyle='#7c3aed';g.fillText('수정',cx+ws[j]-18,y+rowH/2);g.font=fs+'px '+F}});
+    y+=rowH;g.strokeStyle=line;g.lineWidth=.8;g.beginPath();g.moveTo(M,y);g.lineTo(W-M,y);g.stroke()}
+  g.strokeStyle=line;g.lineWidth=.8;g.beginPath();g.moveTo(M,top);g.lineTo(W-M,top);g.moveTo(M,top+headH);g.lineTo(W-M,top+headH);for(const xx of [...xs])(g.moveTo(xx,top),g.lineTo(xx,y));g.stroke();
+  g.strokeStyle='#06222e';g.lineWidth=1.4;g.strokeRect(M,top,W-M*2,y-top);
+  T.notes.forEach((n,i)=>{g.textAlign='left';g.font='12px '+F;g.fillStyle=/^※/.test(n)?'#d32f2f':'#06222e';g.fillText(n,M,y+44+i*20)});g.textAlign='left';g.font='11.5px '+F;g.fillStyle='#4b6b78';g.fillText('토요일 파랑 · 일요일·공휴일 빨강 · 보라 칸: 확정 후 수정'+(T.o.lit?' · 교회력 점: 전례색':'')+' · 출력 '+fmtT(Date.now()),M,y+22);
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));saveBlob(T.y+'년'+T.m+'월_당직표'+(cur&&cur!=='전체'?'_'+cur.replace(/[^\p{L}\p{N} _-]/gu,''):'')+'_'+qual+'.png',blob);return{w:cv.width,h:cv.height}}
+function specialDays(ym){const a=annivCfg();if(!a.on)return[];const c=annivDate(ym.slice(0,4)),d=annivSaved(ym)||c;return ymOf(c)===ym||annivSaved(ym)?[{d,calc:c,name:a.name,note:a.note}]:[]}
+function spLabel(d){const a=annivCfg();if(!a.on||!specialDays(ymOf(d)).some(x=>x.d===d))return '';const x=spOf(d);
+  return a.name+' · '+(!x?a.note+' (당직 기준 미정)':x.mode==='half'?a.note+', 당직 '+x.start+'~':x.mode==='holiday'?'휴일 당직 08:00~':'평일 당직')}
+function renderSpecial(ym){const box=$('#spPanel');const L=specialDays(ym);box.hidden=!L.length;if(!L.length)return;const r=cfg().rules;
+  box.innerHTML=L.map(({d,calc,name,note})=>{const x=spOf(d);const ask=!x||S.spEdit===d;
+    if(!ask)return '<div class="row"><b style="flex:1 1 300px">'+esc(fmtD(d)+' '+name)+' — '+esc(SPM[x.mode])+(x.mode==='half'?' · '+esc(x.start)+'부터 당직 (평일 당직으로 셈)':x.mode==='holiday'?' · 08:00부터 24시간 (주말·공휴일 당직으로 셈)':' · '+esc(r.nightStart)+'부터 당직')+'</b><span class="hint">'+esc((x.byName||x.by||'')+' '+(x.at?fmtT(x.at):''))+'</span><button class="sm" data-spedit="'+d+'">기준 바꾸기</button></div>';
+    const m=x?.mode||'half';
+    return '<div id="spAsk"><b>'+esc(name)+'</b> — '+esc(note)+'만 하는 날입니다. <b>날짜와 당직 기준을 확인해 주세요.</b> <span class="hint">수련규정 제36조: 병원 개원기념일 1일은 유급휴일이며, 당일 수련한 전공의의 임금은 병원 지침을 따릅니다.</span>'+'<div class="row" style="margin:8px 0 0"><label class="optck">날짜 <input id="spDate" class="num" value="'+d.replace(/-/g,'')+'" style="width:130px;min-height:36px" aria-label="기념일 날짜"></label><span class="hint">계산: '+esc(fmtD(calc))+' (5월 11일이 든 주의 금요일, 일요일이면 돌아오는 금요일) — 다르면 20270514처럼 고쳐 넣으세요</span></div>'+(S.spWait?' <span class="rulec">자동 편성 전에 정해 주세요.</span>':'')+
+      '<div style="display:grid;gap:4px;margin:8px 0">'+
+      '<label class="optck"><input type="radio" name="spm" value="half"'+(m==='half'?' checked':'')+'> 오전 진료 후 당직 시작 — 시작 시각 <input id="spStart" class="num" value="'+esc(x?.start||'13:00')+'" style="width:90px;min-height:36px" aria-label="당직 시작 시각"> <span class="hint">(평일 당직으로 셈)</span></label>'+
+      '<label class="optck"><input type="radio" name="spm" value="holiday"'+(m==='holiday'?' checked':'')+'> 휴일과 같게 — 08:00부터 24시간 당직 <span class="hint">(주말·공휴일 당직으로 셈, 빨간 날)</span></label>'+
+      '<label class="optck"><input type="radio" name="spm" value="weekday"'+(m==='weekday'?' checked':'')+'> 평일과 같게 — '+esc(r.nightStart)+'부터 당직</label></div>'+
+      '<div class="row"><button class="pri" data-spsave="'+d+'">이 기준으로 정하기'+(S.spWait?' 후 자동 편성':'')+'</button>'+(x?'<button data-spcancel="1">취소</button>':'')+'<span class="hint" id="spMsg"></span></div></div>'}).join('')}
+async function spSave(d0){const mode=document.querySelector('[name="spm"]:checked')?.value;if(!mode)return;let start=null;const d=normDate($('#spDate')?.value||d0);
+  if(!d||ymOf(d)!==ymOf(d0)){$('#spMsg').textContent='날짜를 '+ymOf(d0).replace('-','년 ')+'월 안에서 20270514처럼 넣으세요.';return}
+  if(mode==='half'){start=normHm($('#spStart').value);if(!start){$('#spMsg').textContent='시작 시각을 13:00처럼 넣으세요.';return}}
+  const ym=ymOf(d),sc=S.sched[ym];const special=Object.fromEntries(Object.entries(sc?.special||{}).filter(([,x])=>!x.anniv));special[d]={anniv:true,mode,start,by:S.me.id,byName:S.me.name||S.me.id,at:Date.now()};
+  await setSched(ym,sc?.a||{},{special});S.sched[ym]={...(S.sched[ym]||{ym,a:{}}),special};HS.k=null;S.spEdit=null;document.activeElement?.blur?.();render();logAct(fmtD(d)+' '+annivCfg().name+(d!==d0?' (날짜 '+fmtD(d0)+'→'+fmtD(d)+')':'')+' 당직 기준: '+SPM[mode]+(start?' '+start:''));
+  if(sc?.a&&Object.keys(sc.a).length&&!S.spWait)alertMsg('기준을 바꿨습니다. 이미 편성된 달이면 「규칙대로 자동 편성」을 다시 눌러 반영하세요.');
+  if(S.spWait){S.spWait=false;setTimeout(()=>$('#genBtn').click(),50)}}
+
 /* ---------- 미리보기(로컬 시험 모드) 예시 자료 ---------- */
 async function loadDemo(){const btn=$('#demoBtn'),err=$('#lgErr');btn.disabled=true;btn.textContent='예시 자료 만드는 중…';err.textContent='';
   try{if(!window.DEMO)await loadScript('demo.js');const D=window.DEMO,pw='demo1234',ym=curYm(),nx=shiftYm(ym,1),now=Date.now();
@@ -39,67 +84,3 @@ function vcStart(){if(VC.on){if(VC.dict)VC.dict.stop().catch(()=>{});else VC.rec
   try{r.start()}catch(e){vcMsg('듣기를 시작하지 못했습니다.')}}
 function vcAsk(t){vcHeard(t,false);vcShow(t,vqRun(t))}
 function korNum(s){let t=0,c=0;for(const ch of s){if(ch==='십'){t+=(c||1)*10;c=0}else if(ch in KN)c=KN[ch];else return null}return t+c}
-function vqParse(text){let t=String(text||'').toUpperCase();const P={raw:text,level:0,date:null,ward:null,depts:[],intern:false,person:null,night:false,score:0};
-  if(/(1|일)\s*차/.test(t))P.level=1;else if(/(2|이)\s*차/.test(t))P.level=2;else if(/(3|삼)\s*차|교수|전문의|스탭|스태프/.test(t))P.level=3;
-  t=t.replace(/(1|2|3|일|이|삼)\s*차/g,' ');
-  t=t.replace(/([일이삼사오육칠팔구십]+)\s*(월|일(?!요)|시|\s*병동)/g,(m,a,b)=>{const n=korNum(a);return n==null?m:' '+n+b.trim()});
-  const c=t.replace(/\s+/g,'');const today=ymd(NOW());
-  if(/모레/.test(c))P.date=add(today,2);else if(/내일/.test(c))P.date=add(today,1);else if(/어제/.test(c))P.date=add(today,-1);
-  let m=t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);if(m){let x=normDate(today.slice(0,4)+'-'+m[1]+'-'+m[2]);if(x&&x<add(today,-90))x=normDate((+today.slice(0,4)+1)+'-'+m[1]+'-'+m[2]);if(x)P.date=x}
-  else if(m=t.match(/(\d{1,2})\s*일(?!요)/)){const n=+m[1];let x=ymOf(today)+'-'+pad(n);if(n<+today.slice(8)-7)x=shiftYm(ymOf(today),1)+'-'+pad(n);if(n>=1&&n<=31&&mDays(ymOf(x)).includes(x))P.date=x}
-  m=c.match(/(다음주|담주|이번주)?(월|화|수|목|금|토|일)요일/);if(m&&!P.date){const w='일월화수목금토'.indexOf(m[2]);P.date=m[1]&&/다음|담/.test(m[1])?add(weekKey(today),7+(w+6)%7):add(today,(w-pd(today).getDay()+7)%7)}
-  if(/밤|야간|저녁|당직시작/.test(c))P.night=true;
-  if(P.date)P.score+=2;
-  const ym=ymOf(P.date||dutyNow().date);
-  const ws=wards(ym);const wn=n=>n.replace(/\(.*?\)|\s/g,'').toUpperCase();
-  P.ward=ws.find(w=>wn(w.name)&&c.includes(wn(w.name)))?.name||null;
-  if(!P.ward&&(m=c.match(/(\d+)병동/)))P.ward=ws.find(w=>wn(w.name).includes(m[1]+'병동'))?.name||null;
-  if(!P.ward&&/중환자실|ICU/.test(c))P.ward=ws.find(w=>/중환자|ICU/i.test(w.name))?.name||null;
-  if(P.ward)P.score+=3;
-  let rest=P.ward?c.replace(wn(P.ward),''):c;
-  if(/인턴/.test(rest)){P.intern=true;P.score+=2}
-  const depts=[...new Set(slots(ym).map(s=>s.dept).filter(d=>d&&d!=='인턴'))];
-  const al=[];for(const d of depts){const keys=new Set([d,d.replace(/(의학과|과)$/,''),...(DEPT_ALIAS[d]||[])]);for(const k of keys)if(k.length>=2||/^[A-Z]{2,}$/.test(k))al.push([k.toUpperCase(),d])}
-  for(const k0 of Object.keys(DEPT_ALIAS))if(!depts.includes(k0))for(const k of DEPT_ALIAS[k0])if(k.length>=2)al.push([k.toUpperCase(),'?'+k0]);
-  al.sort((a,b)=>b[0].length-a[0].length);
-  for(const[k,d]of al){if(rest.includes(k)){if(d[0]==='?'){P.unknownDept=d.slice(1)}else if(!P.depts.includes(d))P.depts.push(d);rest=rest.split(k).join('·');P.score+=3}}
-  const ppl=people(ym),names=[...ppl.map(p=>({id:p.id,name:p.name})),...(S.profs||[]).map(p=>({id:p.name,name:p.name,prof:true}))].filter(x=>x.name&&x.name.length>=2).sort((a,b)=>b.name.length-a.name.length);
-  const hit=names.find(x=>rest.includes(x.name.toUpperCase()));if(hit){P.person=hit;P.score+=4}
-  if(/누구|당직|연락|찾아|전화/.test(c))P.score+=1;return P}
-function vqRun(text){const P=vqParse(text);if(!S.me)return null;const r=cfg().rules,today=ymd(NOW());
-  /* 사람 이름: 다음 당직 */
-  if(P.person&&!P.depts.length&&!P.ward){const out=[];for(const m of [ymOf(today),shiftYm(ymOf(today),1)]){watch('sched/'+m);const a=S.sched[m]?.a||{};for(const d of mDays(m))if(d>=(P.date||today))for(const s of slots(m))if(a[d]?.[s.id]===P.person.id)out.push({d,s})}
-    const p=pName(P.person.id);return{...P,kind:'person',p,list:out.slice(0,6)}}
-  const now=!P.date,{date:nd,phase}=dutyNow();const date=P.date||nd;const ym=ymOf(date);watch('sched/'+ym);
-  let cand=slots(ym);const ws=wards(ym);const myWard=S.ward&&S.ward!=='전체'?S.ward:S.me.ward;
-  if(P.ward)cand=cand.filter(s=>(ws.find(w=>w.name===P.ward)?.slots||[]).includes(s.id));
-  if(P.intern&&P.depts.length){const d=P.depts[0];const k=/산부|소아/.test(d)?'산부':d==='내과'?'내과':'외과';cand=cand.filter(s=>s.dept==='인턴'&&s.name.includes(k));if(!cand.length)cand=slots(ym).filter(s=>s.dept==='인턴')}
-  else if(P.intern)cand=cand.filter(s=>s.dept==='인턴');
-  else if(P.depts.length)cand=cand.filter(s=>P.depts.includes(s.dept));
-  else if(!P.ward&&myWard)cand=cand.filter(s=>(ws.find(w=>w.name===myWard)?.slots||[]).includes(s.id));
-  else if(!P.ward)return{...P,kind:'ask',msg:P.unknownDept?P.unknownDept+'는 당직표에 없는 진료과입니다. 다른 과나 병동을 말해 주세요.':'어느 진료과나 병동의 당직을 찾을까요? 예: 「지금 내과 당직」, 「5병동 오늘 밤」'};
-  let note='';if(P.level){const f=cand.filter(s=>+s.level===P.level);if(f.length)cand=f;else note=['','1차','2차','교수'][P.level]+' 당직은 따로 없어 해당 당직을 모두 보여 드립니다.'}
-  cand=cand.sort((a,b)=>(a.dept==='인턴'?0:1)-(b.dept==='인턴'?0:1)||a.dept.localeCompare(b.dept,'ko')||a.level-b.level).slice(0,14);
-  if(!cand.length)return{...P,kind:'ask',msg:'조건에 맞는 당직 그룹이 없습니다. 진료과나 병동을 다시 말해 주세요.'};
-  const items=cand.map(s=>{const v=dutyOf(date,s.id);const p=v?pName(v):null;return{s,v,p}});
-  const st=isHol(date)?r.dayStart:nsOf(date);
-  const when=(now?(phase==='day'?'오늘 밤 당직':'지금 당직'):fmtD(date)+' 당직')+' · '+fmtD(date)+' '+st+' ~ 다음 날 '+r.dayStart;
-  return{...P,kind:'duty',date,now,phase,when,items,note,loaded:!!S.sched[ym]}}
-function vqSpeech(R){if(!R)return '';if(R.kind==='ask')return R.msg;
-  if(R.kind==='person'){const n=R.p?.name||R.person.name;if(!R.list.length)return n+' 선생님은 앞으로 잡힌 당직이 없습니다.';const d=R.list[0];return n+' 선생님 다음 당직은 '+(+d.d.slice(5,7))+'월 '+(+d.d.slice(8))+'일 '+'일월화수목금토'[pd(d.d).getDay()]+'요일, '+d.s.name+'입니다.'+(R.list.length>1?' 그 뒤로 '+(R.list.length-1)+'번 더 있습니다.':'')}
-  const head=R.now&&R.phase==='day'?'지금은 정규 근무 시간이라 주치의에게 먼저 연락하세요. 오늘 밤 당직은 ':R.now?'지금 당직은 ':(+R.date.slice(5,7))+'월 '+(+R.date.slice(8))+'일 당직은 ';
-  const said=R.items.slice(0,3).map(x=>x.s.name.replace(/ 당직$/,'')+' '+(x.p?x.p.name+' 선생님'+(x.p.tel?', '+telSay(x.p.tel):''):x.v?x.v:'미배정'));
-  return (R.note?R.note+' ':'')+head+said.join('. ')+'.'+(R.items.length>3?' 나머지 '+(R.items.length-3)+'건은 화면을 보세요.':'')}
-function vcShow(text,R,again){const o=$('#vcOut');if(!R){vcMsg('로그인한 뒤 쓸 수 있습니다.');return}
-  if(R.kind==='duty'&&!R.loaded&&!again){o.innerHTML='<p class="hint">당직표를 불러오는 중…</p>';setTimeout(()=>vcShow(text,vqRun(text),true),900);return}
-  let h='';if(R.kind==='ask')h='<p class="banner">'+esc(R.msg)+'</p>';
-  else if(R.kind==='person'){h='<h3 style="margin:6px 0">'+esc((R.p?.name||R.person.name)+' 선생님 앞으로의 당직')+'</h3>'+(R.list.length?'<div class="board">'+R.list.map(x=>'<div class="tag"><div class="slot"><span>'+esc(x.s.name)+'</span><span class="lv">'+(isHol(x.d)?'24시간':'평일 야간')+'</span></div><div class="who-n num">'+esc(fmtD(x.d))+'</div><div class="meta">'+(isHol(x.d)?cfg().rules.dayStart:nsOf(x.d))+' ~ 다음 날 '+cfg().rules.dayStart+'</div></div>').join('')+'</div>':'<p class="banner">앞으로 잡힌 당직이 없습니다.</p>')+(R.p?.tel?telHtml(R.p.tel):'')}
-  else h='<h3 style="margin:6px 0">'+esc(R.when)+(R.ward?' · '+esc(R.ward):'')+'</h3>'+(R.note?'<p class="hint" style="margin:0 0 8px">'+esc(R.note)+'</p>':'')+(R.now&&R.phase==='day'?'<p class="hint" style="margin:0 0 8px">지금은 평일 정규 근무시간입니다. 우선 담당 주치의·의국으로 연락하세요.</p>':'')+'<div class="board">'+R.items.map(x=>'<div class="tag'+(+x.s.level>1?' l2':'')+(x.v?'':' empty')+'"><div class="slot"><span>'+esc(x.s.name)+'</span><span class="lv">'+LV(x.s.level)+'</span></div><div class="who-n">'+esc(x.p?x.p.name:x.v||'미배정')+'</div><div class="meta">'+(x.p?personLine(x.p):'')+'</div>'+telHtml(x.p?.tel||'')+'</div>').join('')+'</div>';
-  o.innerHTML=h;if(VC.speak)vcSay(vqSpeech(R))}
-function vcSay(t){if(!t)return;if(VC.tts){VC.tts.speak(t,{language:'ko'}).catch(()=>{});return}
-  if(window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(e){}}}
-function stopSpeak(){try{VC.tts?.stop().catch(()=>{})}catch(e){}try{window.speechSynthesis?.cancel()}catch(e){}}
-function vcOpen(){const b=$('#vcBox');b.hidden=false;$('#vcSpeak').checked=VC.speak;vcMicUI();
-  const p=people(curYm())[0];const ex=['지금 당직 누구야','오늘 밤 내과 1차','내일 정형외과 당직','토요일 외과 당직',(wards(curYm())[0]?.name||'').replace(/\(.*?\)/,'')+' 지금 당직',p?p.name+' 다음 당직':''].filter(x=>x.trim());
-  $('#vcEx').innerHTML=ex.map(x=>'<button class="chip" data-vcex="'+esc(x)+'">'+esc(x)+'</button>').join('')}
-function vcClose(){$('#vcBox').hidden=true;stopSpeak();if(VC.on){if(VC.dict)VC.dict.stop().catch(()=>{});else VC.rec?.abort?.()}}

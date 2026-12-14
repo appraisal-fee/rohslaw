@@ -1,139 +1,116 @@
-document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.id==='bkSave'||t.id==='bkSaveQ'){const pw=($('#bkPw')?.value||'').trim();if(pw.length<6){if(t.id==='bkSaveQ'){location.hash='#setup';setTimeout(()=>{$('#bkPw')?.focus()},300);return}$('#bkMsg').innerHTML='<span class="bad">백업 비밀번호를 6자 이상 넣으세요.</span>';return}
-    const data={};for(const k of bkKeys())data[k]=localStorage.getItem(k);const pack={type:'oncall-backup',v:1,app:'지금당직 (Duty Now)',made:new Date().toISOString(),keys:Object.keys(data).length,sealed:await pubSeal(data,[pw])};
-    const d=new Date();await fileOut('당직찾기_백업_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json',new Blob([JSON.stringify(pack)],{type:'application/json'}));localStorage.setItem('ocLastBk',String(Date.now()));logAct('백업 파일 저장');render();
-    setTimeout(()=>{const m=$('#bkMsg');if(m)m.innerHTML='<span class="good">저장했습니다. 비밀번호를 따로 적어 두세요.</span>'},80);return}
-  if(t.id==='bkGo'){const pw=$('#bkPw2').value;const pack=S.bkPack;const data=await bkOpen(pack.sealed,pw);if(!data){$('#bkMsg2').innerHTML='<span class="bad">비밀번호가 맞지 않습니다.</span>';return}
-    if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 이 PC의 자료를 백업 내용으로 바꿉니다 — 한 번 더';return}
-    for(const k of bkKeys())localStorage.removeItem(k);for(const[k,v]of Object.entries(data))localStorage.setItem(k,v);localStorage.setItem('ocLastBk',String(Date.parse(pack.made)||Date.now()));alertMsg('백업을 되살렸습니다. 화면을 새로 엽니다.');setTimeout(()=>location.reload(),800);return}
-  if(t.id==='bkCancel'){S.bkPack=null;$('#bkRest').remove();return}});
-document.addEventListener('change',async e=>{if(e.target.id!=='bkFile')return;const f=e.target.files[0];if(!f)return;let pack;try{pack=JSON.parse(await f.text())}catch{}
-  if(!pack||pack.type!=='oncall-backup'){alertMsg('이 앱의 백업 파일이 아닙니다.');return}S.bkPack=pack;
-  $('#bkBox').insertAdjacentHTML('beforeend','<div id="bkRest" class="panel" style="margin-top:8px"><b>백업 불러오기</b> <span class="hint">'+esc(f.name)+' · '+esc(fmtStamp(Date.parse(pack.made)))+' 저장</span><div class="row" style="margin-top:6px"><input type="password" id="bkPw2" placeholder="그때 정한 백업 비밀번호" style="width:220px;min-height:40px" aria-label="백업 비밀번호"><button class="pri" id="bkGo">되살리기</button><button id="bkCancel">취소</button><span id="bkMsg2"></span></div><p class="hint" style="margin:6px 0 0">지금 이 PC에 있는 명단·설정·당직표가 백업 내용으로 바뀝니다. GitHub 열쇠는 다시 넣어야 합니다.</p></div>');setTimeout(()=>$('#bkPw2').focus(),50)});
+const slotType=s=>{if(!s)return 'duty';const c=String(s.code||'');if(/^int-er/.test(s.id)||/^(D|N|3N|N3)$/.test(c))return 'er';if(/^(반|저녁)$/.test(c)||/반당직|저녁/.test(s.name))return 'half';if(s.mode==='turn')return 'day';return 'duty'};
+const TY_LABEL={duty:'당직',day:'낮 근무(ICU·병동A·오전)',half:'반당직·저녁',er:'응급실 근무',leave:'휴가·연차',off:'OFF'};
+const tyLegend=()=>'<div class="tylg">'+['duty','day','half','er','leave','off'].map(k=>'<span><i class="ty-'+k+'"></i>'+TY_LABEL[k]+'</span>').join('')+'</div>';
 
-/* ===== 병동 코드·과 약어 (부천성모병원 병동표) ===== */
-const CODE_DEPT={OS:'정형외과',RM:'재활의학과',PD:'소아청소년과',GS:'외과',PS:'성형외과',CS:'흉부외과',OL:'이비인후과',ET:'이비인후과',GU:'비뇨의학과',UR:'비뇨의학과',NS:'신경외과',NU:'신경과',NR:'신경과',OG:'산부인과',GY:'산부인과',EY:'안과',OP:'안과',DM:'피부과',DE:'피부과',AN:'마취통증의학과',ER:'응급의학과',EM:'응급의학과',RO:'방사선종양학과',NP:'정신건강의학과',PY:'정신건강의학과',FM:'가정의학과',MD:'내과',IM:'내과',HM:'내과'};
-const BLDG={'가':'성모관','나':'성심관'};
-const WARD_PRESET=`가10 (비포괄)OS, RM, PD
-가09 GS, PS(남), CS, OL, GU
-가08 (비포괄) NS
-가07 IMN, IMO, HM(이현정 교수님)
-가06 IMG, IMI, IMR
-나10 OS, RM
-나09 GS, PS(남), CS, OL, GU
-나08 NS, NU, OT
-나07 항암병동
-나06 IMP, IMI
-나05 IMC, IME, SUB ICU
-나04 OG, PS(여), GS(유방)`;
-
-/* ===== 고도화(관리 앱): 내선 · 규칙 미리 점검 · 다시 올리기 · 다음 달 알림 · 월간 통계 · 보안 QR 교체 ===== */
-const extGet=()=>{try{return JSON.parse(localStorage.getItem('ocExt')||'{}')}catch{return{}}};
-const extSet=o=>localStorage.setItem('ocExt',JSON.stringify(o));
-document.addEventListener('toggle',e=>{if(e.target.id==='extBox')S.extOpen=e.target.open},true);
-/* --- 마지막으로 병동에 올린 당직표 기억 → 바뀐 칸 찾기 --- */
-const snapGet=()=>{try{return JSON.parse(localStorage.getItem('ocPubSnap')||'{}')}catch{return{}}};
-const snapA=x=>x&&x.a?x.a:(x||{});
-/* --- 알림 줄: 다음 달 당직표 · 보안 QR 교체 · 백업 --- */
-const qrKeyAt=()=>{let t=+(localStorage.getItem('ocQrKeyAt')||0);if(!t&&localStorage.getItem('ocQrKey')){t=Date.now();localStorage.setItem('ocQrKeyAt',String(t))}return t};
-document.addEventListener('toggle',e=>{if(e.target.id==='statBox')S.statOpen=e.target.open},true);
+if(/[?&]t=/.test(location.search))window.__T={buildPub,validate,people,isErP,rot,S:()=>S,pName,fillTurns};
+/* =====================================================================
+   운영 방식: 플랜 A(확정 당직표만 올려 병동에서 보기) / 플랜 B(신청~편성~점검 전체)
+   ===================================================================== */
+const planA=()=>cfg().plan==='A';
+const PLAN_A_OFF=new Set(['rules','requests','stats','report','calls','prof','search']);
+/* ---------- 플랜 B: 당직 신청 (신청 기간·달력 신청·과 현황·대리 입력·한도·못 들어준 이유) ---------- */
+const PFX='pf_';
+const offMaxOf=p=>{const v=hr(p.dept).offMax;return v!==''&&v!=null&&!isNaN(+v)&&+v>0?+v:+cfg().rules.prefOffMax||4};
+const winOf=(ym,dept)=>S.sched[ym]?.win?.[dept]||null;
+const winTxt=(ym,dept)=>{const x=winState(ym,dept);return x.st==='none'?'신청 기간 미정 — 편성 전까지 신청 가능':x.st==='open'?'신청 기간 '+fmtD(x.w.s)+' ~ '+fmtD(x.w.e)+' · '+(x.left?x.left+'일 남음':'오늘 마감'):x.st==='before'?'신청 기간 '+fmtD(x.w.s)+' ~ '+fmtD(x.w.e)+' · 아직 시작 전':'신청 마감 ('+fmtD(x.w.e)+')'};
+/* ---------- 이벤트 ---------- */
+document.addEventListener('toggle',e=>{if(e.target.id==='rqBoard')S.rqbOpen=e.target.open},true);
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
+ try{
+  if(t.id==='rqPrev'||t.id==='rqNext'){S.rqYm=shiftYm(S.rqYm,t.id==='rqPrev'?-1:1);render();return}
+  if(D.rqday){const ym=S.rqYm,x=S.rqDraft[ym],d=D.rqday;if(x.off.has(d)){x.off.delete(d);x.want.add(d)}else if(x.want.has(d))x.want.delete(d);else x.off.add(d);x.dirty=true;render();return}
+  if(t.id==='rqSave'||t.id==='rqNone'){const ym=S.rqYm,p=pName(S.me.pid),x=S.rqDraft[ym];const st=winState(ym,p.dept).st;if(st==='before'||st==='closed'||S.sched[ym]?.pub){render();return}
+    if(t.id==='rqNone'){x.off.clear();x.want.clear()}if(x.off.size>offMaxOf(p)){$('#rqSaveMsg').innerHTML='<span class="bad">불가는 '+offMaxOf(p)+'일까지입니다.</span>';return}
+    await savePref(p,ym,x.off,x.want);x.dirty=false;logAct(p.name+' '+ym+' 당직 신청 저장 (불가 '+x.off.size+'·희망 '+x.want.size+')');render();setTimeout(()=>{const m=$('#rqSaveMsg');if(m)m.innerHTML='<span class="good">저장했습니다.</span>'},60);return}
+  if(D.rqp){const ym=S.month||curYm();if(S.sched[ym]?.pub)return;const p=people(ym).find(x=>x.id===D.rqp);if(!p)return;const P=prefOf(p.id,ym),d=D.rqd;
+    if(P.off.has(d)){P.off.delete(d);P.want.add(d)}else if(P.want.has(d))P.want.delete(d);else{if(P.off.size>=offMaxOf(p)&&!confirmOnce(t,'한도('+offMaxOf(p)+'일) 넘음 — 한 번 더'))return;P.off.add(d)}
+    await savePref(p,ym,P.off,P.want,S.me.id);logAct(p.name+' '+fmtD(d)+' 당직 신청 대신 입력 ('+(P.off.has(d)?'불가':P.want.has(d)?'희망':'지움')+')');render();return}
+  if(t.id==='rwSave'){const ym=S.month||curYm(),dept=reqDept();const s=normDate($('#rwS').value),en=normDate($('#rwE').value);if(!s||!en||en<s){alertMsg('신청 기간을 20261210처럼 넣으세요 (마감이 시작보다 같거나 뒤).');return}
+    await schedMerge(ym,{win:{...(S.sched[ym]?.win||{}),[dept]:{s,e:en,by:S.me.id,at:Date.now()}}});logAct(dept+' '+ym+' 당직 신청 기간 '+s+'~'+en);render();return}
+  if(t.id==='rwDel'){const ym=S.month||curYm(),dept=reqDept();const w={...(S.sched[ym]?.win||{})};delete w[dept];await schedMerge(ym,{win:w});logAct(dept+' '+ym+' 당직 신청 기간 없앰');render();return}
+  if(t.id==='rwCopy'){const v=$('#rwAnn').value;try{await navigator.clipboard.writeText(v);t.textContent='복사됨'}catch{const ta=$('#rwAnn');ta.hidden=false;ta.select();t.textContent='위 글을 길게 눌러 복사'};return}
+ }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
+const dOk=(y,m,d)=>d>=1&&d<=new Date(y,m,0).getDate()?y+'-'+pad(m)+'-'+pad(d):null;
+const normH=s=>String(s||'').replace(/\s+/g,'').replace(/당직|인턴|전공의|레지던트|\(.*?\)/g,'').toLowerCase();
+document.addEventListener('change',e=>{if(e.target.id==='impFile'){S.qRes=null;const fs=[...(e.target.files||[])];if(fs.length>1){impMany(fs);e.target.value='';return}impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));return}if(e.target.id==='impFile_')impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));if(e.target.dataset.impmap!==undefined&&S.imp){const h=S.imp.heads.find(x=>String(x.c)===e.target.dataset.impmap);if(h){h.map=e.target.value;S.imp.warn=null;render();impCheck()}}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  try{
-  if(t.id==='extRead'){await extRead();return}
-  if(t.id==='extSave'){const o=extFromInputs();extSet(o);logAct('내선 번호 저장');S.extOpen=true;render();setTimeout(()=>{const x=$('#extMsg');if(x)x.innerHTML='<span class="good">저장했습니다. 「다시 올리기」로 병동 화면에 반영하세요.</span>'},60);return}
-  if(t.id==='pendGo'){t.disabled=true;t.textContent='올리는 중…';const snap=snapGet(),steps=[];let extra='';const P=pendingDiff();const yms=[...new Set(P.map(x=>x.ym))];
-    try{for(const ym of yms)if(snap[ym])extra+=changeNotice(ym,snapA(snap[ym]),S.sched[ym]?.a||{},true);const how=await pushAll();steps.push([1,'바뀐 내용 '+P.length+'건 반영']);steps.push([1,how==='gh'?'병동 화면에 올림 — 1~2분 뒤 반영':'병동용 파일(data.json) 받음 — GitHub 웹 oncall 폴더에 덮어 올리세요']);logAct('바뀐 칸 '+P.length+'개 병동에 다시 올림')}
-    catch(x){steps.push([0,'올리지 못함 — '+(x.message||x)])}S.qRes={steps,extra};S.imp=null;render();scrollTo(0,0);return}
-  if(t.id==='statCsv'){const L=S.statRows||[];const csv='﻿이름,과,연차,평일,토휴일,합계\n'+L.map(o=>[o.name,o.dept,o.yr,o.wd,o.ho,o.wd+o.ho].join(',')).join('\n');const ym=S.month||curYm();await fileOut('당직통계_'+ym.replace('-','')+'.csv',new Blob([csv],{type:'text/csv'}));return}
-  if(t.id==='qrRotate'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 붙어 있는 보안 QR이 모두 막힙니다 — 한 번 더 누르면 교체·올리기·인쇄까지 진행';return}
-    localStorage.removeItem('ocQrKey');pubQrKey(1);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 교체');let ok=true;try{await pushAll()}catch(x){ok=false;alertMsg('새 열쇠로 올리지 못했습니다: '+(x.message||x)+' — 「다시 올리기」를 눌러 주세요.')}
-    render();if(ok){alertMsg('새 보안 QR로 바꾸고 병동 화면에 올렸습니다. 이어서 인쇄 창이 열립니다 — 새 QR을 붙이고 옛 QR은 떼어 주세요.');await qrPrintItems(wardList().map(wardItem))}return}
+  if(t.id==='impPasteGo'){await impRead('paste');return}
+  if(t.id==='qDone'){S.qRes=null;S.imp=null;render();return}
+  if(t.id==='ntcCopy'){try{await navigator.clipboard.writeText(S.ntcTxt||'');t.textContent='✓ 복사됨'}catch{const r=document.createRange();r.selectNodeContents(t.closest('.qntc').querySelector('pre'));getSelection().removeAllRanges();getSelection().addRange(r);t.textContent='선택됨 — Ctrl+C'}return}
+  if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const LIST=S.impList&&S.impList.includes(S.imp)?S.impList:[S.imp],steps=[];let extra='';const I=LIST[LIST.length-1];
+    try{let r={add2:[]};for(const J of LIST){const OLD=structuredClone(S.sched[J.ym]?.a||{}),wasPub=!!S.sched[J.ym]?.pub;const r1=await applyImp(J,{pub:true});await schedMerge(J.ym,{files:String(J.fname||'').replace(/^사진: /,'사진 ').split(' + ').filter(Boolean),upAt:Date.now()});r.add2.push(...r1.add2);extra+=changeNotice(J.ym,OLD,S.sched[J.ym]?.a||{},wasPub);steps.push([1,J.ym.slice(0,4)+'년 '+(+J.ym.slice(5))+'월 당직표 저장 ('+r1.n+'칸'+(J.files>1?', 파일 '+J.files+'개 합침':'')+')'])}steps.push([1,'확정']);
+      if(r.add2.length)extra+='<p class="hint">새로 만든 당직 그룹 '+esc(r.add2.map(x=>x.name).join(', '))+'은 「규칙·병동 설정」에서 병동과 연결하세요.</p>';
+      const miss=setupMiss();if(miss.length){steps.push([0,'병동 화면에는 아직 올라가지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);extra+='<p class="bad" style="margin:8px 0 0"><b>위 「⚙ 처음 설정」을 마친 뒤 「병동에 다시 올리기」를 누르세요.</b> 당직표는 이 기기에 저장되어 있습니다.</p>'}
+        else try{const d=await buildPub();await ghPutV(d);snapSave();steps.push([1,'병동 화면에 올림 — 반영 확인 중'])}
+      catch(x){steps.push([0,'병동 화면에 올리지 못함 — '+(x.message||x)]);extra+='<p class="hint">저장·확정은 되었습니다. 아래 「⚙ 병동 보기 설정」의 「다시 올리기」를 누르세요.</p>'}
+      logAct(I.ym+' 게시용 당직표 올리기 (한 번에)')}catch(x){steps.push([0,'저장하지 못함 — '+(x.message||x)])}
+    if(BE.mode==='local'&&Date.now()-lastBk()>7*864e5)extra+='<p class="rulec" style="margin:8px 0 0">💾 이 PC의 자료를 백업해 두세요. <button class="sm" id="bkSaveQ">백업하러 가기</button></p>';
+    S.qRes={steps,extra};S.imp=null;S.impList=null;S.impSkip=null;S.impSrcs=null;render();return}
+  if(t.id==='impClear'){S.imp=null;S.impList=null;S.impSkip=null;S.impSrcs=null;render();return}
+  if(t.id==='impApply'){const r=await applyImp(S.imp);S.imp=null;render();alertMsg(r.n+'칸을 넣었습니다.'+(r.add2.length?' 새로 만든 당직 그룹 '+r.add2.map(x=>x.name).join(', ')+'은 「규칙·병동 설정」에서 병동과 연결하세요.':'')+' 확인 뒤 「확정」을 누르면 병동에 보입니다.');return}
+  if(t.dataset.plan){await BE.merge('app/config',{plan:t.dataset.plan,at:Date.now()});logAct('운영 방식: 플랜 '+t.dataset.plan);render();return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
 
-/* ===== 수련교육부 「인턴 근무표」(게시용·개인용) 읽기 · 2026.12 운영 규칙 ===== */
-const IN26={
-  slots:[{id:'int-md',name:'인턴 MD 병동B·당직',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'MD',exRot:'',code:'당'},
-    {id:'int-gs',name:'인턴 GS 당직',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'GS',exRot:'',code:'당'},
-    {id:'int-or',name:'인턴 GY·마이너1조 반당직 (수술실)',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'GY,OS,NS',exRot:'',code:'반'},
-    {id:'int-pd',name:'인턴 PD·마이너2조 당직 (병동·수술실)',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'PD,CS,RM,NU,EY,AN,PS,UR,ET',exRot:'',code:'당'},
-    {id:'int-er-d',name:'인턴 ER Day',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'ER',exRot:'',code:'D'},
-    {id:'int-er-3n',name:'인턴 ER 3N 브릿지',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'ER',exRot:'',code:'3N'},
-    {id:'int-er-n3',name:'인턴 ER N3 브릿지',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'ER',exRot:'',code:'N3'},
-    {id:'int-er-n',name:'인턴 ER Night',dept:'인턴',sub:'',years:'',mode:'auto',level:1,incRot:'ER',exRot:'',code:'N'}],
-  ward:['int-md','int-gs','int-or','int-pd'],
-  ops:{times:{
-      'int-md':{wdS:'07:00',wdE:'07:00',hoS:'07:00',hoE:'07:00',memo:'평일 07~18 병동B(나04~나06) 근무 후 18~익일 07 모든 MD 콜 · 토휴 07~21 가병동 MD·나07 케모포트 콜, 21~익일 07 모든 MD 콜'},
-      'int-gs':{wdS:'07:00',wdE:'07:00',hoS:'07:00',hoE:'07:00',memo:'평일 07~18 GS 업무 후 18~익일 07 모든 GS 콜 · 토휴 07~익일 07 모든 GS 콜'},
-      'int-or':{wdS:'18:00',wdE:'21:00',hoS:'07:00',hoE:'21:00',memo:'평일 07~18 본인 임상과 후 18~21 반당직(MD/GS 외 수술실 콜) · 토휴 07~21 MD/GS 외 수술실 콜 + 나병동 MD(나07 케모포트 제외) · PD 저녁근무 날은 반당직 없음'},
-      'int-pd':{wdS:'18:00',wdE:'07:00',hoS:'07:00',hoE:'07:00',memo:'평일 18~21 MD/GS 외 병동 콜, 21~익일 07 MD/GS 외 병동·수술실 콜 · 토휴 07~21 병동 콜, 21~익일 07 병동·수술실 콜 · 드레싱·치과 콜 포함'},
-      'int-er-d':{wdS:'07:00',wdE:'19:00',hoS:'07:00',hoE:'19:00',memo:'07~19 ER 업무만'},
-      'int-er-3n':{wdS:'15:00',wdE:'03:00',hoS:'15:00',hoE:'03:00',memo:'15~익일 03 ER 업무만'},
-      'int-er-n3':{wdS:'19:00',wdE:'03:00',hoS:'19:00',hoE:'03:00',memo:'19~익일 03 ER 업무만'},
-      'int-er-n':{wdS:'19:00',wdE:'07:00',hoS:'19:00',hoE:'07:00',memo:'19~익일 07 ER 업무만'}},
-    turns:[{id:'t-md-icu',parent:'int-md',name:'MD ICU턴',days:'wd',s:'07:00',e:'18:00',prio:2,code:'ICU'},
-      {id:'t-md-a',parent:'int-md',name:'MD 병동A턴 (가06~가10·나07~나10)',days:'wd',s:'07:00',e:'18:00',prio:1,code:'A'},
-      {id:'t-md-am',parent:'int-md',name:'MD 토휴 오전 (가병동)',days:'ho',s:'07:00',e:'12:00',prio:1,code:'오전'},
-      {id:'t-gs-am',parent:'int-gs',name:'GS 토휴 오전',days:'ho',s:'07:00',e:'12:00',prio:1,code:'오전'},
-      {id:'t-pd-eve',parent:'int-pd',name:'PD 저녁근무 (수술실)',days:'wd',s:'18:00',e:'21:00',prio:1,code:'저녁'}],
-    routes:[
-      {id:'m1',days:'wd',s:'07:00',e:'18:00',area:'가06~가10 · 나07~나10 MD (병동A)',to:['t-md-a'],scope:'int-md'},
-      {id:'m2',days:'wd',s:'07:00',e:'18:00',area:'나04~나06 MD (병동B)',to:['int-md'],scope:'int-md'},
-      {id:'m3',days:'wd',s:'07:00',e:'18:00',area:'ICU MD (3층 MSICU·NSICU 내과 입원환자 술기·동의서)',to:['t-md-icu'],scope:'int-md',need:'t-md-icu'},
-      {id:'m4',days:'wd',s:'07:00',e:'18:00',area:'ER·ICU 복수천자',to:['t-md-icu'],scope:'int-md',need:'t-md-icu'},
-      {id:'m5',days:'wd',s:'07:00',e:'18:00',area:'ER·ICU 복수천자 · ICU 술기 (ICU턴 미운영 날)',to:['int-md'],scope:'int-md',cond:'t-md-icu',note:'전문진료지원팀 back-up, 퇴근 뒤 당직 시작 전까지 공백은 병동B 인턴'},
-      {id:'m6',days:'wd',s:'18:00',e:'07:00',area:'모든 MD 콜 (전체 병동)',to:['int-md'],scope:'int-md'},
-      {id:'m7',days:'ho',s:'07:00',e:'12:00',area:'가병동 MD · 나07 케모포트',to:['t-md-am','int-md'],scope:'int-md'},
-      {id:'m8',days:'ho',s:'12:00',e:'21:00',area:'가병동 MD · 나07 케모포트',to:['int-md'],scope:'int-md'},
-      {id:'m9',days:'ho',s:'07:00',e:'21:00',area:'나병동 MD (나07 케모포트 제외)',to:['int-or'],scope:'int-md',note:'GY·마이너1조 당직인턴이 MD 인턴 대신'},
-      {id:'m10',days:'ho',s:'21:00',e:'07:00',area:'모든 MD 콜 (전체 병동)',to:['int-md'],scope:'int-md'},
-      {id:'g1',days:'wd',s:'07:00',e:'18:00',area:'GS 업무',to:['int-gs'],scope:'int-gs',note:'평일 낮에는 GS 정규 인턴도 GS 업무'},
-      {id:'g2',days:'wd',s:'18:00',e:'07:00',area:'모든 GS 콜',to:['int-gs'],scope:'int-gs'},
-      {id:'g3',days:'ho',s:'07:00',e:'12:00',area:'GS 콜',to:['t-gs-am','int-gs'],scope:'int-gs'},
-      {id:'g4',days:'ho',s:'12:00',e:'07:00',area:'모든 GS 콜',to:['int-gs'],scope:'int-gs'},
-      {id:'g5',days:'wd',s:'18:00',e:'21:00',area:'GS 수술 — 양방 동시에 열린 경우',to:['int-gs','int-or'],scope:'int-gs',note:'GS 인턴 우선, 동시에 열리면 GY·마이너1조 인턴'},
-      {id:'g6',days:'ho',s:'07:00',e:'21:00',area:'GS 수술 — 양방 동시에 열린 경우',to:['int-gs','int-or'],scope:'int-gs',note:'GS 인턴 우선, 동시에 열리면 GY·마이너1조 인턴'},
-      {id:'o1',days:'wd',s:'18:00',e:'21:00',area:'MD/GS 외 수술실 콜',to:['int-or'],scope:'int-or',cond:'t-pd-eve'},
-      {id:'o2',days:'wd',s:'18:00',e:'21:00',area:'MD/GS 외 수술실 콜',to:['t-pd-eve'],scope:'int-pd',need:'t-pd-eve',note:'PD 저녁근무 날 — GY·마이너1조 반당직 대신'},
-      {id:'o3',days:'ho',s:'07:00',e:'21:00',area:'MD/GS 외 수술실 콜',to:['int-or'],scope:'int-or'},
-      {id:'p1',days:'wd',s:'18:00',e:'21:00',area:'MD/GS 외 병동 콜 · 드레싱 · 치과',to:['int-pd'],scope:'int-pd'},
-      {id:'p2',days:'wd',s:'21:00',e:'07:00',area:'MD/GS 외 병동 · 수술실 콜 · 드레싱 · 치과',to:['int-pd'],scope:'int-pd'},
-      {id:'p3',days:'ho',s:'07:00',e:'21:00',area:'MD/GS 외 병동 콜 · 드레싱 · 치과',to:['int-pd'],scope:'int-pd'},
-      {id:'p4',days:'ho',s:'21:00',e:'07:00',area:'MD/GS 외 병동 · 수술실 콜 · 드레싱 · 치과',to:['int-pd'],scope:'int-pd'},
-      {id:'e1',days:'all',s:'07:00',e:'15:00',area:'응급실 인턴 (ER 업무만)',to:['int-er-d'],scope:'int-er-d'},
-      {id:'e2',days:'all',s:'15:00',e:'19:00',area:'응급실 인턴 (ER 업무만)',to:['int-er-d','int-er-3n'],scope:'int-er-d'},
-      {id:'e3',days:'all',s:'19:00',e:'03:00',area:'응급실 인턴 (ER 업무만)',to:['int-er-n','int-er-3n','int-er-n3'],scope:'int-er-d'},
-      {id:'e4',days:'all',s:'03:00',e:'07:00',area:'응급실 인턴 (ER 업무만)',to:['int-er-n'],scope:'int-er-d'}],
-    skills:{title:'인턴 술기 업무 분장 (26.5.30. 부 시행)',rows:[
-      ['남성 도뇨관 삽관','해당 병동/ICU 인턴','타 병동 인턴 · ICU: 병동B 인턴'],
-      ['L-tube','해당 병동/ICU 인턴','타 병동 인턴 · ICU: 전문진료지원팀'],
-      ['ABGA','해당 병동/ICU 인턴','타 병동 인턴 (부득이한 경우 전문진료지원팀)'],
-      ['Dressing (Chemoport 제외 모든 삽관 부위: 중심정맥관 포함, 창상 드레싱 등)','해당 병동/ICU 인턴','타 병동 인턴 · ICU: 전문진료지원팀'],
-      ['Chemoport 술기 (Dressing, Needling 모두 포함)','전문진료지원팀','전문진료지원팀'],
-      ['골수천자','병동A 인턴','병동B 인턴'],
-      ['복수천자 (오후에는 소화기내과 초음파실을 다른 검사 일정이 없을 때 사용 가능)','일반 병동: 병동B 인턴 · ER/ICU: ICU 인턴','일반 병동: 병동A 인턴 · ER/ICU: 병동B 인턴'],
-      ['신생검 보조','병동B 인턴','병동A 인턴'],
-      ['동의서','병동: 전문진료지원팀 · ICU: ICU 인턴','전문진료지원팀'],
-      ['각종 환자 keep (진정 등 포함)','해당 병동/ICU 인턴','Keep으로 인한 해당 인턴 담당 call을 전문진료지원팀이 back-up']],
-     notes:['골수천자·신생검 보조 등 술기 시행 시 우선 병동 인턴끼리 back-up, 부득이한 경우 각 과 진료지원팀이 업무 지원',
-      '휴가 등으로 수련의 결원 시 ICU 턴을 운용하지 않으며(ER/ICU 복수천자는 병동B 인턴), 전문진료지원팀이 back-up — 전문진료지원팀 퇴근 뒤 당직 시작 전까지 공백은 병동B 인턴']}}};
-const IN26_HEAD={'MD ICU':'t-md-icu','MD 병동A':'t-md-a','MD 병동B·당직':'int-md','MD 토휴 오전':'t-md-am','GS 당직':'int-gs','GS 토휴 오전':'t-gs-am','GY·마이너1조 반당직':'int-or','PD 저녁근무':'t-pd-eve','PD·마이너2조 당직':'int-pd','ER Day':'int-er-d','ER 3N 브릿지':'int-er-3n','ER N3 브릿지':'int-er-n3','ER Night':'int-er-n'};
-const in26Ready=()=>{const ids=new Set(slots(curYm()).map(s=>s.id));return Object.values(IN26_HEAD).every(id=>ids.has(id))};
-/* 날짜가 가로로 놓인 표 → 날짜가 세로인 표 */
-const WCODE=/^(OFF|ICU|병동\s*[AB]?|당직|반당직|저녁|연차|오전|D|N|3N|N3)(\s|\(|$)/;
-const cleanV=v=>String(v??'').replace(/\?$/,'').replace(/\s+/g,' ').trim();
-const tSuf=v=>{const m=String(v).match(/\(\s*(\d{1,2})\s*~\s*(?:익일|익|당일|당)?\s*(\d{1,2})\s*시?\s*\)/);return m?' ('+m[1].padStart(2,'0')+'~'+m[2].padStart(2,'0')+')':''};
-const ymDiff=(a,b)=>(+a.slice(0,4)-+b.slice(0,4))*12+(+a.slice(5)-+b.slice(5));
-document.addEventListener('change',e=>{if(e.target.id==='rosFile'&&e.target.files?.[0]){rosQuick(e.target.files[0]);e.target.value=''}});
-document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qRosDrop');if(d){e.preventDefault();d.classList.add('over')}});
-document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qRosDrop');if(d)d.classList.remove('over')});
-document.addEventListener('drop',e=>{const d=e.target.closest?.('#qRosDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer?.files?.[0];if(f)rosQuick(f)});
-document.addEventListener('click',async e=>{const t=e.target.closest('button[data-updel]');if(!t)return;const ym=t.dataset.updel;
-  if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent=(+ym.slice(5))+'월 당직표를 지웁니다 — 한 번 더 누르세요';t.classList.add('danger');setTimeout(()=>{if(t.isConnected){t.dataset.arm='';t.textContent='삭제';t.classList.remove('danger')}},6000);return}
-  t.disabled=true;t.textContent='지우는 중…';const steps=[];
-  try{const sc=S.sched[ym]||{};await setSched(ym,{},{pub:false,appr:null},'당직표 삭제');await schedMerge(ym,{tw:{},files:[],upAt:0,gaps:(sc.gaps||[]).filter(g=>g.src!=='imp')});logAct(ym+' 올린 당직표 삭제');steps.push([1,ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 당직표 삭제']);
-    const miss=setupMiss();if(miss.length)steps.push([0,'병동 화면에는 아직 반영되지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);
-    else{const left=(await pubMonths()).filter(x=>x.pub).length;const d=await buildPub({empty:!left});await ghPutV(d);snapSave();steps.push([1,'병동 화면에서도 뺌 — 반영 확인 중'+(left?'':' (올라간 당직표 없음)')])}}
-  catch(x){steps.push([0,'지우지 못함 — '+(x.message||x)])}
-  S.qRes={steps,extra:''};render()});
-document.addEventListener('click',e=>{const t=e.target.closest('button[data-impdrop]');if(!t||!S.impSrcs)return;S.impSrcs.splice(+t.dataset.impdrop,1);const L=mergeImps(S.impSrcs);S.impList=L.length?L:null;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname;impCheck()}else S.impSrcs=null;render()});
-document.addEventListener('click',e=>{const t=e.target.closest('button[data-impsel]');if(!t||!S.impList)return;S.imp=S.impList[+t.dataset.impsel];S.month=S.imp.ym;S.impName=S.imp.fname;render();impCheck()});
+/* =====================================================================
+   플랜 A: 팀 GitHub 저장소 보기 전용본으로 올리기
+   - 이름·과·연차는 누구나, 휴대폰 번호는 병원 비밀번호로 잠가 올림(AES-GCM, PBKDF2)
+   ===================================================================== */
+const PUB_DEF={repo:'appraisal-fee/rohslaw',path:'oncall/data.json',url:'https://appraisal-fee.github.io/rohslaw/oncall/',branch:'main'};
+const pubCfg=()=>{try{return{...PUB_DEF,...JSON.parse(localStorage.getItem('ocPub')||'{}')}}catch{return{...PUB_DEF}}};
+const pubTok=()=>{try{return localStorage.getItem('ocGhTok')||''}catch{return ''}};
+const pubPw=()=>{try{return localStorage.getItem('ocPw')||''}catch{return ''}};
+const TEL_RE=/(01[016789]|0\d{1,2})[-\s.)]?\d{3,4}[-\s.]?\d{4}/g;
+const b64e=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const pubQrKey=(mk)=>{try{let k=localStorage.getItem('ocQrKey');if(!k&&mk){const a=crypto.getRandomValues(new Uint8Array(15));k=b64e(a).replace(/\+/g,'-').replace(/\//g,'_');localStorage.setItem('ocQrKey',k);localStorage.setItem('ocQrKeyAt',String(Date.now()))}return k}catch{return ''}};
+const pubQrOn=()=>{try{return localStorage.getItem('ocQrTel')!=='0'}catch{return true}};
+document.addEventListener('toggle',e=>{if(e.target.id==='pubBox')S.pubOpen=e.target.open;if(e.target.id==='mdBox')S.mdOpen=e.target.open},true);
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const msg=h=>{const m=$('#pubMsg');if(m)m.innerHTML=h};
+ try{
+  if(t.id==='pubPwSave'){const v=$('#pubPw').value.trim();if(v.length<4){alertMsg('비밀번호는 4자 이상으로 정하세요.');return}localStorage.setItem('ocPw',v);logAct('병동 보기 비밀번호 변경');render();return}
+  if(t.id==='pubTokSave'){const v=$('#pubTok').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){alertMsg('github_pat_ 또는 ghp_로 시작하는 열쇠를 넣으세요.');return}localStorage.setItem('ocGhTok',v);render();return}
+  if(t.id==='pubTokDel'){localStorage.removeItem('ocGhTok');render();return}
+  if(t.id==='pubCfgSave'){localStorage.setItem('ocPub',JSON.stringify({repo:$('#pubRepo').value.trim()||PUB_DEF.repo,path:$('#pubPath').value.trim()||PUB_DEF.path,url:($('#pubUrl').value.trim()||PUB_DEF.url).replace(/\/?$/,'/'),branch:'main'}));render();return}
+  if(t.id==='pubGo'||t.id==='pubFile'){t.disabled=true;msg('만드는 중…');try{const d=await buildPub();
+      if(t.id==='pubFile'){await fileOut('data.json',new Blob([JSON.stringify(d)],{type:'application/json'}));msg('<span class="good">받았습니다. GitHub 웹 팀 저장소 → oncall 폴더에 덮어 올리세요.</span>')}
+      else{await ghPutV(d);snapSave();logAct('병동 보기 주소에 당직표 올림 ('+Object.keys(d.months).join(', ')+')');msg('<span class="good">올렸습니다. 1~2분 뒤 병동 화면에 반영됩니다.</span>')}}
+    catch(x){msg('<span class="bad">'+esc(x.message||x)+'</span>')}finally{t.disabled=false}return}
+  if(t.id==='pubQr'){await qrPrint(wards(curYm()).map(w=>w.name));return}
+ }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
+
+
+/* ----- 병동별 주 진료과(최대 3) · QR ----- */
+const wardList=()=>wards(curYm());
+const deptChoices=()=>[...new Set([...slots(curYm()).filter(s=>s.mode!=='turn'&&s.dept&&s.dept!=='인턴'&&s.dept!=='기타').map(s=>s.dept),...wardList().flatMap(w=>w.main||[])])].sort((a,b)=>a.localeCompare(b,'ko'));
+const autoMain=w=>[...new Set(slots(curYm()).filter(s=>w.slots.includes(s.id)&&s.dept&&s.dept!=='인턴'&&s.mode!=='turn').map(s=>s.dept))].slice(0,5);
+const mainOf=w=>(w.main&&w.main.length?w.main:autoMain(w));
+const viewUrl=(ward,depts)=>pubCfg().url+'?w='+encodeURIComponent(ward)+(depts&&depts.length?'&d='+encodeURIComponent(depts.join(',')):'')+(pubQrOn()&&pubQrKey()?'#k='+pubQrKey():'');
+const wardItem=w=>{const m=mainOf(w);return{title:w.name+((w.label||wardLabel(w.name))?' · '+(w.label||wardLabel(w.name)):''),sub:(m.length?m.join(' · ')+' 당직':'지금 당직 의사')+' 바로 보기',url:viewUrl(w.name,[])}};
+const deptItems=w=>mainOf(w).map(d=>({title:w.name+' · '+d,sub:d+' 당직 의사 바로 보기',url:viewUrl(w.name,[d])}));
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='qrTelChk'){localStorage.setItem('ocQrTel',t.checked?'1':'0');logAct('보안 QR '+(t.checked?'켬':'끔'));render();return}if(t.dataset.wmain===undefined)return;const[wn,i]=t.dataset.wmain.split('|');const ws=structuredClone(wardList());const w=ws.find(x=>x.name===wn);if(!w)return;
+  const m=[...(w.main||[])];m[+i]=t.value;w.main=[...new Set(m.filter(Boolean))].slice(0,5);await BE.merge('app/config',{wards:ws,at:Date.now()});ED.wards=null;logAct(wn+' 주 진료과: '+(w.main.join(', ')||'자동'));render()});
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const ws=wardList();
+  if(t.id==='qrKeySet'){const v=$('#qrKeyIn').value.trim();if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){alertMsg('열쇠는 영문·숫자 16자 이상입니다. 받은 열쇠를 그대로 붙여 넣으세요.');return}localStorage.setItem('ocQrKey',v);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 열쇠 직접 넣음');render();alertMsg('열쇠를 넣었습니다. 「다시 올리기」를 한 번 누르면 인쇄해 둔 QR로 열립니다.');return}
+  if(t.id==='qrKeyNew'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 붙어 있는 보안 QR이 모두 막힙니다 — 한 번 더';return}localStorage.removeItem('ocQrKey');pubQrKey(1);logAct('보안 QR 열쇠 새로 만듦');render();alertMsg('새 보안 QR 열쇠를 만들었습니다. 「병동에 다시 올리기」를 누른 뒤 QR을 다시 인쇄해 붙이세요.');return}
+  if(t.id==='wPreset'){$('#wPaste').value=WARD_PRESET;$('#wReplace').checked=true;$('#wPaste').focus();return}
+  if(t.id==='wPasteGo'){const D=deptChoices(),sl=slots(curYm());const lines=$('#wPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const out=[],bad=[],miss=new Set();
+    for(const l of lines){const o=parseWardLine(l,D);if(!o.name)continue;o.unk.forEach(x=>bad.push(o.name+': '+x));o.main.forEach(d=>{if(!D.includes(d))miss.add(d)});out.push(o)}
+    if(!out.length){alertMsg('넣을 병동이 없습니다. 「가05 내과, 외과」처럼 줄마다 적으세요.');return}
+    const ws=$('#wReplace').checked?[]:structuredClone(wardList());const ints=sl.filter(s=>s.dept==='인턴'&&s.mode!=='turn').map(s=>s.id);
+    for(const o of out){let w=ws.find(x=>x.name===o.name);const link=sl.filter(s=>o.main.includes(s.dept)&&s.mode!=='turn').map(s=>s.id);if(!w){w={name:o.name,slots:[...link,...ints]};ws.push(w)}else w.slots=[...new Set([...w.slots,...link])];w.main=o.main;w.label=wardLabel(o.name);w.note=o.note;w.codes=o.codes}
+    await BE.merge('app/config',{wards:ws,at:Date.now()});ED.wards=null;logAct('병동 목록 붙여넣기 '+out.length+'개');render();alertMsg(out.length+'개 병동을 넣었습니다.'+(bad.length?' 알 수 없는 약어(확인 필요): '+bad.join(', ')+'.':'')+(miss.size?' 아직 명단에 없는 과: '+[...miss].join(', ')+' — 명단을 올리면 자동으로 연결됩니다.':''));return}
+  if(t.dataset.qrw){await qrPrintItems([wardItem(ws.find(w=>w.name===t.dataset.qrw))]);return}
+  if(t.dataset.qrwd){const it=deptItems(ws.find(w=>w.name===t.dataset.qrwd));if(!it.length){alertMsg('주 진료과를 먼저 고르세요.');return}await qrPrintItems(it);return}
+  if(t.id==='qrAllW'){await qrPrintItems(ws.map(wardItem));return}
+  if(t.id==='qrAllWD'){await qrPrintItems(ws.flatMap(deptItems));return}});
+
+document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qDrop');if(d){e.preventDefault();d.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qDrop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const fs=[...(e.dataTransfer?.files||[])];if(fs.length>1){S.qRes=null;impMany(fs);return}const f=fs[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
+document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;const t=e.clipboardData?.getData('text');if(t&&t.includes('\t')){e.preventDefault();S.qRes=null;S.impName='붙여넣은 표';impRead('text',t)}});
+
+/* ===== 백업 파일 저장·불러오기 (이 PC 브라우저에 있는 명단·설정·당직표를 파일 하나로, 비밀번호로 잠금) ===== */
+const BK_SKIP=new Set(['ocGhTok']);
+const bkKeys=()=>Object.keys(localStorage).filter(k=>(k.startsWith('oncall:')||/^oc[A-Z]/.test(k))&&!BK_SKIP.has(k));
+const lastBk=()=>+(localStorage.getItem('ocLastBk')||0);

@@ -1,3 +1,28 @@
+/* ---------- 내 캘린더 (.ics) ---------- */
+function icsFor(pid){const r=cfg().rules,t=ymd(NOW()),from=add(t,-31);const ms=[...new Set([ymOf(from),ymOf(t),shiftYm(ymOf(t),1),shiftYm(ymOf(t),2)])];
+  const st=x=>x.replace(/-/g,'')+'T';const tm=s=>s.replace(':','')+'00';const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//oncall//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:내 당직','X-WR-TIMEZONE:Asia/Seoul','BEGIN:VTIMEZONE','TZID:Asia/Seoul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:KST','END:STANDARD','END:VTIMEZONE'];
+  const seq=Math.floor(Date.now()/60000)%2000000000;const mine=new Set();let n=0;
+  for(const m of ms){const a=S.sched[m]?.a||{};for(const d of mDays(m)){if(d<from)continue;for(const s of slots(m)){if(a[d]?.[s.id]!==pid)continue;mine.add(d+'|'+s.id);n++;const hol=isHol(d);
+    L.push('BEGIN:VEVENT','UID:'+pid+'-'+d+'-'+s.id+'@oncall','DTSTAMP:'+now,'SEQUENCE:'+seq,'DTSTART;TZID=Asia/Seoul:'+st(d)+tm(hol?r.dayStart:nsOf(d)),'DTEND;TZID=Asia/Seoul:'+st(add(d,1))+tm(r.dayStart),'SUMMARY:'+s.name+(hol?' (24시간)':''),'DESCRIPTION:'+(S.sched[m]?.pub?'확정':'임시')+' 당직 · 다음 날 '+r.dayStart+' 교대','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:당직 1시간 전','TRIGGER:-PT60M','END:VALARM','END:VEVENT')}}
+    for(const h of S.sched[m]?.hist||[])if(h.from===pid&&h.d>=from&&!mine.has(h.d+'|'+h.s)&&a[h.d]?.[h.s]!==pid){mine.add(h.d+'|'+h.s);const s=slots(m).find(x=>x.id===h.s);
+      L.push('BEGIN:VEVENT','UID:'+pid+'-'+h.d+'-'+h.s+'@oncall','DTSTAMP:'+now,'SEQUENCE:'+seq,'STATUS:CANCELLED','DTSTART;TZID=Asia/Seoul:'+st(h.d)+tm(isHol(h.d)?r.dayStart:nsOf(h.d)),'DTEND;TZID=Asia/Seoul:'+st(add(h.d,1))+tm(r.dayStart),'SUMMARY:(취소) '+(s?.name||'당직'),'END:VEVENT')}}
+  L.push('END:VCALENDAR');return{text:L.join('\r\n'),n}}
+function saveFile(name,text,type){fileOut(name,new Blob([text],{type}))}
+function renderAppr(ym,sc){const on=cfg().approval,st=apprSt(sc),a=sc?.appr||{},b=$('#pubBtn');$('#apprNo').hidden=true;$('#apprMemo').hidden=true;
+  if(!on){b.textContent=sc?.pub?'확정 해제 (임시로)':'이 달 당직표 확정';b.className=sc?.pub?'':'pri';b.disabled=false;$('#apprInfo').textContent='';return}
+  b.disabled=false;
+  if(st==='확정'){b.textContent='확정 해제 (임시로)';b.className='';b.disabled=!isAppr()}
+  else if(st==='요청'){if(isAppr()){b.textContent='승인·확정';b.className='pri';$('#apprNo').hidden=false;$('#apprMemo').hidden=false}else{b.textContent='결재 요청 취소';b.className=''}}
+  else{b.textContent=isAppr()?'확정 (결재권자)':'결재 요청';b.className='pri'}
+  $('#apprInfo').innerHTML='결재: '+(st==='확정'?'<span class="good">확정</span> · '+esc(a.okName||a.okBy||'')+' '+(a.okAt||sc.pubAt?fmtT(a.okAt||sc.pubAt):''):st==='요청'?'<b class="rulec">결재 요청 중</b> · '+esc(a.reqName||a.reqBy)+' '+fmtT(a.reqAt)+(isAppr()?'':' — 결재권자 승인을 기다립니다'):st==='반려'?'<span class="bad">반려</span> · '+esc(a.noName||a.noBy||'')+' '+fmtT(a.noAt)+(a.memo?' — '+esc(a.memo):''):'작성 중 (결재 전)')+(a.reqAt&&st==='확정'?' · 요청 '+esc(a.reqName||a.reqBy||'')+' '+fmtT(a.reqAt):'')}
+async function pubClick(ym){const sc=S.sched[ym]||{ym,a:{}};const me={id:S.me.id,name:S.me.name||S.me.id},now=Date.now();
+  if(!cfg().approval){await setSched(ym,sc.a||{},{pub:!sc.pub});logAct(ym+(sc.pub?' 확정 해제':' 당직표 확정'));return}
+  const st=apprSt(sc),a=sc.appr||{};
+  if(st==='확정'){if(!isAppr())return alertMsg('확정 해제는 결재권자만 할 수 있습니다.');await setSched(ym,sc.a||{},{pub:false,appr:{...a,st:'해제',offBy:me.id,offAt:now}});logAct(ym+' 확정 해제');return}
+  if(st==='요청'){if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{...a,st:'승인',okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 결재 승인·확정')}else{await setSched(ym,sc.a||{},{appr:{st:'작성'}});logAct(ym+' 결재 요청 취소')}return}
+  if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{st:'승인',reqBy:me.id,reqName:me.name,reqAt:now,okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 확정 (결재권자)')}
+  else{await setSched(ym,sc.a||{},{appr:{st:'요청',reqBy:me.id,reqName:me.name,reqAt:now}});logAct(ym+' 당직표 결재 요청')}}
 function apprBox(sc,cols){const a=sc?.appr||{};const c=(t,n,at)=>'<td><div class="ab-t">'+t+'</div><div class="ab-n">'+esc(n||'')+'</div><div class="ab-d num">'+(at?fmtT(at):'')+'</div></td>';
   return '<table class="abox"><tbody><tr><th>결재</th>'+(cols?cols.map(t=>c(t,'',null)).join(''):c('담당',a.reqName||a.reqBy,a.reqAt)+c('승인',sc?.pub?(a.okName||a.okBy||''):'',sc?.pub?(a.okAt||sc.pubAt):null))+'</tr></tbody></table>'}
 
@@ -50,43 +75,3 @@ function renderReport(){const base=curYm();const ks=[...new Set([shiftYm(base,1)
     '<h3>2. 검토 의견</h3><ul class="rplist">'+(worst.some(x=>x.lack)?'<li>최소 인원에도 못 미치는 당직('+worst.filter(x=>x.lack).map(x=>esc(x.name)).join(', ')+')은 교수(전문의) 당직 보완 또는 인접 과 통합 당직 검토가 필요합니다.</li>':'')+(tot(()=>1,'lackT')?'<li>목표 횟수 기준 부족 인원은 정원 내 추가 모집·파견 조정 시 우선순위 자료로 활용할 수 있습니다.</li>':'')+(mx>st.tgt+3?'<li>1인당 최대 '+mx+'회로 편차가 큽니다. 소수 인원 과의 당직 부담 완화 방안이 필요합니다.</li>':'')+'<li>세부 근거는 당직표 2쪽 준수 점검표와 아래 표를 참조합니다.</li></ul>'+
     '<h3>3. 최근 6개월 추이</h3><div class="scroll"><table class="stack rep"><thead><tr><th>월</th><th class="n">인턴</th><th class="n">전공의</th><th class="n">1인당 평균 당직</th><th class="n">최대 당직</th><th class="n">법 위반</th><th>상태</th></tr></thead><tbody>'+(trend.map(t=>'<tr><td class="num">'+t[0]+'</td><td class="n">'+t[1]+'명</td><td class="n">'+t[2]+'명</td><td class="n">'+t[3]+'회</td><td class="n">'+t[4]+'회</td><td class="n'+(t[5]?' bad':'')+'">'+t[5]+'건</td><td>'+t[6]+'</td></tr>').join('')||'<tr><td colspan="7" class="hint">편성된 당직표가 없습니다.</td></tr>')+'</tbody></table></div>'+
     '<h3>4. 당직 그룹별 인력</h3>'+reportHtml({...c,items:[]},ym).replace(/^[\s\S]*?<h3>인력 현황[^<]*<\/h3>/,'')}
-
-/* ---------- 수련환경평가 자료 (엑셀) ---------- */
-async function exportEval(yy){if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.utils.book_new();const sum=[['월','상태','결재 승인','인턴','전공의','빈칸','법 위반','병원 규칙 경고','1인당 평균 당직','최대 당직','실제 기록']],chk=[['월','근거','점검 항목','결과','해당자']],per=[['월','성명','소속','연차·순환','평일 당직','주말·공휴일','합계','주 평균 추정 시간','28일 최대 당직','휴가일','실제 최장 연속(시간)','실제 최소 휴식(시간)','실제 최대 4주 평균(시간/주)']],call=[['월','병동','콜','응답','무응답','평균 응답(분)']];const tabs=[];
-  for(const ym of tyMonths(+yy)){const mo=+ym.slice(5);const sc=S.sched[ym];if(!sc)continue;const v=validate(ym),c=compliance(ym),pp=people(ym),A=actualStats(ym)||{};const cc=Object.values(v.st).map(x=>x.tot).filter(x=>x>0);
-    sum.push([ym,sc.pub?'확정':'임시',sc.appr?.okName||sc.appr?.okBy||'',pp.filter(p=>p.dept==='인턴').length,pp.filter(p=>p.dept!=='인턴').length,v.issues.filter(x=>/빈칸/.test(x.msg)).length,v.issues.filter(x=>x.hard&&!/빈칸/.test(x.msg)).length,c.rules,cc.length?+(cc.reduce((a,b)=>a+b,0)/cc.length).toFixed(1):0,cc.length?Math.max(...cc):0,S.actual?.[ym]?'있음':'']);
-    for(const x of c.items)chk.push([ym,x.law,x.title,x.n?'위반 '+x.n+'건':'준수',(x.who||[]).join(', ')]);
-    for(const[id,t]of Object.entries(v.st)){const p=v.byId[id];const a=A[id];per.push([ym,p.name,p.dept,p.dept==='인턴'?rot(p):p.year,t.wn,t.hn,t.tot,+t.avg.toFixed(1),t.mx28,t.lv,a?+a.maxC.toFixed(1):'',a&&a.minR!=null?+a.minR.toFixed(1):'',a?+a.max4.toFixed(1):''])}
-    const byW={};for(const k of S.calls.filter(x=>x.ym===ym||ymOf(x.date)===ym)){const o=byW[k.ward]??={n:0,ok:0,no:0,t:0};o.n++;if(k.status==='응답'){o.ok++;if(k.resAt)o.t+=(k.resAt-k.at)/60000}if(k.status==='무응답')o.no++}
-    for(const[w,o]of Object.entries(byW))call.push([ym,w,o.n,o.ok,o.no,o.ok?+(o.t/o.ok).toFixed(1):'']);
-    const sl=slots(ym);tabs.push([mo+'월 당직표',[['날짜',...sl.map(s=>s.name)],...mDays(ym).map(d=>[fmtD(d),...sl.map(s=>{const x=sc.a?.[d]?.[s.id];return pName(x)?.name||x||''})])]])}
-  if(sum.length<2)throw new Error(yy+' 수련연도 당직표가 없습니다');const add2=(n,rows,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=(w||rows[0].map(()=>14)).map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
-  add2('월별 요약',sum);add2('준수 점검',chk,[9,30,52,12,40]);add2('개인별 근무',per);add2('콜 응답',call);for(const[n,r]of tabs)add2(n,r,[10,...r[0].slice(1).map(()=>11)]);
-  await fileOut('수련환경평가자료_'+yy+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
-function headBtns(){const ok='Notification' in window&&Notification.permission==='default'&&S.me&&['res','ward','view'].includes(S.me.role);$('#ntfBtn').hidden=!ok}
-function lunar(d){if(!LUNF)return '';const p=LUNF.formatToParts(new Date(d+'T12:00:00+09:00'));return '음 '+(p.find(x=>x.type==='month')?.value||'')+'.'+(p.find(x=>x.type==='day')?.value||'')}
-function sunLon(ms){const JD=(ms+69e3)/864e5+2440587.5,T=(JD-2451545)/36525,r=Math.PI/180;const L0=280.46646+36000.76983*T+0.0003032*T*T,M=(357.52911+35999.05029*T-0.0001537*T*T)*r;
-  const C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(M)+(0.019993-0.000101*T)*Math.sin(2*M)+0.000289*Math.sin(3*M);const l=L0+C-0.00569-0.00478*Math.sin((125.04-1934.136*T)*r);return ((l%360)+360)%360}
-function solarTerm(d){if(d in STC)return STC[d];const t0=Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-9*36e5;const a=sunLon(t0);let b=sunLon(t0+864e5);if(b<a)b+=360;
-  const ka=Math.floor(a/15),kb=Math.floor(b/15);return STC[d]=kb!==ka?TERMS[kb%24]:''}
-/* 가톨릭 교회력 (한국 천주교 전례력 기준: 공현·승천·성체성혈은 주일에 지냄) */
-function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
-  const x=h+l-7*m+114;return y+'-'+pad(Math.floor(x/31))+'-'+pad(x%31+1)}
-function litYear(y){if(LITC[y])return LITC[y];const M={};const dow=d=>pd(d).getDay();const set=(d,n,c,rk)=>{if(!M[d]||M[d].r<rk)M[d]={n,c,r:rk}};const E=easter(y),ash=add(E,-46);
-  let ep=y+'-01-02';while(dow(ep))ep=add(ep,1);const bap=+ep.slice(8)>=7?add(ep,1):add(ep,7);
-  set(y+'-01-01','천주의 성모 마리아 대축일','백',4);set(ep,'주님 공현 대축일','백',4);set(bap,'주님 세례 축일','백',3);
-  for(let s=dow(bap)?add(bap,6):add(bap,7),n=2;s<ash;s=add(s,7),n++)set(s,'연중 제'+n+'주일','녹',2);
-  set(ash,'재의 수요일','자',4);for(let i=1;i<=5;i++)set(add(ash,4+7*(i-1)),'사순 제'+i+'주일',i===4?'장미':'자',4);
-  set(add(E,-7),'주님 수난 성지 주일','홍',5);set(add(E,-3),'주님 만찬 성목요일','백',5);set(add(E,-2),'주님 수난 성금요일','홍',5);set(add(E,-1),'부활 성야','백',5);set(E,'주님 부활 대축일','백',6);
-  set(add(E,7),'부활 제2주일 (하느님의 자비 주일)','백',5);for(let i=3;i<=6;i++)set(add(E,7*(i-1)),'부활 제'+i+'주일','백',4);
-  set(add(E,42),'주님 승천 대축일','백',4);set(add(E,49),'성령 강림 대축일','홍',5);set(add(E,56),'삼위일체 대축일','백',4);set(add(E,63),'그리스도의 성체 성혈 대축일','백',4);set(add(E,68),'예수 성심 대축일','백',4);
-  const ck=add(advent1(y),-7);for(let s=add(E,56);s<ck;s=add(s,7))set(s,'연중 제'+(34-(di(ck)-di(s))/7)+'주일','녹',2);set(ck,'그리스도 왕 대축일','백',4);
-  for(let i=0;i<4;i++)set(add(advent1(y),7*i),'대림 제'+(i+1)+'주일',i===2?'장미':'자',4);
-  set(y+'-12-25','주님 성탄 대축일','백',6);let hf=null;for(let d=y+'-12-26';d<=y+'-12-31';d=add(d,1))if(!dow(d))hf=d;set(hf||y+'-12-30','성가정 축일','백',3);
-  const holy=d=>d>=add(E,-7)&&d<=add(E,7);
-  let jo=y+'-03-19';if(holy(jo))jo=add(E,-8);else if(!dow(jo))jo=add(jo,1);set(jo,'성 요셉 대축일','백',3.5);
-  let an=y+'-03-25';if(holy(an))an=add(E,8);else if(!dow(an)&&an>=ash)an=add(an,1);set(an,'주님 탄생 예고 대축일','백',3.5);
-  let im=y+'-12-08';if(!dow(im))im=add(im,1);set(im,'원죄 없이 잉태되신 복되신 동정 마리아 대축일 (한국 교회 수호자)','백',3.5);
-  for(const[md,n,c,rk]of [['02-02','주님 봉헌 축일','백',2.5],['06-24','성 요한 세례자 탄생 대축일','백',3.5],['06-29','성 베드로와 성 바오로 사도 대축일','홍',3.5],['07-05','성 김대건 안드레아 사제 순교자 대축일','홍',3.5],['08-06','주님의 거룩한 변모 축일','백',2.5],['08-15','성모 승천 대축일','백',3.5],['09-14','성 십자가 현양 축일','홍',2.5],['09-20','한국 순교자 대축일','홍',3.5],['11-01','모든 성인 대축일','백',3.5],['11-02','위령의 날','자',2.6],['11-09','라테라노 대성전 봉헌 축일','백',2.5]])set(y+'-'+md,n,c,rk);
-  return LITC[y]=M}
-function daySub(d,o=calOpt()){const out=[];{const a=spLabel(d);if(a)out.push({t:a,k:'anniv'})}if(o.lunar){const l=lunar(d);if(l)out.push({t:l,k:'lun'})}if(o.term){const t=solarTerm(d);if(t)out.push({t,k:'term'})}if(o.lit){const x=litDay(d);if(x)out.push({t:x.n,k:'lit',c:x.c})}return out}

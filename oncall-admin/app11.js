@@ -1,3 +1,68 @@
+function vqParse(text){let t=String(text||'').toUpperCase();const P={raw:text,level:0,date:null,ward:null,depts:[],intern:false,person:null,night:false,score:0};
+  if(/(1|일)\s*차/.test(t))P.level=1;else if(/(2|이)\s*차/.test(t))P.level=2;else if(/(3|삼)\s*차|교수|전문의|스탭|스태프/.test(t))P.level=3;
+  t=t.replace(/(1|2|3|일|이|삼)\s*차/g,' ');
+  t=t.replace(/([일이삼사오육칠팔구십]+)\s*(월|일(?!요)|시|\s*병동)/g,(m,a,b)=>{const n=korNum(a);return n==null?m:' '+n+b.trim()});
+  const c=t.replace(/\s+/g,'');const today=ymd(NOW());
+  if(/모레/.test(c))P.date=add(today,2);else if(/내일/.test(c))P.date=add(today,1);else if(/어제/.test(c))P.date=add(today,-1);
+  let m=t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);if(m){let x=normDate(today.slice(0,4)+'-'+m[1]+'-'+m[2]);if(x&&x<add(today,-90))x=normDate((+today.slice(0,4)+1)+'-'+m[1]+'-'+m[2]);if(x)P.date=x}
+  else if(m=t.match(/(\d{1,2})\s*일(?!요)/)){const n=+m[1];let x=ymOf(today)+'-'+pad(n);if(n<+today.slice(8)-7)x=shiftYm(ymOf(today),1)+'-'+pad(n);if(n>=1&&n<=31&&mDays(ymOf(x)).includes(x))P.date=x}
+  m=c.match(/(다음주|담주|이번주)?(월|화|수|목|금|토|일)요일/);if(m&&!P.date){const w='일월화수목금토'.indexOf(m[2]);P.date=m[1]&&/다음|담/.test(m[1])?add(weekKey(today),7+(w+6)%7):add(today,(w-pd(today).getDay()+7)%7)}
+  if(/밤|야간|저녁|당직시작/.test(c))P.night=true;
+  if(P.date)P.score+=2;
+  const ym=ymOf(P.date||dutyNow().date);
+  const ws=wards(ym);const wn=n=>n.replace(/\(.*?\)|\s/g,'').toUpperCase();
+  P.ward=ws.find(w=>wn(w.name)&&c.includes(wn(w.name)))?.name||null;
+  if(!P.ward&&(m=c.match(/(\d+)병동/)))P.ward=ws.find(w=>wn(w.name).includes(m[1]+'병동'))?.name||null;
+  if(!P.ward&&/중환자실|ICU/.test(c))P.ward=ws.find(w=>/중환자|ICU/i.test(w.name))?.name||null;
+  if(P.ward)P.score+=3;
+  let rest=P.ward?c.replace(wn(P.ward),''):c;
+  if(/인턴/.test(rest)){P.intern=true;P.score+=2}
+  const depts=[...new Set(slots(ym).map(s=>s.dept).filter(d=>d&&d!=='인턴'))];
+  const al=[];for(const d of depts){const keys=new Set([d,d.replace(/(의학과|과)$/,''),...(DEPT_ALIAS[d]||[])]);for(const k of keys)if(k.length>=2||/^[A-Z]{2,}$/.test(k))al.push([k.toUpperCase(),d])}
+  for(const k0 of Object.keys(DEPT_ALIAS))if(!depts.includes(k0))for(const k of DEPT_ALIAS[k0])if(k.length>=2)al.push([k.toUpperCase(),'?'+k0]);
+  al.sort((a,b)=>b[0].length-a[0].length);
+  for(const[k,d]of al){if(rest.includes(k)){if(d[0]==='?'){P.unknownDept=d.slice(1)}else if(!P.depts.includes(d))P.depts.push(d);rest=rest.split(k).join('·');P.score+=3}}
+  const ppl=people(ym),names=[...ppl.map(p=>({id:p.id,name:p.name})),...(S.profs||[]).map(p=>({id:p.name,name:p.name,prof:true}))].filter(x=>x.name&&x.name.length>=2).sort((a,b)=>b.name.length-a.name.length);
+  const hit=names.find(x=>rest.includes(x.name.toUpperCase()));if(hit){P.person=hit;P.score+=4}
+  if(/누구|당직|연락|찾아|전화/.test(c))P.score+=1;return P}
+function vqRun(text){const P=vqParse(text);if(!S.me)return null;const r=cfg().rules,today=ymd(NOW());
+  /* 사람 이름: 다음 당직 */
+  if(P.person&&!P.depts.length&&!P.ward){const out=[];for(const m of [ymOf(today),shiftYm(ymOf(today),1)]){watch('sched/'+m);const a=S.sched[m]?.a||{};for(const d of mDays(m))if(d>=(P.date||today))for(const s of slots(m))if(a[d]?.[s.id]===P.person.id)out.push({d,s})}
+    const p=pName(P.person.id);return{...P,kind:'person',p,list:out.slice(0,6)}}
+  const now=!P.date,{date:nd,phase}=dutyNow();const date=P.date||nd;const ym=ymOf(date);watch('sched/'+ym);
+  let cand=slots(ym);const ws=wards(ym);const myWard=S.ward&&S.ward!=='전체'?S.ward:S.me.ward;
+  if(P.ward)cand=cand.filter(s=>(ws.find(w=>w.name===P.ward)?.slots||[]).includes(s.id));
+  if(P.intern&&P.depts.length){const d=P.depts[0];const k=/산부|소아/.test(d)?'산부':d==='내과'?'내과':'외과';cand=cand.filter(s=>s.dept==='인턴'&&s.name.includes(k));if(!cand.length)cand=slots(ym).filter(s=>s.dept==='인턴')}
+  else if(P.intern)cand=cand.filter(s=>s.dept==='인턴');
+  else if(P.depts.length)cand=cand.filter(s=>P.depts.includes(s.dept));
+  else if(!P.ward&&myWard)cand=cand.filter(s=>(ws.find(w=>w.name===myWard)?.slots||[]).includes(s.id));
+  else if(!P.ward)return{...P,kind:'ask',msg:P.unknownDept?P.unknownDept+'는 당직표에 없는 진료과입니다. 다른 과나 병동을 말해 주세요.':'어느 진료과나 병동의 당직을 찾을까요? 예: 「지금 내과 당직」, 「5병동 오늘 밤」'};
+  let note='';if(P.level){const f=cand.filter(s=>+s.level===P.level);if(f.length)cand=f;else note=['','1차','2차','교수'][P.level]+' 당직은 따로 없어 해당 당직을 모두 보여 드립니다.'}
+  cand=cand.sort((a,b)=>(a.dept==='인턴'?0:1)-(b.dept==='인턴'?0:1)||a.dept.localeCompare(b.dept,'ko')||a.level-b.level).slice(0,14);
+  if(!cand.length)return{...P,kind:'ask',msg:'조건에 맞는 당직 그룹이 없습니다. 진료과나 병동을 다시 말해 주세요.'};
+  const items=cand.map(s=>{const v=dutyOf(date,s.id);const p=v?pName(v):null;return{s,v,p}});
+  const st=isHol(date)?r.dayStart:nsOf(date);
+  const when=(now?(phase==='day'?'오늘 밤 당직':'지금 당직'):fmtD(date)+' 당직')+' · '+fmtD(date)+' '+st+' ~ 다음 날 '+r.dayStart;
+  return{...P,kind:'duty',date,now,phase,when,items,note,loaded:!!S.sched[ym]}}
+function vqSpeech(R){if(!R)return '';if(R.kind==='ask')return R.msg;
+  if(R.kind==='person'){const n=R.p?.name||R.person.name;if(!R.list.length)return n+' 선생님은 앞으로 잡힌 당직이 없습니다.';const d=R.list[0];return n+' 선생님 다음 당직은 '+(+d.d.slice(5,7))+'월 '+(+d.d.slice(8))+'일 '+'일월화수목금토'[pd(d.d).getDay()]+'요일, '+d.s.name+'입니다.'+(R.list.length>1?' 그 뒤로 '+(R.list.length-1)+'번 더 있습니다.':'')}
+  const head=R.now&&R.phase==='day'?'지금은 정규 근무 시간이라 주치의에게 먼저 연락하세요. 오늘 밤 당직은 ':R.now?'지금 당직은 ':(+R.date.slice(5,7))+'월 '+(+R.date.slice(8))+'일 당직은 ';
+  const said=R.items.slice(0,3).map(x=>x.s.name.replace(/ 당직$/,'')+' '+(x.p?x.p.name+' 선생님'+(x.p.tel?', '+telSay(x.p.tel):''):x.v?x.v:'미배정'));
+  return (R.note?R.note+' ':'')+head+said.join('. ')+'.'+(R.items.length>3?' 나머지 '+(R.items.length-3)+'건은 화면을 보세요.':'')}
+function vcShow(text,R,again){const o=$('#vcOut');if(!R){vcMsg('로그인한 뒤 쓸 수 있습니다.');return}
+  if(R.kind==='duty'&&!R.loaded&&!again){o.innerHTML='<p class="hint">당직표를 불러오는 중…</p>';setTimeout(()=>vcShow(text,vqRun(text),true),900);return}
+  let h='';if(R.kind==='ask')h='<p class="banner">'+esc(R.msg)+'</p>';
+  else if(R.kind==='person'){h='<h3 style="margin:6px 0">'+esc((R.p?.name||R.person.name)+' 선생님 앞으로의 당직')+'</h3>'+(R.list.length?'<div class="board">'+R.list.map(x=>'<div class="tag"><div class="slot"><span>'+esc(x.s.name)+'</span><span class="lv">'+(isHol(x.d)?'24시간':'평일 야간')+'</span></div><div class="who-n num">'+esc(fmtD(x.d))+'</div><div class="meta">'+(isHol(x.d)?cfg().rules.dayStart:nsOf(x.d))+' ~ 다음 날 '+cfg().rules.dayStart+'</div></div>').join('')+'</div>':'<p class="banner">앞으로 잡힌 당직이 없습니다.</p>')+(R.p?.tel?telHtml(R.p.tel):'')}
+  else h='<h3 style="margin:6px 0">'+esc(R.when)+(R.ward?' · '+esc(R.ward):'')+'</h3>'+(R.note?'<p class="hint" style="margin:0 0 8px">'+esc(R.note)+'</p>':'')+(R.now&&R.phase==='day'?'<p class="hint" style="margin:0 0 8px">지금은 평일 정규 근무시간입니다. 우선 담당 주치의·의국으로 연락하세요.</p>':'')+'<div class="board">'+R.items.map(x=>'<div class="tag'+(+x.s.level>1?' l2':'')+(x.v?'':' empty')+'"><div class="slot"><span>'+esc(x.s.name)+'</span><span class="lv">'+LV(x.s.level)+'</span></div><div class="who-n">'+esc(x.p?x.p.name:x.v||'미배정')+'</div><div class="meta">'+(x.p?personLine(x.p):'')+'</div>'+telHtml(x.p?.tel||'')+'</div>').join('')+'</div>';
+  o.innerHTML=h;if(VC.speak)vcSay(vqSpeech(R))}
+function vcSay(t){if(!t)return;if(VC.tts){VC.tts.speak(t,{language:'ko'}).catch(()=>{});return}
+  if(window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(e){}}}
+function stopSpeak(){try{VC.tts?.stop().catch(()=>{})}catch(e){}try{window.speechSynthesis?.cancel()}catch(e){}}
+function vcOpen(){const b=$('#vcBox');b.hidden=false;$('#vcSpeak').checked=VC.speak;vcMicUI();
+  const p=people(curYm())[0];const ex=['지금 당직 누구야','오늘 밤 내과 1차','내일 정형외과 당직','토요일 외과 당직',(wards(curYm())[0]?.name||'').replace(/\(.*?\)/,'')+' 지금 당직',p?p.name+' 다음 당직':''].filter(x=>x.trim());
+  $('#vcEx').innerHTML=ex.map(x=>'<button class="chip" data-vcex="'+esc(x)+'">'+esc(x)+'</button>').join('')}
+function vcClose(){$('#vcBox').hidden=true;stopSpeak();if(VC.on){if(VC.dict)VC.dict.stop().catch(()=>{});else VC.rec?.abort?.()}}
+
 /* ---------- QR로 연 병동: 그 병동 진료과별 당직일 ---------- */
 function renderQrDays(){const box=$('#qrDays');const on=!!S.me?.qr;box.hidden=!on;$('#wardChips').hidden=on;if(!on)return;
   const RG=LS.get('qdRange')||'day';const today0=dutyNow().date;const N={day:1,week:7,two:14}[RG];
@@ -35,48 +100,3 @@ function genOnly(ym){const sl=slots(ym).filter(s=>s.mode==='auto');if(isDept())r
   if(resByDept())return new Set(sl.filter(s=>s.dept==='인턴').map(s=>s.id));return null}
 function deptIssues(ym,dept,res){const sl=slots(ym).filter(s=>s.dept===dept),names=sl.map(s=>s.name);const is=(res||validate(ym)).issues.filter(i=>(i.pid&&pName(i.pid)?.dept===dept)||(!i.pid&&names.some(n=>(i.msg||'').startsWith(n))));
   const a=S.sched[ym]?.a||{};const filled=mDays(ym).filter(d=>sl.some(s=>a[d]?.[s.id])).length;return{hard:is.filter(i=>i.hard),rule:is.filter(i=>i.rule),filled}}
-function renderDeptPanel(ym){const box=$('#deptPanel');const sc=S.sched[ym],ds=sc?.deptSt||{};const res=validate(ym);
-  if(isDept()){const d=S.me.ward,x=ds[d]||{st:'작성중'},I=deptIssues(ym,d,res);box.hidden=false;
-    box.innerHTML='<h3 style="margin:0 0 6px">'+esc(d)+' 당직표 작성 <span class="'+DST[x.st]+'">— '+esc(x.st)+'</span></h3>'+
-      (sc?.deptDue?'<p style="margin:0 0 6px"><b>작성 마감 '+esc(fmtD(sc.deptDue))+'</b> · '+(()=>{const n=di(sc.deptDue)-di(ymd(NOW()));return n>0?n+'일 남음':n===0?'오늘 마감':'<span class="bad">마감 지남</span>'})()+'</p>':'')+'<p class="hint" style="margin:0 0 8px">레지던트 당직은 과에서 짜고, 수련교육부가 수련규정 위반만 점검합니다. ◀ ▶로 다음 달 이후도 미리 짤 수 있습니다. 아래 표에서 직접 고르거나 「규칙대로 자동 편성」으로 '+esc(d)+'만 채운 뒤 고쳐 쓰세요.</p>'+
-      '<p style="margin:0 0 8px">전공의법·수련규정 위반 <b class="'+(I.hard.length?'bad':'good')+'">'+I.hard.length+'건</b> · 병원 규칙 경고 <b>'+I.rule.length+'건</b> · 채운 날 '+I.filled+'/'+mDays(ym).length+'일'+(x.st==='보완요청'&&x.memo?' · <span class="bad">수련교육부 보완 요청: '+esc(x.memo)+'</span>':'')+'</p>'+
-      (sc?.pub?'<p class="hint">확정된 달입니다. 바꿀 일이 있으면 수련교육부에 요청하세요.</p>':x.st==='점검완료'?'<p class="good">수련교육부 점검 완료 — 바꿀 일이 있으면 수련교육부에 요청하세요.</p>':x.st==='제출'?'<button data-dsub="cancel">제출 취소 (다시 고치기)</button>':'<button class="pri" data-dsub="send"'+(I.hard.length?' title="위반이 남아 있어도 제출은 됩니다"':'')+'>수련교육부에 점검 요청 (제출)</button>'+(I.hard.length?' <span class="rulec">위반이 남아 있습니다. 고친 뒤 제출하세요.</span>':''));return}
-  if(!staff()){box.hidden=true;return}const L=resDepts(ym);box.hidden=!L.length||!resByDept();if(box.hidden)return;
-  box.innerHTML='<h3 style="margin:0 0 6px">레지던트 당직표 — 과별 제출·점검 <span class="hint">(인턴은 수련교육부가 자동 편성)</span></h3><div class="scroll"><table class="stack"><thead><tr><th>진료과</th><th>당직 신청</th><th>상태</th><th class="n">채운 날</th><th class="n">법·규정 위반</th><th class="n">병원 규칙 경고</th><th>제출·점검</th><th></th></tr></thead><tbody>'+
-    L.map(d=>{const x=ds[d]||{st:'작성중'},I=deptIssues(ym,d,res);const pp=deptPeople(ym,d),sb=pp.filter(p=>prefOf(p.id,ym).done).length,ws=winState(ym,d);return '<tr><td><b>'+esc(d)+'</b></td><td><span class="'+(sb===pp.length&&pp.length?'good':'')+'">제출 '+sb+'/'+pp.length+'</span><div class="hint">'+esc(ws.st==='none'?'기간 미정':ws.st==='open'?'신청 중 ~'+fmtD(ws.w.e):ws.st==='before'?fmtD(ws.w.s)+' 시작':'마감')+'</div></td><td class="'+DST[x.st]+'">'+esc(x.st)+'</td><td class="n">'+I.filled+'/'+mDays(ym).length+'</td><td class="n'+(I.hard.length?' bad':'')+'">'+I.hard.length+'</td><td class="n">'+I.rule.length+'</td><td class="hint">'+esc([x.subAt?'제출 '+fmtT(x.subAt):'',x.chkAt?(x.st==='보완요청'?'보완 요청 ':'점검 ')+fmtT(x.chkAt):'',x.memo||''].filter(Boolean).join(' · '))+'</td><td>'+
-      (x.st==='제출'||x.st==='점검완료'||x.st==='보완요청'?'<button class="sm" data-dview="'+esc(d)+'">보기</button> ':'')+(x.st==='제출'?'<button class="sm pri" data-dok="'+esc(d)+'"'+(I.hard.length?' disabled title="위반을 먼저 고쳐야 합니다"':'')+'>점검 완료</button> <button class="sm" data-dno="'+esc(d)+'">보완 요청</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'+
-    deptAccHtml(ym)+'<div class="row" style="margin-top:6px"><input id="dMemo" placeholder="보완 요청 사유 (예: 12/24 연속 당직)" style="flex:1 1 280px" aria-label="보완 요청 사유"><label class="optck"><input type="checkbox" id="resByDeptChk"'+(resByDept()?' checked':'')+'> 레지던트는 과에서 작성 (자동 편성은 인턴만)</label></div>'}
-async function setDeptSt(ym,dept,patch){const sc=S.sched[ym]||{ym,a:{}};const deptSt={...(sc.deptSt||{}),[dept]:{...((sc.deptSt||{})[dept]||{}),...patch}};await BE.merge('sched/'+ym,{ym,deptSt,a:sc.a||{}});S.sched[ym]={...sc,deptSt}}
-async function saveDeptAcc(m){await BE.merge('app/hrules',{deptAcc:m});S.hr={...(S.hr||{}),deptAcc:m}}
-async function grantDept(dept){const m={...deptAcc()},x=m[dept],person=($('[data-dperson="'+CSS.escape(dept)+'"]')?.value||'').trim(),pw=newPw(),now=Date.now();
-  if(x){await BE.updateAccount(x.id,{off:false,name:person||x.person||dept+' 당직 담당'});await BE.reissue(x.id,pw);m[dept]={...x,person:person||x.person||'',off:false,at:now,by:S.me.id}}
-  else{let n=1,id;for(;;){id='dept'+pad(n);if(!Object.values(m).some(v=>v.id===id)&&!(await BE.get('logins/'+id)))break;n++}
-    await BE.createAccount({id,role:'dept',name:person||dept+' 당직 담당',ward:dept,pid:''},pw);m[dept]={id,person,off:false,at:now,by:S.me.id}}
-  await saveDeptAcc(m);logAct(dept+' 당직표 작성 권한 부여 ('+m[dept].id+')');S.dAccOut={dept,id:m[dept].id,pw};render()}
-async function revokeDept(dept){const m={...deptAcc()},x=m[dept];if(!x)return;await BE.updateAccount(x.id,{off:true});m[dept]={...x,off:true,offAt:Date.now(),by:S.me.id};await saveDeptAcc(m);logAct(dept+' 당직표 작성 권한 회수');S.dAccOut=null;render()}
-function deptAccHtml(ym){const m=deptAcc(),L=resDepts(ym),sc=S.sched[ym];const due=sc?.deptDue||'';
-  const out=S.dAccOut?'<p class="banner"><b>'+esc(S.dAccOut.dept)+'</b> 작성 권한을 주었습니다 — 아이디 <b class="num">'+esc(S.dAccOut.id)+'</b> · 비밀번호 <b class="num">'+esc(S.dAccOut.pw)+'</b> (지금만 보입니다. 담당 의국장에게 전해 주세요) <button class="sm" data-copy="아이디 '+esc(S.dAccOut.id)+' / 비밀번호 '+esc(S.dAccOut.pw)+'">복사</button></p>':'';
-  return '<details id="dAccBox" class="panel" style="margin:10px 0 0"'+(Object.keys(m).length&&!S.dAccOut&&!S.dAccOpen?'':' open')+'><summary><b>과 작성 권한</b> <span class="hint">— 권한을 받은 과(의국장 등)는 다음 달 이후 당직표도 미리 짤 수 있습니다</span></summary>'+out+
-    '<div class="row" style="margin:8px 0"><label class="optck">'+esc(ym.replace('-','년 '))+'월 작성 마감 <input id="dDue" class="num" value="'+esc(due.replace(/-/g,''))+'" placeholder="20261220" style="width:130px;min-height:36px" aria-label="작성 마감일"></label><button class="sm" id="dDueSave">마감일 저장</button><span class="hint">과 화면에 마감일과 남은 날이 보입니다.</span></div>'+
-    '<div class="scroll"><table class="stack"><thead><tr><th>진료과</th><th>담당자</th><th>아이디</th><th>상태</th><th></th></tr></thead><tbody>'+
-    L.map(d=>{const x=m[d];const st=!x?'<span class="hint">권한 없음</span>':x.off?'<span class="bad">회수됨</span>':'<span class="good">작성 가능</span>';
-      return '<tr><td><b>'+esc(d)+'</b></td><td><input data-dperson="'+esc(d)+'" value="'+esc(x?.person||'')+'" placeholder="예: 의국장 홍길동" style="min-height:36px" aria-label="'+esc(d)+' 담당자"></td><td class="num">'+esc(x?.id||'—')+'</td><td>'+st+'</td><td>'+
-        (!x||x.off?'<button class="sm pri" data-dgrant="'+esc(d)+'">'+(x?'다시 주기':'권한 주기')+'</button>':'<button class="sm" data-dgrant="'+esc(d)+'">비밀번호 다시 발급</button> <button class="sm" data-drevoke="'+esc(d)+'">권한 회수</button>')+'</td></tr>'}).join('')+'</tbody></table></div></details>'}
-/* ---------- 근무 규칙 (수련규정 기준 한눈에) ---------- */
-function ruleBookHtml(){const r=cfg().rules,c=hr('__common__');const er=Object.entries(hrDoc().byDept||{}).filter(([,o])=>o.er).map(([d])=>d);
-  const law=[['연속 수련','당직 포함 '+r.contMax+'시간 이내 (휴게·인수인계 포함). 환자 위중·재해 등 응급·비상 시에만 28시간까지','제24조① · 전공의법 제7조'],
-    ['수련 간 휴식','연속 수련 뒤 '+r.restMin+'시간 이상 휴식 → 당직 다음 날은 당직 없음. 휴식이 10시간 미만이면 앞뒤를 합쳐 연속 수련으로 계산','제24조② · 제26조'],
-    ['주 수련시간','4주 평균 주 '+r.weekMax+'시간 이내 (교육 목적 +'+r.weekEdu+'시간). 휴가·휴직일은 4주에서 빼고 계산, 휴게시간은 빼고 인수인계(최대 1시간)는 넣음','제21조① · 별첨1'],
-    ['야간 당직','22~06시 당직은 4주 평균 주 '+r.nightWkMax+'회 이하'+(er.length?' · 응급실 수련 과('+er.join(', ')+')는 주 4회':' · 응급실 수련 과는 주 4회'),'제27조④ · 제25조②'],
-    ['휴일','1주 평균 1회 이상 24시간 유급휴일. 공휴일·근로자의 날(노동절)·병원 개원기념일 1일','제36조'],
-    ['휴게','정규 수련 중 '+r.breakDay+'시간, 24시간 당직 중 '+r.breakDuty+'시간 이상 (근로기준법 제54조 범위)','제22조'],
-    ['인수인계','실제 인수인계(최대 1시간)는 수련·연속시간에 넣되, 당직 1회와 합쳐 연속 '+r.contMax+'시간을 넘지 않게 자동으로 줄임 — 24시간 당직은 당직 시간 안에서, 12시간 시프트는 1시간까지 (설정 '+(+r.handover||0)+'분)','별첨1'],
-    ['휴가','승인된 휴가·공가·경조사·병가 날에는 당직 없음. 휴가는 임상과장 경유 → 수련교육부 승인','제37~42조'],
-    ['모성 보호','임신 중·산후 1년 이내는 본인 동의·인가 없이 야간·휴일 수련 없음','제43조③ · 근로기준법 제70조'],
-    ['당직 변경','당직자를 바꿀 때는 임상과장에게 통보 (교환 승인 때 확인)','제27조③']];
-  const hosp=[['당직 간격','당직 사이 최소 '+(c.minGap||1)+'일'+(c.weekMax?' · 한 주 최대 '+c.weekMax+'회':'')],['주말·공휴일',(c.wkendOnce?'한 주말(금·토·일) 1번만':'제한 없음')+(c.wkendMax?' · 월 최대 '+c.wkendMax+'회':'')+' · 수련연도 누적이 적은 사람부터'],['연차별 횟수','과별 예외에서 1~4년차·인턴 월 횟수 범위'+(c.chiefCut?' · 의국장·인턴장 '+c.chiefCut+'회 감면':'')],['공평 배분','휴가로 빠진 날을 뺀 가용일 기준으로 당직 수를 맞춤 (30일 환산 편차 2회 이내, 주말·공휴일 편차 1회 이내 목표)'],['희망·불가일','「당직 불가 희망」 한 달 '+r.prefOffMax+'일까지 가능하면 반영'],['조합',(c.sameSub?'같은 날 1·2차를 같은 분과가 맡지 않음':'')+(c.newbieDays?' · 새로 온 사람 첫 '+c.newbieDays+'일 제외':'')]];
-  return '<div class="panel"><h3 style="margin-top:0">근무 규칙 <span class="hint">— 가톨릭중앙의료원 전공의 수련규정(2026. 5. 14.)·전공의법 기준</span></h3>'+
-    '<p class="hint" style="margin:0 0 8px"><b class="bad">법정 규칙</b>은 자동 편성이 절대 어기지 않고, 손으로 고쳐 어기면 빨간색으로 막습니다. <b class="rulec">병원 편성 규칙</b>은 가능한 한 지키고, 못 지키면 주황색 경고만 냅니다. 레지던트는 각 과가, 인턴은 수련교육부가 같은 규칙으로 짭니다.</p>'+
-    '<div class="scroll"><table class="stack"><thead><tr><th>구분</th><th>항목</th><th>기준</th><th>근거</th></tr></thead><tbody>'+law.map(x=>'<tr><td class="bad">법정</td><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td><td class="hint">'+esc(x[2])+'</td></tr>').join('')+
-    hosp.map(x=>'<tr><td class="rulec">병원</td><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td><td class="hint">편성 규칙 (아래에서 바꿈)</td></tr>').join('')+'</tbody></table></div></div>'}
-function turnSlots(base){const out=[];for(const t of OPS().turns||[]){const p=base.find(s=>s.id===t.parent);if(!p)continue;out.push({...t,dept:p.dept,sub:p.sub||'',years:p.years||'',incRot:p.incRot||'',exRot:p.exRot||'',mode:'turn',level:1})}return out}

@@ -1,3 +1,9 @@
+function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;{const f=document.getElementById('vcFab');if(f)f.hidden=!S.me;document.body.classList.toggle('deptmode',S.me?.role==='dept');document.body.classList.toggle('qrmode',!!S.me?.qr);document.body.classList.toggle('planA',planA());document.body.classList.toggle('staffA',planA()&&!!staff());{const h2=$('#v-month h2');if(h2)h2.textContent=planA()?'올린 당직표 보기 · 칸 고치기':'월 당직표'}if(S.landA&&S.cfg){S.landA=0;if(planA()&&staff()&&location.hash==='#now'){location.hash='#month';return}}{const ta=$('nav.tabs a[href="#month"]'),tm=$('nav.tabs a[href="#mine"]');if(ta)ta.textContent=planA()?'① 당직표 올리기':'월 당직표·편성';if(tm)tm.textContent=planA()?'내 당직':'내 당직·신청';const tr=$('nav.tabs a[href="#roster"]'),ts=$('nav.tabs a[href="#setup"]');if(tr)tr.textContent=planA()?'명단·연락처':'인턴·전공의 등록';if(ts)ts.textContent=planA()?'병동·QR 설정':'규칙·병동 설정';{const nav=$('nav.tabs'),m=$('nav.tabs a[href="#month"]');if(nav&&m)planA()?nav.prepend(m):m.previousElementSibling?.getAttribute('href')!=='#mine'&&$('nav.tabs a[href="#mine"]')?.after(m)}}}try{tick()}catch(e){}const v=curView();{const o=calOpt();$$('[data-calopt]').forEach(x=>x.checked=!!o[x.dataset.calopt]);document.body.classList.toggle('calx',o.lunar||o.term||o.lit)}$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  $$('nav.tabs a').forEach(a=>{const k=a.getAttribute('href').slice(1);a.hidden=!allowed(k);a.setAttribute('aria-current',k===v?'page':'false')});
+  const pc=staff()?pendingCount():0;$('#reqBadge').hidden=!pc;$('#reqBadge').textContent=pc;setBanner();renderGate();if(!S.me)return;
+  try{({now:()=>{renderNow();renderQrDays();$('#nowRoutes').innerHTML=gapNowHtml()+routeHtml(S.me?.qr?S.me.ward:S.ward)},table:renderTable,search:renderSearch,mine:renderMine,month:renderMonth,rules:renderRules,requests:renderRequests,calls:renderCalls,stats:renderStats,prof:renderProf,report:renderReport,roster:renderRoster,setup:renderSetup,accounts:renderAccounts})[v]()}catch(e){console.error(e)}})}
+function tick(){const now=NOW(),{phase}=dutyNow();$('#clock').textContent=pad(now.getHours())+':'+pad(now.getMinutes());$('#phase').textContent=(handover()?'교대 시간':{day:'평일 정규 근무시간',night:'야간 당직 시간',hol:'주말·공휴일 당직'}[phase])+' · '+(now.getMonth()+1)+'/'+now.getDate()+'('+DOW[now.getDay()]+')'}
+
 /* ================= 이벤트 ================= */
 /* 한 번이라도 확정된 달은 칸이 바뀔 때마다 이력을 남김 */
 async function setSched(ym,a,extra,why){const sc=S.sched[ym]||{ym,a:{},pub:false};let hist=[...(sc.hist||[])];const now=Date.now();
@@ -70,29 +76,3 @@ function pendingNotes(ym){const sc=S.sched[ym];if(!sc?.pubAt)return[];const by={
 function renderNtf(ym){const L=pendingNotes(ym);$('#ntfPanel').hidden=!L.length;if(!L.length)return;
   $('#ntfList').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>받는 사람</th><th>연락처</th><th>문구</th><th></th></tr></thead><tbody>'+L.map(x=>{const tel=String(x.p.tel||'').replace(/[^\d]/g,'');
     return '<tr><td><b>'+esc(x.p.name)+'</b></td><td class="num">'+esc(x.p.tel||'—')+'</td><td>'+esc(x.msg)+'</td><td>'+(tel?'<a class="btnlink" href="sms:'+tel+'?body='+encodeURIComponent(x.msg)+'">문자</a> ':'')+'<button class="sm" data-copy="'+esc(x.msg)+'">복사</button></td></tr>'}).join('')+'</tbody></table></div>'}
-
-/* ---------- 내 캘린더 (.ics) ---------- */
-function icsFor(pid){const r=cfg().rules,t=ymd(NOW()),from=add(t,-31);const ms=[...new Set([ymOf(from),ymOf(t),shiftYm(ymOf(t),1),shiftYm(ymOf(t),2)])];
-  const st=x=>x.replace(/-/g,'')+'T';const tm=s=>s.replace(':','')+'00';const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
-  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//oncall//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:내 당직','X-WR-TIMEZONE:Asia/Seoul','BEGIN:VTIMEZONE','TZID:Asia/Seoul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:KST','END:STANDARD','END:VTIMEZONE'];
-  const seq=Math.floor(Date.now()/60000)%2000000000;const mine=new Set();let n=0;
-  for(const m of ms){const a=S.sched[m]?.a||{};for(const d of mDays(m)){if(d<from)continue;for(const s of slots(m)){if(a[d]?.[s.id]!==pid)continue;mine.add(d+'|'+s.id);n++;const hol=isHol(d);
-    L.push('BEGIN:VEVENT','UID:'+pid+'-'+d+'-'+s.id+'@oncall','DTSTAMP:'+now,'SEQUENCE:'+seq,'DTSTART;TZID=Asia/Seoul:'+st(d)+tm(hol?r.dayStart:nsOf(d)),'DTEND;TZID=Asia/Seoul:'+st(add(d,1))+tm(r.dayStart),'SUMMARY:'+s.name+(hol?' (24시간)':''),'DESCRIPTION:'+(S.sched[m]?.pub?'확정':'임시')+' 당직 · 다음 날 '+r.dayStart+' 교대','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:당직 1시간 전','TRIGGER:-PT60M','END:VALARM','END:VEVENT')}}
-    for(const h of S.sched[m]?.hist||[])if(h.from===pid&&h.d>=from&&!mine.has(h.d+'|'+h.s)&&a[h.d]?.[h.s]!==pid){mine.add(h.d+'|'+h.s);const s=slots(m).find(x=>x.id===h.s);
-      L.push('BEGIN:VEVENT','UID:'+pid+'-'+h.d+'-'+h.s+'@oncall','DTSTAMP:'+now,'SEQUENCE:'+seq,'STATUS:CANCELLED','DTSTART;TZID=Asia/Seoul:'+st(h.d)+tm(isHol(h.d)?r.dayStart:nsOf(h.d)),'DTEND;TZID=Asia/Seoul:'+st(add(h.d,1))+tm(r.dayStart),'SUMMARY:(취소) '+(s?.name||'당직'),'END:VEVENT')}}
-  L.push('END:VCALENDAR');return{text:L.join('\r\n'),n}}
-function saveFile(name,text,type){fileOut(name,new Blob([text],{type}))}
-function renderAppr(ym,sc){const on=cfg().approval,st=apprSt(sc),a=sc?.appr||{},b=$('#pubBtn');$('#apprNo').hidden=true;$('#apprMemo').hidden=true;
-  if(!on){b.textContent=sc?.pub?'확정 해제 (임시로)':'이 달 당직표 확정';b.className=sc?.pub?'':'pri';b.disabled=false;$('#apprInfo').textContent='';return}
-  b.disabled=false;
-  if(st==='확정'){b.textContent='확정 해제 (임시로)';b.className='';b.disabled=!isAppr()}
-  else if(st==='요청'){if(isAppr()){b.textContent='승인·확정';b.className='pri';$('#apprNo').hidden=false;$('#apprMemo').hidden=false}else{b.textContent='결재 요청 취소';b.className=''}}
-  else{b.textContent=isAppr()?'확정 (결재권자)':'결재 요청';b.className='pri'}
-  $('#apprInfo').innerHTML='결재: '+(st==='확정'?'<span class="good">확정</span> · '+esc(a.okName||a.okBy||'')+' '+(a.okAt||sc.pubAt?fmtT(a.okAt||sc.pubAt):''):st==='요청'?'<b class="rulec">결재 요청 중</b> · '+esc(a.reqName||a.reqBy)+' '+fmtT(a.reqAt)+(isAppr()?'':' — 결재권자 승인을 기다립니다'):st==='반려'?'<span class="bad">반려</span> · '+esc(a.noName||a.noBy||'')+' '+fmtT(a.noAt)+(a.memo?' — '+esc(a.memo):''):'작성 중 (결재 전)')+(a.reqAt&&st==='확정'?' · 요청 '+esc(a.reqName||a.reqBy||'')+' '+fmtT(a.reqAt):'')}
-async function pubClick(ym){const sc=S.sched[ym]||{ym,a:{}};const me={id:S.me.id,name:S.me.name||S.me.id},now=Date.now();
-  if(!cfg().approval){await setSched(ym,sc.a||{},{pub:!sc.pub});logAct(ym+(sc.pub?' 확정 해제':' 당직표 확정'));return}
-  const st=apprSt(sc),a=sc.appr||{};
-  if(st==='확정'){if(!isAppr())return alertMsg('확정 해제는 결재권자만 할 수 있습니다.');await setSched(ym,sc.a||{},{pub:false,appr:{...a,st:'해제',offBy:me.id,offAt:now}});logAct(ym+' 확정 해제');return}
-  if(st==='요청'){if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{...a,st:'승인',okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 결재 승인·확정')}else{await setSched(ym,sc.a||{},{appr:{st:'작성'}});logAct(ym+' 결재 요청 취소')}return}
-  if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{st:'승인',reqBy:me.id,reqName:me.name,reqAt:now,okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 확정 (결재권자)')}
-  else{await setSched(ym,sc.a||{},{appr:{st:'요청',reqBy:me.id,reqName:me.name,reqAt:now}});logAct(ym+' 당직표 결재 요청')}}
