@@ -1,3 +1,7 @@
+function dutyWin(s,d){const r=cfg().rules,o=(OPS().times||{})[s.id]||{};let a,e;
+  if(s.mode==='turn'){a=s.s;e=s.e}else if(isHol(d)){a=o.hoS||r.dayStart;e=o.hoE||r.dayStart}else{a=o.wdS||nsOf(d);e=o.wdE||r.dayStart}
+  const ov=S.sched?.[ymOf(d)]?.tw?.[d]?.[s.id];if(ov){a=ov[0];e=ov[1]}
+  const b=di(d)*1440;let x=b+toMin(a),y=b+toMin(e);if(y<=x)y+=1440;return[x,y]}
 /* 한 번의 근무(당직·턴) 수련시간: 휴게 빼고 인수인계(법정 범위) 넣음 — 별첨1 */
 function workHours(s,d){const[x,y]=dutyWin(s,d);const h=(y-x)/60;return h-brkFor(h)+effHand(h)/60}
 function gapSkip(G,s,d){const[x,y]=dutyWin(s,d);return G.some(g=>((g.who==='intern'&&s.dept==='인턴')||g.who==='all')&&gMin(g.s)<=x&&gMin(g.e)>=y||(g.who==='slots'&&(g.slots||[]).includes(s.id)&&gMin(g.s)<y&&gMin(g.e)>x))}
@@ -31,7 +35,7 @@ function activeHolder(id,t){const sl=slots(ymOf(ymd(NOW())));const s=sl.find(x=>
 function routesNow(ward){const now=NOW(),t=di(ymd(now))*1440+now.getHours()*60+now.getMinutes(),today=ymd(now),ws=wards(ymOf(today));const W=ward&&ward!=='전체'?ws.find(w=>w.name===ward):null;
   return (OPS().routes||[]).filter(rt=>{if(W&&rt.scope&&!W.slots.includes(rt.scope))return false;
     for(const d of [today,add(today,-1)]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;
-      if(t>=x&&t<y){if(rt.cond&&dutyOf(d,rt.cond))return false;return true}}return false})}
+      if(t>=x&&t<y){if(rt.cond&&dutyOf(d,rt.cond))return false;if(rt.need&&!dutyOf(d,rt.need))return false;return true}}return false})}
 function routeHtml(ward){const L=routesNow(ward);if(!L.length)return '';const t=di(ymd(NOW()))*1440+NOW().getHours()*60+NOW().getMinutes();
   return '<div class="panel routes"><h3 style="margin:0 0 6px">지금 콜 안내 <span class="hint">— 인턴 당직 운영 규칙</span></h3>'+L.map(rt=>{const who=(rt.to||[]).map((id,i)=>{const h=activeHolder(id,t);if(!h)return '';const tel=String(h.p?.tel||'').replace(/[^\d+]/g,'');
       return '<span class="rt-who"><span class="hint">'+(rt.to.length>1?(i+1)+'순위 ':'')+esc(h.s.name.replace(/^인턴 /,''))+'</span> <b>'+esc(h.p?h.p.name:h.v||(h.off?'근무 시간 아님':'미배정'))+'</b>'+(tel?' <a class="btnlink" href="tel:'+tel+'">'+esc(h.p.tel)+'</a>':'')+'</span>'}).join('')+(rt.text?'<span class="rt-who"><b>'+esc(rt.text)+'</b></span>':'');

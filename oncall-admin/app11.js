@@ -80,6 +80,3 @@ function ruleBookHtml(){const r=cfg().rules,c=hr('__common__');const er=Object.e
     '<div class="scroll"><table class="stack"><thead><tr><th>구분</th><th>항목</th><th>기준</th><th>근거</th></tr></thead><tbody>'+law.map(x=>'<tr><td class="bad">법정</td><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td><td class="hint">'+esc(x[2])+'</td></tr>').join('')+
     hosp.map(x=>'<tr><td class="rulec">병원</td><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td><td class="hint">편성 규칙 (아래에서 바꿈)</td></tr>').join('')+'</tbody></table></div></div>'}
 function turnSlots(base){const out=[];for(const t of OPS().turns||[]){const p=base.find(s=>s.id===t.parent);if(!p)continue;out.push({...t,dept:p.dept,sub:p.sub||'',years:p.years||'',incRot:p.incRot||'',exRot:p.exRot||'',mode:'turn',level:1})}return out}
-function dutyWin(s,d){const r=cfg().rules,o=(OPS().times||{})[s.id]||{};let a,e;
-  if(s.mode==='turn'){a=s.s;e=s.e}else if(isHol(d)){a=o.hoS||r.dayStart;e=o.hoE||r.dayStart}else{a=o.wdS||nsOf(d);e=o.wdE||r.dayStart}
-  const b=di(d)*1440;let x=b+toMin(a),y=b+toMin(e);if(y<=x)y+=1440;return[x,y]}

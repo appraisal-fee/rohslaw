@@ -1,3 +1,17 @@
+/* 「가10 (비포괄)OS, RM, PD」 → {name:'가10', main:[과…], note, codes} */
+function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.split('\t').map(x=>x.trim());name=c.shift();rest=c.join(', ')}else{const m=l.match(/^(\S+)\s*(.*)$/);name=m?m[1]:l;rest=m?m[2]:''}
+  name=name.replace(/^([가나])(\d)$/,'$10$2');const notes=[],main=[],unk=[];
+  rest=rest.replace(/^\s*\(([^)]*)\)\s*/,(_,x)=>{notes.push(x.trim());return ''}).replace(/(^|[,\s])\(([^)]*)\)/g,(_,a,x)=>{notes.push(x.trim());return a});
+  for(let tok of rest.split(/[,，·\/]+/).map(x=>x.trim()).filter(Boolean)){let sub='';tok=tok.replace(/\(([^)]*)\)/,(_,x)=>{sub=x.trim();return ''}).trim();
+    if(/^sub\s*icu$/i.test(tok)){notes.push('SUB ICU');continue}if(/항암/.test(tok)){if(!main.includes('내과'))main.push('내과');notes.push('항암병동');continue}
+    const up=tok.toUpperCase().replace(/\s/g,'');let d=CODE_DEPT[up]||(/^IM[A-Z]$/.test(up)?'내과':'')||(known||[]).find(k=>k===tok||k.startsWith(tok)||tok.startsWith(k.replace(/과$/,'')));
+    if(d){if(!main.includes(d))main.push(d);if(sub)notes.push((/^[A-Z]+$/.test(up)?up+' ':'')+sub)}else unk.push(tok)}
+  return{name,main:main.slice(0,5),note:[...new Set(notes)].join(' · '),codes:rest.replace(/\s+/g,' ').trim(),unk}}
+function extGuess(rows){const ws=wardList(),D=deptChoices(),cand=[];for(const r of rows){const cells=r.map(v=>String(v??'').trim()).filter(Boolean);if(!cells.length)continue;const num=cells.find(v=>/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,'')));if(!num)continue;cand.push({label:cells.filter(v=>v!==num).join(' '),num:num.replace(/\s/g,'')})}
+  const pick=(test,pref)=>{const L=cand.filter(c=>test(c.label.replace(/\s/g,'')));return(L.find(c=>pref.test(c.label))||L[0])?.num||''};
+  const out={dept:{},ward:{},edu:''};for(const d of D){const dd=d.replace(/\s/g,'');const v=pick(l=>l.includes(dd)&&!new RegExp('[가-힣]'+dd).test(l.replace(dd,'')),/의국|전공의|당직|의사실|레지던트/);if(v)out.dept[d]=v}
+  for(const w of ws){const m=w.name.match(/^([가나])0?(\d{1,2})$/);const lab=w.label||wardLabel(w.name);const fl=m?(+m[2]):null;const v=pick(l=>l.includes(w.name)||(m&&(l.includes(m[1]+m[2])||(lab&&l.includes(lab.replace(/\s/g,''))))),/병동|스테이션|간호|NS/i);if(v)out.ward[w.name]=v}
+  out.edu=pick(l=>/수련교육/.test(l),/수련교육/);return{out,n:cand.length}}
 function extHtml(){const E=extGet(),D=deptChoices(),ws=wardList();const row=(k,lab,v)=>'<tr><td>'+esc(lab)+'</td><td><input class="num" data-ext="'+esc(k)+'" value="'+esc(v||'')+'" placeholder="내선 4자리" style="width:150px;min-height:34px"></td></tr>';
   return '<details style="margin-top:10px" id="extBox"'+(S.extOpen?' open':'')+'><summary><b>☎ 내선 번호 (원내 전화번호부)</b> <span class="hint">'+(Object.keys(E.dept||{}).length||Object.keys(E.ward||{}).length?'의국 '+Object.keys(E.dept||{}).length+' · 병동 '+Object.keys(E.ward||{}).length+'개 저장됨':'아직 없음')+'</span></summary>'+
    '<p class="hint" style="margin:6px 0">원내 전화번호부 엑셀을 올리거나 표를 복사해 붙여 넣으면 과 의국·병동·수련교육부 내선을 자동으로 찾아 채웁니다. 병동 화면에서 「☎ 의국」으로 바로 걸 수 있고, 「응답 없음」 때 다음 연락처로 나옵니다. 4자리는 032-340-○○○○으로 걸립니다.</p>'+
@@ -38,40 +52,7 @@ function statAHtml(ym){if(!planA()||!staff())return '';const a=S.sched[ym]?.a;if
 async function impCheck(){const I=S.imp;if(!I||I.err)return;try{const r=await applyImp(I,{dry:true});const v=validate(I.ym,r.a);const mapped=new Set(I.heads.map(h=>h.map));
     const raw=v.issues.filter(x=>(x.hard||x.rule)&&!/빈칸|미달|일정이 겹칩니다/.test(x.msg)),seenK=new Set(),iss=[];for(const x of raw){const k=(x.pid||'')+'|'+x.msg.replace(/[\d.]+/g,'#');if(seenK.has(k))continue;seenK.add(k);iss.push(x)}const hard=iss.filter(x=>x.hard),rule=iss.filter(x=>!x.hard);const kinds={};for(const x of iss){const k=x.msg.replace(/[\d.]+/g,'#').replace(/\(.*?\)/g,'').slice(0,28);kinds[k]=(kinds[k]||0)+1}
     const cnt=x=>raw.filter(y=>(y.pid||'')===(x.pid||'')&&y.msg.replace(/[\d.]+/g,'#')===x.msg.replace(/[\d.]+/g,'#')).length;I.warn={hard:hard.length,rule:rule.length,list:iss.slice(0,15).map(x=>{const c=cnt(x);return (x.pid?(pName(x.pid)?.name||'')+' — ':'')+x.msg+(c>1?' (첫 날 '+fmtD(x.d)+' 외 '+(c-1)+'일)':' ('+fmtD(x.d)+')')})};if(S.imp===I)render()}catch(x){console.warn(x)}}
-
-/* ===== 처음 설정 점검 · 병동 화면 반영 확인 ===== */
-function setupMiss(){const m=[];if(!pubTok())m.push('GitHub 열쇠');let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}if(pubQrOn()&&!k)m.push('보안 QR 열쇠');if(!pubCfg().repo||!pubCfg().url)m.push('저장소 주소');return m}
-function setupHtml(){if(!planA()||!staff())return '';const miss=setupMiss();if(!miss.length)return '';const ok=v=>v?'<span class="good">✓ 완료</span>':'<span class="bad">✗ 필요</span>';let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}
-  return '<div class="panel setup"><h3 style="margin:0 0 6px">⚙ 처음 설정 — 이것을 마쳐야 병동 화면에 올라갑니다</h3><ol class="sulist">'+
-   '<li><div class="surow"><b>GitHub 열쇠</b> '+ok(pubTok())+'</div>'+(pubTok()?'':'<p class="hint">GitHub → Settings → Developer settings → Fine-grained tokens에서 저장소 '+esc(pubCfg().repo||'rohslaw')+', Contents 「Read and write」로 만든 열쇠(github_pat_…)를 붙여 넣으세요. 이 기기에만 저장됩니다.</p><div class="row"><input id="suTok" type="password" placeholder="github_pat_…" style="flex:1 1 240px;min-height:38px"><button class="sm pri" id="suTokSave">열쇠 저장</button></div>')+'</li>'+
-   (pubQrOn()?'<li><div class="surow"><b>보안 QR 열쇠</b> '+ok(k)+'</div>'+(k?'':'<p class="hint">병동에 붙인(또는 붙일) 보안 QR을 만든 열쇠입니다. 「먼저_읽어주세요.txt」의 열쇠를 넣으세요. 열쇠가 다르면 QR로 열리지 않습니다.</p><div class="row"><input id="suKey" type="password" placeholder="받은 보안 QR 열쇠" style="flex:1 1 240px;min-height:38px"><button class="sm pri" id="suKeySet">열쇠 넣기</button><button class="sm" id="suKeyNew">새 열쇠 만들기 (QR 새로 인쇄)</button></div>')+'</li>':'')+
-   '<li><div class="surow"><b>저장소·보기 주소</b> '+ok(pubCfg().repo&&pubCfg().url)+'</div><p class="hint num">'+esc(pubCfg().repo||'-')+' · '+esc(pubCfg().url||'-')+'</p></li></ol></div>'}
-function liveHtml(){const L=S.live;if(!L||!planA()||!staff())return '';const hm=t=>pad(new Date(t).getHours())+':'+pad(new Date(t).getMinutes());
-  if(L.st==='wait')return '<div class="panel live wait">⏳ 병동 화면 반영 확인 중… <span class="hint">GitHub에 올린 자료가 병동 주소에 나타나기까지 보통 1~2분 걸립니다.</span></div>';
-  if(L.st==='ok')return '<div class="panel live ok">✓ 병동 화면 반영 확인 '+hm(L.at)+' — 병동 휴대폰에서 ⟳를 누르거나 2분 안에 저절로 바뀝니다.</div>';
-  return '<div class="panel live late">⚠ 올린 지 '+Math.round((Date.now()-L.start)/60000)+'분이 지나도 병동 주소에서 새 자료가 보이지 않습니다. GitHub 열쇠 권한(Contents 쓰기)과 저장소 Pages 설정을 확인하세요. <button class="sm" id="liveRe">다시 확인</button></div>'}
-async function verifyLive(made){const start=Date.now();S.live={st:'wait',made,start};render();const url=pubCfg().url.replace(/\/?$/,'/')+'data.json';
-  for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,i?20000:8000));if(S.live?.made!==made)return;try{const r=await fetch(url+'?ts='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j.made===made){S.live={st:'ok',made,at:Date.now(),start};render();return}}}catch{}}
-  S.live={st:'late',made,start};render()}
-async function ghPutV(d){await ghPut(d);verifyLive(d.made)}
-async function ocrLib(){if(!window.OCR)await loadScript('ocr/ocr.js');return window.OCR}
-function ocrNames(){const ym=S.month||curYm(),set=new Set();for(const y of [shiftYm(ym,-1),ym,shiftYm(ym,1)])for(const p of people(y))if(p.name)set.add(p.name);return [...set]}
-function ocrProg(t,p){if(!S.ocr)return;S.ocr.busy={t,p};const b=$('#ocrBar'),m=$('#ocrMsg');if(b)b.style.width=Math.round((p||0)*100)+'%';if(m)m.textContent=t}
-function ocrBusyHtml(){const B=S.ocr.busy||{t:'준비 중',p:0};return '<div class="ocrbusy"><div class="ocrtrack"><div id="ocrBar" style="width:'+Math.round(B.p*100)+'%"></div></div><p class="hint" style="margin:6px 0 0"><span id="ocrMsg">'+esc(B.t)+'</span> · 사진은 이 PC 안에서만 읽고 밖으로 보내지 않습니다.</p></div>'}
-async function ocrTable(file){S.qRes=null;S.imp=null;S.ocr={kind:'table',name:file.name||'붙여넣은 캡처',busy:{t:'준비 중',p:0}};render();
-  try{const O=await ocrLib();const r=await O.readTable(file,{names:ocrNames(),onProgress:ocrProg});if(!S.ocr)return;
-    if(!r.rows.length||r.rows.every(x=>x.every(v=>!v)))throw new Error('사진에서 글자를 찾지 못했습니다. 표가 화면에 크게 나오게 다시 찍거나 캡처해 주세요.');S.ocr.res=r;S.ocr.busy=null}
-  catch(x){if(S.ocr){S.ocr.err=x.message||String(x);S.ocr.busy=null}}render()}
-function ocrTableHtml(){const O=S.ocr;let h='<div class="panel qbox ocrbox"><h3>📷 사진으로 당직표 올리기 <span class="hint">'+esc(O.name)+'</span></h3>';
-  if(O.busy)return h+ocrBusyHtml()+'<div class="row" style="margin-top:8px"><button id="ocrX">그만두기</button></div></div>';
-  if(O.err)return h+'<p class="bad">'+esc(O.err)+'</p><div class="row"><button id="ocrX">닫기</button></div></div>';
-  const R=O.res,names=new Set(ocrNames()),nc=Math.max(...R.rows.map(r=>r.length));let fx=0,low=0;
-  const isD=r=>/^\s*\d{1,2}\s*(일|\(|$)/.test(r[0]||'')||/^\d{1,2}[./]\d{1,2}/.test(r[0]||'');
-  const body=R.rows.map((r,i)=>(r[0]&&r.slice(1).every(v=>!v)&&!isD(r)&&i<2)?'<tr><td colspan="'+nc+'"><input data-oc="'+i+',0" value="'+esc(r[0])+'" style="text-align:left" aria-label="제목"></td><td><button class="sm" data-ocdel="'+i+'" title="이 줄 빼기" aria-label="제목 줄 빼기">✕</button></td></tr>':'<tr>'+Array.from({length:nc},(_,k)=>{const v=r[k]||'',f=R.fixed[i]?.[k],cf=R.conf[i]?.[k]??100;let cls='',tip='';
-      if(f){cls='fix';tip='사진 글자 「'+f+'」 → 명단 이름으로 고침';fx++}
-      else if(v&&isD(r)&&k>0&&((cf<60)||(names.size&&/^[가-힣]{2,5}$/.test(v)&&!names.has(v))||!/[가-힣]/.test(v))){cls='low';tip=names.size&&!names.has(v)?'명단에 없는 이름 — 사진과 비교해 주세요':'잘 안 보이는 칸 — 사진과 비교해 주세요';low++}
-      return '<td><input data-oc="'+i+','+k+'" value="'+esc(v)+'" class="'+cls+'" title="'+esc(tip||v)+'"'+' aria-label="'+(i+1)+'행 '+(k+1)+'열"></td>'}).join('')+'<td><button class="sm" data-ocdel="'+i+'" title="이 줄 빼기" aria-label="'+(i+1)+'행 빼기">✕</button></td></tr>').join('');
-  return h+'<p style="margin:0 0 8px">사진에서 <b>'+R.rows.filter(isD).length+'일</b> × <b>'+(nc-1)+'개 당직 그룹</b>을 읽었습니다. 사진과 비교해 <b>틀린 칸만 고친 뒤</b> 「이 표로 계속」을 누르세요.</p>'+
-   '<div class="ocrleg"><span><i class="fix"></i>명단 이름으로 고친 칸 '+fx+'</span><span><i class="low"></i>확인이 필요한 칸 '+low+'</span><span class="hint">칸에 마우스를 올리면 이유가 보입니다</span></div>'+
-   '<div class="ocrgrid"><div class="ocrimg"><img src="'+R.img+'" alt="올린 당직표 사진"></div><div class="scroll ocrtab"><table><tbody>'+body+'</tbody></table></div></div>'+
-   '<div class="row" style="margin-top:10px"><button class="hot" id="ocrGo">이 표로 계속</button><button id="ocrX">취소</button><span class="hint">다음 화면에서 달·당직 그룹을 확인한 뒤 병동에 올립니다.</span></div></div>'}
+async function applyIn26(){const ym=curYm();const base=(cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept!=='인턴'&&s.mode!=='turn');const sl=[...IN26.slots,...base];
+  const oldInt=new Set((cfg().slots||defaultSlots(people(ym))).filter(s=>s.dept==='인턴').map(s=>s.id));
+  const ws=(cfg().wards||wards(ym)).map(w=>({...w,slots:[...w.slots.filter(id=>!oldInt.has(id)&&!isTurnId(id)),...IN26.ward]}));
+  await BE.merge('app/config',{slots:sl,wards:ws,at:Date.now()});const ops=structuredClone(IN26.ops);await BE.merge('app/hrules',{ops});S.hr={...(S.hr||{}),ops};ED.slots=null;ED.wards=null;logAct('인턴 근무표(2026.12) 운영 규칙 적용 — 시간대별 콜·술기 분장')}

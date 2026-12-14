@@ -1,3 +1,9 @@
+function planHtml(){const A=planA();return '<div class="panel" id="planBox"><h3 style="margin-top:0">운영 방식</h3><div class="row">'+
+  '<button class="'+(A?'pri':'')+'" data-plan="A" aria-pressed="'+A+'">플랜 A — 확정 당직표만 올려 병동에서 보기</button><button class="'+(!A?'pri':'')+'" data-plan="B" aria-pressed="'+!A+'">플랜 B — 신청·자동 편성·과별 작성·점검까지</button></div>'+
+  '<p class="hint" style="margin:8px 0 0">'+(A?'<b>플랜 A</b>: 수련교육부가 매달 확정 당직표 엑셀을 「월 당직표」에서 올리고 확정하면 병동·전공의가 봅니다. 자동 편성·신청·편성 규칙·통계 화면은 숨깁니다(자료는 지워지지 않음). 규칙 검사는 참고 경고로만 보입니다.':'<b>플랜 B</b>: 전공의 신청 → 과(레지던트)·수련교육부(인턴) 자동 편성 → 수련교육부 점검·확정까지 앱에서 합니다.')+'</p></div>'}
+async function pubKey(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function pubEncrypt(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const key=await pubKey(pw,salt);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{alg:'AES-GCM',kdf:'PBKDF2-SHA256',iter:250000,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}}
 /* 연락처 잠금: 무작위 자료 열쇠(K)로 잠그고, K를 병동 비밀번호·보안 QR 열쇠 각각으로 감쌈 */
 async function pubSeal(obj,secrets){const K=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt']);
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(obj)));const wraps=[];
@@ -14,11 +20,11 @@ async function buildPub(){const M=(await pubMonths()).filter(x=>x.pub);if(!M.len
     const cells=[];for(const d of mDays(ym)){if(isHol(d)){const g=genHol(+d.slice(0,4)).get(d),an=S.sched[ym]?.special?.[d]?.anniv,wd=pd(d).getDay();if(g||an||(wd!==0&&wd!==6))hol[d]=g||(an?'개원기념일':'휴일')}for(const s of all){const v=sc.a?.[d]?.[s.id];if(!v)continue;const[x,y]=dutyWin(s,d);const p=pName(v);
       if(p){people[p.id]??={n:p.name,dp:p.dept,y:p.year?String(p.year):'',r:p.dept==='인턴'?rot(p):''};if(p.tel)tels[p.id]=String(p.tel);cells.push([d,s.id,p.id,null,absT(d,x),absT(d,y)])}
       else{const t=String(v);const ph=t.match(TEL_RE);const clean=t.replace(TEL_RE,'').replace(/\s{2,}/g,' ').replace(/[\s,/·-]+$/,'').trim();if(ph)mt[d+'|'+s.id]=ph.join(', ');cells.push([d,s.id,null,clean||'—',absT(d,x),absT(d,y)])}}}
-    const rts=[];for(const d of mDays(ym))for(const rt of OPS().routes||[]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;if(rt.cond&&sc.a?.[d]?.[rt.cond])continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;rts.push([absT(d,x),absT(d,y),rt.area,rt.to||[],rt.text||'',rt.note||'',rt.scope||''])}
+    const rts=[];for(const d of mDays(ym))for(const rt of OPS().routes||[]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;if(rt.cond&&sc.a?.[d]?.[rt.cond])continue;if(rt.need&&!sc.a?.[d]?.[rt.need])continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;rts.push([absT(d,x),absT(d,y),rt.area,rt.to||[],rt.text||'',rt.note||'',rt.scope||''])}
     months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts}}
   const ws=(cfg().wards||wards(M[0].ym)).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
   if(pubQrOn()&&!pubQrKey())throw new Error('보안 QR 열쇠가 없습니다 — 「처음 설정」에서 받은 열쇠를 넣으세요');const secrets=pubQrOn()?[pubQrKey()]:[pw];
-  const inner={v:2,app:'병동 당직 의사 찾기',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet()};
+  const inner={v:2,app:'병동 당직 의사 찾기',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet(),skills:OPS().skills||null};
   return{v:2,app:'병동 당직 의사 찾기',made:inner.made,sealed:await pubSeal(inner,secrets)}}
 async function ghPut(data){const c=pubCfg(),tok=pubTok();if(!c.repo)throw new Error('「바로 올리기 설정」에 팀 저장소 이름(계정/저장소)을 먼저 넣으세요.');if(!tok)throw new Error('「바로 올리기 설정」에서 GitHub 열쇠(토큰)를 먼저 넣으세요. 또는 「파일로 받기」 후 GitHub 웹에 직접 올리세요.');
   const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path;const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
@@ -54,17 +60,3 @@ function bkHtml(){if(BE.mode!=='local'||!staff())return '';const lb=lastBk(),day
    '<p style="margin:0 0 8px">마지막 백업: '+(lb?'<b>'+esc(fmtStamp(lb))+'</b>'+(days>30?' <span class="rulec">('+days+'일 전 — 새로 저장하세요)</span>':''):'<span class="rulec">아직 없음</span>')+'</p>'+
    '<div class="row"><input type="password" id="bkPw" placeholder="백업 비밀번호 (6자 이상)" autocomplete="new-password" style="width:200px;min-height:40px" aria-label="백업 비밀번호"><button class="pri" id="bkSave">백업 파일 저장</button><label class="btnlike" for="bkFile">백업 불러오기</label><input type="file" id="bkFile" accept=".json,.ocbak" hidden><span class="hint" id="bkMsg"></span></div></div>'}
 function wardLabel(n){const m=String(n).match(/^([가나])0?(\d{1,2})$/);return m?BLDG[m[1]]+' '+(+m[2])+'층':''}
-/* 「가10 (비포괄)OS, RM, PD」 → {name:'가10', main:[과…], note, codes} */
-function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.split('\t').map(x=>x.trim());name=c.shift();rest=c.join(', ')}else{const m=l.match(/^(\S+)\s*(.*)$/);name=m?m[1]:l;rest=m?m[2]:''}
-  name=name.replace(/^([가나])(\d)$/,'$10$2');const notes=[],main=[],unk=[];
-  rest=rest.replace(/^\s*\(([^)]*)\)\s*/,(_,x)=>{notes.push(x.trim());return ''}).replace(/(^|[,\s])\(([^)]*)\)/g,(_,a,x)=>{notes.push(x.trim());return a});
-  for(let tok of rest.split(/[,，·\/]+/).map(x=>x.trim()).filter(Boolean)){let sub='';tok=tok.replace(/\(([^)]*)\)/,(_,x)=>{sub=x.trim();return ''}).trim();
-    if(/^sub\s*icu$/i.test(tok)){notes.push('SUB ICU');continue}if(/항암/.test(tok)){if(!main.includes('내과'))main.push('내과');notes.push('항암병동');continue}
-    const up=tok.toUpperCase().replace(/\s/g,'');let d=CODE_DEPT[up]||(/^IM[A-Z]$/.test(up)?'내과':'')||(known||[]).find(k=>k===tok||k.startsWith(tok)||tok.startsWith(k.replace(/과$/,'')));
-    if(d){if(!main.includes(d))main.push(d);if(sub)notes.push((/^[A-Z]+$/.test(up)?up+' ':'')+sub)}else unk.push(tok)}
-  return{name,main:main.slice(0,5),note:[...new Set(notes)].join(' · '),codes:rest.replace(/\s+/g,' ').trim(),unk}}
-function extGuess(rows){const ws=wardList(),D=deptChoices(),cand=[];for(const r of rows){const cells=r.map(v=>String(v??'').trim()).filter(Boolean);if(!cells.length)continue;const num=cells.find(v=>/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,'')));if(!num)continue;cand.push({label:cells.filter(v=>v!==num).join(' '),num:num.replace(/\s/g,'')})}
-  const pick=(test,pref)=>{const L=cand.filter(c=>test(c.label.replace(/\s/g,'')));return(L.find(c=>pref.test(c.label))||L[0])?.num||''};
-  const out={dept:{},ward:{},edu:''};for(const d of D){const dd=d.replace(/\s/g,'');const v=pick(l=>l.includes(dd)&&!new RegExp('[가-힣]'+dd).test(l.replace(dd,'')),/의국|전공의|당직|의사실|레지던트/);if(v)out.dept[d]=v}
-  for(const w of ws){const m=w.name.match(/^([가나])0?(\d{1,2})$/);const lab=w.label||wardLabel(w.name);const fl=m?(+m[2]):null;const v=pick(l=>l.includes(w.name)||(m&&(l.includes(m[1]+m[2])||(lab&&l.includes(lab.replace(/\s/g,''))))),/병동|스테이션|간호|NS/i);if(v)out.ward[w.name]=v}
-  out.edu=pick(l=>/수련교육/.test(l),/수련교육/);return{out,n:cand.length}}

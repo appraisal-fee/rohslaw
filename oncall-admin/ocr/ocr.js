@@ -96,16 +96,117 @@ function synthGrid(b,w,h){
   return{H,V,full,ext};
 }
 
+
+/* ---------- 촘촘한 표(날짜가 가로로 31칸) ---------- */
+const CODE_CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()~:/+-. 병동당직반저녁연차오전휴가정규필기시험익일시주간야간데이나이트브릿지교육';
+function cellCanvas(G8,W,x0,y0,x1,y1,thin){const cw=x1-x0,ch=y1-y0;if(cw<6||ch<6)return null;const a=new Uint8Array(cw*ch);for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)a[y*cw+x]=G8[(y0+y)*W+x0+x];
+  let mn=255,mx=0;for(const v of a){if(v<mn)mn=v;if(v>mx)mx=v}if(mx-mn<40)return null;
+  let t=otsu(a);let dark=0;for(const v of a)if(v<t)dark++;
+  if(dark>a.length*0.55){for(let i=0;i<a.length;i++)a[i]=255-a[i];t=255-t;dark=a.length-dark}
+  const b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a[i]<t?1:0;
+  const wipeRow=y=>{for(let x=0;x<cw;x++){b[y*cw+x]=0;a[y*cw+x]=255}},wipeCol=x=>{for(let y=0;y<ch;y++){b[y*cw+x]=0;a[y*cw+x]=255}};
+  for(let y=0;y<ch;y++){let n=0;for(let x=0;x<cw;x++)n+=b[y*cw+x];if(n>cw*0.6)wipeRow(y)}
+  for(let x=0;x<cw;x++){let n=0;for(let y=0;y<ch;y++)n+=b[y*cw+x];if(n>ch*0.7)wipeCol(x)}
+  let ul=0;{let L=cw,R=0;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(b[y*cw+x]){if(x<L)L=x;if(x>R)R=x}const tw=R-L+1;
+   for(let y=0;y<ch;y++){let best=0,cur=0;for(let x=0;x<cw;x++){if(b[y*cw+x]){cur++;if(cur>best)best=cur}else cur=0}if(tw>20&&best>tw*0.5){wipeRow(y);if(y>ch*0.5)ul=1}}}
+  let ink=0;for(const v of b)ink+=v;if(ink<12)return null;
+  const rowsInk=[];for(let y=0;y<ch;y++){let n=0;for(let x=0;x<cw;x++)n+=b[y*cw+x];rowsInk.push(n)}
+  const bands=[];let y=0;while(y<ch){while(y<ch&&rowsInk[y]===0)y++;if(y>=ch)break;const s=y;while(y<ch&&rowsInk[y]>0)y++;if(y-s>=3)bands.push([s,y])}
+  if(!bands.length)return null;const top=Math.max(0,bands[0][0]-1),bot=Math.min(ch,bands[bands.length-1][1]+1);let lx=cw,rx=0;for(let yy=top;yy<bot;yy++)for(let x=0;x<cw;x++)if(b[yy*cw+x]){if(x<lx)lx=x;if(x>rx)rx=x}
+  lx=Math.max(0,lx-1);rx=Math.min(cw-1,rx+1);
+  const bh=bands.map(q=>q[1]-q[0]).sort((p,q)=>p-q)[bands.length>>1];const k=Math.max(1,Math.min(5,32/bh));
+  const sm=document.createElement('canvas');sm.width=rx-lx+1;sm.height=bot-top;const sx=sm.getContext('2d'),im=sx.createImageData(sm.width,sm.height);
+  for(let yy=0;yy<sm.height;yy++)for(let x=0;x<sm.width;x++){const v=a[(top+yy)*cw+lx+x],j=(yy*sm.width+x)*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}
+  sx.putImageData(im,0,0);
+  const pad=12,iw=Math.round(sm.width*k),ih=Math.round(sm.height*k),o=document.createElement('canvas');o.width=iw+2*pad;o.height=ih+2*pad;const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.imageSmoothingQuality='high';ox.drawImage(sm,pad,pad,iw,ih);
+  // 굵은 글씨는 조금 가늘게: 기준값을 낮춰 두 값으로
+  const od=ox.getImageData(0,0,o.width,o.height),D=od.data;let dens=0,area=0;for(let yy=top;yy<bot;yy++)for(let x=lx;x<=rx;x++){area++;dens+=b[yy*cw+x]}dens/=area||1;const f=thin?0.6:0.8;const tt=Math.round(t*f+mn*(1-f));for(let j=0;j<D.length;j+=4){const v=D[j]<tt?0:255;D[j]=D[j+1]=D[j+2]=v}ox.putImageData(od,0,0);
+  return{cv:o,lines:bands.length,ul}}
+const fixNum=t=>String(t||'').replace(/[lI|\]!]/g,'1').replace(/[oO]/g,'0').replace(/[sS]/g,'5').replace(/[zZ]/g,'2').replace(/[^\d/]/g,'');
+async function readDense(c,G,names,wk){
+  const{H,V}=G,nR=H.length-1,nC=V.length-1,W=c.width,G8=gray(c);
+  const cw=[];for(let k=0;k<nC;k++)cw.push(V[k+1]-V[k]);const mw=[...cw].sort((a,b)=>a-b)[nC>>1];const wide=cw.map(x=>x>mw*3.2);
+  const rows=Array.from({length:nR},()=>Array(nC).fill('')),conf=Array.from({length:nR},()=>Array(nC).fill(100));
+  const WL=[...new Set([...names.join(''),...CODE_CH])].join('');
+  const NW=[...new Set([...names.join(''),...'()~0123456789익시 휴가'])].join('');
+  const nameOk=t=>{const m=String(t).match(/[가-힣]{2,4}/g)||[];return m.length&&m.every(x=>/^(휴가|익)$/.test(x)||snapName(x,names,1))};
+  const pick=async(q,wl)=>{
+    const go=async l=>{await wk.setParameters({tessedit_pageseg_mode:q.lines>1?'6':'7',tessedit_char_whitelist:l||''});const d=(await wk.recognize(q.cv)).data;return{t:(d.text||'').replace(/\s*\n\s*/g,' ').trim(),c:d.confidence|0}};
+    let x;if(wl&&names.length>=3){x=await go(NW);
+      if(!(nameOk(x.t)&&x.c>=30)){const y=await go(wl);const CODE=/^(OFF|ICU|D|N|3N|N3|ER|R|[A-Z]{2}(\/[A-Z]{2})?)$/;
+        const yOnlyLatin=!/[가-힣]/.test(y.t),yCode=y.t.split(/\s+/).every(w=>CODE.test(w.replace(/[()]/g,''))||/^[\d~:()익시]+$/.test(w));
+        const looseX=(String(x.t).match(/[가-힣]{2,4}/g)||[]).some(m=>snapName(m,names,3));
+        if(nameOk(x.t)||(looseX&&!(yOnlyLatin&&yCode)));else if(yOnlyLatin&&!yCode&&/[가-힣]/.test(x.t));else if(y.c>=x.c-10||!/[가-힣]/.test(x.t))x=y;
+        if(!/[가-힣]/.test(x.t)&&!/^(OFF|ICU|D|N|3N|N3)$/.test(x.t.trim())){await wk.setParameters({tessedit_pageseg_mode:'8',tessedit_char_whitelist:[...new Set(names.join(''))].join('')});const z=(await wk.recognize(q.cv)).data;const zt=(z.text||'').replace(/\s+/g,'');const sn=snapName(zt,names,2);if(sn)x={t:sn.name+(x.t.match(/\(.*\)/)?' '+x.t.match(/\(.*\)/)[0]:''),c:Math.min(45,z.confidence|0)}}}}
+    else x=await go(wl);
+    return x};
+  const rd=async(r,k,wl)=>{const q=cellCanvas(G8,W,V[k]+2,H[r]+2,V[k+1]-2,H[r+1]-2);if(!q)return;let x=await pick(q,wl);
+    if(q.ul&&wl&&names.length>=3&&!(nameOk(x.t)&&x.c>=60)){const q2=cellCanvas(G8,W,V[k]+2,H[r]+2,V[k+1]-2,H[r+1]-2,1);if(q2){const x2=await pick(q2,wl);if((nameOk(x2.t)&&!nameOk(x.t))||(nameOk(x2.t)&&x2.c>x.c))x=x2}}
+    rows[r][k]=x.t;conf[r][k]=x.c};
+  // 1) 위쪽 줄에서 날짜 줄 찾기
+  let dateRow=-1,first=-1;const look=Math.min(nR,5);let done=0,tot=nR*nC;
+  for(let r=0;r<look&&dateRow<0;r++){for(let k=0;k<nC;k++){if(!wide[k])await rd(r,k,'0123456789/');done++}
+    const nums=rows[r].map(fixNum);const hits=nums.map((v,k)=>/^\d{1,2}$/.test(v)&&+v>=1&&+v<=31||/^\d{1,2}\/\d{1,2}$/.test(v)?k:-1).filter(k=>k>=0);
+    if(hits.length>=8){dateRow=r;first=hits[0];const cnt={};for(const k of hits){const v=nums[k];if(/^\d{1,2}$/.test(v)){const o=+v-k;cnt[o]=(cnt[o]||0)+1}}const off=+Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+      let last=hits[hits.length-1];for(let k=last+1;k<nC;k++)if(!wide[k])last=k;
+      rows[r]=rows[r].map((v,k)=>{if(k<first-1||k>last)return '';const d=k+off;if(/\//.test(nums[k]))return nums[k];if(d>=1&&d<=31&&k>=first)return String(d);return k<first?'':(nums[k]||'')});
+      // 앞 칸(지난달 말일)·뒤 칸(다음 달 1일)
+      if(first>0&&/\//.test(nums[first-1]||''))rows[r][first-1]=nums[first-1];
+      break}
+    rows[r]=Array(nC).fill('');say('표 읽는 중',0.25)}
+  if(dateRow<0)return null;
+  // 요일 줄은 건너뜀
+  let body=dateRow+1;
+  for(let r=0;r<dateRow;r++)rows[r]=Array(nC).fill('');
+  // 2) 왼쪽 이름표 칸 먼저 → 사람별(개인용) 표인지 판단
+  const lab=[];for(let k=0;k<first;k++)if(!wide[k])lab.push(k);
+  for(let r=body;r<nR;r++)for(const k of lab){await rd(r,k,'');done++}
+  let pRows=0,nRows=0;const rowName={};
+  for(let r=body;r<nR;r++){const L=lab.map(k=>rows[r][k]).join(' ');if(!L.trim())continue;nRows++;for(const m of L.match(/[가-힣]{2,4}/g)||[]){const q=snapName(m,names,1);if(q){rowName[r]=q.name;pRows++;break}}}
+  const personal=names.length>=3&&nRows>0&&pRows>=nRows*0.5;
+  const PCODE='ICUOFDN3AB병동당직반저녁연차오전휴가()~0123456789시익';
+  const ink=Array.from({length:nR},()=>Array(nC).fill(0)),nl=Array.from({length:nR},()=>Array(nC).fill(0));
+  for(let r=body;r<nR;r++){
+    for(let k=first;k<nC;k++){if(wide[k]){done++;continue}
+      if(personal){const q=cellCanvas(G8,W,V[k]+2,H[r]+2,V[k+1]-2,H[r+1]-2);if(q){ink[r][k]=1;nl[r][k]=q.lines;await wk.setParameters({tessedit_pageseg_mode:q.lines>1?'6':'7',tessedit_char_whitelist:PCODE});const d=(await wk.recognize(q.cv)).data;rows[r][k]=(d.text||'').replace(/\s+/g,' ').trim();conf[r][k]=d.confidence|0;
+          if(q.ul&&!/[가-힣A-Z]/.test(rows[r][k])){const q2=cellCanvas(G8,W,V[k]+2,H[r]+2,V[k+1]-2,H[r+1]-2,1);if(q2){const d2=(await wk.recognize(q2.cv)).data;if((d2.text||'').trim())rows[r][k]=(d2.text||'').replace(/\s+/g,' ').trim()}}}}
+      else await rd(r,k,WL);
+      done++;if(done%6===0)say('표 읽는 중 '+Math.round(100*done/tot)+'%',0.25+0.7*done/tot)}}
+  if(personal){for(let r=body;r<nR;r++){const raw=rows[r].slice();let er=0;
+      for(let k=first;k<nC;k++)if(rows[r][k]||ink[r][k]){const c0=rows[r][k];const c1=codeSnap(c0,'',ink[r][k],nl[r][k]);if(c1!==c0){rows[r][k]=c1;conf[r][k]=c1.endsWith('?')?20:Math.min(conf[r][k],70)}if(/^(D|N|3N|N3)$/.test(rows[r][k]))er++}
+      if(er>=3)for(let k=first;k<nC;k++)if(rows[r][k]==='당직?'||(/^당직/.test(rows[r][k])&&nl[r][k]<2)){rows[r][k]=/3/.test(raw[k])?'3N?':'N?';conf[r][k]=20}}}
+  // 요일 줄 제거(한 글자 요일만 있는 줄)
+  const wk1=rows[body]||[];if(wk1.slice(first).filter(v=>/^[월화수목금토일]$/.test(v)).length>=5)rows[body]=Array(nC).fill('');
+  return{rows,conf,dateRow,first,personal,rowName}}
+/* 사람별 표 칸 글자 → 정해진 근무 이름 */
+function codeSnap(t,grp,ink,lines){const s=String(t||'').replace(/\s+/g,'');const OKH=['03','07','12','18','19','21'];
+  const tm=s.match(/(\d{1,2})\D{0,3}?(\d{1,2})/);let a=tm&&tm[1].padStart(2,'0'),b=tm&&tm[2].padStart(2,'0');const goodT=tm&&OKH.includes(a)&&OKH.includes(b)&&a!==b;
+  const tsuf=()=>goodT?' ('+a+'~'+(+b<+a?'익':'')+b+'시)':'';
+  if(!s)return ink?'당직?':'';
+  if(/^(OFF|0FF|OF|CFF|DFF|OFE|FF|0F|OFP)$/.test(s)||/O[FE]F|^C?FF$/.test(s))return 'OFF';
+  if(/연|차|휴가/.test(s))return '연차';
+  if(/N3/.test(s))return 'N3';if(/^3N$|^3N[^3]/.test(s))return '3N';if(/^N$/.test(s))return 'N';if(/^[D0O]$|^00$/.test(s))return 'D';
+  if(/저|녁|18/.test(s))return '저녁 (18~21시)';
+  if(/오전|12/.test(s))return '오전 (07~12시)';
+  if(/반/.test(s)||(/21/.test(s)&&!/07|19/.test(s)))return goodT&&b!=='21'?'반당직'+tsuf():'반당직 (~21시)';
+  if(/^(IC|1C|ICU|ICY|ICV|16[04]|10[04]|IGU)/.test(s)&&!/XI/.test(s))return 'ICU';
+  if(lines>1&&/병|동|[8B]/.test(s)&&!/^\(/.test(s))return '병동B (당직)'+(/(07|19)/.test(s)&&goodT?tsuf():'');
+  if(/^(병동|[가-힣A-Z0-9]{0,3})A$/.test(s)||(lines<2&&/^병동/.test(s)))return '병동A';
+  if(/^병동|^[가-힣]{0,2}[8B]\(?당|^병동8|^[A-Z]{0,3}B\(?당/.test(s))return '병동B (당직)';
+  if(/당|직|XI|X/.test(s)||(ink&&s.length<=3&&!/^\d+$/.test(s)))return '당직'+(goodT?tsuf():'');
+  return s+'?'}
+
+
 /* ---------- 이름 맞추기 ---------- */
 const CHO=19,JUNG=21,JONG=28;
 function jamo(s){const o=[];for(const ch of s){const c=ch.charCodeAt(0)-0xAC00;if(c>=0&&c<11172){o.push('c'+((c/(JUNG*JONG))|0),'j'+(((c/JONG)|0)%JUNG));if(c%JONG)o.push('t'+c%JONG)}else o.push(ch)}return o}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
-function snapName(t,names){
+function snapName(t,names,lim0){
   const s=String(t||'').replace(/\s+/g,'');if(!s||!names||!names.length)return null;
   if(!/^[가-힣]{2,5}$/.test(s))return null;if(names.includes(s))return{name:s,d:0};
   const J=jamo(s);let best=null,b2=1e9;
   for(const n of names){const d=lev(J,jamo(n));if(!best||d<best.d){if(best)b2=best.d;best={name:n,d}}else if(d<b2)b2=d}
-  const lim=s.length<=2?1:2;
+  const lim=lim0||(s.length<=2?1:2);
   return best&&best.d<=lim&&b2>best.d?best:null;
 }
 
@@ -129,7 +230,9 @@ async function readTable(file,opt={}){
   const b=binar(c),w=c.width,h=c.height;const g0=gray(c),bl=new Uint8Array(g0.length);for(let i=0;i<g0.length;i++)bl[i]=g0[i]<225?1:0;let G=findGrid(bl,w,h);if(!G){G=synthGrid(b,w,h);if(G)G.syn=1}
   const rc=clean(c);const wk=await worker();
   let rows=[],conf=[],mode;
-  if(G){
+  let D=null;if(G&&!G.syn&&G.V.length-1>=15){say('촘촘한 표 읽는 중',0.24);D=await readDense(c,G,names,wk);if(D){rows=D.rows;conf=D.conf;mode='dense'}}
+  if(D){}
+  else if(G){
     mode=G.syn?'lines-free':'grid';const{H,V}=G;const nR=H.length-1,nC=V.length-1;let done=0;const tot=nR*nC;
     for(let r=0;r<nR;r++){rows.push([]);conf.push([]);
       if(G.full&&G.full.has(r)){const E=G.ext[r]||[0,w-1];const d=await recog(wk,rc,7,{left:E[0],top:H[r],width:E[1]-E[0],height:H[r+1]-H[r]});rows[r]=[tidy(d.text),...Array(nC-1).fill('')];conf[r]=[d.confidence|0,...Array(nC-1).fill(100)];done+=nC;continue}
@@ -165,9 +268,13 @@ async function readTable(file,opt={}){
   {const keep=rows.map(r=>r.some(Boolean));rows=rows.filter((_,i)=>keep[i]);conf=conf.filter((_,i)=>keep[i])}
   // 이름 맞추기
   const fixed=rows.map(r=>r.map(()=>null));
+  if(mode==='dense')rows=rows.map((r,i)=>r.map((t,k)=>{if(k<D.first||!t)return t;let u=t.replace(/[(\[{]\s*(\d{1,2})\s*[-~]\s*(익일|익|밀|일)?\s*(\d{1,2})\s*[)\]}]?/g,(m,a,ik,b)=>'('+a.padStart(2,'0')+'~'+(ik||+b<=+a?'익':'')+b.padStart(2,'0')+')');u=u.replace(/(^|\s)[가-힣](?=\s|$)/g,(m,p1)=>/익/.test(m)?m:p1).replace(/\s+/g,' ').trim();return u}));
+  if(mode==='dense'&&!D.personal){const CODEW=/^(병동|당직|반당직|저녁|연차|오전|휴가|정규|필기시험|익일|나이트|데이|브릿지|교육)$/;
+    rows.forEach((r,i)=>r.forEach((t,k)=>{if(k<D.first||!t)return;const o=t;const n=t.replace(/[가-힣]{2,4}/g,m=>{if(CODEW.test(m))return m;const q=snapName(m,names,3);return q?q.name:m}).replace(/\s+/g,' ').trim();if(n!==o){rows[i][k]=n;if(n.replace(/\s/g,'')!==o.replace(/\s/g,''))fixed[i][k]=o}}))}
+  else
   rows.forEach((r,i)=>r.forEach((t,k)=>{if(k===0||!t)return;const s=snapName(t,names);if(s&&s.d>0){fixed[i][k]=t;rows[i][k]=s.name}else if(s&&s.d===0&&t!==s.name)rows[i][k]=s.name}));
   say('다 읽었습니다',1);
-  return{rows,conf,fixed,mode,angle:ang,img:c.toDataURL('image/jpeg',0.8)};
+  return{rows,conf,fixed,mode,personal:D?!!D.personal:false,dateRow:D?D.dateRow:-1,first:D?D.first:-1,angle:ang,img:c.toDataURL('image/jpeg',0.8)};
 }
 
 /* 공지 글 그대로 읽기 */
