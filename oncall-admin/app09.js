@@ -13,7 +13,7 @@ function tableData(ym,cur){const sc=S.sched[ym],sl=slots(ym),ws=wards(ym),H=holS
 
 /* ---------- 엑셀 (.xlsx) ---------- */
 async function exportXlsx(ym,cur,paper){if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');const T=tableData(ym,cur),o=T.o;
-  const wb=new ExcelJS.Workbook();wb.creator='병동 당직 의사 찾기';const ws=wb.addWorksheet((T.m)+'월 당직표',{views:[{state:'frozen',xSplit:1,ySplit:3}]});
+  const wb=new ExcelJS.Workbook();wb.creator='지금당직 (Duty Now)';const ws=wb.addWorksheet((T.m)+'월 당직표',{views:[{state:'frozen',xSplit:1,ySplit:3}]});
   const extra=[o.lunar&&['음력','lun'],o.term&&['절기','term'],o.lit&&['교회력','lit']].filter(Boolean);const ncol=1+extra.length+T.cols.length;
   const thin={style:'thin',color:{argb:'FF9AA9B1'}},B={top:thin,left:thin,bottom:thin,right:thin};const RED='FFD32F2F',BLUE='FF1D5FD1';
   ws.mergeCells(1,1,1,ncol);const t=ws.getCell(1,1);t.value=T.title;t.font={bold:true,size:16};t.alignment={vertical:'middle'};ws.getRow(1).height=26;

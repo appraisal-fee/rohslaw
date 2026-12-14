@@ -1,6 +1,6 @@
 {
-  "name": "병동 당직 의사 찾기",
-  "short_name": "당직 찾기",
+  "name": "지금당직 (Duty Now) 관리",
+  "short_name": "지금당직 관리",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

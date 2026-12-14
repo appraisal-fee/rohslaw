@@ -1,4 +1,4 @@
-/* 이미지 글자 읽기 (병동 당직 의사 찾기 관리 앱)
+/* 이미지 글자 읽기 (지금당직 관리 앱)
    - tesseract.js(Apache-2.0)를 이 폴더에서 불러와 이 PC 브라우저 안에서만 읽습니다. 사진은 밖으로 보내지 않습니다.
    - OCR.readTable(file,{names,onProgress}) : 당직표 사진·캡처 → 표(행·열)
    - OCR.readText(file,{onProgress})         : 공지 사진·캡처 → 글자

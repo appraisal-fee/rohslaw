@@ -1,6 +1,6 @@
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.id==='bkSave'||t.id==='bkSaveQ'){const pw=($('#bkPw')?.value||'').trim();if(pw.length<6){if(t.id==='bkSaveQ'){location.hash='#setup';setTimeout(()=>{$('#bkPw')?.focus()},300);return}$('#bkMsg').innerHTML='<span class="bad">백업 비밀번호를 6자 이상 넣으세요.</span>';return}
-    const data={};for(const k of bkKeys())data[k]=localStorage.getItem(k);const pack={type:'oncall-backup',v:1,app:'병동 당직 의사 찾기',made:new Date().toISOString(),keys:Object.keys(data).length,sealed:await pubSeal(data,[pw])};
+    const data={};for(const k of bkKeys())data[k]=localStorage.getItem(k);const pack={type:'oncall-backup',v:1,app:'지금당직 (Duty Now)',made:new Date().toISOString(),keys:Object.keys(data).length,sealed:await pubSeal(data,[pw])};
     const d=new Date();await fileOut('당직찾기_백업_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json',new Blob([JSON.stringify(pack)],{type:'application/json'}));localStorage.setItem('ocLastBk',String(Date.now()));logAct('백업 파일 저장');render();
     setTimeout(()=>{const m=$('#bkMsg');if(m)m.innerHTML='<span class="good">저장했습니다. 비밀번호를 따로 적어 두세요.</span>'},80);return}
   if(t.id==='bkGo'){const pw=$('#bkPw2').value;const pack=S.bkPack;const data=await bkOpen(pack.sealed,pw);if(!data){$('#bkMsg2').innerHTML='<span class="bad">비밀번호가 맞지 않습니다.</span>';return}

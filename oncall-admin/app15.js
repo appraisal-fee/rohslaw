@@ -35,8 +35,8 @@ async function buildPub(){const M=(await pubMonths()).filter(x=>x.pub);if(!M.len
     months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts}}
   const ws=wards(M[0].ym).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
   if(pubQrOn()&&!pubQrKey())throw new Error('보안 QR 열쇠가 없습니다 — 「처음 설정」에서 받은 열쇠를 넣으세요');const secrets=pubQrOn()?[pubQrKey()]:[pw];
-  const inner={v:2,app:'병동 당직 의사 찾기',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet(),skills:OPS().skills||null};
-  return{v:2,app:'병동 당직 의사 찾기',made:inner.made,sealed:await pubSeal(inner,secrets)}}
+  const inner={v:2,app:'지금당직 (Duty Now)',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet(),skills:OPS().skills||null};
+  return{v:2,app:'지금당직 (Duty Now)',made:inner.made,sealed:await pubSeal(inner,secrets)}}
 async function ghPut(data){const c=pubCfg(),tok=pubTok();if(!c.repo)throw new Error('「바로 올리기 설정」에 팀 저장소 이름(계정/저장소)을 먼저 넣으세요.');if(!tok)throw new Error('「바로 올리기 설정」에서 GitHub 열쇠(토큰)를 먼저 넣으세요. 또는 「파일로 받기」 후 GitHub 웹에 직접 올리세요.');
   const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path;const H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   let sha;try{const r=await fetch(api+'?ref='+c.branch,{headers:H,cache:'no-store'});if(r.ok)sha=(await r.json()).sha;else if(r.status!==404)throw ghE(r)}catch(e){if(e.gh)throw e;throw new Error('GitHub에 접속하지 못했습니다(인터넷·병원 보안 프로그램). 「파일로 받기」 후 GitHub 웹에 직접 올리세요.')}

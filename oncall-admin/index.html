@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>병동 당직 의사 찾기</title>
+<title>지금당직 · Duty Now</title>
 <meta name="claude:search" content="병원 병동에서 지금 연락할 인턴·전공의 당직 의사를 찾고, 수련교육부가 전공의법 규칙대로 월 당직표를 자동으로 짜는 업무용 웹앱입니다. 월별 당직표 한 장 보기, 준수 점검표, 인력 현황 보고서, 교수 당직, 병동 QR 보기를 담았습니다. 표와 카드로 된 병원 당직 관리 도구, 온콜 스케줄러.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06222e">
@@ -16,7 +16,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <h1>병동 당직 의사 찾기</h1>
+  <h1>지금당직 <small class="en">Duty Now</small></h1>
   <div><div class="clock num" id="clock">--:--</div><div class="phase" id="phase">불러오는 중</div></div>
   <span class="mode" id="mode"></span>
   <button class="hb" id="instBtn" hidden>앱 설치</button><button class="hb" id="ntfBtn" hidden>알림 켜기</button>
@@ -25,7 +25,7 @@
 
 <div class="gate" id="gate">
   <form id="loginForm" autocomplete="on">
-    <h2>병동 당직 의사 찾기</h2>
+    <h2>지금당직 <small class="en">Duty Now</small></h2>
     <p class="hint" id="gateMsg" style="margin:0">불러오는 중…</p>
     <label id="lgIdRow">아이디 (전공의는 사번)<input id="lgId" autocomplete="username" autocapitalize="none"></label>
     <label id="lgPwRow"><span id="lgPwLabel">비밀번호 <span class="hint">(비우면 지금 당직 보기 전용)</span></span><input id="lgPw" type="password" autocomplete="current-password"></label>

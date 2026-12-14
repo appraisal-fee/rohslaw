@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>병동 당직 의사 찾기: 보안 QR 만들기</title>
+    <title>지금당직 (Duty Now): 보안 QR 만들기</title>
     <script src="qrcode.js"></script>
     <style>
         body {
@@ -308,7 +308,7 @@
             page.innerHTML = `
                 <div class="header">
                     <div class="main-title">${code}</div>
-                    <div class="sub-title">${name} · 병동 당직 의사 찾기</div>
+                    <div class="sub-title">${name} · 지금당직 Duty Now</div>
                 </div>
                 <div class="qr-code-wrapper">
                     <a href="${finalUrl}" target="_blank">

@@ -121,3 +121,4 @@ body.deptmode .staffonly,body.deptmode #pubBtn,body.deptmode #ntfPanel,body.dept
 .gate form{width:min(100%,400px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:12px;box-shadow:0 3px 0 var(--line)}
 .gate h2{margin:0 0 4px}.gate label{display:grid;gap:4px;font-size:14px;font-weight:500}.gate input{width:100%}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+h1 .en,h2 .en{font-size:.55em;font-weight:600;opacity:.75;margin-left:6px;letter-spacing:.02em}
