@@ -57,7 +57,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-qstep],#mo
       b.disabled=true;b.textContent='올리는 중…';msgEl.textContent='';
       try{const d=await buildPub();await ghPutV(d);snapSave();try{logAct('보안 QR 열쇠 맞춤 후 다시 올림')}catch{}
         b.textContent='✓ 올렸습니다';msgEl.innerHTML='1~2분 뒤 병동 QR을 다시 찍어 보세요.'}
-      catch(x){b.disabled=false;b.textContent='다시 시도';msgEl.innerHTML='<b style="color:#b42318">올리지 못했습니다</b> — '+esc(x.message||String(x))}}});
+      catch(x){b.disabled=false;b.textContent='다시 시도';const m=x.message||String(x);msgEl.innerHTML=/확정된 달이 없/.test(m)?'<b style="color:#b42318">이 기기에는 올린 당직표가 없습니다.</b><br>당직표는 그것을 올린 <b>PC의 브라우저</b>에만 저장되어 있습니다. 당직표를 올린 그 PC에서 이 링크를 열어 주세요.':'<b style="color:#b42318">올리지 못했습니다</b> — '+esc(m)}}});
 })();
 tick();setInterval(()=>{tick();if(['now','mine'].includes(curView()))render()},30000);
 (async()=>{try{await BE.init();const meta=await BE.get('app/meta');if(!meta)gateMode='init';S.me=await BE.me();
