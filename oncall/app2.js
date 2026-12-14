@@ -1,5 +1,5 @@
 'use strict';
-function lockScreen(msg){document.body.classList.add('locked');$('#main').innerHTML='<div class="lockscr"><div class="lk">🔒</div><h2>보안 QR을 찍어 주세요</h2><p>간호스테이션에 붙은 <b>보안 QR</b>을 휴대폰 카메라나 아래 버튼으로 한 번 찍으면 당직표가 열립니다.<br>한 번 열면 이 기기에서는 다음부터 바로 보입니다.</p>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="pri big" data-lock>📷 보안 QR 찍기</button><p class="hint" style="font-size:13px">이 앱은 병동 보안 QR로만 열립니다.</p>'+(RAW?.demoKey?'<button class="linkish" id="demoOpen">미리보기 전용: 예시 QR을 찍은 것처럼 열기</button>':'')+'</div>';$('#foot').innerHTML='<span class="cred"><span class="nw">개발 팀장 김은선(나04병동Unit)</span> · <span class="nw">팀원 김지은 UM(나04병동Unit)</span> · <span class="nw">노상엽(원무팀 법무Unit)</span></span>'}
+function lockScreen(msg){document.body.classList.add('locked');$('#main').innerHTML='<div class="lockscr"><div class="lk">🔒</div><h2>보안 QR을 찍어 주세요</h2><p>간호스테이션에 붙은 <b>보안 QR</b>을 휴대폰 카메라나 아래 버튼으로 한 번 찍으면 당직표가 열립니다.<br>한 번 열면 이 기기에서는 다음부터 바로 보입니다.</p>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="pri big" data-lock>📷 보안 QR 찍기</button><label class="big qrimgbtn" for="qrImg">🖼 QR 사진·캡처로 열기</label><input type="file" id="qrImg" accept="image/*" hidden><p class="hint" style="font-size:13px;margin:4px 0 0">받은 QR 사진이나 화면 캡처를 고르면 바로 열립니다.</p><p id="qrImgMsg" class="err" role="status"></p><p class="hint" style="font-size:13px">이 앱은 병동 보안 QR로만 열립니다.</p>'+(RAW?.demoKey?'<button class="linkish" id="demoOpen">미리보기 전용: 예시 QR을 찍은 것처럼 열기</button>':'')+'</div>';$('#foot').innerHTML='<span class="cred"><span class="nw">개발 팀장 김은선(나04병동Unit)</span> · <span class="nw">팀원 김지은 UM(나04병동Unit)</span> · <span class="nw">노상엽(원무팀 법무Unit)</span></span>'}
 function render(){if(!D)return;document.body.classList.remove('locked');document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V));
   ({now:renderNow,days:renderDays,table:renderTable,search:renderSearch})[V]();
   $('#lockBtn').textContent=RAW?.sealed?'🔒':D.priv?(PRIV?'🔓 연락처 잠그기':'🔒 연락처 보기'):'';$('#lockBtn').title=PRIV?'이 기기에서 연락처를 다시 숨깁니다':'';$('#lockBtn').hidden=!D.priv;
@@ -100,6 +100,19 @@ function scanStop(){if(SC){SC.on=false;SC.stream?.getTracks().forEach(t=>t.stop(
 async function scanUse(text){let u;try{u=new URL(text)}catch{return false}const m=u.hash.match(/[#&]k=([^&]+)/);if(!m)return false;const k=decodeURIComponent(m[1]);
   if(!(await unlock(k))){$('#pwMsg').textContent='이 QR은 지금 자료와 맞지 않습니다. 새로 붙인 QR인지 확인하세요.';return true}
   LS.set('pw',k);const w=u.searchParams.get('w');if(w)QP.set('w',w);const dq=u.searchParams.get('d');if(dq){QP.set('d',dq)}if(w&&D.wards.some(x=>x.name===w)){$('#ward').value=w;LS.set('ward',w)}scanStop();$('#pwDlg').close();V='now';render();return true}
+/* QR 사진·캡처(이미지 파일)로 열기 */
+async function qrFromImage(file){let bmp;try{bmp=await createImageBitmap(file)}catch{return null}
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bmp);if(r[0])return r[0].rawValue}catch{}}
+  if(!window.jsQR){await new Promise(r=>{const sc=document.createElement('script');sc.src='jsQR.js';sc.onload=r;sc.onerror=r;document.head.appendChild(sc)})}
+  if(!window.jsQR)return null;const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  for(const m of [1000,1600,600,2400,400]){const sc=Math.min(1,m/Math.max(bmp.width,bmp.height));const w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));cv.width=w;cv.height=h;cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);const r=jsQR(cx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r?.data)return r.data;if(sc===1)break}
+  return null}
+async function qrImgOpen(file){const say=t=>{const a=$('#qrImgMsg');if(a)a.textContent=t;const b=$('#pwMsg');if(b&&$('#pwDlg').open)b.textContent=t};say('QR을 읽는 중…');
+  const txt=await qrFromImage(file);if(!txt){say('사진에서 QR을 찾지 못했습니다. QR이 잘 보이게 다시 캡처해 주세요.');return}
+  const before=$('#pwMsg').textContent;if(await scanUse(txt)){const m=$('#pwMsg').textContent;if(m&&m!==before)say(m);else say('');return}
+  say('지금당직 보안 QR이 아닙니다. 간호스테이션에 붙은 병동 보안 QR 사진을 골라 주세요.')}
+document.addEventListener('change',e=>{const t=e.target;if((t.id==='qrImg'||t.id==='qrImg2')&&t.files?.[0]){qrImgOpen(t.files[0]);t.value=''}});
+document.addEventListener('paste',e=>{if(!document.body.classList.contains('locked')&&!$('#pwDlg').open)return;const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(!it)return;e.preventDefault();qrImgOpen(it.getAsFile())});
 async function scanStart(){$('#pwMsg').textContent='';if(!navigator.mediaDevices?.getUserMedia){$('#pwMsg').textContent='이 기기에서는 카메라를 쓸 수 없습니다. 기본 카메라로 QR을 찍거나 비밀번호를 넣으세요.';return}
   try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});SC={on:true,stream};const v=$('#scanV');v.srcObject=stream;await v.play();$('#scanBox').hidden=false;$('#scanBtn').hidden=true}
   catch(e){$('#pwMsg').textContent='카메라를 열지 못했습니다. 카메라 권한을 허용하거나 비밀번호를 넣으세요.';return}

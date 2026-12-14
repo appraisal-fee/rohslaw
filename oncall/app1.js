@@ -45,12 +45,13 @@ function initWard(){const sel=$('#ward');const ws=D.wards.map(w=>w.name);sel.inn
   const q=QP.get('w');const v=q&&ws.includes(q)?q:LS.get('ward');if(v&&ws.includes(v))sel.value=v}
 function who(c){if(!c)return null;if(c[2]){const p=D.people[c[2]]||{};const tel=PRIV?.p?.[c[2]]||'';return{name:p.n||'?',meta:[p.dp==='인턴'?('인턴'+(p.r?' · '+p.r:'')):p.dp,p.y&&/^\d+$/.test(p.y)&&p.dp!=='인턴'?p.y+'년차':''].filter(Boolean).join(' · '),tel}}
   return{name:c[3]||'—',meta:'',tel:PRIV?.m?.[c[0]+'|'+c[1]]||''}}
-function telBtn(w){if(!w)return '';if(!D.priv)return '';if(!PRIV)return '<button class="tel off" data-lock>번호 보기 🔒</button>';if(!w.tel)return '<span class="tel off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="tel" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'">📞 '+esc(t)+'</a>'}
+const noTel=()=>!!PRIV&&typeof PRIV==='object'&&!Object.keys(PRIV.p||{}).length&&!Object.keys(PRIV.m||{}).length;
+function telBtn(w){if(!w)return '';if(!D.priv)return '';if(!PRIV)return '<button class="tel off" data-lock>번호 보기 🔒</button>';if(!w.tel)return noTel()?'':'<span class="tel off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="tel" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'">📞 '+esc(t)+'</a>'}
 function curFor(sid,now){for(const d of [ymd(now),addD(ymd(now),-1)]){const c=cellsOn(d).find(c=>c[1]===sid&&T(c[4])<=now&&now<T(c[5]));if(c)return c}return null}
 function nextFor(sid,now){const L=[ymd(now),addD(ymd(now),1)].flatMap(cellsOn).filter(c=>c[1]===sid&&T(c[4])>now).sort((a,b)=>a[4]<b[4]?-1:1);return L[0]||null}
 function gapsNow(now){const out=[];for(const m of Object.values(D.months))for(const g of m.gaps||[])if(T(g.s)<=now&&now<T(g.e))out.push(g);return out}
 function routesNow(now,ids){const out=[];for(const d of [ymd(now),addD(ymd(now),-1)])for(const r of monthOf(d)?.routes||[]){if(!r[0].startsWith(d))continue;if(T(r[0])<=now&&now<T(r[1])&&(!r[6]||!$('#ward').value||ids.has(r[6])))out.push(r)}return out}
-function callBtn(w){if(!w||!D.priv||!PRIV)return '';if(!w.tel)return '<span class="call off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="call" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'" aria-label="'+esc(w.name+' '+t+' 전화 걸기')+'">📞 전화<small>'+esc(t)+'</small></a>'}
+function callBtn(w){if(!w||!D.priv||!PRIV)return '';if(!w.tel)return noTel()?'':'<span class="call off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="call" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'" aria-label="'+esc(w.name+' '+t+' 전화 걸기')+'">📞 전화<small>'+esc(t)+'</small></a>'}
 const untilTxt=c=>'~'+(c[5].slice(0,10)!==ymd(NOW())?'내일 ':'')+hhmm(c[5])+'까지';
 function rowHtml(s,now,H,night){const c=curFor(s.id,now),w=who(c),nx=nextFor(s.id,now);if(!c&&s.turn)return '';
   const label=s.dept==='인턴'?s.name.replace(/^인턴\s*/,''):s.name;const xl=s.dept!=='인턴'&&deptExt(s.dept)&&!WALL?' '+extLink('의국',deptExt(s.dept)):'';
