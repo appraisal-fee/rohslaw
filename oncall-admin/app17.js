@@ -73,6 +73,25 @@ function rosBoxHtml(){const R=S.rosRes;let res='';
   else if(R?.err)res='<p class="bad">'+esc(R.err)+'</p>';
   else if(R?.ok){const li=(l,c)=>l.length?'<li>'+c+' '+l.length+'명: '+esc(l.slice(0,8).join(', '))+(l.length>8?' 외':'')+'</li>':'';res='<ul class="qprog"><li class="good">✓ '+esc(R.base)+' 명단 저장 — '+R.n+'명 (인턴 '+R.ni+') · 연락처 '+R.nTel+'명</li>'+(R.first?'<li class="hint">처음 올린 명단입니다.</li>':li(R.added,'새로 들어옴')+li(R.gone,'빠짐')+li(R.chg,'순환과 바뀜'))+'</ul>'}
   return '<div class="qcol"><label class="drop sm2" for="rosFile" id="qRosDrop"><b>① 전공의 명단·연락처</b><span>「전공의 현황」 엑셀을 누르거나 끌어다 놓으세요</span><span class="hint">달이 바뀌거나 사람이 바뀔 때만 올리면 됩니다</span></label><input type="file" id="rosFile" accept=".xlsx,.xls" hidden><p class="rosst">'+rosStatus()+'</p>'+res+'</div>'}
+/* ===== 근무표 여러 개 한꺼번에 ===== */
+async function impMany(files){S.qRes=null;S.imp=null;S.impList=null;const xl=files.filter(f=>!isImg(f)),im=files.filter(isImg);const got=[],skip=[];S.multi=true;S.multiN={done:0,all:files.length};
+  try{for(const f of [...xl,...im]){S.multiN.cur=f.name;S.imp=null;
+      if(isImg(f)){S.multi=false;const ok=await new Promise(res=>{S.ocrWait=res;ocrTable(f)});S.multi=true;if(ok&&S.imp){got.push(S.imp)}else skip.push(f.name+' (취소)')}
+      else{S.impName=f.name;try{await impRead('file',f)}catch(x){skip.push(f.name+' — '+(x.message||x))}if(S.imp&&!S.imp.err)got.push(S.imp);else if(S.imp?.err)skip.push(f.name+' — 근무표를 찾지 못함');else if(S.rosRes?.ok&&S.rosRes.name===f.name)skip.push(f.name+' — 명단으로 저장함')}
+      S.multiN.done++}}
+  finally{S.multi=false}
+  const L=mergeImps(got);S.impList=L.length?L:null;S.impSkip=skip;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname}render();if(S.imp)impCheck()}
+function mergeImps(list){const by={};for(const I of list)(by[I.ym]??=[]).push(I);const out=[];
+  for(const[ym,G]of Object.entries(by).sort()){if(G.length===1){out.push(G[0]);continue}
+    const M={ym,any:1,heads:[],byDate:{},fname:G.map(I=>I.fname).filter(Boolean).join(' + '),files:G.length,extra:{kind:'파일 '+G.length+'개 합침',gaps:[],notes:[],warn:[]}};const idx={};const nv=v=>String(v??'').replace(/\s+/g,'');
+    for(const I of G){for(const h of I.heads){if(!h.map||h.map==='skip')continue;const key=h.map==='new'?'new:'+normH(h.head):h.map;let c=idx[key];if(c==null){c=idx[key]=M.heads.length;M.heads.push({c,head:h.head,map:h.map})}
+        for(const[d,row]of Object.entries(I.byDate||{})){const v=row?.[h.c];if(v==null||String(v).trim()==='')continue;const cur=M.byDate[d]?.[c];if(cur!=null&&String(cur).trim()!==''){if(nv(cur)!==nv(v))M.extra.warn.push(fmtD(d)+' '+h.head+': '+cur+' / '+v+' (앞 파일 내용으로 둠)')}else (M.byDate[d]??={})[c]=v}}
+      if(I.extra){M.extra.notes.push(...I.extra.notes);M.extra.warn.push(...I.extra.warn);M.extra.gaps.push(...I.extra.gaps);M.extra.kind=I.extra.kind+' 외 · 파일 '+G.length+'개 합침'}}
+    const seen=new Set();M.extra.gaps=M.extra.gaps.filter(g=>{const k=g.s+(g.ids||[]).join();if(seen.has(k))return false;seen.add(k);return true});M.extra.notes=[...new Set(M.extra.notes)];
+    for(const d of Object.keys(M.byDate))(M.byDate[d]??={});out.push(M)}
+  return out}
+function multiBarHtml(){const L=S.impList;if(!L||L.length<2&&!(L[0]?.files>1)&&!(S.impSkip||[]).length)return '';
+  return '<div class="multibar"><b>한꺼번에 올릴 근무표 '+L.length+'개월</b>'+L.map((I,i)=>'<button class="sm'+(I===S.imp?' pri':'')+'" data-impsel="'+i+'">'+(+I.ym.slice(5))+'월'+(I.files>1?' · 파일 '+I.files+'개 합침':'')+'</button>').join('')+((S.impSkip||[]).length?'<span class="hint">빠진 파일: '+esc(S.impSkip.join(' · '))+'</span>':'')+'</div>'}
 /* ===== 처음 설정 점검 · 병동 화면 반영 확인 ===== */
 function setupMiss(){const m=[];if(!pubTok())m.push('GitHub 열쇠');let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}if(pubQrOn()&&!k)m.push('보안 QR 열쇠');if(!pubCfg().repo||!pubCfg().url)m.push('저장소 주소');return m}
 function setupHtml(){if(!planA()||!staff())return '';const miss=setupMiss();if(!miss.length)return '';const ok=v=>v?'<span class="good">✓ 완료</span>':'<span class="bad">✗ 필요</span>';let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}
@@ -84,15 +103,3 @@ function liveHtml(){const L=S.live;if(!L||!planA()||!staff())return '';const hm=
   if(L.st==='wait')return '<div class="panel live wait">⏳ 병동 화면 반영 확인 중… <span class="hint">GitHub에 올린 자료가 병동 주소에 나타나기까지 보통 1~2분 걸립니다.</span></div>';
   if(L.st==='ok')return '<div class="panel live ok">✓ 병동 화면 반영 확인 '+hm(L.at)+' — 병동 휴대폰에서 ⟳를 누르거나 2분 안에 저절로 바뀝니다.</div>';
   return '<div class="panel live late">⚠ 올린 지 '+Math.round((Date.now()-L.start)/60000)+'분이 지나도 병동 주소에서 새 자료가 보이지 않습니다. GitHub 열쇠 권한(Contents 쓰기)과 저장소 Pages 설정을 확인하세요. <button class="sm" id="liveRe">다시 확인</button></div>'}
-async function verifyLive(made){const start=Date.now();S.live={st:'wait',made,start};render();const url=pubCfg().url.replace(/\/?$/,'/')+'data.json';
-  for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,i?20000:8000));if(S.live?.made!==made)return;try{const r=await fetch(url+'?ts='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j.made===made){S.live={st:'ok',made,at:Date.now(),start};render();return}}}catch{}}
-  S.live={st:'late',made,start};render()}
-async function ghPutV(d){await ghPut(d);verifyLive(d.made)}
-async function ocrLib(){if(!window.OCR)await loadScript('ocr/ocr.js');return window.OCR}
-function ocrNames(){const ym=S.month||curYm(),set=new Set();for(const y of [shiftYm(ym,-1),ym,shiftYm(ym,1)])for(const p of people(y))if(p.name)set.add(p.name);return [...set]}
-function ocrProg(t,p){if(!S.ocr)return;S.ocr.busy={t,p};const b=$('#ocrBar'),m=$('#ocrMsg');if(b)b.style.width=Math.round((p||0)*100)+'%';if(m)m.textContent=t}
-function ocrBusyHtml(){const B=S.ocr.busy||{t:'준비 중',p:0};return '<div class="ocrbusy"><div class="ocrtrack"><div id="ocrBar" style="width:'+Math.round(B.p*100)+'%"></div></div><p class="hint" style="margin:6px 0 0"><span id="ocrMsg">'+esc(B.t)+'</span> · 사진은 이 PC 안에서만 읽고 밖으로 보내지 않습니다.</p></div>'}
-async function ocrTable(file){S.qRes=null;S.imp=null;S.ocr={kind:'table',name:file.name||'붙여넣은 캡처',busy:{t:'준비 중',p:0}};render();
-  try{const O=await ocrLib();const r=await O.readTable(file,{names:ocrNames(),onProgress:ocrProg});if(!S.ocr)return;
-    if(!r.rows.length||r.rows.every(x=>x.every(v=>!v)))throw new Error('사진에서 글자를 찾지 못했습니다. 표가 화면에 크게 나오게 다시 찍거나 캡처해 주세요.');S.ocr.res=r;S.ocr.busy=null}
-  catch(x){if(S.ocr){S.ocr.err=x.message||String(x);S.ocr.busy=null}}render()}

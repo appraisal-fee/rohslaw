@@ -1,3 +1,5 @@
+/* ===== 사진·캡처로 올리기 (글자 읽기) ===== */
+const isImg=f=>!!f&&(/^image\//.test(f.type||'')||/\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name||''));
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='ntcImg'&&t.files?.[0]){ocrNotice(t.files[0]);t.value='';return}
   if(S.ocr?.kind==='notice'&&S.ocr.res){const C=S.ocr.res.cands;if(t.dataset.occ!=null)C[+t.dataset.occ].on=t.checked;if(t.dataset.ock!=null)C[+t.dataset.ock].kind=t.value}},true);
@@ -5,9 +7,9 @@ document.addEventListener('input',e=>{const t=e.target;if(S.ocr?.kind==='notice'
   if(t.dataset.oc&&S.ocr?.res){const[i,k]=t.dataset.oc.split(',').map(Number);const r=S.ocr.res.rows[i];while(r.length<=k)r.push('');r[k]=t.value;t.classList.remove('low','fix')}},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  try{
-  if(t.id==='ocrX'){S.ocr=null;render();return}
+  if(t.id==='ocrX'){S.ocr=null;if(S.ocrWait){const w=S.ocrWait;S.ocrWait=null;w(false)}render();return}
   if(t.dataset.ocdel!=null&&S.ocr?.res){const i=+t.dataset.ocdel;S.ocr.res.rows.splice(i,1);S.ocr.res.conf.splice(i,1);S.ocr.res.fixed.splice(i,1);render();return}
-  if(t.id==='ocrGo'&&S.ocr?.res){const rows=S.ocr.res.rows.map(r=>r.map(v=>v==null?'':String(v).trim()));S.impName='사진: '+S.ocr.name;S.ocr=null;await impRead('grid',rows);return}
+  if(t.id==='ocrGo'&&S.ocr?.res){const rows=S.ocr.res.rows.map(r=>r.map(v=>v==null?'':String(v).trim()));S.impName='사진: '+S.ocr.name;S.ocr=null;await impRead('grid',rows);if(S.ocrWait){const w=S.ocrWait;S.ocrWait=null;w(true)}return}
   if(t.id==='ocrToNtc'&&S.ocr?.res){const ym=S.month||curYm();const add=($('#ocrTxt')?.value||S.ocr.res.text).trim();if(!add)return;const cur=(S.sched[ym]?.notice||'').trim();await schedMerge(ym,{notice:cur?cur+'\n'+add:add});logAct(ym+' 게시 공지 저장 (사진에서 읽음)');t.textContent='✓ 공지에 넣음';t.disabled=true;render();return}
   if(t.id==='ocrGaps'&&S.ocr?.res){const C=S.ocr.res.cands.filter(g=>g.on);if(!C.length){alertMsg('추가할 줄을 고르세요.');return}const byYm={};
     for(const g of C){const dv=String(g.dayIn??g.day).replace(/\D/g,'');if(!/^\d{8}$/.test(dv)){alertMsg('날짜를 20261225처럼 숫자 8자리로 고쳐 주세요: '+(g.dayIn??g.day));return}const d0=dv.slice(0,4)+'-'+dv.slice(4,6)+'-'+dv.slice(6,8);const[s,en]=dayGap(d0,g.kind,g);const gg={s,e:en,who:'intern',title:(g.title||'').trim()||'인턴 없음',cover:(g.cover||'').trim()};const gy=ymOf(d0);(byYm[gy]??=[]).push(gg)}

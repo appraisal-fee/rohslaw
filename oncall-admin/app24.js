@@ -28,22 +28,22 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
 const dOk=(y,m,d)=>d>=1&&d<=new Date(y,m,0).getDate()?y+'-'+pad(m)+'-'+pad(d):null;
 const normH=s=>String(s||'').replace(/\s+/g,'').replace(/당직|인턴|전공의|레지던트|\(.*?\)/g,'').toLowerCase();
-document.addEventListener('change',e=>{if(e.target.id==='impFile'){S.qRes=null;impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));return}if(e.target.id==='impFile_')impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));if(e.target.dataset.impmap!==undefined&&S.imp){const h=S.imp.heads.find(x=>String(x.c)===e.target.dataset.impmap);if(h){h.map=e.target.value;S.imp.warn=null;render();impCheck()}}});
+document.addEventListener('change',e=>{if(e.target.id==='impFile'){S.qRes=null;const fs=[...(e.target.files||[])];if(fs.length>1){impMany(fs);e.target.value='';return}impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));return}if(e.target.id==='impFile_')impRead('file').catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)));if(e.target.dataset.impmap!==undefined&&S.imp){const h=S.imp.heads.find(x=>String(x.c)===e.target.dataset.impmap);if(h){h.map=e.target.value;S.imp.warn=null;render();impCheck()}}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  try{
   if(t.id==='impPasteGo'){await impRead('paste');return}
   if(t.id==='qDone'){S.qRes=null;S.imp=null;render();return}
   if(t.id==='ntcCopy'){try{await navigator.clipboard.writeText(S.ntcTxt||'');t.textContent='✓ 복사됨'}catch{const r=document.createRange();r.selectNodeContents(t.closest('.qntc').querySelector('pre'));getSelection().removeAllRanges();getSelection().addRange(r);t.textContent='선택됨 — Ctrl+C'}return}
-  if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const I=S.imp,steps=[];let extra='';const OLD=structuredClone(S.sched[I.ym]?.a||{}),wasPub=!!S.sched[I.ym]?.pub;
-    try{const r=await applyImp(I,{pub:true});extra+=changeNotice(I.ym,OLD,S.sched[I.ym]?.a||{},wasPub);steps.push([1,I.ym.slice(0,4)+'년 '+(+I.ym.slice(5))+'월 당직표 저장 ('+r.n+'칸)']);steps.push([1,'확정']);
+  if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const LIST=S.impList&&S.impList.includes(S.imp)?S.impList:[S.imp],steps=[];let extra='';const I=LIST[LIST.length-1];
+    try{let r={add2:[]};for(const J of LIST){const OLD=structuredClone(S.sched[J.ym]?.a||{}),wasPub=!!S.sched[J.ym]?.pub;const r1=await applyImp(J,{pub:true});r.add2.push(...r1.add2);extra+=changeNotice(J.ym,OLD,S.sched[J.ym]?.a||{},wasPub);steps.push([1,J.ym.slice(0,4)+'년 '+(+J.ym.slice(5))+'월 당직표 저장 ('+r1.n+'칸'+(J.files>1?', 파일 '+J.files+'개 합침':'')+')'])}steps.push([1,'확정']);
       if(r.add2.length)extra+='<p class="hint">새로 만든 당직 그룹 '+esc(r.add2.map(x=>x.name).join(', '))+'은 「규칙·병동 설정」에서 병동과 연결하세요.</p>';
       const miss=setupMiss();if(miss.length){steps.push([0,'병동 화면에는 아직 올라가지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);extra+='<p class="bad" style="margin:8px 0 0"><b>위 「⚙ 처음 설정」을 마친 뒤 「병동에 다시 올리기」를 누르세요.</b> 당직표는 이 기기에 저장되어 있습니다.</p>'}
         else try{const d=await buildPub();await ghPutV(d);snapSave();steps.push([1,'병동 화면에 올림 — 반영 확인 중'])}
       catch(x){steps.push([0,'병동 화면에 올리지 못함 — '+(x.message||x)]);extra+='<p class="hint">저장·확정은 되었습니다. 아래 「⚙ 병동 보기 설정」의 「다시 올리기」를 누르세요.</p>'}
       logAct(I.ym+' 게시용 당직표 올리기 (한 번에)')}catch(x){steps.push([0,'저장하지 못함 — '+(x.message||x)])}
     if(BE.mode==='local'&&Date.now()-lastBk()>7*864e5)extra+='<p class="rulec" style="margin:8px 0 0">💾 이 PC의 자료를 백업해 두세요. <button class="sm" id="bkSaveQ">백업하러 가기</button></p>';
-    S.qRes={steps,extra};S.imp=null;render();return}
-  if(t.id==='impClear'){S.imp=null;render();return}
+    S.qRes={steps,extra};S.imp=null;S.impList=null;S.impSkip=null;render();return}
+  if(t.id==='impClear'){S.imp=null;S.impList=null;S.impSkip=null;render();return}
   if(t.id==='impApply'){const r=await applyImp(S.imp);S.imp=null;render();alertMsg(r.n+'칸을 넣었습니다.'+(r.add2.length?' 새로 만든 당직 그룹 '+r.add2.map(x=>x.name).join(', ')+'은 「규칙·병동 설정」에서 병동과 연결하세요.':'')+' 확인 뒤 「확정」을 누르면 병동에 보입니다.');return}
   if(t.dataset.plan){await BE.merge('app/config',{plan:t.dataset.plan,at:Date.now()});logAct('운영 방식: 플랜 '+t.dataset.plan);render();return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
@@ -103,7 +103,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
 
 document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qDrop');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qDrop');if(d)d.classList.remove('over')});
-document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer?.files?.[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
+document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const fs=[...(e.dataTransfer?.files||[])];if(fs.length>1){S.qRes=null;impMany(fs);return}const f=fs[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
 document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;const t=e.clipboardData?.getData('text');if(t&&t.includes('\t')){e.preventDefault();S.qRes=null;S.impName='붙여넣은 표';impRead('text',t)}});
 
 /* ===== 백업 파일 저장·불러오기 (이 PC 브라우저에 있는 명단·설정·당직표를 파일 하나로, 비밀번호로 잠금) ===== */
