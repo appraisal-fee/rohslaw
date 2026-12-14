@@ -36,7 +36,7 @@ document.addEventListener('change',e=>{if(e.target.id==='impFile'){S.qRes=null;c
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  try{
   if(t.id==='impPasteGo'){await impRead('paste');return}
-  if(t.id==='qDone'){S.qRes=null;S.imp=null;render();return}
+  if(t.id==='qDone'){S.qRes=null;S.imp=null;S.step=0;render();return}
   if(t.id==='ntcCopy'){try{await navigator.clipboard.writeText(S.ntcTxt||'');t.textContent='✓ 복사됨'}catch{const r=document.createRange();r.selectNodeContents(t.closest('.qntc').querySelector('pre'));getSelection().removeAllRanges();getSelection().addRange(r);t.textContent='선택됨 — Ctrl+C'}return}
   if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const LIST=S.impList&&S.impList.includes(S.imp)?S.impList:[S.imp],steps=[];let extra='';const I=LIST[LIST.length-1];
     try{let r={add2:[]};for(const J of LIST){const OLD=structuredClone(S.sched[J.ym]?.a||{}),wasPub=!!S.sched[J.ym]?.pub;const r1=await applyImp(J,{pub:true});await schedMerge(J.ym,{files:String(J.fname||'').replace(/^사진: /,'사진 ').split(' + ').filter(Boolean),upAt:Date.now()});r.add2.push(...r1.add2);extra+=changeNotice(J.ym,OLD,S.sched[J.ym]?.a||{},wasPub);steps.push([1,J.ym.slice(0,4)+'년 '+(+J.ym.slice(5))+'월 당직표 저장 ('+r1.n+'칸'+(J.files>1?', 파일 '+J.files+'개 합침':'')+')'])}steps.push([1,'확정']);

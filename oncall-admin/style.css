@@ -26,6 +26,20 @@ nav.tabs{display:flex;gap:6px;flex-wrap:wrap;padding-block:12px}
 nav.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:700;border:1px solid var(--line);background:var(--card)}
 nav.tabs a[aria-current=page]{background:var(--pink);border-color:var(--pink);color:#fff}
 .badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--pink);color:#fff;font-size:12px;text-align:center;line-height:20px}
+.stepbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;list-style:none;margin:6px 0 12px;padding:0}
+.stepbar li button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:16px;color:#64748b;cursor:pointer}
+.stepbar li button[tabindex="-1"]{cursor:default}
+.stepbar .sn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:15px;flex:none}
+.stepbar li.cur button{border-color:var(--pink);color:var(--ink);background:#fff1f5}.stepbar li.cur .sn{background:var(--pink);color:#fff}
+.stepbar li.done button{color:#166534;border-color:#86efac;background:#f0fdf4}.stepbar li.done .sn{background:#16a34a;color:#fff}
+.stepbox h3{font-size:20px;margin:0 0 8px}.stepbox .drop{min-height:150px}.stepnav{justify-content:space-between;margin-top:12px}
+.moretg{width:100%;text-align:left;margin:4px 0 12px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:10px;min-height:48px;padding:0 14px;font-weight:700}
+body.staffA:not(.moreOn) #v-month>:not(#impWrap){display:none!important}
+body.staffA nav.tabs a[href="#roster"],body.staffA nav.tabs a[href="#accounts"]{display:none!important}
+.setnav{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px;padding:8px;background:#f1f5f9;border-radius:12px}
+.setnav a,.setnav button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:9px;text-decoration:none;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--line);font-size:15px}
+.setnav a[aria-current=page]{background:#0f172a;color:#fff;border-color:#0f172a}.setnav button{margin-left:auto;color:#475569}
+@media(max-width:640px){.stepbar{grid-template-columns:repeat(2,1fr)}.setnav button{margin-left:0}}
 nav.tabs a[aria-current=page] .badge{background:#fff;color:var(--pink)}
 .banner{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--soft);border:1px dashed var(--line);font-size:14px;color:var(--mute)}
 .view{display:none;padding-bottom:40px}.view.on{display:block}

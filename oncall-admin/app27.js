@@ -32,6 +32,12 @@ document.addEventListener('drop',e=>{const d=e.target.closest?.('#ntcBox');if(!d
 document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const it=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(!it)return;const f=it.getAsFile();if(!f)return;
   const a=document.activeElement;if(a&&a.closest?.('#ntcBox')){e.preventDefault();ocrNotice(f);return}if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;e.preventDefault();ocrTable(f)},true);
 /* ================= 시작 ================= */
+/* ----- 차례대로 올리기 · 더 보기 · 설정 메뉴 ----- */
+try{if(localStorage.getItem('ocMoreOn')==='1')document.body.classList.add('moreOn')}catch{}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qstep],#moreTg,#goPubSet');if(!b)return;
+  if(b.dataset.qstep){S.qRes=null;S.step=+b.dataset.qstep;render();scrollTo({top:0,behavior:'smooth'});return}
+  if(b.id==='moreTg'){setMore(!document.body.classList.contains('moreOn'));render();return}
+  if(b.id==='goPubSet'){setMore(true);S.pubOpen=true;location.hash='#month';setTimeout(()=>{const x=$('#pubBox');if(x){x.open=true;x.scrollIntoView({behavior:'smooth',block:'start'})}},400)}});
 /* ----- 링크 한 번으로 보안 QR 열쇠 맞추기 (#setqr=열쇠) ----- */
 (()=>{const m=/^#setqr=([A-Za-z0-9_-]{16,64})$/.exec(location.hash);if(!m)return;
   try{localStorage.setItem('ocQrKey',m[1]);localStorage.setItem('ocQrTel','1');localStorage.setItem('ocQrKeyAt',String(Date.now()))}catch{}

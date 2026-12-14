@@ -51,3 +51,4 @@ function ocrNoticeHtml(){const O=S.ocr;if(!O||O.kind!=='notice')return '';let h=
 function dayGap(d0,kind,g){const y=+d0.slice(0,4),m=+d0.slice(5,7),d=+d0.slice(8,10);const nx=ymd(new Date(y,m-1,d+1));
   if(kind==='custom'&&g){const sd=d0,sh=g.s.slice(11),ed=g.e.slice(0,10)!==g.s.slice(0,10)?nx:d0;return [sd+' '+sh,ed+' '+g.e.slice(11)]}
   return kind==='day'?[d0+' 08:00',d0+' 17:30']:kind==='night'?[d0+' 17:30',nx+' 08:00']:[d0+' 08:00',nx+' 08:00']}
+function setMore(on){document.body.classList.toggle('moreOn',on);try{localStorage.setItem('ocMoreOn',on?'1':'0')}catch{}}

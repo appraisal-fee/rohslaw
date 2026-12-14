@@ -59,13 +59,13 @@ function wideConvert(rows,ymGuess){
   return{grid,ym,kind:personal?'개인용':'게시용',gaps:G,notes:[...notes],warn}}
 /* ===== 전공의 명단·연락처 따로 올리기 (당직표 올리기 화면) ===== */
 async function rosterSave(buf){const{tel,...r}=buf;if(!r.quota)delete r.quota;await BE.set('rosters/'+r.ym,{...r,at:Date.now()});await BE.set('phones/'+r.ym,{ym:r.ym,tel});logAct('명단 저장: '+r.base)}
-async function rosQuick(f){S.rosRes={busy:1,name:f.name};render();
+async function rosQuick(f){if(planA()&&(isImg(f)||!/\.(xlsx|xls)$/i.test(f.name||''))){S.rosRes=null;S.step=2;alertMsg('명단이 아니라 근무표로 보여 「② 근무표」로 넘겨 읽습니다.');return impMany([f])}S.rosRes={busy:1,name:f.name};render();
   try{if(!/\.(xlsx|xls)$/i.test(f.name||''))throw new Error('명단은 엑셀(xlsx) 파일입니다.');if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
     const wb=XLSX.read(await f.arrayBuffer());let rows=null;for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null});if(isRosterRows(r)){rows=r;break}}
-    if(!rows){S.rosRes={err:'「전공의 현황」 명단 양식(임상과·구분·성명·연차·비고·연락처·사번)이 아닙니다. 근무표라면 오른쪽 「② 근무표」 칸에 넣으세요.',name:f.name};render();return}
+    if(!rows&&planA()){S.rosRes=null;S.step=2;alertMsg('명단이 아니라 근무표로 보여 「② 근무표」로 넘겨 읽습니다.');return impMany([f])}if(!rows){S.rosRes={err:'「전공의 현황」 명단 양식(임상과·구분·성명·연차·비고·연락처·사번)이 아닙니다. 근무표라면 오른쪽 「② 근무표」 칸에 넣으세요.',name:f.name};render();return}
     const P=rosterParse(rows);await rosterSave(P.buf);const nTel=Object.values(P.buf.tel).filter(Boolean).length;
     if(S.imp&&!S.qRes&&S.impSrc){try{await impRead(S.impSrc.src,S.impSrc.file)}catch{}}
-    S.rosRes={ok:1,name:f.name,base:P.buf.base,ym:P.buf.ym,n:P.ppl.length,ni:P.ppl.filter(p=>p.dept==='인턴').length,nTel,added:P.added.map(p=>p.name+'('+p.dept+')'),gone:P.gone.map(p=>p.name+'('+p.dept+')'),chg:P.chg.map(p=>p.name+': '+P.oi[p.id].note+' → '+p.note),first:!P.oldK}}
+    S.step=2;S.rosRes={ok:1,name:f.name,base:P.buf.base,ym:P.buf.ym,n:P.ppl.length,ni:P.ppl.filter(p=>p.dept==='인턴').length,nTel,added:P.added.map(p=>p.name+'('+p.dept+')'),gone:P.gone.map(p=>p.name+'('+p.dept+')'),chg:P.chg.map(p=>p.name+': '+P.oi[p.id].note+' → '+p.note),first:!P.oldK}}
   catch(x){S.rosRes={err:'명단을 읽지 못했습니다: '+(x.message||x),name:f.name}}render()}
 function rosStatus(){const ym=S.imp?.ym||S.month||curYm();const k=rosterKey(ym);if(!k)return '<span class="bad">'+(+ym.slice(5))+'월 명단이 아직 없습니다 — 근무표 이름에 전화번호를 붙이려면 먼저 올리세요</span>';
   const r=S.rosters[k],ppl=r.people||[],tel=S.phones[k]?.tel||{};const nt=ppl.filter(p=>tel[p.id]).length;return '<span class="good">✓ '+esc(r.base||k)+' 명단</span> <span class="hint">'+ppl.length+'명 (인턴 '+ppl.filter(p=>p.dept==='인턴').length+') · 연락처 '+nt+'명'+(k!==ym?' · '+(+ym.slice(5))+'월 명단이 없어 가장 가까운 이전 명단을 씁니다':'')+'</span>'}
