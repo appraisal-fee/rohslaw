@@ -1,3 +1,6 @@
+function apprBox(sc,cols){const a=sc?.appr||{};const c=(t,n,at)=>'<td><div class="ab-t">'+t+'</div><div class="ab-n">'+esc(n||'')+'</div><div class="ab-d num">'+(at?fmtT(at):'')+'</div></td>';
+  return '<table class="abox"><tbody><tr><th>결재</th>'+(cols?cols.map(t=>c(t,'',null)).join(''):c('담당',a.reqName||a.reqBy,a.reqAt)+c('승인',sc?.pub?(a.okName||a.okBy||''):'',sc?.pub?(a.okAt||sc.pubAt):null))+'</tr></tbody></table>'}
+
 /* ---------- 실제 근무 기록 (출퇴근) ---------- */
 function xlTime(v,base){if(v==null||v==='')return null;if(typeof v==='number'){if(v>=1){const d=new Date(Math.round((v-25569)*864e5));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes())}const mm=Math.round(v*1440);const d=pd(base);d.setMinutes(mm);return d}
   const s=String(v).trim();let m=s.match(/(\d{4})\D(\d{1,2})\D(\d{1,2})\D+(\d{1,2}):(\d{2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
@@ -87,4 +90,3 @@ function litYear(y){if(LITC[y])return LITC[y];const M={};const dow=d=>pd(d).getD
   for(const[md,n,c,rk]of [['02-02','주님 봉헌 축일','백',2.5],['06-24','성 요한 세례자 탄생 대축일','백',3.5],['06-29','성 베드로와 성 바오로 사도 대축일','홍',3.5],['07-05','성 김대건 안드레아 사제 순교자 대축일','홍',3.5],['08-06','주님의 거룩한 변모 축일','백',2.5],['08-15','성모 승천 대축일','백',3.5],['09-14','성 십자가 현양 축일','홍',2.5],['09-20','한국 순교자 대축일','홍',3.5],['11-01','모든 성인 대축일','백',3.5],['11-02','위령의 날','자',2.6],['11-09','라테라노 대성전 봉헌 축일','백',2.5]])set(y+'-'+md,n,c,rk);
   return LITC[y]=M}
 function daySub(d,o=calOpt()){const out=[];{const a=spLabel(d);if(a)out.push({t:a,k:'anniv'})}if(o.lunar){const l=lunar(d);if(l)out.push({t:l,k:'lun'})}if(o.term){const t=solarTerm(d);if(t)out.push({t,k:'term'})}if(o.lit){const x=litDay(d);if(x)out.push({t:x.n,k:'lit',c:x.c})}return out}
-function subHtml(d,o){const s=daySub(d,o);if(!s.length)return '';return '<span class="dsub">'+s.map(x=>x.k==='anniv'?'<span class="anniv">'+esc(x.t)+'</span>':x.k==='lit'?'<span class="lit" title="'+esc(x.t+' · '+LNAME[x.c])+'"><i style="background:'+LCOL[x.c]+'"></i>'+esc(shortLit(x.t))+'</span>':'<span class="'+x.k+'">'+esc(x.t)+'</span>').join('')+'</span>'}

@@ -10,10 +10,7 @@ async function saveRosterPerson(){const k=curRosterKey();const err=$('#fErr');er
   let msg=name+(old?' 정보를 고쳤습니다.':' 선생님을 등록했습니다.');
   if(!old&&$('#fAcc')?.checked){const pw=tel.replace(/\D/g,'').slice(-8);if(pw.length<8)msg+=' 연락처가 없어 계정은 만들지 않았습니다.';else{try{await BE.createAccount({id,role:'res',name,ward:'',pid:id},pw);Rr.people[Rr.people.length-1].acc=true;await BE.set('rosters/'+k,Rr);msg+=' 로그인 계정도 만들었습니다 (아이디 '+id+', 처음 비밀번호 휴대폰 뒤 8자리).'}catch(x){msg+=' 계정은 만들지 못했습니다: '+x.message}}}
   REG.edit=null;$('#rMsg').textContent=msg;render()}
-
-async function readXlsx(f){const box=$('#importPrev');box.innerHTML='<p class="hint">읽는 중…</p>';
-  try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-    const wb=XLSX.read(await f.arrayBuffer());const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+function rosterParse(rows){
     const title=String(rows[0]?.[0]||''),base=String(rows[1]?.[0]||'');const m=base.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/)||title.match(/(\d{4})\D+(\d{1,2})/);
     if(!m)throw new Error('기준일을 찾지 못함');const ym=m[1]+'-'+pad(+m[2]);const hi=rows.findIndex(r=>r&&r[0]==='임상과');if(hi<0)throw new Error('「임상과」 머리글을 찾지 못함');let dept=null;const ppl=[],tel={};
     for(const r of rows.slice(hi+1)){if(!r||r[0]==='임상과')break;if(r[0])dept=String(r[0]).trim();const name=r[2]&&String(r[2]).trim();if(!name||name==='-')continue;const id=String(r[6]??name).trim();
@@ -21,7 +18,11 @@ async function readXlsx(f){const box=$('#importPrev');box.innerHTML='<p class="h
     const oldK=rosterKey(ym),old=oldK?S.rosters[oldK].people:[];const oi=Object.fromEntries(old.map(p=>[p.id,p]));for(const p of ppl)for(const k of ['noNight','dowOff','dowFix','acc'])if(oi[p.id]?.[k])p[k]=oi[p.id][k];
     const ni=new Set(ppl.map(p=>p.id));const added=ppl.filter(p=>!oi[p.id]),gone=old.filter(p=>!ni.has(p.id)),chg=ppl.filter(p=>oi[p.id]&&(oi[p.id].dept!==p.dept||oi[p.id].year!==p.year||oi[p.id].note!==p.note||oi[p.id].sub!==p.sub));
     let quota=null;const qi=rows.findIndex((r,i)=>i>hi&&r&&r[0]==='구분'&&String(r[1]).includes('정원'));if(qi>0){quota={};for(const r of rows.slice(qi+1)){if(!r||!r[0])break;if(typeof r[1]==='number'&&typeof r[2]==='number')quota[String(r[0]).trim()]={cap:r[1],cur:r[2]}}}
-    impBuf={ym,title,base,people:ppl,tel,quota};const li=(l,c,fn)=>l.length?'<li><b>'+c+' '+l.length+'명</b>: '+l.map(fn).map(esc).join(', ')+'</li>':'';
+    return{buf:{ym,title,base,people:ppl,tel,quota},oldK,added,gone,chg,oi,ppl}}
+async function readXlsx(f){const box=$('#importPrev');box.innerHTML='<p class="hint">읽는 중…</p>';
+  try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const wb=XLSX.read(await f.arrayBuffer());const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+    const{buf,oldK,added,gone,chg,oi,ppl}=rosterParse(rows);impBuf=buf;const base=buf.base,old=oldK?S.rosters[oldK].people:[];const li=(l,c,fn)=>l.length?'<li><b>'+c+' '+l.length+'명</b>: '+l.map(fn).map(esc).join(', ')+'</li>':'';
     box.innerHTML='<div class="panel"><b>'+esc(base)+'</b> · '+ppl.length+'명'+(oldK?' <span class="hint">(비교 기준: '+esc(S.rosters[oldK].base||oldK)+')</span>':'')+'<ul class="issues">'+li(added,'새로 들어옴',p=>p.name+'('+p.dept+')')+li(gone,'빠짐',p=>p.name+'('+p.dept+')')+li(chg,'바뀜',p=>p.name+': '+oi[p.id].dept+' '+oi[p.id].note+' → '+p.dept+' '+p.note)+(old.length&&!added.length&&!gone.length&&!chg.length?'<li>비교 기준 명단과 같습니다.</li>':'')+'</ul><button class="pri" id="impSave">이 명단 저장</button></div>'}
   catch(err){box.innerHTML='<p class="bad">명단 양식을 읽지 못했습니다: '+esc(err.message)+'</p>'}}
 function renderSetup(){const c=cfg(),r=c.rules,ym=curYm();$('#planWrap').innerHTML=planHtml();if(!$('#bkWrap').contains(document.activeElement))$('#bkWrap').innerHTML=bkHtml();
@@ -59,10 +60,3 @@ function curView(){const h=(location.hash||'#now').slice(1);const v=VIEWS.includ
   const pc=staff()?pendingCount():0;$('#reqBadge').hidden=!pc;$('#reqBadge').textContent=pc;setBanner();renderGate();if(!S.me)return;
   try{({now:()=>{renderNow();renderQrDays();$('#nowRoutes').innerHTML=gapNowHtml()+routeHtml(S.me?.qr?S.me.ward:S.ward)},table:renderTable,search:renderSearch,mine:renderMine,month:renderMonth,rules:renderRules,requests:renderRequests,calls:renderCalls,stats:renderStats,prof:renderProf,report:renderReport,roster:renderRoster,setup:renderSetup,accounts:renderAccounts})[v]()}catch(e){console.error(e)}})}
 function tick(){const now=NOW(),{phase}=dutyNow();$('#clock').textContent=pad(now.getHours())+':'+pad(now.getMinutes());$('#phase').textContent=(handover()?'교대 시간':{day:'평일 정규 근무시간',night:'야간 당직 시간',hol:'주말·공휴일 당직'}[phase])+' · '+(now.getMonth()+1)+'/'+now.getDate()+'('+DOW[now.getDay()]+')'}
-
-/* ================= 이벤트 ================= */
-/* 한 번이라도 확정된 달은 칸이 바뀔 때마다 이력을 남김 */
-async function setSched(ym,a,extra,why){const sc=S.sched[ym]||{ym,a:{},pub:false};let hist=[...(sc.hist||[])];const now=Date.now();
-  if(sc.pubAt){const old=sc.a||{};for(const d of new Set([...Object.keys(old),...Object.keys(a)])){const o=old[d]||{},n=a[d]||{};for(const k of new Set([...Object.keys(o),...Object.keys(n)]))if((o[k]||'')!==(n[k]||''))hist.push({at:now,d,s:k,from:o[k]||'',to:n[k]||'',by:S.me?.id||'',why:why||'직접 수정'})}}
-  const doc={...sc,...(extra||{}),ym,a,hist:hist.slice(-600),at:now};try{if(staff())doc.report=compliance(ym,a)}catch(e){console.warn(e)}if(doc.pub&&!doc.pubAt)doc.pubAt=now;await BE.set('sched/'+ym,doc)}
-function chgMap(ym){const m={};for(const h of histOf(ym))(m[h.d+'|'+h.s]??=[]).push(h);return m}

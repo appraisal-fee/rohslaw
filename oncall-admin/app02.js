@@ -80,7 +80,7 @@ function validate(ym,a){a=a||S.sched[ym]?.a||{};const days=mDays(ym),H=holSet(),
 function personLine(p){if(!p)return'';if(p.prof)return esc(p.dept+' · 교수(전문의)');return esc(p.dept==='인턴'?'인턴 · '+(rot(p)||'')+' 순환':p.dept+(p.sub?' '+p.sub:'')+' · '+(yr(p)?p.year+'년차':p.year)+(p.note?' · '+p.note:''))}
 function telHtml(tel){return tel?'<div class="tel"><b class="num">'+esc(tel)+'</b><a href="tel:'+esc(tel.replace(/[^\d+]/g,''))+'">전화</a><button data-copy="'+esc(tel)+'">복사</button></div>':''}
 function setBanner(){const b=[];if(BE.mode==='local'&&!planA())b.push('<b>로컬 시험 모드</b> — Firebase 설정 전이라 이 브라우저에만 저장됩니다. 설치 안내에 따라 firebase-config.js를 채우면 모든 병동이 같은 당직표를 봅니다.');
-  if(staff()&&!Object.keys(S.rosters).length)b.push('전공의 명단이 없습니다. <a href="#roster">전공의 명단</a>에서 월별 명단 엑셀을 불러오세요.');
+  if(staff()&&!Object.keys(S.rosters).length)b.push((planA()&&staff()?'전공의 명단이 없습니다. 아래 「① 전공의 명단·연락처」 칸에 「전공의 현황」 엑셀을 올리세요.':'전공의 명단이 없습니다. <a href="#roster">전공의 명단</a>에서 월별 명단 엑셀을 불러오세요.'));
   else if(S.me?.role==='admin'&&!(S.cfg?.slots))b.push('당직 그룹·병동 연결이 <b>예시</b> 상태입니다. <a href="#setup">규칙·병동 설정</a>에서 병원에 맞게 고쳐 저장하세요.');
   if(!navigator.onLine)b.unshift('<b>인터넷 연결이 끊겼습니다</b> — 마지막으로 받은 당직표를 보여 줍니다. 연결되면 자동으로 새로 고칩니다.');
   if(S.me&&isAppr()&&cfg().approval&&!planA()){const rq=Object.entries(S.sched).filter(([,v])=>v?.appr?.st==='요청'&&!v.pub).map(([k])=>k);if(rq.length)b.push('<b>결재 요청</b>: '+rq.join(', ')+' 당직표 — <a href="#month">월 당직표·편성</a>에서 승인하세요.')}

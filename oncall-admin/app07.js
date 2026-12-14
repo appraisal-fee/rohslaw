@@ -1,3 +1,9 @@
+/* ================= 이벤트 ================= */
+/* 한 번이라도 확정된 달은 칸이 바뀔 때마다 이력을 남김 */
+async function setSched(ym,a,extra,why){const sc=S.sched[ym]||{ym,a:{},pub:false};let hist=[...(sc.hist||[])];const now=Date.now();
+  if(sc.pubAt){const old=sc.a||{};for(const d of new Set([...Object.keys(old),...Object.keys(a)])){const o=old[d]||{},n=a[d]||{};for(const k of new Set([...Object.keys(o),...Object.keys(n)]))if((o[k]||'')!==(n[k]||''))hist.push({at:now,d,s:k,from:o[k]||'',to:n[k]||'',by:S.me?.id||'',why:why||'직접 수정'})}}
+  const doc={...sc,...(extra||{}),ym,a,hist:hist.slice(-600),at:now};try{if(staff())doc.report=compliance(ym,a)}catch(e){console.warn(e)}if(doc.pub&&!doc.pubAt)doc.pubAt=now;await BE.set('sched/'+ym,doc)}
+function chgMap(ym){const m={};for(const h of histOf(ym))(m[h.d+'|'+h.s]??=[]).push(h);return m}
 function alertMsg(m){const b=$('#banner');b.insertAdjacentHTML('afterbegin','<p class="banner bad">'+esc(m)+'</p>');setTimeout(()=>b.querySelector('.bad')?.remove(),6000)}
 function showAccOut(rows,title){S.accRows=[...(S.accRows||[]),...rows];rows=S.accRows;const o=$('#accOut');o.hidden=false;o.innerHTML='<b>'+esc(title)+'</b> <span class="hint">— 비밀번호는 지금만 보입니다. 표 복사로 보관·전달하세요.</span><table style="margin-top:8px"><tbody>'+rows.map(r=>'<tr><td class="num"><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'</td><td class="num">'+esc(r[2])+'</td></tr>').join('')+'</tbody></table><button class="sm" id="accCopy" style="margin-top:8px">표 복사</button>';
   $('#accCopy').onclick=async()=>{try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));$('#accCopy').textContent='복사됨'}catch(_){}}}
@@ -90,5 +96,3 @@ async function pubClick(ym){const sc=S.sched[ym]||{ym,a:{}};const me={id:S.me.id
   if(st==='요청'){if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{...a,st:'승인',okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 결재 승인·확정')}else{await setSched(ym,sc.a||{},{appr:{st:'작성'}});logAct(ym+' 결재 요청 취소')}return}
   if(isAppr()){await setSched(ym,sc.a||{},{pub:true,appr:{st:'승인',reqBy:me.id,reqName:me.name,reqAt:now,okBy:me.id,okName:me.name,okAt:now}});logAct(ym+' 당직표 확정 (결재권자)')}
   else{await setSched(ym,sc.a||{},{appr:{st:'요청',reqBy:me.id,reqName:me.name,reqAt:now}});logAct(ym+' 당직표 결재 요청')}}
-function apprBox(sc,cols){const a=sc?.appr||{};const c=(t,n,at)=>'<td><div class="ab-t">'+t+'</div><div class="ab-n">'+esc(n||'')+'</div><div class="ab-d num">'+(at?fmtT(at):'')+'</div></td>';
-  return '<table class="abox"><tbody><tr><th>결재</th>'+(cols?cols.map(t=>c(t,'',null)).join(''):c('담당',a.reqName||a.reqBy,a.reqAt)+c('승인',sc?.pub?(a.okName||a.okBy||''):'',sc?.pub?(a.okAt||sc.pubAt):null))+'</tr></tbody></table>'}

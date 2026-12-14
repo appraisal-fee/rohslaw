@@ -17,6 +17,8 @@ const ROT_CODES=['MD','GS','OS','NS','GY','PD','ER','UR/ET','ET/UR','NU/EY','EY/
 const REG={kind:'인턴',edit:null};
 const telFmt=t=>{const d=String(t||'').replace(/\D/g,'');return d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):String(t||'').trim()};
 
+const isRosterRows=rows=>(rows||[]).some(r=>r&&String(r[0]??'').trim()==='임상과'&&String(r[2]??'').includes('성명'));
+
 /* 설정 */
 const ED={slots:null,wards:null};
 

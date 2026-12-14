@@ -1,3 +1,11 @@
+async function bkOpen(pack,pw){for(const w of pack.wraps){try{const wk=await pubKey(pw,b64d(w.salt));const K=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},wk,b64d(w.ct));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(pack.iv)},ck,b64d(pack.ct))))}catch{}}return null}
+function bkHtml(){if(BE.mode!=='local'||!staff())return '';const lb=lastBk(),days=lb?Math.floor((Date.now()-lb)/864e5):null;
+  return '<div class="panel" id="bkBox"><h3 style="margin:0 0 6px">💾 백업 · 다른 PC로 옮기기</h3>'+
+   '<p class="hint" style="margin:0 0 8px">명단·연락처, 병동·QR 설정, 보안 QR 열쇠, 열 짝, 올린 당직표가 <b>이 PC의 브라우저</b>에만 있습니다. 백업 파일로 저장해 두면 PC를 바꾸거나 브라우저 기록이 지워져도 그대로 되살릴 수 있습니다. 파일은 백업 비밀번호로 잠기고, GitHub 열쇠는 넣지 않습니다.</p>'+
+   '<p style="margin:0 0 8px">마지막 백업: '+(lb?'<b>'+esc(fmtStamp(lb))+'</b>'+(days>30?' <span class="rulec">('+days+'일 전 — 새로 저장하세요)</span>':''):'<span class="rulec">아직 없음</span>')+'</p>'+
+   '<div class="row"><input type="password" id="bkPw" placeholder="백업 비밀번호 (6자 이상)" autocomplete="new-password" style="width:200px;min-height:40px" aria-label="백업 비밀번호"><button class="pri" id="bkSave">백업 파일 저장</button><label class="btnlike" for="bkFile">백업 불러오기</label><input type="file" id="bkFile" accept=".json,.ocbak" hidden><span class="hint" id="bkMsg"></span></div></div>'}
+function wardLabel(n){const m=String(n).match(/^([가나])0?(\d{1,2})$/);return m?BLDG[m[1]]+' '+(+m[2])+'층':''}
 /* 「가10 (비포괄)OS, RM, PD」 → {name:'가10', main:[과…], note, codes} */
 function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.split('\t').map(x=>x.trim());name=c.shift();rest=c.join(', ')}else{const m=l.match(/^(\S+)\s*(.*)$/);name=m?m[1]:l;rest=m?m[2]:''}
   name=name.replace(/^([가나])(\d)$/,'$10$2');const notes=[],main=[],unk=[];

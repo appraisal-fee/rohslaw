@@ -123,6 +123,10 @@ const WCODE=/^(OFF|ICU|병동\s*[AB]?|당직|반당직|저녁|연차|오전|D|N|
 const cleanV=v=>String(v??'').replace(/\?$/,'').replace(/\s+/g,' ').trim();
 const tSuf=v=>{const m=String(v).match(/\(\s*(\d{1,2})\s*~\s*(?:익일|익|당일|당)?\s*(\d{1,2})\s*시?\s*\)/);return m?' ('+m[1].padStart(2,'0')+'~'+m[2].padStart(2,'0')+')':''};
 const ymDiff=(a,b)=>(+a.slice(0,4)-+b.slice(0,4))*12+(+a.slice(5)-+b.slice(5));
+document.addEventListener('change',e=>{if(e.target.id==='rosFile'&&e.target.files?.[0]){rosQuick(e.target.files[0]);e.target.value=''}});
+document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qRosDrop');if(d){e.preventDefault();d.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qRosDrop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',e=>{const d=e.target.closest?.('#qRosDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer?.files?.[0];if(f)rosQuick(f)});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.id==='suTokSave'){const v=$('#suTok').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){alertMsg('github_pat_ 또는 ghp_로 시작하는 열쇠를 넣으세요.');return}localStorage.setItem('ocGhTok',v);logAct('GitHub 열쇠 저장');render();return}
   if(t.id==='suKeySet'){const v=$('#suKey').value.trim();if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){alertMsg('열쇠는 영문·숫자 16자 이상입니다. 받은 열쇠를 그대로 붙여 넣으세요.');return}localStorage.setItem('ocQrKey',v);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 열쇠 넣음');render();return}
@@ -134,6 +138,3 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
 });
 /* ===== 사진·캡처로 올리기 (글자 읽기) ===== */
 const isImg=f=>!!f&&(/^image\//.test(f.type||'')||/\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name||''));
-document.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='ntcImg'&&t.files?.[0]){ocrNotice(t.files[0]);t.value='';return}
-  if(S.ocr?.kind==='notice'&&S.ocr.res){const C=S.ocr.res.cands;if(t.dataset.occ!=null)C[+t.dataset.occ].on=t.checked;if(t.dataset.ock!=null)C[+t.dataset.ock].kind=t.value}},true);

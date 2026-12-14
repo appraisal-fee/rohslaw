@@ -1,3 +1,4 @@
+function subHtml(d,o){const s=daySub(d,o);if(!s.length)return '';return '<span class="dsub">'+s.map(x=>x.k==='anniv'?'<span class="anniv">'+esc(x.t)+'</span>':x.k==='lit'?'<span class="lit" title="'+esc(x.t+' · '+LNAME[x.c])+'"><i style="background:'+LCOL[x.c]+'"></i>'+esc(shortLit(x.t))+'</span>':'<span class="'+x.k+'">'+esc(x.t)+'</span>').join('')+'</span>'}
 function optBoxes(id){const o=calOpt();return [['lunar','음력'],['term','절기'],['lit','가톨릭 교회력']].map(([k,l])=>'<label class="optck"><input type="checkbox" data-calopt="'+k+'"'+(o[k]?' checked':'')+'> '+l+'</label>').join('')}
 
 /* ---------- 당직표 데이터 (화면·엑셀·이미지 공용) ---------- */

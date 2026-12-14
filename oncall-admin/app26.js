@@ -1,3 +1,6 @@
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='ntcImg'&&t.files?.[0]){ocrNotice(t.files[0]);t.value='';return}
+  if(S.ocr?.kind==='notice'&&S.ocr.res){const C=S.ocr.res.cands;if(t.dataset.occ!=null)C[+t.dataset.occ].on=t.checked;if(t.dataset.ock!=null)C[+t.dataset.ock].kind=t.value}},true);
 document.addEventListener('input',e=>{const t=e.target;if(S.ocr?.kind==='notice'&&S.ocr.res){const C=S.ocr.res.cands;if(t.id==='ocrTxt')S.ocr.res.text=t.value;if(t.dataset.ocd!=null)C[+t.dataset.ocd].dayIn=t.value;if(t.dataset.ocw!=null)C[+t.dataset.ocw].title=t.value;if(t.dataset.ocv!=null)C[+t.dataset.ocv].cover=t.value}
   if(t.dataset.oc&&S.ocr?.res){const[i,k]=t.dataset.oc.split(',').map(Number);const r=S.ocr.res.rows[i];while(r.length<=k)r.push('');r[k]=t.value;t.classList.remove('low','fix')}},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
