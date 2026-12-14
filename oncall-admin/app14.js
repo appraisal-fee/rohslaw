@@ -1,3 +1,12 @@
+/* =====================================================================
+   플랜 A: 확정 당직표 엑셀 불러오기 (날짜가 줄, 당직 그룹이 열)
+   ===================================================================== */
+function dayOf(v,ym){if(v==null||v==='')return null;const[y,m]=ym.split('-').map(Number);
+  if(typeof v==='number'){if(v>30000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));const s=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());return ymOf(s)===ym?s:null}if(v>=1&&v<=31&&Number.isInteger(v))return dOk(y,m,v)}
+  if(v instanceof Date){const s=v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate());return ymOf(s)===ym?s:null}
+  const t=String(v).trim();let r=t.match(/^(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);if(r)return +r[1]===y&&+r[2]===m?dOk(y,m,+r[3]):null;
+  r=t.match(/^(\d{1,2})\s*[./월]\s*(\d{1,2})\s*일?(\s*\(.\))?\s*$/);if(r)return +r[1]===m?dOk(y,m,+r[2]):null;
+  r=t.match(/^(\d{1,2})\s*일?\s*(\(.\)|[월화수목금토일])?\s*$/);if(r)return dOk(y,m,+r[1]);return null}
 function guessSlot(head,sl){const h=normH(head);if(!h)return '';const toks=String(head).toLowerCase().replace(/당직|인턴|전공의|레지던트/g,' ').split(/[^0-9a-z가-힣]+/).filter(t=>t.length>=2);let best='',sc=0;
   for(const s of sl){const n=normH(s.name).replace(/[^0-9a-z가-힣]/g,''),hh=h.replace(/[^0-9a-z가-힣]/g,''),dp=normH(s.dept||'');let v=0;
     if(n===hh)v=100;else if(dp&&hh===dp)v=50;else{let m=0;for(const t of toks)if(n.includes(t))m++;v=m*15+(toks.length&&m===toks.length?15:0);
@@ -52,7 +61,7 @@ function quickHtml(){const I=S.imp,Q=S.qRes;const drop='<label class="drop" for=
    (need.length?'<div class="qneed">'+need.map(h=>'<div class="row"><b style="min-width:9em">「'+esc(h.head)+'」</b>'+opt(h)+'</div>').join('')+'<p class="hint" style="margin:4px 0 0">한 번 정하면 다음 달부터는 묻지 않습니다.</p></div>':'')+prev+
    '<div class="row" style="margin-top:10px"><button class="hot" id="qGo">병동에 올리기</button><button id="impClear">다른 파일</button><span class="hint">저장 → 확정 → 병동 화면 올리기를 한 번에 합니다</span></div>'+
    '<details style="margin-top:8px"><summary class="hint">열 짝 전체 보기·고치기</summary><div class="scroll"><table class="stack imptab"><thead><tr><th>엑셀 열</th><th>앱의 당직 그룹</th></tr></thead><tbody>'+I.heads.map(h=>'<tr><td>'+esc(h.head)+'</td><td>'+opt(h)+'</td></tr>').join('')+'</tbody></table></div></details></div>'}
-function impHtml(){if(planA()&&staff())return remindHtml()+(S.imp||S.qRes?'':pendingHtml())+quickHtml();if(!planA()||!staff())return '';const ym=S.month||curYm();const I=S.imp?.ym===ym?S.imp:null;const sl=slots(ym);
+function impHtml(){if(planA()&&staff())return setupHtml()+liveHtml()+remindHtml()+(S.imp?'':pendingHtml())+quickHtml();if(!planA()||!staff())return '';const ym=S.month||curYm();const I=S.imp?.ym===ym?S.imp:null;const sl=slots(ym);
   let body='';if(I?.err)body='<p class="bad">'+esc(I.err)+'</p>';
   else if(I){const ppl=people(ym);let ok=0,unk=new Set(),tx=0;const dates=Object.keys(I.byDate).sort();
     for(const h of I.heads){if(!h.map||h.map==='skip')continue;const s=sl.find(x=>x.id===h.map);for(const d of dates){const v=I.byDate[d][h.c];if(v==null)continue;const m=matchName(v,s,ppl);if(m.skip)continue;if(m.id)ok++;else if(m.unknown){unk.add(m.unknown);tx++}else tx++}}
@@ -69,11 +78,3 @@ function planHtml(){const A=planA();return '<div class="panel" id="planBox"><h3 
 async function pubKey(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function pubEncrypt(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const key=await pubKey(pw,salt);
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{alg:'AES-GCM',kdf:'PBKDF2-SHA256',iter:250000,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}}
-/* 연락처 잠금: 무작위 자료 열쇠(K)로 잠그고, K를 병동 비밀번호·보안 QR 열쇠 각각으로 감쌈 */
-async function pubSeal(obj,secrets){const K=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt']);
-  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(obj)));const wraps=[];
-  for(const sec of secrets.filter(Boolean)){const salt=crypto.getRandomValues(new Uint8Array(16)),wi=crypto.getRandomValues(new Uint8Array(12));const wk=await pubKey(sec,salt);wraps.push({salt:b64e(salt),iv:b64e(wi),iter:250000,ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv:wi},wk,K))})}
-  return{alg:'AES-GCM',iv:b64e(iv),ct:b64e(ct),wraps}}
-async function pubMonths(){const now=ymOf(ymd(NOW())),out=[];for(const ym of [shiftYm(now,-1),now,shiftYm(now,1),shiftYm(now,2)]){let sc=S.sched[ym];if(!sc){try{sc=await BE.get('sched/'+ym);if(sc)S.sched[ym]=sc}catch{}}if(sc?.a&&Object.keys(sc.a).length)out.push({ym,pub:!!sc.pub})}return out}
-/* dutyWin 분(일 번호×1440+분) → 'YYYY-MM-DDTHH:MM' */
-function absT(d,min){const off=min-di(d)*1440,dt=pd(d);dt.setMinutes(dt.getMinutes()+off);return ymd(dt)+'T'+pad(dt.getHours())+':'+pad(dt.getMinutes())}

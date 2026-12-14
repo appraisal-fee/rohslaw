@@ -37,8 +37,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const I=S.imp,steps=[];let extra='';const OLD=structuredClone(S.sched[I.ym]?.a||{}),wasPub=!!S.sched[I.ym]?.pub;
     try{const r=await applyImp(I,{pub:true});extra+=changeNotice(I.ym,OLD,S.sched[I.ym]?.a||{},wasPub);steps.push([1,I.ym.slice(0,4)+'년 '+(+I.ym.slice(5))+'월 당직표 저장 ('+r.n+'칸)']);steps.push([1,'확정']);
       if(r.add2.length)extra+='<p class="hint">새로 만든 당직 그룹 '+esc(r.add2.map(x=>x.name).join(', '))+'은 「규칙·병동 설정」에서 병동과 연결하세요.</p>';
-      try{const d=await buildPub();snapSave();if(pubTok()){await ghPut(d);steps.push([1,'병동 화면에 올림 — 1~2분 뒤 반영'])}
-        else{await fileOut('data.json',new Blob([JSON.stringify(d)],{type:'application/json'}));steps.push([1,'병동용 파일(data.json) 받음']);extra+='<p class="rulec">GitHub 바로 올리기 열쇠가 없어 파일로 받았습니다. GitHub 웹 팀 저장소 → oncall 폴더에 덮어 올리세요. 아래 「⚙ 병동 보기 설정」에서 GitHub 열쇠를 한 번 넣어 두면 다음부터는 버튼 하나로 끝납니다.</p>'}}
+      const miss=setupMiss();if(miss.length){steps.push([0,'병동 화면에는 아직 올라가지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);extra+='<p class="bad" style="margin:8px 0 0"><b>위 「⚙ 처음 설정」을 마친 뒤 「병동에 다시 올리기」를 누르세요.</b> 당직표는 이 기기에 저장되어 있습니다.</p>'}
+        else try{const d=await buildPub();await ghPutV(d);snapSave();steps.push([1,'병동 화면에 올림 — 반영 확인 중'])}
       catch(x){steps.push([0,'병동 화면에 올리지 못함 — '+(x.message||x)]);extra+='<p class="hint">저장·확정은 되었습니다. 아래 「⚙ 병동 보기 설정」의 「다시 올리기」를 누르세요.</p>'}
       logAct(I.ym+' 게시용 당직표 올리기 (한 번에)')}catch(x){steps.push([0,'저장하지 못함 — '+(x.message||x)])}
     if(BE.mode==='local'&&Date.now()-lastBk()>7*864e5)extra+='<p class="rulec" style="margin:8px 0 0">💾 이 PC의 자료를 백업해 두세요. <button class="sm" id="bkSaveQ">백업하러 가기</button></p>';
@@ -59,7 +59,7 @@ const pubPw=()=>{try{return localStorage.getItem('ocPw')||''}catch{return ''}};
 const TEL_RE=/(01[016789]|0\d{1,2})[-\s.)]?\d{3,4}[-\s.]?\d{4}/g;
 const b64e=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const pubQrKey=()=>{try{let k=localStorage.getItem('ocQrKey');if(!k){const a=crypto.getRandomValues(new Uint8Array(15));k=b64e(a).replace(/\+/g,'-').replace(/\//g,'_');localStorage.setItem('ocQrKey',k);localStorage.setItem('ocQrKeyAt',String(Date.now()))}return k}catch{return ''}};
+const pubQrKey=(mk)=>{try{let k=localStorage.getItem('ocQrKey');if(!k&&mk){const a=crypto.getRandomValues(new Uint8Array(15));k=b64e(a).replace(/\+/g,'-').replace(/\//g,'_');localStorage.setItem('ocQrKey',k);localStorage.setItem('ocQrKeyAt',String(Date.now()))}return k}catch{return ''}};
 const pubQrOn=()=>{try{return localStorage.getItem('ocQrTel')!=='0'}catch{return true}};
 document.addEventListener('toggle',e=>{if(e.target.id==='pubBox')S.pubOpen=e.target.open;if(e.target.id==='mdBox')S.mdOpen=e.target.open},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const msg=h=>{const m=$('#pubMsg');if(m)m.innerHTML=h};
@@ -70,7 +70,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='pubCfgSave'){localStorage.setItem('ocPub',JSON.stringify({repo:$('#pubRepo').value.trim()||PUB_DEF.repo,path:$('#pubPath').value.trim()||PUB_DEF.path,url:($('#pubUrl').value.trim()||PUB_DEF.url).replace(/\/?$/,'/'),branch:'main'}));render();return}
   if(t.id==='pubGo'||t.id==='pubFile'){t.disabled=true;msg('만드는 중…');try{const d=await buildPub();
       if(t.id==='pubFile'){await fileOut('data.json',new Blob([JSON.stringify(d)],{type:'application/json'}));msg('<span class="good">받았습니다. GitHub 웹 팀 저장소 → oncall 폴더에 덮어 올리세요.</span>')}
-      else{await ghPut(d);snapSave();logAct('병동 보기 주소에 당직표 올림 ('+Object.keys(d.months).join(', ')+')');msg('<span class="good">올렸습니다. 1~2분 뒤 병동 화면에 반영됩니다.</span>')}}
+      else{await ghPutV(d);snapSave();logAct('병동 보기 주소에 당직표 올림 ('+Object.keys(d.months).join(', ')+')');msg('<span class="good">올렸습니다. 1~2분 뒤 병동 화면에 반영됩니다.</span>')}}
     catch(x){msg('<span class="bad">'+esc(x.message||x)+'</span>')}finally{t.disabled=false}return}
   if(t.id==='pubQr'){await qrPrint((cfg().wards||wards(curYm())).map(w=>w.name));return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
@@ -88,7 +88,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(t.id==='qrTelCh
   const m=[...(w.main||[])];m[+i]=t.value;w.main=[...new Set(m.filter(Boolean))].slice(0,5);await BE.merge('app/config',{wards:ws,at:Date.now()});ED.wards=null;logAct(wn+' 주 진료과: '+(w.main.join(', ')||'자동'));render()});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const ws=wardList();
   if(t.id==='qrKeySet'){const v=$('#qrKeyIn').value.trim();if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){alertMsg('열쇠는 영문·숫자 16자 이상입니다. 받은 열쇠를 그대로 붙여 넣으세요.');return}localStorage.setItem('ocQrKey',v);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 열쇠 직접 넣음');render();alertMsg('열쇠를 넣었습니다. 「다시 올리기」를 한 번 누르면 인쇄해 둔 QR로 열립니다.');return}
-  if(t.id==='qrKeyNew'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 붙어 있는 보안 QR이 모두 막힙니다 — 한 번 더';return}localStorage.removeItem('ocQrKey');pubQrKey();logAct('보안 QR 열쇠 새로 만듦');render();alertMsg('새 보안 QR 열쇠를 만들었습니다. 「병동에 다시 올리기」를 누른 뒤 QR을 다시 인쇄해 붙이세요.');return}
+  if(t.id==='qrKeyNew'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 붙어 있는 보안 QR이 모두 막힙니다 — 한 번 더';return}localStorage.removeItem('ocQrKey');pubQrKey(1);logAct('보안 QR 열쇠 새로 만듦');render();alertMsg('새 보안 QR 열쇠를 만들었습니다. 「병동에 다시 올리기」를 누른 뒤 QR을 다시 인쇄해 붙이세요.');return}
   if(t.id==='wPreset'){$('#wPaste').value=WARD_PRESET;$('#wReplace').checked=true;$('#wPaste').focus();return}
   if(t.id==='wPasteGo'){const D=deptChoices(),sl=slots(curYm());const lines=$('#wPaste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const out=[],bad=[],miss=new Set();
     for(const l of lines){const o=parseWardLine(l,D);if(!o.name)continue;o.unk.forEach(x=>bad.push(o.name+': '+x));o.main.forEach(d=>{if(!D.includes(d))miss.add(d)});out.push(o)}

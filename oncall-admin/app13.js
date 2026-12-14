@@ -1,8 +1,9 @@
 function noticeHtml(ym){const sc=S.sched[ym]||{},G=sc.gaps||[];
-  return '<details class="panel staffonly" id="ntcBox"'+(S.ntcOpen?' open':'')+'><summary><b>게시 공지 · 인턴 공백·교육 일정</b> <span class="hint">'+(sc.ver?'ver.'+sc.ver+' · '+fmtT(sc.verAt):'버전 없음')+' · 공백 '+G.length+'건</span></summary>'+
+  return '<details class="panel staffonly" id="ntcBox"'+((S.ntcOpen??planA())?' open':'')+'><summary><b>'+(planA()?'📢 공지 · 인턴 없는 날':'게시 공지 · 인턴 공백·교육 일정')+'</b> <span class="hint">'+(sc.ver?'ver.'+sc.ver+' · '+fmtT(sc.verAt):'버전 없음')+' · 공백 '+G.length+'건</span></summary>'+
    '<label style="display:grid;gap:4px;margin:8px 0">게시 공지 <span class="hint">당직표 위·인쇄·엑셀·이미지에 함께 나갑니다</span><textarea id="ntcText" rows="4" style="width:100%">'+esc(sc.notice||'')+'</textarea></label>'+
    '<div class="row"><button class="sm" id="ntcSave">공지 저장</button><input id="ntcMemo" placeholder="버전 메모 (예: 근무 변동 x, 오타 수정)" style="flex:1 1 240px;min-height:36px"><button class="sm pri" id="ntcVer">새 버전으로 게시 (ver.'+((+sc.ver||0)+1)+')</button></div>'+
-   '<h4 style="margin:14px 0 6px">인턴 공백·교육 일정</h4>'+
+   '<h4 style="margin:14px 0 6px">인턴 없는 날 (간단 등록)</h4><div class="row"><input id="gDay" class="num" inputmode="numeric" placeholder="날짜 20261225" style="width:150px;min-height:36px" aria-label="날짜"><select id="gDayKind" aria-label="시간"><option value="all">종일 (08:00~다음 날 08:00)</option><option value="day">낮 (08:00~17:30)</option><option value="night">밤 (17:30~다음 날 08:00)</option></select><input id="gDayWhy" placeholder="사유 (예: 인턴 수료식)" style="flex:1 1 160px;min-height:36px"><input id="gDayMsg" placeholder="대신 연락 (예: 각 과 1년차에게 직접)" style="flex:1 1 200px;min-height:36px"><button class="sm pri" id="gDayAdd">추가</button></div><p class="hint" style="margin:4px 0 0">등록한 시간 동안 병동 「지금 당직」 맨 위에 주황색으로 안내가 뜨고, 당직표·기간 보기에도 나옵니다. 고친 뒤에는 위 「병동에 다시 올리기」를 누르세요.</p>'+
+   '<h4 style="margin:14px 0 6px">'+(planA()?'시간을 직접 정해 등록':'인턴 공백·교육 일정')+'</h4>'+
    '<div class="row"><input id="gS" class="num" placeholder="시작 202608251800" style="width:170px;min-height:36px" aria-label="시작"><input id="gE" class="num" placeholder="끝 202608252100" style="width:170px;min-height:36px" aria-label="끝">'+
    '<select id="gWho" aria-label="대상"><option value="intern">인턴 전체</option><option value="ids">해당 인턴만</option><option value="slots">이 당직 그룹 없음</option></select>'+
    '<input id="gIds" placeholder="이름: 안재나, 안정은" style="flex:1 1 200px;min-height:36px" aria-label="해당 인턴"><select id="gSlots" aria-label="당직 그룹">'+slots(ym).filter(s=>s.dept==='인턴'&&s.mode!=='turn').map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></div>'+
@@ -80,13 +81,3 @@ function unmetHtml(ym){if(planA())return '';const dept=reqDept();const A=unmetAl
   const L=Object.entries(A).filter(([k])=>{const p=ppl[k.split('|')[0]];return p&&(!dept||p.dept===dept||(S.grp==='전체'&&staff()))}).sort((x,y)=>x[0].split('|')[1]<y[0].split('|')[1]?-1:1);if(!L.length)return '';
   return '<div class="panel"><h3 style="margin:0 0 6px">반영하지 못한 신청 <span class="hint">'+L.length+'건 — 바꾸려면 칸을 직접 고치거나 당직 교환으로</span></h3><ul class="issues">'+L.map(([k,v])=>{const[pid,d]=k.split('|');return '<li><b>'+esc(ppl[pid].name)+'</b> <span class="num">'+esc(fmtD(d))+'</span> '+esc(v.kind)+' — '+esc(v.why)+'</li>'}).join('')+'</ul></div>'}
 function confirmOnce(btn,txt){if(btn.dataset.arm==='1')return true;btn.dataset.arm='1';btn.textContent='!';btn.title=txt;alertMsg(txt.replace(' — 한 번 더','')+'. 넣으려면 한 번 더 누르세요.');return false}
-
-/* =====================================================================
-   플랜 A: 확정 당직표 엑셀 불러오기 (날짜가 줄, 당직 그룹이 열)
-   ===================================================================== */
-function dayOf(v,ym){if(v==null||v==='')return null;const[y,m]=ym.split('-').map(Number);
-  if(typeof v==='number'){if(v>30000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));const s=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());return ymOf(s)===ym?s:null}if(v>=1&&v<=31&&Number.isInteger(v))return dOk(y,m,v)}
-  if(v instanceof Date){const s=v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate());return ymOf(s)===ym?s:null}
-  const t=String(v).trim();let r=t.match(/^(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);if(r)return +r[1]===y&&+r[2]===m?dOk(y,m,+r[3]):null;
-  r=t.match(/^(\d{1,2})\s*[./월]\s*(\d{1,2})\s*일?(\s*\(.\))?\s*$/);if(r)return +r[1]===m?dOk(y,m,+r[2]):null;
-  r=t.match(/^(\d{1,2})\s*일?\s*(\(.\)|[월화수목금토일])?\s*$/);if(r)return dOk(y,m,+r[1]);return null}

@@ -33,6 +33,7 @@ const extSet=o=>localStorage.setItem('ocExt',JSON.stringify(o));
 document.addEventListener('toggle',e=>{if(e.target.id==='extBox')S.extOpen=e.target.open},true);
 /* --- 마지막으로 병동에 올린 당직표 기억 → 바뀐 칸 찾기 --- */
 const snapGet=()=>{try{return JSON.parse(localStorage.getItem('ocPubSnap')||'{}')}catch{return{}}};
+const snapA=x=>x&&x.a?x.a:(x||{});
 /* --- 알림 줄: 다음 달 당직표 · 보안 QR 교체 · 백업 --- */
 const qrKeyAt=()=>{let t=+(localStorage.getItem('ocQrKeyAt')||0);if(!t&&localStorage.getItem('ocQrKey')){t=Date.now();localStorage.setItem('ocQrKeyAt',String(t))}return t};
 document.addEventListener('toggle',e=>{if(e.target.id==='statBox')S.statOpen=e.target.open},true);
@@ -41,13 +42,22 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='extRead'){await extRead();return}
   if(t.id==='extSave'){const o=extFromInputs();extSet(o);logAct('내선 번호 저장');S.extOpen=true;render();setTimeout(()=>{const x=$('#extMsg');if(x)x.innerHTML='<span class="good">저장했습니다. 「다시 올리기」로 병동 화면에 반영하세요.</span>'},60);return}
   if(t.id==='pendGo'){t.disabled=true;t.textContent='올리는 중…';const snap=snapGet(),steps=[];let extra='';const P=pendingDiff();const yms=[...new Set(P.map(x=>x.ym))];
-    try{for(const ym of yms)extra+=changeNotice(ym,snap[ym]||{},S.sched[ym]?.a||{},true);const how=await pushAll();steps.push([1,'바뀐 칸 '+P.length+'개 반영']);steps.push([1,how==='gh'?'병동 화면에 올림 — 1~2분 뒤 반영':'병동용 파일(data.json) 받음 — GitHub 웹 oncall 폴더에 덮어 올리세요']);logAct('바뀐 칸 '+P.length+'개 병동에 다시 올림')}
+    try{for(const ym of yms)if(snap[ym])extra+=changeNotice(ym,snapA(snap[ym]),S.sched[ym]?.a||{},true);const how=await pushAll();steps.push([1,'바뀐 내용 '+P.length+'건 반영']);steps.push([1,how==='gh'?'병동 화면에 올림 — 1~2분 뒤 반영':'병동용 파일(data.json) 받음 — GitHub 웹 oncall 폴더에 덮어 올리세요']);logAct('바뀐 칸 '+P.length+'개 병동에 다시 올림')}
     catch(x){steps.push([0,'올리지 못함 — '+(x.message||x)])}S.qRes={steps,extra};S.imp=null;render();scrollTo(0,0);return}
   if(t.id==='statCsv'){const L=S.statRows||[];const csv='﻿이름,과,연차,평일,토휴일,합계\n'+L.map(o=>[o.name,o.dept,o.yr,o.wd,o.ho,o.wd+o.ho].join(',')).join('\n');const ym=S.month||curYm();await fileOut('당직통계_'+ym.replace('-','')+'.csv',new Blob([csv],{type:'text/csv'}));return}
   if(t.id==='qrRotate'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='지금 붙어 있는 보안 QR이 모두 막힙니다 — 한 번 더 누르면 교체·올리기·인쇄까지 진행';return}
-    localStorage.removeItem('ocQrKey');pubQrKey();localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 교체');let ok=true;try{await pushAll()}catch(x){ok=false;alertMsg('새 열쇠로 올리지 못했습니다: '+(x.message||x)+' — 「다시 올리기」를 눌러 주세요.')}
+    localStorage.removeItem('ocQrKey');pubQrKey(1);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 교체');let ok=true;try{await pushAll()}catch(x){ok=false;alertMsg('새 열쇠로 올리지 못했습니다: '+(x.message||x)+' — 「다시 올리기」를 눌러 주세요.')}
     render();if(ok){alertMsg('새 보안 QR로 바꾸고 병동 화면에 올렸습니다. 이어서 인쇄 창이 열립니다 — 새 QR을 붙이고 옛 QR은 떼어 주세요.');await qrPrintItems(wardList().map(wardItem))}return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='suTokSave'){const v=$('#suTok').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){alertMsg('github_pat_ 또는 ghp_로 시작하는 열쇠를 넣으세요.');return}localStorage.setItem('ocGhTok',v);logAct('GitHub 열쇠 저장');render();return}
+  if(t.id==='suKeySet'){const v=$('#suKey').value.trim();if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){alertMsg('열쇠는 영문·숫자 16자 이상입니다. 받은 열쇠를 그대로 붙여 넣으세요.');return}localStorage.setItem('ocQrKey',v);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 열쇠 넣음');render();return}
+  if(t.id==='suKeyNew'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='이미 붙인 QR은 못 씁니다 — 한 번 더 누르면 새 열쇠';return}pubQrKey(1);localStorage.setItem('ocQrKeyAt',String(Date.now()));logAct('보안 QR 새 열쇠 만듦');render();alertMsg('새 열쇠를 만들었습니다. 당직표를 올린 뒤 「병동·QR 설정」에서 병동 QR을 새로 인쇄해 붙이세요.');return}
+  if(t.id==='liveRe'){verifyLive(S.live.made);return}
+  if(t.id==='gDayAdd'){const ym=S.month||curYm();const dv=String($('#gDay').value||'').replace(/\D/g,'');if(!/^\d{8}$/.test(dv)){alertMsg('날짜를 20261225처럼 숫자 8자리로 넣으세요.');return}const d0=dv.slice(0,4)+'-'+dv.slice(4,6)+'-'+dv.slice(6,8);const nx=ymd(new Date(+dv.slice(0,4),+dv.slice(4,6)-1,+dv.slice(6,8)+1));const k=$('#gDayKind').value;
+    const [sT,eD,eT]=k==='day'?['08:00',d0,'17:30']:k==='night'?['17:30',nx,'08:00']:['08:00',nx,'08:00'];const g={s:d0+' '+sT,e:eD+' '+eT,who:'intern',title:$('#gDayWhy').value.trim()||'인턴 없음',cover:$('#gDayMsg').value.trim()};const gy=ymOf(d0);
+    await schedMerge(gy,{gaps:[...(S.sched[gy]?.gaps||[]),g]});logAct('인턴 없는 날 등록: '+gapLine(g));S.ntcOpen=true;render();return}
+});
 /* ================= 시작 ================= */
 tick();setInterval(()=>{tick();if(['now','mine'].includes(curView()))render()},30000);
 (async()=>{try{await BE.init();const meta=await BE.get('app/meta');if(!meta)gateMode='init';S.me=await BE.me();
