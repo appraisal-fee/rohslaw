@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>병동 당직 의사 찾기</title>
+<meta name="theme-color" content="#0b5d7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>병동 당직 의사 찾기 <small>가톨릭대학교 부천성모병원</small></h1>
+  <div class="hrow"><select id="ward" aria-label="병동"></select><button class="lockbtn ic" id="wallBtn" aria-label="벽걸이 모드" title="벽걸이 모드 (큰 화면)">📺</button><button class="lockbtn ic" id="refBtn" aria-label="새로 고침" title="새로 고침">⟳</button><button class="lockbtn" id="lockBtn">연락처 보기</button></div>
+</header>
+<nav aria-label="화면"><button data-v="now">지금 당직</button><button data-v="days">기간 보기</button><button data-v="table">당직표</button><button data-v="search">검색</button></nav>
+<main id="main"><p class="hint">불러오는 중…</p></main>
+<footer id="foot"></footer>
+<button class="mic" id="mic" aria-label="말로 찾기" title="말로 찾기">🎤</button>
+<dialog id="pwDlg"><form method="dialog" id="pwForm"><h3 style="margin:0 0 6px">보안 QR 찍기</h3><p class="hint" style="margin:0 0 10px">간호스테이션의 <b>보안 QR</b>을 네모 안에 비추세요. 한 번 찍으면 이 기기에서는 다음부터 바로 열립니다.</p><button type="button" class="pri" id="scanBtn" style="width:100%;margin:0 0 10px">📷 보안 QR 찍기</button><div id="scanBox" hidden><video id="scanV" playsinline muted style="width:100%;border-radius:12px;background:#000;aspect-ratio:1/1;object-fit:cover"></video><p class="hint" style="margin:6px 0 10px">간호스테이션 보안 QR을 네모 안에 비추세요.</p></div><div id="pwArea"><p class="hint" style="margin:0 0 6px">또는 비밀번호</p><input type="password" id="pwIn" autocomplete="current-password" style="width:100%" aria-label="비밀번호"></div><p id="pwMsg" class="err" style="min-height:1.5em;margin:6px 0"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="pwCancel">닫기</button><button class="pri" id="pwOk" value="ok">확인</button></div></form></dialog>
+<script src="app1.js"></script>
+<script src="app2.js"></script>
+</body>
+</html>

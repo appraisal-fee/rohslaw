@@ -1,0 +1,81 @@
+'use strict';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get:k=>{try{return localStorage.getItem('ocv_'+k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem('ocv_'+k):localStorage.setItem('ocv_'+k,v)}catch{}}};
+const pad=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const T=s=>{const[a,b]=s.split('T');const d=pd(a);const[h,m]=b.split(':');d.setHours(+h,+m,0,0);return d};
+const WD='일월화수목금토';const fmtD=s=>(+s.slice(5,7))+'/'+(+s.slice(8,10))+'('+WD[pd(s).getDay()]+')';const hhmm=s=>s.slice(11,16);
+const QP=new URLSearchParams(location.search);const NOWQ=QP.get('t');const NOW=()=>NOWQ?T(NOWQ):new Date();
+let D=null,PRIV=null,V=LS.get('view')||'now',RANGE=LS.get('range')||'day',TM=null,Q='';
+const B64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dec(pack,pw){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:B64(pack.salt),iterations:pack.iter||250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(pack.iv)},key,B64(pack.ct))))}
+let RAW=null;
+async function openSealed(pack,pw){for(const w of pack.wraps){try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const wk=await crypto.subtle.deriveKey({name:'PBKDF2',salt:B64(w.salt),iterations:w.iter||250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    const K=await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(w.iv)},wk,B64(w.ct));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['decrypt']);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(pack.iv)},ck,B64(pack.ct))))}catch{}}return null}
+async function unlock(pw){if(!pw)return false;if(RAW?.sealed){const inner=await openSealed(RAW.sealed,pw);if(!inner)return false;const first=!D;D=inner;D.priv={};PRIV=inner.tel||{p:{},m:{}};if(first)initWard();return true}
+  if(!D||!D.priv)return false;
+  if(D.priv.wraps){for(const w of D.priv.wraps){try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const wk=await crypto.subtle.deriveKey({name:'PBKDF2',salt:B64(w.salt),iterations:w.iter||250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+      const K=await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(w.iv)},wk,B64(w.ct));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['decrypt']);
+      PRIV=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(D.priv.iv)},ck,B64(D.priv.ct))));return true}catch{}}return false}
+  try{await dec(D.check,pw);PRIV=await dec(D.priv,pw);return true}catch{return false}}
+/* 보안 QR: 주소 # 뒤 열쇠를 이 기기에 저장하고 주소창에서는 지움 (# 뒤는 서버로 가지 않음) */
+(()=>{const m=location.hash.match(/[#&]k=([^&]+)/);if(m){LS.set('pw',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}})();
+let LAST=0,OFF=false;async function load(){try{const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();LAST=Date.now();OFF=false;if(RAW&&D&&RAW.made===d.made&&RAW.sealed){render();return}RAW=d;
+    if(d.sealed){const pw=LS.get('pw');if(!pw||!(await unlock(pw))){if(pw)LS.set('pw',null);D=null;PRIV=null;lockScreen(pw?'이 기기의 열쇠가 바뀐 자료와 맞지 않습니다. 새로 붙인 보안 QR을 찍어 주세요.':'');return}render();return}
+    const first=!D;D=d;const pw=LS.get('pw');if(pw&&!(await unlock(pw))){LS.set('pw',null);PRIV=null}
+    if(first)initWard();render()}catch(e){OFF=true;if(D){render();return}if(!D)$('#main').innerHTML='<div class="card"><p class="err">당직표를 불러오지 못했습니다.</p><p class="hint">인터넷 연결을 확인하고 다시 여세요.</p><button class="pri" onclick="location.reload()">다시 불러오기</button></div>'}}
+const slotOf=id=>D.slots.find(s=>s.id===id);
+const monthOf=s=>D.months[s.slice(0,7)];
+function cellsOn(date){return(monthOf(date)?.cells||[]).filter(c=>c[0]===date)}
+let ALL=false;
+function mainDepts(){const w=D.wards.find(x=>x.name===$('#ward').value);if(!w)return[];const q=QP.get('d');if(q&&QP.get('w')===w.name)return q.split(',').map(x=>x.trim()).filter(Boolean);return w.main||[]}
+function wardSlots(){const w=D.wards.find(x=>x.name===$('#ward').value);let ids=w?w.slots:D.slots.map(s=>s.id);const set=new Set(ids);for(const s of D.slots)if(s.turn&&set.has(s.parent))set.add(s.id);
+  const M=mainDepts(),rank=s=>{const i=M.indexOf(s.dept);return i<0?99:i};if(w)for(const s of D.slots)if(M.includes(s.dept)||(ALL&&M.length&&!s.turn))set.add(s.id);
+  let L=D.slots.filter(s=>set.has(s.id));if(M.length&&!ALL)L=L.filter(s=>M.includes(s.dept)||s.dept==='인턴');
+  return L.sort((a,b)=>rank(a)-rank(b)||(a.dept==='인턴'?1:0)-(b.dept==='인턴'?1:0)||(a.prof?1:0)-(b.prof?1:0))}
+function mainBar(){const M=mainDepts();if(!M.length)return '';const w=D.wards.find(x=>x.name===$('#ward').value);return '<div class="mbar"><div class="mtx">'+(w?.note?'<span class="wnote">'+esc(w.note)+'</span>':'')+''+M.map(d=>'<b class="nw">'+esc(d)+'</b>').join('<span>·</span>')+'<span class="nw">+ 인턴</span></div><div class="mbtns"><button class="sm" id="findBtn">🔎 과로 찾기</button><button class="sm" data-all aria-pressed="'+ALL+'">'+(ALL?'주 진료과만':'모든 과')+'</button></div></div>'}
+function mainBar_(){const M=mainDepts();if(!M.length)return '';const w=D.wards.find(x=>x.name===$('#ward').value);return '<div class="chips"><span class="hint" style="align-self:center">'+(w?.note?'<span class="wnote">'+esc(w.note)+'</span> ':'')+'<b style="color:var(--ink)">'+esc(M.join(' · '))+'</b> + 인턴</span><button data-all aria-pressed="'+ALL+'">'+(ALL?'주 진료과만 보기':'모든 과 보기')+'</button></div>'}
+function initWard(){const sel=$('#ward');const ws=D.wards.map(w=>w.name);sel.innerHTML='<option value="">전체 병동</option>'+D.wards.map(w=>'<option value="'+esc(w.name)+'">'+esc(w.name+(w.label?' · '+w.label:''))+'</option>').join('');
+  const q=QP.get('w');const v=q&&ws.includes(q)?q:LS.get('ward');if(v&&ws.includes(v))sel.value=v}
+function who(c){if(!c)return null;if(c[2]){const p=D.people[c[2]]||{};const tel=PRIV?.p?.[c[2]]||'';return{name:p.n||'?',meta:[p.dp==='인턴'?('인턴'+(p.r?' · '+p.r:'')):p.dp,p.y&&/^\d+$/.test(p.y)&&p.dp!=='인턴'?p.y+'년차':''].filter(Boolean).join(' · '),tel}}
+  return{name:c[3]||'—',meta:'',tel:PRIV?.m?.[c[0]+'|'+c[1]]||''}}
+function telBtn(w){if(!w)return '';if(!D.priv)return '';if(!PRIV)return '<button class="tel off" data-lock>번호 보기 🔒</button>';if(!w.tel)return '<span class="tel off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="tel" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'">📞 '+esc(t)+'</a>'}
+function curFor(sid,now){for(const d of [ymd(now),addD(ymd(now),-1)]){const c=cellsOn(d).find(c=>c[1]===sid&&T(c[4])<=now&&now<T(c[5]));if(c)return c}return null}
+function nextFor(sid,now){const L=[ymd(now),addD(ymd(now),1)].flatMap(cellsOn).filter(c=>c[1]===sid&&T(c[4])>now).sort((a,b)=>a[4]<b[4]?-1:1);return L[0]||null}
+function gapsNow(now){const out=[];for(const m of Object.values(D.months))for(const g of m.gaps||[])if(T(g.s)<=now&&now<T(g.e))out.push(g);return out}
+function routesNow(now,ids){const out=[];for(const d of [ymd(now),addD(ymd(now),-1)])for(const r of monthOf(d)?.routes||[]){if(!r[0].startsWith(d))continue;if(T(r[0])<=now&&now<T(r[1])&&(!r[6]||!$('#ward').value||ids.has(r[6])))out.push(r)}return out}
+function callBtn(w){if(!w||!D.priv||!PRIV)return '';if(!w.tel)return '<span class="call off">번호 없음</span>';const t=String(w.tel).split(/[,\s]+/)[0];return '<a class="call" href="tel:'+esc(t.replace(/[^\d+]/g,''))+'" aria-label="'+esc(w.name+' '+t+' 전화 걸기')+'">📞 전화<small>'+esc(t)+'</small></a>'}
+const untilTxt=c=>'~'+(c[5].slice(0,10)!==ymd(NOW())?'내일 ':'')+hhmm(c[5])+'까지';
+function rowHtml(s,now,H,night){const c=curFor(s.id,now),w=who(c),nx=nextFor(s.id,now);if(!c&&s.turn)return '';
+  const label=s.dept==='인턴'?s.name.replace(/^인턴\s*/,''):s.name;const xl=s.dept!=='인턴'&&deptExt(s.dept)&&!WALL?' '+extLink('의국',deptExt(s.dept)):'';
+  if(!w)return '<div class="r1 rest"><div class="w1"><div class="g">'+esc(label)+'</div><div class="n">'+(night?'배정된 당직 없음':'정규 근무 시간')+'</div><div class="m">'+(night?'당직표를 확인하거나 수련교육부에 문의':'과 담당 의사에게 연락')+(nx?' · 다음 당직 '+esc(who(nx).name)+' '+esc(hhmm(nx[4]))+'부터':'')+'</div></div></div>';
+  const soon=nx&&(T(c[5])-now)/6e4<=H&&nx[2]!==c[2]?'<div class="next">곧 교대 → '+esc(who(nx).name)+' ('+esc(hhmm(nx[4]))+'부터)</div>':'';
+  return '<div class="r1"><div class="w1"><div class="g">'+esc(label)+xl+'</div><div class="n">'+esc(w.name)+'</div><div class="m">'+[w.meta.replace(/^인턴 · /,'').split(' · ').filter(x=>x!==s.dept).join(' · '),untilTxt(c)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join(' · ')+'</div>'+soon+'</div><div class="cbox">'+callBtn(w)+actBtns(w,s)+'</div></div>'+(OPEN_ESC===s.id?escHtml(s,now):'')}
+function renderNow(){const now=NOW(),sl=wardSlots(),ids=new Set(sl.map(s=>s.id)),H=D.hand||30;const wo=D.wards.find(x=>x.name===$('#ward').value);let h=(WALL?'<div class="wallbar"><b>'+esc(($('#ward').value||'전체 병동')+(wo?.label?' · '+wo.label:''))+'</b><span class="wclock">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span><button class="sm" id="wallBtn">벽걸이 끄기</button></div>':'')+findPanel(now)+mainBar();
+  const res=sl.filter(s=>s.dept!=='인턴'&&!s.prof),int=sl.filter(s=>s.dept==='인턴'),prof=sl.filter(s=>s.prof);
+  const anyOn=res.some(s=>curFor(s.id,now));const hol=!!D.hol[ymd(now)]||[0,6].includes(now.getDay());
+  h=myCard()+h;h+='<div class="nowline"><b>'+esc(fmtD(ymd(now)))+' '+pad(now.getHours())+':'+pad(now.getMinutes())+'</b><span>'+(anyOn?(hol?'휴일 당직 시간':'야간 당직 시간'):'평일 정규 근무 시간')+'</span></div>'+(OFF?'<div class="banner">인터넷 연결이 끊겨 마지막으로 받은 당직표로 보여 줍니다.</div>':'')+'<p class="live"><span class="dot"></span>켜 두면 교대 시각에 맞춰 자동으로 바뀝니다 · '+(LAST?new Date(LAST).toTimeString().slice(0,5)+' 확인':'')+'</p>';
+  for(const g of gapsNow(now))h+='<div class="banner">지금 인턴 공백 · '+esc(g.line)+'</div>';
+  if(D.priv&&!PRIV)h+='<div class="lockinfo"><span>🔒 <b>전화 버튼</b>은 간호스테이션의 <b>보안 QR</b>을 한 번 찍으면 나옵니다.</span><button data-lock>📷 QR 찍기</button></div>';
+  const sec=(title,list,cls)=>{const rows=list.map(s=>rowHtml(s,now,H,anyOn)).join('');return rows?'<section class="card list '+(cls||'')+'"><h2>'+title+'</h2>'+rows+'</section>':''};
+  h+=sec('레지던트 당직',res)+sec('인턴 당직',int)+sec('교수 당직 <span class="hint">필요할 때</span>',prof,'prof');
+  const R=routesNow(now,ids);if(R.length)h+='<details class="card rtbox"><summary><b>구역별 인턴 콜 안내</b> <span class="hint">'+R.length+'건 · 눌러서 보기</span></summary>'+R.map(r=>'<div class="route"><div><b>'+esc(r[2])+'</b><div class="hint">'+esc(hhmm(r[0]))+'~'+esc(hhmm(r[1]))+(r[5]?' · '+esc(r[5]):'')+'</div></div><div class="who">'+r[3].map((sid,i)=>{const c=curFor(sid,now),w=who(c),s=slotOf(sid);return '<div class="wr"><span><span class="hint">'+(r[3].length>1?(i+1)+'순위 ':'')+esc((s?.name||sid).replace(/^인턴 /,''))+'</span><br><b>'+esc(w?w.name:'근무 아님')+'</b></span>'+(w?callBtn(w):'')+'</div>'}).join('')+(r[4]?'<div class="wr"><b>'+esc(r[4])+'</b></div>':'')+'</div></div>').join('')+'</details>';
+  if(!res.length&&!int.length&&!prof.length)h+='<div class="card hint">이 병동에 연결된 당직이 없습니다.</div>';if(!ME())h+='<p class="mereg"><button class="linkish" data-mepick>전공의·인턴이신가요? 내 이름을 등록하면 내 당직과 바뀐 내용을 맨 위에 보여 드립니다</button></p>';$('#main').innerHTML=h}
+function renderDays(){const now=NOW(),sl=wardSlots(),n={day:1,week:7,two:14,month:31}[RANGE]||1;const t0=ymd(now);
+  let h=mainBar()+'<div class="chips">'+[['day','오늘'],['week','1주일'],['two','2주일'],['month','한 달']].map(([k,l])=>'<button data-r="'+k+'" aria-pressed="'+(k===RANGE)+'">'+l+'</button>').join('')+'</div><div class="card">';
+  for(let i=0;i<n;i++){const d=addD(t0,i);if(!monthOf(d))break;const C=cellsOn(d);const L=sl.filter(s=>!s.turn).map(s=>{const c=C.find(c=>c[1]===s.id);return c?'<li><span>'+esc(s.name)+'</span><span><b>'+esc(who(c).name)+'</b> <span class="hint">'+esc(who(c).meta)+'</span></span></li>':''}).join('');
+    h+='<div class="day'+(d===t0?' today':'')+'"><div class="d '+dc(d)+'">'+esc(fmtD(d))+(D.hol[d]?'<div class="hint hol">'+esc(D.hol[d])+'</div>':'')+'</div><ul>'+(L||'<li class="hint">당직 없음</li>')+'</ul></div>'}
+  $('#main').innerHTML=h+'</div>'}
+const dc=d=>D.hol[d]?'hol':pd(d).getDay()===0?'sun':pd(d).getDay()===6?'sat':'';
+function renderTable(){const ms=Object.keys(D.months).sort();let ym=LS.get('tym');if(!ms.includes(ym))ym=ms.includes(ymd(NOW()).slice(0,7))?ymd(NOW()).slice(0,7):ms[0];const M=D.months[ym],sl=wardSlots(),t0=ymd(NOW());
+  let h='<div class="chips">'+ms.map(m=>'<button data-tm="'+m+'" aria-pressed="'+(m===ym)+'">'+(+m.slice(0,4))+'년 '+(+m.slice(5))+'월</button>').join('')+'</div>';
+  h+=(M.ver?'<p class="hint" style="margin:0 0 6px">ver.'+M.ver+(M.verAt?' · '+esc(new Date(M.verAt).toLocaleString('ko-KR'))+' 기준':'')+(M.verMemo?' ('+esc(M.verMemo)+')':'')+'</p>':'')+(M.notice?'<div class="ntc">'+esc(M.notice)+'</div>':'')+(M.gaps||[]).map(g=>'<p class="gap">※ '+esc(g.line)+'</p>').join('');
+  const days=[...new Set(M.cells.map(c=>c[0]))].sort();const cols=sl;
+  h+='<div class="scroll"><table><thead><tr><th>날짜</th>'+cols.map(s=>'<th>'+esc(s.name)+'</th>').join('')+'</tr></thead><tbody>';
+  for(const d of days){const C=cellsOn(d);h+='<tr'+(d===t0?' class="today"':'')+'><th class="'+dc(d)+'">'+esc(fmtD(d))+'</th>'+cols.map(s=>{const c=C.find(c=>c[1]===s.id);return '<td>'+(c?esc(who(c).name):(s.turn?'<span class="hint">·</span>':''))+'</td>'}).join('')+'</tr>'}
+  $('#main').innerHTML=h+'</tbody></table></div>'}
+function renderSearch(){const now=NOW(),t0=ymd(now);let h='<div class="card"><div style="display:flex;gap:8px"><input id="q" type="search" value="'+esc(Q)+'" placeholder="이름 또는 진료과 (예: 내과, 홍길동)" style="flex:1" aria-label="검색어"><button class="pri" id="qGo">찾기</button></div></div>';
+  const q=Q.trim().replace(/\s+/g,'');if(q){const all=Object.values(D.months).flatMap(m=>m.cells).filter(c=>c[0]>=addD(t0,-1));const hit=all.filter(c=>{const w=who(c),s=slotOf(c[1]);return(w.name+w.meta+(s?.name||'')+(s?.dept||'')).replace(/\s+/g,'').includes(q)}).sort((a,b)=>a[4]<b[4]?-1:1).slice(0,60);
+    h+='<div class="card">'+(hit.length?hit.map(c=>{const w=who(c),s=slotOf(c[1]),on=T(c[4])<=now&&now<T(c[5]);return '<div class="res"><div><b>'+esc(w.name)+'</b> <span class="hint">'+esc(w.meta)+'</span>'+(on?' <span class="good">지금 당직</span>':'')+'</div><div class="hint"><span class="'+dc(c[0])+'">'+esc(fmtD(c[0]))+'</span> · '+esc(s?.name||'')+' · '+esc(hhmm(c[4]))+'~'+esc(hhmm(c[5]))+'</div>'+(on?callBtn(w):'')+'</div>'}).join(''):'<p class="hint">찾는 당직이 없습니다.</p>')+'</div>'}
+  $('#main').innerHTML=h;const qi=$('#q');qi.addEventListener('keydown',e=>{if(e.key==='Enter'){Q=qi.value;renderSearch()}})}

@@ -1,0 +1,111 @@
+'use strict';
+function lockScreen(msg){document.body.classList.add('locked');$('#main').innerHTML='<div class="lockscr"><div class="lk">🔒</div><h2>보안 QR을 찍어 주세요</h2><p>간호스테이션에 붙은 <b>보안 QR</b>을 휴대폰 카메라나 아래 버튼으로 한 번 찍으면 당직표가 열립니다.<br>한 번 열면 이 기기에서는 다음부터 바로 보입니다.</p>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="pri big" data-lock>📷 보안 QR 찍기</button><p class="hint" style="font-size:13px">이 앱은 병동 보안 QR로만 열립니다.</p>'+(RAW?.demoKey?'<button class="linkish" id="demoOpen">미리보기 전용: 예시 QR을 찍은 것처럼 열기</button>':'')+'</div>';$('#foot').innerHTML='<span>개발 노상엽</span>'}
+function render(){if(!D)return;document.body.classList.remove('locked');document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V));
+  ({now:renderNow,days:renderDays,table:renderTable,search:renderSearch})[V]();
+  $('#lockBtn').textContent=RAW?.sealed?'🔒':D.priv?(PRIV?'🔓 연락처 잠그기':'🔒 연락처 보기'):'';$('#lockBtn').title=PRIV?'이 기기에서 연락처를 다시 숨깁니다':'';$('#lockBtn').hidden=!D.priv;
+  {const t=new Date(D.made);$('#foot').innerHTML='<span>자료 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+' 기준</span> · <span>수련교육부 확정 당직표</span> · <span>개발 노상엽</span>'}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-all')){ALL=!ALL;render();return}
+  if(b.dataset.v){V=b.dataset.v;LS.set('view',V);render();return}
+  if(b.dataset.r){RANGE=b.dataset.r;LS.set('range',RANGE);render();return}
+  if(b.dataset.tm){LS.set('tym',b.dataset.tm);render();return}
+  if(b.id==='qGo'){Q=$('#q').value;renderSearch();return}
+  if(b.id==='demoOpen'&&RAW?.demoKey){if(await unlock(RAW.demoKey)){LS.set('pw',RAW.demoKey);if(!$('#ward').value&&D.wards.some(w=>w.name==='가09')){$('#ward').value='가09'}render()}return}
+  if(b.id==='refBtn'){b.disabled=true;b.textContent='…';await load();b.textContent='✓';setTimeout(()=>{b.textContent='⟳';b.disabled=false},1500);return}
+  if(b.id==='lockBtn'&&PRIV){PRIV=null;LS.set('pw',null);if(RAW?.sealed){D=null;lockScreen('')}else render();return}
+  if(b.id==='lockBtn'||b.hasAttribute('data-lock')){$('#pwMsg').textContent='';$('#pwIn').value='';$('#pwArea').hidden=!!RAW?.sealed;$('#pwOk').hidden=!!RAW?.sealed;$('#pwDlg').showModal();if(RAW?.sealed){scanStart();return}if(b.hasAttribute('data-lock'))scanStart();return}
+  if(b.id==='pwCancel'){scanStop();$('#pwDlg').close();return}
+  if(b.id==='scanBtn'){scanStart();return}});
+$('#pwForm').addEventListener('submit',async e=>{e.preventDefault();if(RAW?.sealed)return;const pw=$('#pwIn').value;$('#pwMsg').textContent='확인 중…';if(await unlock(pw)){LS.set('pw',pw);$('#pwDlg').close();initWard();render()}else $('#pwMsg').textContent='비밀번호가 맞지 않습니다.'});
+$('#ward').addEventListener('change',e=>{LS.set('ward',e.target.value);ALL=false;render()});
+
+/* ===== 내 당직 (이름 등록 → 다음 당직·바뀐 내 당직·달력에 넣기) ===== */
+const ME=()=>LS.get('me')||'';
+function myCells(pid){return Object.values(D.months).flatMap(m=>m.cells).filter(c=>c[2]===pid).sort((a,b)=>a[4]<b[4]?-1:1)}
+const cellKey=c=>c[0]+'|'+c[1];
+function myDiff(pid){const now=ymd(NOW());const cur=myCells(pid).filter(c=>c[0]>=now);let prev=null;try{prev=JSON.parse(LS.get('mysnap')||'null')}catch{}
+  if(!prev||prev.pid!==pid)return{add:[],del:[],first:true};const P=new Set(prev.k.filter(k=>k>=now)),C=new Set(cur.map(cellKey));
+  return{add:cur.filter(c=>!P.has(cellKey(c))),del:[...P].filter(k=>!C.has(k)).map(k=>k.split('|')),first:false}}
+function mySnap(pid){LS.set('mysnap',JSON.stringify({pid,k:myCells(pid).map(cellKey),at:Date.now()}))}
+function myCard(){const pid=ME(),p=D.people[pid];
+  if(!pid||!p)return '';
+  const now=NOW(),L=myCells(pid),nx=L.find(c=>T(c[5])>now),on=L.find(c=>T(c[4])<=now&&now<T(c[5])),df=myDiff(pid);if(df.first)mySnap(pid);
+  const ym=ymd(now).slice(0,7),cnt=L.filter(c=>c[0].startsWith(ym)&&!slotOf(c[1])?.turn).length;const sn=c=>esc(slotOf(c[1])?.name||c[1]);
+  let h='<div class="card mycard"><div class="myrow"><div><b>👤 '+esc(p.n)+'</b> <span class="hint">'+esc(p.dp==='인턴'?'인턴'+(p.r?' · '+p.r:''):p.dp+(p.y&&/^\d+$/.test(p.y)?' · '+p.y+'년차':''))+'</span></div><button class="sm" data-mepick>바꾸기</button></div>';
+  if(df.add.length||df.del.length){h+='<div class="mychg"><b>🔔 내 당직이 바뀌었습니다</b><ul>'+df.add.map(c=>'<li class="good">+ '+esc(fmtD(c[0]))+' '+sn(c)+' 추가</li>').join('')+df.del.map(([d,sid])=>'<li class="err">− '+esc(fmtD(d))+' '+esc(slotOf(sid)?.name||sid)+' 빠짐</li>').join('')+'</ul><button class="sm" data-meok>확인했어요</button></div>';try{navigator.vibrate?.(200)}catch{}}
+  h+='<div class="mynext">'+(on?'<span class="good">지금 당직 중</span> · '+sn(on)+' · '+esc(untilTxt(on)):nx?'다음 당직 <b>'+esc(fmtD(nx[0]))+'</b> '+sn(nx)+' · '+esc(hhmm(nx[4]))+'부터':'남은 당직 없음')+'</div>'+
+   '<div class="myrow"><span class="hint">이번 달 당직 '+cnt+'번</span><button class="sm" data-meics>📅 내 당직 달력에 넣기</button></div></div>';return h}
+function mePicker(){const L=Object.entries(D.people).sort((a,b)=>(a[1].dp+a[1].n).localeCompare(b[1].dp+b[1].n,'ko'));
+  $('#main').innerHTML='<div class="card"><h3 style="margin:0 0 8px">내 이름 고르기</h3><input id="meQ" type="search" placeholder="이름 또는 과" style="width:100%" aria-label="이름 검색"><div id="meList" class="melist"></div><div class="row" style="margin-top:8px"><button data-v="now">닫기</button>'+(ME()?'<button data-meclear>등록 지우기</button>':'')+'</div><p class="hint">이 기기에만 저장됩니다.</p></div>';
+  const draw=()=>{const q=$('#meQ').value.replace(/\s/g,'');$('#meList').innerHTML=L.filter(([,p])=>!q||(p.n+p.dp+(p.r||'')).includes(q)).slice(0,60).map(([id,p])=>'<button class="meitem" data-meset="'+esc(id)+'"><b>'+esc(p.n)+'</b><span class="hint">'+esc(p.dp==='인턴'?'인턴'+(p.r?' · '+p.r:''):p.dp+(p.y&&/^\d+$/.test(p.y)?' · '+p.y+'년차':''))+'</span></button>').join('')||'<p class="hint">찾는 이름이 없습니다.</p>'};
+  $('#meQ').addEventListener('input',draw);draw();setTimeout(()=>$('#meQ').focus(),50)}
+function icsOut(pid){const p=D.people[pid],L=myCells(pid).filter(c=>!slotOf(c[1])?.turn&&c[0]>=addD(ymd(NOW()),-7));const f=s=>s.replace(/[-:]/g,'')+'00';const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const ev=L.map(c=>['BEGIN:VEVENT','UID:'+c[0]+'-'+c[1]+'-'+pid+'@oncall.cmcbucheon','DTSTAMP:'+st,'DTSTART;TZID=Asia/Seoul:'+f(c[4]),'DTEND;TZID=Asia/Seoul:'+f(c[5]),'SUMMARY:당직 · '+(slotOf(c[1])?.name||c[1]).replace(/[,;]/g,' '),'DESCRIPTION:병동 당직 의사 찾기 (수련교육부 확정 당직표)','END:VEVENT'].join('\r\n'));
+  const tz=['BEGIN:VTIMEZONE','TZID:Asia/Seoul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:KST','END:STANDARD','END:VTIMEZONE'].join('\r\n');
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CMC Bucheon//oncall//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:내 당직',tz,...ev,'END:VCALENDAR'].join('\r\n');
+  const blob=new Blob([txt],{type:'text/calendar;charset=utf-8'}),fname='내당직_'+p.n+'.ics';if(window.claude?.use){Promise.resolve(window.claude.use('downloads')).then(dl=>dl?dl.save({filename:fname,data:blob}):null).catch(()=>{});return L.length}
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='내당직_'+p.n+'.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  return L.length}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;
+  if(b.hasAttribute('data-mepick')){mePicker();return}
+  if(b.dataset.meset){LS.set('me',b.dataset.meset);mySnap(b.dataset.meset);V='now';render();return}
+  if(b.hasAttribute('data-meclear')){LS.set('me',null);LS.set('mysnap',null);V='now';render();return}
+  if(b.hasAttribute('data-meok')){mySnap(ME());render();return}
+  if(b.hasAttribute('data-meics')){const n=icsOut(ME());b.textContent='📅 '+n+'건 받음 — 파일을 열어 달력에 추가';setTimeout(()=>{if(b.isConnected)b.textContent='📅 내 당직 달력에 넣기'},6000);return}});
+
+/* ===== 고도화: 응답 없음 → 다음 연락처 · 문자 · 벽걸이 · 과로 찾기 · 내선 ===== */
+let OPEN_ESC=null,FIND=null,WALL=QP.get('mode')==='wall';
+const extNum=n=>{n=String(n||'').trim();if(!n)return '';return /^\d{4}$/.test(n)?'032-340-'+n:n};
+const extLink=(label,n)=>n?'<a class="ext" href="tel:'+esc(extNum(n).replace(/[^\d+]/g,''))+'">☎ '+esc(label)+' '+esc(n)+'</a>':'';
+const deptExt=d=>D.ext?.dept?.[d]||'';
+function smsHref(w,s){const t=String(w.tel||'').split(/[,\s]+/)[0].replace(/[^\d+]/g,'');if(!t)return '';const wd=$('#ward').value;const wo=D.wards.find(x=>x.name===wd);
+  const body=(wd?'['+wd+(wo?.label?' '+wo.label:'')+'] ':'')+w.name+' 선생님, 환자 보고 요청드립니다. 호실: ____ / 내용: ____ 회신 부탁드립니다.';
+  return 'sms:'+t+(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(body)}
+function chainFor(s,now){const on=x=>curFor(x.id,now);let L;
+  if(s.dept==='인턴'){const M=mainDepts();L=D.slots.filter(x=>!x.turn&&M.includes(x.dept)&&!x.prof).sort((a,b)=>M.indexOf(a.dept)-M.indexOf(b.dept)||(a.lv||1)-(b.lv||1))}
+  else L=D.slots.filter(x=>x.id!==s.id&&!x.turn&&x.dept===s.dept&&((x.lv||1)>=(s.lv||1)||x.prof)).sort((a,b)=>(a.prof?1:0)-(b.prof?1:0)||(a.lv||1)-(b.lv||1));
+  return L.map(x=>({s:x,c:on(x)})).filter(x=>x.c)}
+function escHtml(s,now){const L=chainFor(s,now);const ex=s.dept!=='인턴'?deptExt(s.dept):'';
+  return '<div class="esc"><b>다음 순서로 연락하세요</b>'+(L.length?L.map((x,i)=>{const w=who(x.c);return '<div class="escr"><span class="escn">'+(i+1)+'</span><div class="w1"><div class="g">'+esc(x.s.name)+'</div><div class="n2">'+esc(w.name)+'</div></div>'+callBtn(w)+'</div>'}).join(''):'<p class="hint" style="margin:6px 0">지금 같은 과에 다른 당직이 없습니다.</p>')+
+   '<div class="escx">'+(ex?extLink(s.dept+' 의국',ex):'')+(D.ext?.edu?extLink('수련교육부',D.ext.edu):'')+'</div></div>'}
+function actBtns(w,s){if(!w||!D.priv||!PRIV||!w.tel)return '';const sm=smsHref(w,s);return '<div class="acts">'+(sm?'<a class="act" href="'+esc(sm)+'">💬 문자</a>':'')+'<button class="act" data-esc="'+esc(s.id)+'" aria-expanded="'+(OPEN_ESC===s.id)+'">'+(OPEN_ESC===s.id?'닫기':'응답 없음')+'</button></div>'}
+const DEPT_ALIAS={'신장내과':'내과','소화기내과':'내과','호흡기내과':'내과','순환기내과':'내과','내분비내과':'내과','감염내과':'내과','류마티스내과':'내과','혈액종양내과':'내과','알레르기내과':'내과'};
+function findPanel(now){const deps=[...new Set(D.slots.filter(s=>!s.turn&&s.dept&&s.dept!=='인턴').map(s=>s.dept))].sort((a,b)=>a.localeCompare(b,'ko'));
+  if(FIND===true)return '<div class="card"><div class="myrow"><b>🔎 환자 진료과 고르기</b><button class="sm" data-find="">닫기</button></div><div class="fchips">'+[...deps,...Object.keys(DEPT_ALIAS).filter(k=>deps.includes(DEPT_ALIAS[k]))].map(d=>'<button data-find="'+esc(d)+'">'+esc(d)+'</button>').join('')+'</div></div>';
+  if(!FIND)return '';const dept=DEPT_ALIAS[FIND]||FIND;const L=D.slots.filter(s=>!s.turn&&s.dept===dept).sort((a,b)=>(a.prof?1:0)-(b.prof?1:0)||(a.lv||1)-(b.lv||1));
+  return '<section class="card list findres"><div class="myrow"><h2 style="margin:8px 0 2px">'+esc(FIND)+(FIND!==dept?' <span class="hint">('+esc(dept)+' 당직)</span>':'')+'</h2><button class="sm" data-find="">닫기</button></div>'+(deptExt(dept)?'<div class="escx">'+extLink(dept+' 의국',deptExt(dept))+'</div>':'')+(L.map(s=>rowHtml(s,now,D.hand||30,true)).join('')||'<p class="hint">이 과 당직이 당직표에 없습니다.</p>')+'</section>'}
+function setWall(on){WALL=on;document.body.classList.toggle('wall',on);if(on){V='now';try{document.documentElement.requestFullscreen?.()}catch{}}else{try{document.fullscreenElement&&document.exitFullscreen()}catch{}}render()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;
+  if(b.dataset.esc!==undefined){OPEN_ESC=OPEN_ESC===b.dataset.esc?null:b.dataset.esc;render();return}
+  if(b.dataset.find!==undefined){FIND=b.dataset.find===''?null:b.dataset.find;OPEN_ESC=null;render();if(FIND)scrollTo(0,0);return}
+  if(b.id==='findBtn'){FIND=true;render();scrollTo(0,0);return}
+  if(b.id==='wallBtn'){setWall(!WALL);return}});
+/* 보안 QR 찍기: 앱 안에서 카메라로 QR을 읽어 열쇠 저장 (BarcodeDetector, 없으면 jsQR) */
+let SC=null;
+function scanStop(){if(SC){SC.on=false;SC.stream?.getTracks().forEach(t=>t.stop());SC=null}$('#scanBox').hidden=true;$('#scanBtn').hidden=false}
+async function scanUse(text){let u;try{u=new URL(text)}catch{return false}const m=u.hash.match(/[#&]k=([^&]+)/);if(!m)return false;const k=decodeURIComponent(m[1]);
+  if(!(await unlock(k))){$('#pwMsg').textContent='이 QR은 지금 자료와 맞지 않습니다. 새로 붙인 QR인지 확인하세요.';return true}
+  LS.set('pw',k);const w=u.searchParams.get('w');if(w)QP.set('w',w);const dq=u.searchParams.get('d');if(dq){QP.set('d',dq)}if(w&&D.wards.some(x=>x.name===w)){$('#ward').value=w;LS.set('ward',w)}scanStop();$('#pwDlg').close();V='now';render();return true}
+async function scanStart(){$('#pwMsg').textContent='';if(!navigator.mediaDevices?.getUserMedia){$('#pwMsg').textContent='이 기기에서는 카메라를 쓸 수 없습니다. 기본 카메라로 QR을 찍거나 비밀번호를 넣으세요.';return}
+  try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});SC={on:true,stream};const v=$('#scanV');v.srcObject=stream;await v.play();$('#scanBox').hidden=false;$('#scanBtn').hidden=true}
+  catch(e){$('#pwMsg').textContent='카메라를 열지 못했습니다. 카메라 권한을 허용하거나 비밀번호를 넣으세요.';return}
+  let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch{}}
+  if(!det&&!window.jsQR){await new Promise(r=>{const sc=document.createElement('script');sc.src='jsQR.js';sc.onload=r;sc.onerror=r;document.head.appendChild(sc)})}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true}),v=$('#scanV');
+  const tick=async()=>{if(!SC?.on)return;try{if(v.readyState>=2){let txt=null;
+      if(det){const r=await det.detect(v);if(r[0])txt=r[0].rawValue}
+      else if(window.jsQR){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);const r=jsQR(cx.getImageData(0,0,w,h).data,w,h);if(r)txt=r.data}
+      if(txt&&await scanUse(txt))return}}catch{}setTimeout(tick,200)};tick()}
+$('#pwDlg').addEventListener('close',scanStop);
+/* 말로 찾기: 병동·과·이름을 말하면 검색 */
+(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const m=$('#mic');if(!SR){m.hidden=true;return}let rec=null;
+  m.addEventListener('click',()=>{if(rec){rec.stop();return}rec=new SR();rec.lang='ko-KR';rec.interimResults=false;m.classList.add('on');m.textContent='…';
+    rec.onresult=e=>{const t=e.results[0][0].transcript.replace(/[.?!]/g,'').trim();const ws=D?D.wards.map(w=>w.name):[];const wd=ws.find(w=>t.replace(/\s/g,'').includes(w.replace(/\s/g,'')));
+      if(wd){$('#ward').value=wd;LS.set('ward',wd);V='now'}else{Q=t.replace(/(당직|의사|찾아\s*줘|누구|지금|좀|알려\s*줘|전화|번호)/g,' ').replace(/\s+/g,' ').trim();V='search'}render()};
+    rec.onend=()=>{rec=null;m.classList.remove('on');m.textContent='🎤'};rec.onerror=rec.onend;try{rec.start()}catch{rec.onend()}})})();
+if(WALL)document.body.classList.add('wall');
+load();setInterval(()=>{if(D&&V==='now'&&!$('#pwDlg').open)render()},30000);setInterval(()=>{if(!document.hidden)load()},120000);
+/* 병동 태블릿: 지금 당직 화면을 켜 두면 화면이 꺼지지 않게 (지원 기기만) */
+let WL=null;async function wake(){try{if('wakeLock' in navigator&&!document.hidden&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch{}}document.addEventListener('click',wake,{once:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();WL=null;wake()}});
+if('serviceWorker' in navigator&&!/claude|usercontent/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
