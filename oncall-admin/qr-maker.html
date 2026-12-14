@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>병동 당직 의사 찾기: 보안 QR 만들기</title>
+    <script src="qrcode.js"></script>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            margin: 0;
+            padding: 2em;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: white;
+            padding: 2em;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            color: #1a73e8;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        .form-section, .qr-section {
+            margin-bottom: 2em;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-top: 1em;
+            margin-bottom: 0.5em;
+        }
+        input[type="text"], input[type="password"], textarea {
+            width: calc(100% - 20px);
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+        }
+        textarea {
+            height: 180px;
+            font-family: monospace;
+            line-height: 1.5;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1.1em;
+            margin-top: 1em;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #155ab6;
+        }
+        .error-message {
+            color: #d93025;
+            font-weight: bold;
+            margin-top: 10px;
+            display: none;
+        }
+        .footer-credits {
+            text-align: center;
+            margin-top: 3em;
+            padding-top: 1.5em;
+            border-top: 1px solid #ddd;
+            font-size: 0.9em;
+            color: #777;
+        }
+        
+        /* Preview and Print Styles */
+        #preview-container {
+            border-top: 2px dashed #ccc;
+            margin-top: 2em;
+            padding-top: 2em;
+        }
+        .qr-page {
+            width: 210mm;
+            height: auto; /* A4 height is handled by print rules */
+            padding: 20mm;
+            box-sizing: border-box;
+            background: white;
+            margin: 2em auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+        }
+        .qr-page .header .main-title {
+            font-size: 72pt;
+            font-weight: bold;
+        }
+        .qr-page .header .sub-title {
+            font-size: 28pt;
+            margin-top: 0.5em;
+            color: #444;
+        }
+        .qr-page .qr-code-wrapper {
+            margin: 2em 0;
+        }
+        .qr-page .qr-code-wrapper img {
+            width: 110mm;
+            height: 110mm;
+        }
+        .qr-page .instructions {
+            font-size: 24pt;
+            font-weight: bold;
+            color: #555;
+            line-height: 1.5;
+        }
+        .qr-page .page-footer {
+            font-size: 10pt;
+            color: #888;
+        }
+
+        @page {
+            size: A4;
+            margin: 12mm;
+        }
+
+        @media print {
+            body {
+                background-color: white;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print { display: none !important; }
+            #preview-container {
+                border: none;
+                padding: 0;
+                margin: 0;
+            }
+            .qr-page {
+                box-shadow: none;
+                margin: 0;
+                page-break-after: always;
+                page-break-inside: avoid;
+                padding: 0; /* Page margins are handled by @page */
+                width: auto;
+                height: calc(297mm - 24mm); /* A4 height minus top/bottom margins */
+            }
+            body.printing-wards .admin-preview-wrapper { display: none !important; }
+            body.printing-admin #ward-previews { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container no-print">
+    <header>
+        <h1>병동 보안 QR 만들기</h1>
+        <p>병동별 당직 의사 찾기 페이지의 보안 QR코드를 생성하고 인쇄합니다.</p>
+    </header>
+
+    <main>
+        <div class="form-section">
+            <h2>1. 정보 입력</h2>
+            
+            <label for="base-url">보기 주소 (기본값)</label>
+            <input type="text" id="base-url" value="https://appraisal-fee.github.io/rohslaw/oncall/">
+
+            <label for="secret-key">보안 QR 열쇠</label>
+            <input type="password" id="secret-key" placeholder="QR을 스캔할 때 사용할 비밀번호">
+            <input type="checkbox" id="show-key" onclick="toggleKeyVisibility()">
+            <label for="show-key" style="display: inline; font-weight: normal;">보기</label>
+            <p id="key-error" class="error-message">열쇠를 입력해야 병동 QR을 만들 수 있습니다.</p>
+
+            <label for="ward-list">병동 목록 (한 줄에 '코드 이름' 형식)</label>
+            <textarea id="ward-list">가10 성모관 10층
+가09 성모관 9층
+가08 성모관 8층
+가07 성모관 7층
+가06 성모관 6층
+나10 성심관 10층
+나09 성심관 9층
+나08 성심관 8층
+나07 성심관 7층
+나06 성심관 6층
+나05 성심관 5층
+나04 성심관 4층</textarea>
+        </div>
+        
+        <button onclick="generateQRs()">병동 QR 만들기</button>
+        
+        <div id="controls-section" style="display:none; margin-top: 2em;">
+            <h3>생성된 QR 관리</h3>
+            <button onclick="printWards()">병동 QR 인쇄</button>
+            <button onclick="downloadWardPNGs()">병동 QR 모두 받기</button>
+            <hr style="margin: 1em 0;">
+            <button onclick="printAdmin()">관리 QR 인쇄</button>
+            <button onclick="downloadAdminPNG()">관리 QR 받기</button>
+        </div>
+
+    </main>
+</div>
+    
+<div id="preview-container">
+    <h2 id="preview-title" class="no-print" style="display:none;">3. 미리보기</h2>
+    <div class="admin-preview-wrapper">
+        <div id="admin-preview"></div>
+    </div>
+    <div id="ward-previews"></div>
+</div>
+
+<div class="footer-credits no-print">
+    개발 팀장 김은선(나04병동Unit) · 팀원 김지은 UM(나04병동Unit) · 노상엽(원무팀 법무Unit)
+</div>
+
+<script>
+    const teamCredits = '개발 팀장 김은선(나04병동Unit) · 팀원 김지은 UM(나04병동Unit) · 노상엽(원무팀 법무Unit)';
+
+    function toggleKeyVisibility() {
+        const keyInput = document.getElementById('secret-key');
+        keyInput.type = document.getElementById('show-key').checked ? 'text' : 'password';
+    }
+
+    function createQRCodeDataURL(text) {
+        try {
+            const qr = qrcode(0, 'M'); // type 0: auto, error correction 'M'
+            qr.addData(text);
+            qr.make();
+            return qr.createDataURL(8, 4); // 8 modules per side, 4px margin
+        } catch (e) {
+            console.error(e);
+            alert('QR 코드 생성 중 오류가 발생했습니다.');
+            return '';
+        }
+    }
+
+    function generateAdminQR() {
+        const adminUrlInput = document.getElementById('base-url');
+        const adminUrl = adminUrlInput.value.replace(/oncall\/$/, 'oncall-admin/');
+        const container = document.getElementById('admin-preview');
+        container.innerHTML = '';
+
+        if (!adminUrl) return;
+        
+        const dataURL = createQRCodeDataURL(adminUrl);
+        const pageHTML = `
+            <div class="qr-page" id="admin-page">
+                <div class="header">
+                    <div class="main-title">관리 앱</div>
+                    <div class="sub-title">수련교육부 관리 앱</div>
+                </div>
+                <div class="qr-code-wrapper">
+                    <a href="${adminUrl}" target="_blank">
+                        <img src="${dataURL}" alt="관리 앱 QR 코드">
+                    </a>
+                </div>
+                <div class="instructions">당직표 올리기 · 수련교육부 전용</div>
+                <div class="page-footer">${teamCredits}</div>
+            </div>`;
+        
+        container.innerHTML = pageHTML;
+    }
+
+    function generateQRs() {
+        const baseUrl = document.getElementById('base-url').value.trim();
+        const secretKey = document.getElementById('secret-key').value;
+        const wardListText = document.getElementById('ward-list').value.trim();
+        const keyError = document.getElementById('key-error');
+        const previewsContainer = document.getElementById('ward-previews');
+        
+        previewsContainer.innerHTML = '';
+        keyError.style.display = 'none';
+
+        if (!secretKey) {
+            keyError.style.display = 'block';
+            return;
+        }
+
+        const wards = wardListText.split('\n').filter(line => line.trim() !== '');
+        
+        if (wards.length > 0) {
+            document.getElementById('preview-title').style.display = 'block';
+            document.getElementById('controls-section').style.display = 'block';
+        } else {
+            document.getElementById('preview-title').style.display = 'none';
+            document.getElementById('controls-section').style.display = 'none';
+        }
+
+        wards.forEach(wardLine => {
+            const parts = wardLine.trim().split(/\s+/);
+            const code = parts[0];
+            const name = parts.slice(1).join(' ');
+
+            if (!code || !name) return;
+
+            const finalUrl = `${baseUrl}?w=${encodeURIComponent(code)}#k=${secretKey}`;
+            const dataURL = createQRCodeDataURL(finalUrl);
+
+            const page = document.createElement('div');
+            page.className = 'qr-page';
+            page.dataset.wardCode = code;
+            page.dataset.wardName = name;
+            page.innerHTML = `
+                <div class="header">
+                    <div class="main-title">${code}</div>
+                    <div class="sub-title">${name} · 병동 당직 의사 찾기</div>
+                </div>
+                <div class="qr-code-wrapper">
+                    <a href="${finalUrl}" target="_blank">
+                        <img src="${dataURL}" alt="${name} QR 코드">
+                    </a>
+                </div>
+                <div class="instructions">휴대폰 카메라로 찍으세요<br>간호스테이션 안쪽에만 붙이세요</div>
+                <div class="page-footer">${teamCredits}</div>
+            `;
+            previewsContainer.appendChild(page);
+        });
+
+        generateAdminQR();
+    }
+    
+    function printWards() {
+        document.body.classList.add('printing-wards');
+        document.body.classList.remove('printing-admin');
+        window.print();
+        document.body.classList.remove('printing-wards');
+    }
+
+    function printAdmin() {
+        document.body.classList.add('printing-admin');
+        document.body.classList.remove('printing-wards');
+        window.print();
+        document.body.classList.remove('printing-admin');
+    }
+
+    function downloadAdminPNG() {
+        const adminPage = document.querySelector('#admin-preview .qr-page');
+        if (adminPage) {
+             const qrImg = adminPage.querySelector('.qr-code-wrapper img');
+             if (qrImg) {
+                downloadImage(qrImg.src, '관리앱_QR.png');
+             }
+        } else {
+            alert('먼저 "병동 QR 만들기" 버튼을 눌러주세요.');
+        }
+    }
+
+    function downloadWardPNGs() {
+        const pages = document.querySelectorAll('#ward-previews .qr-page');
+        if (pages.length === 0) {
+            alert('먼저 "병동 QR 만들기" 버튼을 눌러 QR코드를 생성해주세요.');
+            return;
+        }
+        
+        let delay = 0;
+        pages.forEach(page => {
+            const qrImg = page.querySelector('.qr-code-wrapper img');
+            const wardCode = page.dataset.wardCode;
+            
+            if (qrImg && wardCode) {
+                setTimeout(() => {
+                    downloadImage(qrImg.src, `${wardCode}_보안QR.png`);
+                }, delay);
+                delay += 400; // 0.4초 간격
+            }
+        });
+    }
+
+    function downloadImage(href, filename) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    
+</script>
+
+</body>
+</html>
