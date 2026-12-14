@@ -64,3 +64,4 @@ dialog{border:0;border-radius:18px;padding:18px;max-width:360px;width:92vw;backg
 .err{color:var(--bad);font-weight:700}.good{color:var(--good);font-weight:700}
 .locked header .hrow,.locked nav,.locked .mic{display:none!important}.lockscr{display:grid;justify-items:center;text-align:center;gap:10px;padding:40px 16px}.lockscr .lk{font-size:56px}.lockscr h2{margin:0;font-size:24px}.lockscr p{margin:0;word-break:keep-all;color:var(--sub);line-height:1.6}.lockscr .big{min-height:60px;font-size:19px;padding:0 28px;margin-top:8px}.linkish{border:0;background:transparent;color:var(--sub);text-decoration:underline;font-weight:600}
 footer{text-align:center;color:var(--sub);font-size:12px;padding:10px}
+.cred{display:block;margin-top:3px;white-space:normal;line-height:1.6}.cred .nw{color:inherit}
