@@ -9,16 +9,17 @@ function wideConvert(rows,ymGuess){
   let body=rows.slice(r0+1).map((r,i)=>({r,i:r0+1+i}));
   body=body.filter(({r})=>{const vs=Object.keys(dcol).map(k=>String(r[k]??'').trim()).filter(Boolean);if(vs.length&&vs.every(v=>/^[월화수목금토일]$/.test(v)))return false;return r.some(v=>String(v??'').trim()!=='')});
   body=body.filter(({r})=>{const vs=Object.keys(dcol).map(k=>cleanV(r[k])).filter(Boolean);return !vs.length||vs.some(v=>/[가-힣]{2}/.test(v)||WCODE.test(v))});
+  {const subK=labK[labK.length-1];let last=-1;body.forEach((b,i)=>{const hasSub=String(b.r[subK]??'').trim()!=='';const hasV=Object.keys(dcol).some(k=>cleanV(b.r[k]));if(hasSub||hasV)last=i});body=body.slice(0,last+1);
+   body=body.filter(b=>!/^\s*[★※*]/.test(String(b.r[labK[0]]??''))||String(b.r[subK]??'').trim()||Object.keys(dcol).some(k=>cleanV(b.r[k])))}
   const vals=[];body.forEach(({r})=>Object.keys(dcol).forEach(k=>{const v=cleanV(r[k]);if(v)vals.push(v)}));
   const nCode=vals.filter(v=>WCODE.test(v)).length;const personal=vals.length&&nCode>=vals.length*0.4;
   const out={},gaps=[],notes=new Set(),warn=[];const put=(day,head,v)=>{(out[day]??={});if(out[day][head]&&out[day][head]!==v)warn.push(day+'일 '+head+': '+out[day][head]+' / '+v);else out[day][head]=v};
   const ppl=people(ym),byName=Object.fromEntries(ppl.map(p=>[p.name,p]));const inames=ppl.filter(p=>p.dept==='인턴').map(p=>p.name);
   const fixN=n=>{if(byName[n]||!window.OCR)return n;const q=OCR.snapName(n,inames,2);return q?q.name:n};
   const leave=(day,name)=>{const p=byName[name];const d0=ym+'-'+pad(day);if(!p){warn.push(day+"일 휴가: 명단에 없는 이름 "+name);return}gaps.push({s:d0+' 07:00',e:add(d0,1)+' 07:00',who:'ids',ids:[p.id],title:'휴가',src:'imp'})};
-  const etc=(day,v)=>{if(/필기/.test(v))notes.add(fmtD(ym+'-'+pad(day))+' '+(/R/.test(v)?'R 필기시험':'필기시험'));const m=v.match(/([가-힣]{2,4})\s*\(?\s*(휴가|연차|유가)/g)||[];for(const x of m)leave(day,fixN(x.match(/[가-힣]{2,4}/)[0]));
-    if(!m.length&&/휴가|연차/.test(v))for(const n of v.match(/[가-힣]{2,4}/g)||[])if(byName[n])leave(day,n)};
+  const etc=(day,v)=>{if(/필기/.test(v))notes.add(fmtD(ym+'-'+pad(day))+' '+(/R/.test(v)?'R 필기시험':'필기시험'));if(/휴가|연차|유가/.test(v)){for(const n0 of v.match(/[가-힣]{2,4}/g)||[]){if(/^(휴가|연차|유가)$/.test(n0))continue;const n=fixN(n0);if(byName[n])leave(day,n);else warn.push(day+'일 휴가: 명단에 없는 이름 '+n0)}}};
   if(personal){
-    for(const{r}of body){const lab=labK.map(k=>String(r[k]??'')).join(' ');let nm=(lab.match(/[가-힣]{2,4}/g)||[]).find(n=>byName[n])||(lab.match(/[가-힣]{2,4}/g)||[]).filter(n=>!/^(정규|연차|당직|반당직|명단|구분|범위)$/.test(n)).pop();if(!nm){if(Object.keys(dcol).some(k=>cleanV(r[k])))warn.push('이름을 읽지 못한 줄 — 사진의 이름 칸을 고쳐 주세요');continue}
+    for(const{r}of body){const lab=labK.map(k=>String(r[k]??'')).join(' ');let nm=(lab.match(/[가-힣]{2,4}/g)||[]).find(n=>byName[n])||(lab.match(/[가-힣]{2,4}/g)||[]).filter(n=>!/^(정규|연차|당직|반당직|명단|구분|범위)$/.test(n)).pop();if(!nm){const vs=Object.entries(dcol).map(([k,day])=>[day,cleanV(r[k])]).filter(x=>x[1]);vs.forEach(([day,v])=>etc(day,v));if(vs.some(([,v])=>WCODE.test(v)&&!/필기|휴가/.test(v)))warn.push('이름을 읽지 못한 줄 — 사진의 이름 칸을 고쳐 주세요');continue}
       const cds=Object.keys(dcol).map(k=>cleanV(r[k]));const has=re=>cds.some(c=>re.test(c));
       const rc=byName[nm]?codes(rot(byName[nm])):[];const labG=(lab.toUpperCase().match(/\b(MD|GS|GY|OS|NS|PD|CS|RM|AN|PS|UR|ET|NU|EY|ER)\b/)||[])[1];
       const grp=has(/^(ICU|병동)/)?'MD':has(/^(D|N|3N|N3)$/)?'ER':has(/^반당직/)?'1':has(/^저녁/)?'2':rc.includes('MD')||labG==='MD'?'MD':rc.includes('GS')||labG==='GS'?'GS':rc.some(x=>['GY','OS','NS'].includes(x))?'1':'2';
@@ -27,7 +28,7 @@ function wideConvert(rows,ymGuess){
         let h=null;if(/^ICU/.test(c))h='MD ICU';else if(/^병동\s*A/.test(c))h='MD 병동A';else if(/^병동/.test(c))h='MD 병동B·당직';else if(/^오전/.test(c))h=grp==='GS'?'GS 토휴 오전':'MD 토휴 오전';
         else if(/^저녁/.test(c))h='PD 저녁근무';else if(/^반당직/.test(c))h='GY·마이너1조 반당직';else if(/^N3/.test(c))h='ER N3 브릿지';else if(/^3N/.test(c))h='ER 3N 브릿지';else if(/^N$/.test(c))h='ER Night';else if(/^D$/.test(c))h='ER Day';
         else if(/^당직/.test(c))h=grp==='MD'?'MD 병동B·당직':grp==='GS'?'GS 당직':grp==='1'?'GY·마이너1조 반당직':'PD·마이너2조 당직';
-        if(h)put(day,h,fixN(nm)+(/^(저녁|오전)/.test(c)||(/^반당직/.test(c)&&/~21/.test(sf))?'':sf));else warn.push(day+'일 '+nm+': 「'+c+'」 알 수 없는 근무')}}}
+        if(h)put(day,h,fixN(nm)+(/^(저녁|오전)/.test(c)?'':sf));else warn.push(day+'일 '+nm+': 「'+c+'」 알 수 없는 근무')}}}
   else{
     // 게시용: 「기타」 줄로 묶음을 나누고, 묶음 안 순서로 근무 이름 정하기
     const TPL=[['MD',['MD ICU','MD 병동A','MD 병동B·당직','MD 토휴 오전']],['GS',['','GS 당직','GS 토휴 오전']],['GY',['','GY·마이너1조 반당직']],['PD',['','PD 저녁근무','PD·마이너2조 당직']],['ER',['ER Day','ER 3N 브릿지','ER N3 브릿지','ER Night']]];
@@ -73,6 +74,9 @@ function rosBoxHtml(){const R=S.rosRes;let res='';
   else if(R?.err)res='<p class="bad">'+esc(R.err)+'</p>';
   else if(R?.ok){const li=(l,c)=>l.length?'<li>'+c+' '+l.length+'명: '+esc(l.slice(0,8).join(', '))+(l.length>8?' 외':'')+'</li>':'';res='<ul class="qprog"><li class="good">✓ '+esc(R.base)+' 명단 저장 — '+R.n+'명 (인턴 '+R.ni+') · 연락처 '+R.nTel+'명</li>'+(R.first?'<li class="hint">처음 올린 명단입니다.</li>':li(R.added,'새로 들어옴')+li(R.gone,'빠짐')+li(R.chg,'순환과 바뀜'))+'</ul>'}
   return '<div class="qcol"><label class="drop sm2" for="rosFile" id="qRosDrop"><b>① 전공의 명단·연락처</b><span>「전공의 현황」 엑셀을 누르거나 끌어다 놓으세요</span><span class="hint">달이 바뀌거나 사람이 바뀔 때만 올리면 됩니다</span></label><input type="file" id="rosFile" accept=".xlsx,.xls" hidden><p class="rosst">'+rosStatus()+'</p>'+res+'</div>'}
+/* ===== 올린 당직표 지우기 ===== */
+function upListHtml(){const L=Object.values(S.sched).filter(sc=>sc&&sc.pub&&sc.a&&Object.keys(sc.a).length).sort((a,b)=>a.ym<b.ym?-1:1);if(!L.length)return '';
+  return '<div class="uplist"><b>병동 화면에 올라간 당직표</b>'+L.map(sc=>'<div class="uprow"><span class="upm">'+sc.ym.slice(0,4)+'년 '+(+sc.ym.slice(5))+'월</span><span class="hint upf">'+esc((sc.files||[]).join(' · ')||'파일 이름 없음')+(sc.upAt?' · '+fmtT(sc.upAt):'')+'</span><button class="sm" data-updel="'+sc.ym+'">삭제</button></div>').join('')+'<p class="hint" style="margin:4px 0 0">삭제하면 그 달 당직표가 이 PC와 병동 화면에서 모두 빠집니다. 고칠 때는 지우지 말고 새 파일을 다시 올리면 덮어씁니다.</p></div>'}
 /* ===== 근무표 여러 개 한꺼번에 ===== */
 async function impMany(files){S.qRes=null;S.imp=null;S.impList=null;const xl=files.filter(f=>!isImg(f)),im=files.filter(isImg);const got=[],skip=[];S.multi=true;S.multiN={done:0,all:files.length};
   try{for(const f of [...xl,...im]){S.multiN.cur=f.name;S.imp=null;
@@ -80,7 +84,7 @@ async function impMany(files){S.qRes=null;S.imp=null;S.impList=null;const xl=fil
       else{S.impName=f.name;try{await impRead('file',f)}catch(x){skip.push(f.name+' — '+(x.message||x))}if(S.imp&&!S.imp.err)got.push(S.imp);else if(S.imp?.err)skip.push(f.name+' — 근무표를 찾지 못함');else if(S.rosRes?.ok&&S.rosRes.name===f.name)skip.push(f.name+' — 명단으로 저장함')}
       S.multiN.done++}}
   finally{S.multi=false}
-  const L=mergeImps(got);S.impList=L.length?L:null;S.impSkip=skip;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname}render();if(S.imp)impCheck()}
+  S.impSrcs=got;const L=mergeImps(got);S.impList=L.length?L:null;S.impSkip=skip;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname}render();if(S.imp)impCheck()}
 function mergeImps(list){const by={};for(const I of list)(by[I.ym]??=[]).push(I);const out=[];
   for(const[ym,G]of Object.entries(by).sort()){if(G.length===1){out.push(G[0]);continue}
     const M={ym,any:1,heads:[],byDate:{},fname:G.map(I=>I.fname).filter(Boolean).join(' + '),files:G.length,extra:{kind:'파일 '+G.length+'개 합침',gaps:[],notes:[],warn:[]}};const idx={};const nv=v=>String(v??'').replace(/\s+/g,'');
@@ -90,16 +94,7 @@ function mergeImps(list){const by={};for(const I of list)(by[I.ym]??=[]).push(I)
     const seen=new Set();M.extra.gaps=M.extra.gaps.filter(g=>{const k=g.s+(g.ids||[]).join();if(seen.has(k))return false;seen.add(k);return true});M.extra.notes=[...new Set(M.extra.notes)];
     for(const d of Object.keys(M.byDate))(M.byDate[d]??={});out.push(M)}
   return out}
-function multiBarHtml(){const L=S.impList;if(!L||L.length<2&&!(L[0]?.files>1)&&!(S.impSkip||[]).length)return '';
-  return '<div class="multibar"><b>한꺼번에 올릴 근무표 '+L.length+'개월</b>'+L.map((I,i)=>'<button class="sm'+(I===S.imp?' pri':'')+'" data-impsel="'+i+'">'+(+I.ym.slice(5))+'월'+(I.files>1?' · 파일 '+I.files+'개 합침':'')+'</button>').join('')+((S.impSkip||[]).length?'<span class="hint">빠진 파일: '+esc(S.impSkip.join(' · '))+'</span>':'')+'</div>'}
+function multiBarHtml(){const L=S.impList;const F=S.impSrcs||[];const fl=F.length>1?'<div class="filebar"><b>올린 파일 '+F.length+'개</b>'+F.map((I,i)=>'<span class="fchip">'+(+I.ym.slice(5))+'월 · '+esc(I.fname||'파일')+'<button class="sm" data-impdrop="'+i+'" title="이 파일 빼기" aria-label="'+esc(I.fname||'파일')+' 빼기">✕</button></span>').join('')+'</div>':'';if(!L||L.length<2&&!(L[0]?.files>1)&&!(S.impSkip||[]).length)return fl;
+  return '<div class="multibar"><b>한꺼번에 올릴 근무표 '+L.length+'개월</b>'+L.map((I,i)=>'<button class="sm'+(I===S.imp?' pri':'')+'" data-impsel="'+i+'">'+(+I.ym.slice(5))+'월'+(I.files>1?' · 파일 '+I.files+'개 합침':'')+'</button>').join('')+((S.impSkip||[]).length?'<span class="hint">빠진 파일: '+esc(S.impSkip.join(' · '))+'</span>':'')+'</div>'+fl}
 /* ===== 처음 설정 점검 · 병동 화면 반영 확인 ===== */
 function setupMiss(){const m=[];if(!pubTok())m.push('GitHub 열쇠');let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}if(pubQrOn()&&!k)m.push('보안 QR 열쇠');if(!pubCfg().repo||!pubCfg().url)m.push('저장소 주소');return m}
-function setupHtml(){if(!planA()||!staff())return '';const miss=setupMiss();if(!miss.length)return '';const ok=v=>v?'<span class="good">✓ 완료</span>':'<span class="bad">✗ 필요</span>';let k='';try{k=localStorage.getItem('ocQrKey')||''}catch{}
-  return '<div class="panel setup"><h3 style="margin:0 0 6px">⚙ 처음 설정 — 이것을 마쳐야 병동 화면에 올라갑니다</h3><ol class="sulist">'+
-   '<li><div class="surow"><b>GitHub 열쇠</b> '+ok(pubTok())+'</div>'+(pubTok()?'':'<p class="hint">GitHub → Settings → Developer settings → Fine-grained tokens에서 저장소 '+esc(pubCfg().repo||'rohslaw')+', Contents 「Read and write」로 만든 열쇠(github_pat_…)를 붙여 넣으세요. 이 기기에만 저장됩니다.</p><div class="row"><input id="suTok" type="password" placeholder="github_pat_…" style="flex:1 1 240px;min-height:38px"><button class="sm pri" id="suTokSave">열쇠 저장</button></div>')+'</li>'+
-   (pubQrOn()?'<li><div class="surow"><b>보안 QR 열쇠</b> '+ok(k)+'</div>'+(k?'':'<p class="hint">병동에 붙인(또는 붙일) 보안 QR을 만든 열쇠입니다. 「먼저_읽어주세요.txt」의 열쇠를 넣으세요. 열쇠가 다르면 QR로 열리지 않습니다.</p><div class="row"><input id="suKey" type="password" placeholder="받은 보안 QR 열쇠" style="flex:1 1 240px;min-height:38px"><button class="sm pri" id="suKeySet">열쇠 넣기</button><button class="sm" id="suKeyNew">새 열쇠 만들기 (QR 새로 인쇄)</button></div>')+'</li>':'')+
-   '<li><div class="surow"><b>저장소·보기 주소</b> '+ok(pubCfg().repo&&pubCfg().url)+'</div><p class="hint num">'+esc(pubCfg().repo||'-')+' · '+esc(pubCfg().url||'-')+'</p></li></ol></div>'}
-function liveHtml(){const L=S.live;if(!L||!planA()||!staff())return '';const hm=t=>pad(new Date(t).getHours())+':'+pad(new Date(t).getMinutes());
-  if(L.st==='wait')return '<div class="panel live wait">⏳ 병동 화면 반영 확인 중… <span class="hint">GitHub에 올린 자료가 병동 주소에 나타나기까지 보통 1~2분 걸립니다.</span></div>';
-  if(L.st==='ok')return '<div class="panel live ok">✓ 병동 화면 반영 확인 '+hm(L.at)+' — 병동 휴대폰에서 ⟳를 누르거나 2분 안에 저절로 바뀝니다.</div>';
-  return '<div class="panel live late">⚠ 올린 지 '+Math.round((Date.now()-L.start)/60000)+'분이 지나도 병동 주소에서 새 자료가 보이지 않습니다. GitHub 열쇠 권한(Contents 쓰기)과 저장소 Pages 설정을 확인하세요. <button class="sm" id="liveRe">다시 확인</button></div>'}

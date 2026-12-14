@@ -35,15 +35,15 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   if(t.id==='qDone'){S.qRes=null;S.imp=null;render();return}
   if(t.id==='ntcCopy'){try{await navigator.clipboard.writeText(S.ntcTxt||'');t.textContent='✓ 복사됨'}catch{const r=document.createRange();r.selectNodeContents(t.closest('.qntc').querySelector('pre'));getSelection().removeAllRanges();getSelection().addRange(r);t.textContent='선택됨 — Ctrl+C'}return}
   if(t.id==='qGo'){t.disabled=true;t.textContent='올리는 중…';const LIST=S.impList&&S.impList.includes(S.imp)?S.impList:[S.imp],steps=[];let extra='';const I=LIST[LIST.length-1];
-    try{let r={add2:[]};for(const J of LIST){const OLD=structuredClone(S.sched[J.ym]?.a||{}),wasPub=!!S.sched[J.ym]?.pub;const r1=await applyImp(J,{pub:true});r.add2.push(...r1.add2);extra+=changeNotice(J.ym,OLD,S.sched[J.ym]?.a||{},wasPub);steps.push([1,J.ym.slice(0,4)+'년 '+(+J.ym.slice(5))+'월 당직표 저장 ('+r1.n+'칸'+(J.files>1?', 파일 '+J.files+'개 합침':'')+')'])}steps.push([1,'확정']);
+    try{let r={add2:[]};for(const J of LIST){const OLD=structuredClone(S.sched[J.ym]?.a||{}),wasPub=!!S.sched[J.ym]?.pub;const r1=await applyImp(J,{pub:true});await schedMerge(J.ym,{files:String(J.fname||'').replace(/^사진: /,'사진 ').split(' + ').filter(Boolean),upAt:Date.now()});r.add2.push(...r1.add2);extra+=changeNotice(J.ym,OLD,S.sched[J.ym]?.a||{},wasPub);steps.push([1,J.ym.slice(0,4)+'년 '+(+J.ym.slice(5))+'월 당직표 저장 ('+r1.n+'칸'+(J.files>1?', 파일 '+J.files+'개 합침':'')+')'])}steps.push([1,'확정']);
       if(r.add2.length)extra+='<p class="hint">새로 만든 당직 그룹 '+esc(r.add2.map(x=>x.name).join(', '))+'은 「규칙·병동 설정」에서 병동과 연결하세요.</p>';
       const miss=setupMiss();if(miss.length){steps.push([0,'병동 화면에는 아직 올라가지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);extra+='<p class="bad" style="margin:8px 0 0"><b>위 「⚙ 처음 설정」을 마친 뒤 「병동에 다시 올리기」를 누르세요.</b> 당직표는 이 기기에 저장되어 있습니다.</p>'}
         else try{const d=await buildPub();await ghPutV(d);snapSave();steps.push([1,'병동 화면에 올림 — 반영 확인 중'])}
       catch(x){steps.push([0,'병동 화면에 올리지 못함 — '+(x.message||x)]);extra+='<p class="hint">저장·확정은 되었습니다. 아래 「⚙ 병동 보기 설정」의 「다시 올리기」를 누르세요.</p>'}
       logAct(I.ym+' 게시용 당직표 올리기 (한 번에)')}catch(x){steps.push([0,'저장하지 못함 — '+(x.message||x)])}
     if(BE.mode==='local'&&Date.now()-lastBk()>7*864e5)extra+='<p class="rulec" style="margin:8px 0 0">💾 이 PC의 자료를 백업해 두세요. <button class="sm" id="bkSaveQ">백업하러 가기</button></p>';
-    S.qRes={steps,extra};S.imp=null;S.impList=null;S.impSkip=null;render();return}
-  if(t.id==='impClear'){S.imp=null;S.impList=null;S.impSkip=null;render();return}
+    S.qRes={steps,extra};S.imp=null;S.impList=null;S.impSkip=null;S.impSrcs=null;render();return}
+  if(t.id==='impClear'){S.imp=null;S.impList=null;S.impSkip=null;S.impSrcs=null;render();return}
   if(t.id==='impApply'){const r=await applyImp(S.imp);S.imp=null;render();alertMsg(r.n+'칸을 넣었습니다.'+(r.add2.length?' 새로 만든 당직 그룹 '+r.add2.map(x=>x.name).join(', ')+'은 「규칙·병동 설정」에서 병동과 연결하세요.':'')+' 확인 뒤 「확정」을 누르면 병동에 보입니다.');return}
   if(t.dataset.plan){await BE.merge('app/config',{plan:t.dataset.plan,at:Date.now()});logAct('운영 방식: 플랜 '+t.dataset.plan);render();return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});

@@ -23,7 +23,7 @@ async function pubSeal(obj,secrets){const K=crypto.getRandomValues(new Uint8Arra
 async function pubMonths(){const now=ymOf(ymd(NOW())),out=[];for(const ym of [shiftYm(now,-1),now,shiftYm(now,1),shiftYm(now,2)]){let sc=S.sched[ym];if(!sc){try{sc=await BE.get('sched/'+ym);if(sc)S.sched[ym]=sc}catch{}}if(sc?.a&&Object.keys(sc.a).length)out.push({ym,pub:!!sc.pub})}return out}
 /* dutyWin 분(일 번호×1440+분) → 'YYYY-MM-DDTHH:MM' */
 function absT(d,min){const off=min-di(d)*1440,dt=pd(d);dt.setMinutes(dt.getMinutes()+off);return ymd(dt)+'T'+pad(dt.getHours())+':'+pad(dt.getMinutes())}
-async function buildPub(){const M=(await pubMonths()).filter(x=>x.pub);if(!M.length)throw new Error('확정된 달이 없습니다. 「월 당직표」에서 확정한 뒤 올리세요.');
+async function buildPub(opt={}){const M=(await pubMonths()).filter(x=>x.pub);if(!M.length&&!opt.empty)throw new Error('확정된 달이 없습니다. 「월 당직표」에서 확정한 뒤 올리세요.');
   const pw=pubPw();if((!pw||pw.length<4)&&!pubQrOn())throw new Error('병동 비밀번호(4자 이상)를 먼저 정하거나 보안 QR을 켜세요.');
   const people={},tels={},mt={},hol={};const sl=[],slSeen=new Set(),months={};const r=cfg().rules;
   for(const{ym}of M){const sc=S.sched[ym],all=slots(ym);
@@ -33,7 +33,7 @@ async function buildPub(){const M=(await pubMonths()).filter(x=>x.pub);if(!M.len
       else{const t=String(v);const ph=t.match(TEL_RE);const clean=t.replace(TEL_RE,'').replace(/\s{2,}/g,' ').replace(/[\s,/·-]+$/,'').trim();if(ph)mt[d+'|'+s.id]=ph.join(', ');cells.push([d,s.id,null,clean||'—',absT(d,x),absT(d,y)])}}}
     const rts=[];for(const d of mDays(ym))for(const rt of OPS().routes||[]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;if(rt.cond&&sc.a?.[d]?.[rt.cond])continue;if(rt.need&&!sc.a?.[d]?.[rt.need])continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;rts.push([absT(d,x),absT(d,y),rt.area,rt.to||[],rt.text||'',rt.note||'',rt.scope||''])}
     months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts}}
-  const ws=wards(M[0].ym).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
+  const ws=wards(M[0]?.ym||curYm()).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
   if(pubQrOn()&&!pubQrKey())throw new Error('보안 QR 열쇠가 없습니다 — 「처음 설정」에서 받은 열쇠를 넣으세요');const secrets=pubQrOn()?[pubQrKey()]:[pw];
   const inner={v:2,app:'지금당직 (Duty Now)',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:{p:tels,m:mt},ext:extGet(),skills:OPS().skills||null};
   return{v:2,app:'지금당직 (Duty Now)',made:inner.made,sealed:await pubSeal(inner,secrets)}}
