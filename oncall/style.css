@@ -165,3 +165,31 @@ tr.we td,tr.we th{background:light-dark(#fff1f2,#2a1318)}tr.we.sat td,tr.we.sat 
 .qrimgbtn{background:light-dark(#f0fdf4,#0b3324);color:light-dark(#14532d,#bbf7d0);border-color:light-dark(#1a7f37,#22c55e)}
 .setdev{border-color:light-dark(#0f766e,#2dd4bf)}
 @media(max-width:420px){header .lockbtn.ic{padding:0 9px;min-width:40px}}
+/* ===== 진료과 풀네임 · 과별 색 ===== */
+.dpn{white-space:nowrap}.dpn.dc{color:var(--dc);font-weight:800}
+.dpn.dc::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--dc);margin:0 .25em .08em 0;vertical-align:middle}
+th .dpn,.thty .dpn,.tlb .dpn,.hint .dpn,.m .dpn{font-weight:inherit}
+.thty .dpn,.tlb .dpn{color:inherit}.thty .dpn::before,.tlb .dpn::before{display:none}
+.dc-md{--dc:light-dark(#1d4ed8,#7cb2ff)}.dc-gs{--dc:light-dark(#047857,#5ee0a8)}.dc-gy{--dc:light-dark(#be185d,#f9a8d4)}.dc-pd{--dc:light-dark(#c2410c,#fdba74)}
+.dc-os{--dc:light-dark(#6d28d9,#c4b5fd)}.dc-ns{--dc:light-dark(#0e7490,#67e8f9)}.dc-ur{--dc:light-dark(#4338ca,#a5b4fc)}.dc-ent{--dc:light-dark(#0f766e,#5eead4)}
+.dc-cs{--dc:light-dark(#9f1239,#fda4af)}.dc-rm{--dc:light-dark(#4d7c0f,#bef264)}.dc-an{--dc:light-dark(#475569,#cbd5e1)}.dc-ps{--dc:light-dark(#a21caf,#f0abfc)}
+.dc-ey{--dc:light-dark(#0369a1,#7dd3fc)}.dc-dm{--dc:light-dark(#a16207,#fde047)}.dc-er{--dc:light-dark(#b91c1c,#fca5a5)}.dc-icu{--dc:light-dark(#b45309,#fcd34d)}.dc-etc{--dc:light-dark(#475569,#cbd5e1)}
+/* 목록 글자 크게·또렷하게 */
+.r1 .g{font-size:15px;color:var(--ink);font-weight:700;line-height:1.4}
+.r1 .m{font-size:14px}
+/* 기간 보기: 이름 칸이 좁아 글자가 세로로 쪼개지던 문제 */
+.day{grid-template-columns:1fr;gap:4px;padding:10px 8px}
+.day .d{font-size:16px}
+.day ul{gap:0}
+.day li{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}
+.day li:first-child{border-top:0}
+.day li span:first-child{color:var(--ink);font-size:15px;font-weight:600;word-break:keep-all}
+.day li>span:last-child{text-align:right;white-space:nowrap}
+.day li>span:last-child b{font-size:18px}
+.day li>span:last-child .hint{display:block;font-size:12px}
+/* 검색 버튼·병동 고르기 */
+#qGo{white-space:nowrap;min-width:4.5em}
+/* 당직표 머리줄: 줄바꿈해서 다 보이게 */
+.scroll th.thty{min-width:6.5em;max-width:9em;white-space:normal;word-break:keep-all;line-height:1.3;vertical-align:bottom}
+.tlr{grid-template-columns:112px 1fr!important}.tll{-webkit-line-clamp:3;color:var(--ink);font-size:12px;word-break:keep-all}
+.tlax{padding-left:112px!important}
