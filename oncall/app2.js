@@ -241,7 +241,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tmode],[da
 document.addEventListener('change',e=>{if(e.target.id==='tPid'){TPID=e.target.value;LS.set('tpid',TPID);render()}});
 
 /* ===== 새 첫 화면 「지금」: 답만 크게 · 질문으로 찾기 · 나머지는 접기 ===== */
-const HF={tl:LS.get('hf_tl')==='1',all:false};
+const HF={tl:LS.get('hf_tl')!=='0',all:false};
 if(V==='tl'){V='now';if(QP.get('v')==='tl')HF.tl=true}if(V==='days')V='table';
 let ASKW=null;
 function homeCards(now,ward,only){let h='';
@@ -269,12 +269,12 @@ function homeAsk(now){const deps=[...new Set(D.slots.filter(s=>!s.turn&&s.dept&&
   for(const g of gapsNow(now))if(g.all!==false)h+='<div class="banner">지금 인턴 공백 · '+esc(g.line)+'</div>';
   if(!mainDepts().length)h+=mainBar();
   h+=cards?'<section class="hm" aria-label="지금 부를 사람"><h2 class="hmh">지금 부를 사람</h2>'+cards+'</section>':'<div class="card hint">이 병동에 지금 표시할 당직이 없습니다. 아래 「다른 과 환자인가요?」에서 과를 골라 보세요.</div>';
+  h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 오늘 하루 흐름 <span class="hint">07시~내일 07시 · 빨간 줄이 지금</span></summary>'+(HF.tl?tlHtml({range:[b.getTime(),b.getTime()+864e5]}):'')+'</details>';
   h+=homeAsk(now)+myCard();
-  h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 오늘 하루 흐름 보기 <span class="hint">시간대별 막대</span></summary>'+(HF.tl?tlHtml({range:[b.getTime(),b.getTime()+864e5]}):'')+'</details>';
   h+='<details class="hfold" data-hf="all"'+(HF.all?' open':'')+'><summary>📋 전체 당직 목록 · 진료과 설정</summary><div class="oldnow">'+old+'</div></details>';
   h+='<p class="hhelp"><button class="sm" data-onb>❓ 사용법 보기</button></p>';
   $('#main').innerHTML=h}}
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.hf;if(!k)return;const was=HF[k];HF[k]=e.target.open;if(k==='tl'){LS.set('hf_tl',HF.tl?'1':null);if(HF.tl&&!was)render()}},true);
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.hf;if(!k)return;const was=HF[k];HF[k]=e.target.open;if(k==='tl'){LS.set('hf_tl',HF.tl?'1':'0');if(HF.tl&&!was)render()}},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-find]')&&V==='now')setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30)});
 /* 처음 쓰는 사람 안내 (3단계) */
 function onbShow(){let d=$('#onbDlg');if(!d){d=document.createElement('dialog');d.id='onbDlg';d.className='onb';document.body.append(d)}
