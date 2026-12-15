@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>지금당직 · Duty Now</title>
+<title>지금당직</title>
 <meta name="claude:search" content="병원 병동에서 지금 연락할 인턴·전공의 당직 의사를 찾고, 수련교육부가 전공의법 규칙대로 월 당직표를 자동으로 짜는 업무용 웹앱입니다. 월별 당직표 한 장 보기, 준수 점검표, 인력 현황 보고서, 교수 당직, 병동 QR 보기를 담았습니다. 표와 카드로 된 병원 당직 관리 도구, 온콜 스케줄러.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06222e">
@@ -17,7 +17,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <h1>지금당직 <small class="en">Duty Now</small></h1>
+  <h1>지금당직</h1>
   <div><div class="clock num" id="clock">--:--</div><div class="phase" id="phase">불러오는 중</div></div>
   <span class="mode" id="mode"></span>
   <button class="hb" id="themeBtn" title="화면 밝기: 자동 → 어둡게 → 밝게" aria-label="화면 밝기 바꾸기">🌓 자동</button><button class="hb" id="instBtn" hidden>앱 설치</button><button class="hb" id="ntfBtn" hidden>알림 켜기</button>
@@ -26,7 +26,7 @@
 
 <div class="gate" id="gate">
   <form id="loginForm" autocomplete="on">
-    <h2>지금당직 <small class="en">Duty Now</small></h2>
+    <h2>지금당직</h2>
     <p class="hint" id="gateMsg" style="margin:0">불러오는 중…</p>
     <label id="lgIdRow">아이디 (전공의는 사번)<input id="lgId" autocomplete="username" autocapitalize="none"></label>
     <label id="lgPwRow"><span id="lgPwLabel">비밀번호 <span class="hint">(비우면 지금 당직 보기 전용)</span></span><input id="lgPw" type="password" autocomplete="current-password"></label>
@@ -382,10 +382,13 @@ const FULLD={MD:'내과',IM:'내과',HM:'내과',GS:'외과',GY:'산부인과',O
 const DCOL={'내과':'md','외과':'gs','산부인과':'gy','소아청소년과':'pd','정형외과':'os','신경외과':'ns','신경과':'ns','비뇨의학과':'ur','이비인후과':'ent','흉부외과':'cs','재활의학과':'rm','마취통증의학과':'an','성형외과':'ps','안과':'ey','피부과':'dm','응급실':'er','응급의학과':'er','수술실':'an','중환자실':'icu','가정의학과':'etc','정신건강의학과':'etc','방사선종양학과':'etc'};
 const _DN=Object.keys(DCOL).sort((a,b)=>b.length-a.length).join('|');
 const _RE=new RegExp('(?<![A-Za-z])('+Object.keys(FULLD).sort((a,b)=>b.length-a.length).join('|')+')(?![A-Za-z])|(?<![가-힣])('+_DN+')(?![가-힣])','g');
+const WKO={'Back-up':'백업','back-up':'백업','Backup':'백업','MSICU':'내과계 중환자실','NSICU':'신경계 중환자실','SICU':'외과계 중환자실','Dressing':'드레싱','dressing':'드레싱','Chemoport':'케모포트','chemoport':'케모포트','L-tube':'콧줄(L-tube)','ABGA':'동맥혈 가스검사(ABGA)','Needling':'니들링','keep':'유지','Keep':'유지','call':'콜','Call':'콜','Day':'주간','Evening':'저녁','Night':'야간','N3':'야간3','3N':'야간3','OFF':'쉼','Off':'쉼'};
+const _WRE=new RegExp('(?<![A-Za-z0-9-])('+Object.keys(WKO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[-]/g,'\\-')).join('|')+')(?![A-Za-z0-9-])','g');
+const wordKo=t=>t.replace(_WRE,m=>WKO[m]);
 function fullTxt(t){return t.replace(new RegExp('(?<![A-Za-z])('+Object.keys(FULLD).join('|')+')(?![A-Za-z])','g'),m=>FULLD[m])}
-function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('script,style,textarea,input,.dpn,.nofd,#gate,[contenteditable]'))return NodeFilter.FILTER_REJECT;if(p.closest('select,option'))return /[A-Z]{2}/.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;_RE.lastIndex=0;return _RE.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('script,style,textarea,input,.dpn,.nofd,#gate,[contenteditable]'))return NodeFilter.FILTER_REJECT;if(p.closest('select,option'))return /[A-Za-z]{2}/.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;_RE.lastIndex=0;_WRE.lastIndex=0;return (_RE.test(n.data)||_WRE.test(n.data))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const L=[];while(W.nextNode())L.push(W.currentNode);
-  for(const n of L){if(n.parentElement.closest('select,option')){n.data=fullTxt(n.data);continue}
+  for(const n of L){if(n.parentElement.closest('select,option')){n.data=wordKo(fullTxt(n.data));continue}{const w=wordKo(n.data);if(w!==n.data)n.data=w}_RE.lastIndex=0;if(!_RE.test(n.data))continue;
     const f=document.createDocumentFragment();let i=0;_RE.lastIndex=0;let m;const s=n.data;
     while((m=_RE.exec(s))){if(m.index>i)f.append(s.slice(i,m.index));const nm=m[1]?FULLD[m[1]]:m[2];const e=document.createElement('span');const blk=n.parentElement;const plain=blk.closest('.m,.hint,.wnote,.tlb,.thty,.mtx .wnote')||blk.querySelector('.dpn.dc')||f.querySelector('.dpn.dc');e.className='dpn'+(plain?'':' dc dc-'+(DCOL[nm]||'etc'));e.textContent=nm;if(m[1])e.title=m[1];f.append(e);i=m.index+m[0].length}
     if(i<s.length)f.append(s.slice(i));n.replaceWith(f)}}

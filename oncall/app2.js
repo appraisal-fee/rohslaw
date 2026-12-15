@@ -190,10 +190,13 @@ const FULLD={MD:'내과',IM:'내과',HM:'내과',GS:'외과',GY:'산부인과',O
 const DCOL={'내과':'md','외과':'gs','산부인과':'gy','소아청소년과':'pd','정형외과':'os','신경외과':'ns','신경과':'ns','비뇨의학과':'ur','이비인후과':'ent','흉부외과':'cs','재활의학과':'rm','마취통증의학과':'an','성형외과':'ps','안과':'ey','피부과':'dm','응급실':'er','응급의학과':'er','수술실':'an','중환자실':'icu','가정의학과':'etc','정신건강의학과':'etc','방사선종양학과':'etc'};
 const _DN=Object.keys(DCOL).sort((a,b)=>b.length-a.length).join('|');
 const _RE=new RegExp('(?<![A-Za-z])('+Object.keys(FULLD).sort((a,b)=>b.length-a.length).join('|')+')(?![A-Za-z])|(?<![가-힣])('+_DN+')(?![가-힣])','g');
+const WKO={'Back-up':'백업','back-up':'백업','Backup':'백업','MSICU':'내과계 중환자실','NSICU':'신경계 중환자실','SICU':'외과계 중환자실','Dressing':'드레싱','dressing':'드레싱','Chemoport':'케모포트','chemoport':'케모포트','L-tube':'콧줄(L-tube)','ABGA':'동맥혈 가스검사(ABGA)','Needling':'니들링','keep':'유지','Keep':'유지','call':'콜','Call':'콜','Day':'주간','Evening':'저녁','Night':'야간','N3':'야간3','3N':'야간3','OFF':'쉼','Off':'쉼'};
+const _WRE=new RegExp('(?<![A-Za-z0-9-])('+Object.keys(WKO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[-]/g,'\\-')).join('|')+')(?![A-Za-z0-9-])','g');
+const wordKo=t=>t.replace(_WRE,m=>WKO[m]);
 function fullTxt(t){return t.replace(new RegExp('(?<![A-Za-z])('+Object.keys(FULLD).join('|')+')(?![A-Za-z])','g'),m=>FULLD[m])}
-function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('script,style,textarea,input,.dpn,.nofd'))return NodeFilter.FILTER_REJECT;if(p.closest('select,option'))return /[A-Z]{2}/.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;_RE.lastIndex=0;return _RE.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('script,style,textarea,input,.dpn,.nofd'))return NodeFilter.FILTER_REJECT;if(p.closest('select,option'))return /[A-Za-z]{2}/.test(n.data)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;_RE.lastIndex=0;_WRE.lastIndex=0;return (_RE.test(n.data)||_WRE.test(n.data))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const L=[];while(W.nextNode())L.push(W.currentNode);
-  for(const n of L){if(n.parentElement.closest('select,option')){n.data=fullTxt(n.data);continue}
+  for(const n of L){if(n.parentElement.closest('select,option')){n.data=wordKo(fullTxt(n.data));continue}{const w=wordKo(n.data);if(w!==n.data)n.data=w}_RE.lastIndex=0;if(!_RE.test(n.data))continue;
     const f=document.createDocumentFragment();let i=0;_RE.lastIndex=0;let m;const s=n.data;
     while((m=_RE.exec(s))){if(m.index>i)f.append(s.slice(i,m.index));const nm=m[1]?FULLD[m[1]]:m[2];const e=document.createElement('span');const blk=n.parentElement;const plain=blk.closest('.m,.hint,.wnote,.tlb,.thty,.mtx .wnote')||blk.querySelector('.dpn.dc')||f.querySelector('.dpn.dc');e.className='dpn'+(plain?'':' dc dc-'+(DCOL[nm]||'etc'));e.textContent=nm;if(m[1])e.title=m[1];f.append(e);i=m.index+m[0].length}
     if(i<s.length)f.append(s.slice(i));n.replaceWith(f)}}
