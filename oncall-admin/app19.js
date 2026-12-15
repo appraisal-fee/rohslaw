@@ -51,6 +51,23 @@ function ocrNoticeHtml(){const O=S.ocr;if(!O||O.kind!=='notice')return '';let h=
 function dayGap(d0,kind,g){const y=+d0.slice(0,4),m=+d0.slice(5,7),d=+d0.slice(8,10);const nx=ymd(new Date(y,m-1,d+1));
   if(kind==='custom'&&g){const sd=d0,sh=g.s.slice(11),ed=g.e.slice(0,10)!==g.s.slice(0,10)?nx:d0;return [sd+' '+sh,ed+' '+g.e.slice(11)]}
   return kind==='day'?[d0+' 08:00',d0+' 17:30']:kind==='night'?[d0+' 17:30',nx+' 08:00']:[d0+' 08:00',nx+' 08:00']}
+/* ================= 시작 ================= */
+/* ===== 실시간 타임라인 (관리 앱 · 당직 그룹별) ===== */
+function admTlRange(now){const H=3600e3,R=S.tlR||'day';if(R==='12h')return[+now-H,+now+11*H];if(R==='24h')return[+now-2*H,+now+22*H];
+  const b=new Date(now);if(now.getHours()<7)b.setDate(b.getDate()-1);b.setHours(7,0,0,0);b.setDate(b.getDate()+(S.tlD||0));return[+b,+b+(R==='3d'?72:24)*H]}
+function admTlHtml(list){const now=NOW(),[t0,t1]=admTlRange(now),span=t1-t0,R=S.tlR||'day';const pct=t=>Math.max(0,Math.min(100,(t-t0)/span*100));
+  const days=[];for(let d=ymd(new Date(t0-864e5));d<=ymd(new Date(t1));d=add(d,1))days.push(d);
+  const rows=list.map(s=>{const bars=[];for(const d of days){const pid=dutyOf(d,s.id);if(!pid)continue;const[x,y]=dutyWin(s,d),a=+new Date(absT(d,x)),b=+new Date(absT(d,y));if(b<=t0||a>=t1)continue;bars.push({a,b,pid,d})}
+    if(!bars.length)return '';const ty=/^(D|N|3N|N3)$/.test(String(s.code||''))||/^int-er/.test(s.id)?'er':/반당직|저녁/.test(s.name)?'half':s.mode==='turn'?'day':'duty';
+    return '<div class="tlr"><div class="tll" title="'+esc(s.dept+' · '+s.name)+'">'+esc(s.name)+'</div><div class="tlt">'+bars.map(o=>{const nm=pName(o.pid)?.name||o.pid,on=o.a<=+now&&+now<o.b,hm=t=>{const x=new Date(t);return pad(x.getHours())+':'+pad(x.getMinutes())};
+      return '<button type="button" class="tlb ty-'+ty+(on?' on':'')+'" style="left:'+pct(o.a).toFixed(2)+'%;width:'+Math.max(.6,pct(o.b)-pct(o.a)).toFixed(2)+'%" data-atli="'+esc(nm+' · '+s.name+' · '+fmtD(o.d)+' '+hm(o.a)+'~'+hm(o.b))+'"><span>'+esc(nm)+'</span></button>'}).join('')+'</div></div>'}).join('');
+  const stepH=span<=13*3600e3?2:span<=25*3600e3?3:12,ticks=[];const f=new Date(t0);f.setMinutes(0,0,0);if(+f<t0)f.setHours(f.getHours()+1);const h0=f.getHours();
+  for(let t=+f;t<t1-1800e3;t+=3600e3){const x=new Date(t);if((x.getHours()-h0+24)%stepH)continue;ticks.push('<span style="left:'+pct(t).toFixed(2)+'%">'+(stepH===12?(x.getMonth()+1)+'/'+x.getDate()+' '+pad(x.getHours()):x.getHours()===0?'<b>00</b>':pad(x.getHours()))+'</span>')}
+  const nowL=+now>=t0&&+now<=t1?'<div class="tlnow" style="left:'+pct(+now).toFixed(2)+'%"><i>'+pad(now.getHours())+':'+pad(now.getMinutes())+'</i></div>':'';
+  const lab={day:'07~익일 07','12h':'지금 12시간','24h':'지금 24시간','3d':'3일'};
+  return '<details class="panel tlwrap"'+(S.tlOpen===false?'':' open')+'><summary><b>🕒 실시간 타임라인</b> <span class="hint">당직 그룹별 · 빨간 선이 지금 시각</span></summary><div class="tlbar"><div class="seg" role="group" aria-label="타임라인 범위">'+Object.keys(lab).map(k=>'<button type="button" data-atlr="'+k+'" aria-pressed="'+(R===k)+'" class="'+(R===k?'pri':'')+'">'+lab[k]+'</button>').join('')+'</div>'+
+   ((R==='day'||R==='3d')?'<div class="tlnav"><button type="button" class="sm" data-atld="-1" aria-label="하루 앞">◀</button><b>'+esc(fmtD(ymd(new Date(t0))))+' 07:00</b><button type="button" class="sm" data-atld="1" aria-label="하루 뒤">▶</button>'+(S.tlD?'<button type="button" class="sm" data-atld="0">오늘</button>':'')+'</div>':'')+'</div>'+
+   (rows?'<div class="tl"><div class="tlr tlh"><div class="tll"></div><div class="tlt tlax">'+ticks.join('')+'</div></div><div class="tlbody">'+rows+'<div class="tlr tlov" aria-hidden="true"><div class="tll"></div><div class="tlt">'+nowL+'</div></div></div><p class="tlinfo" role="status">'+esc(S.tlI||'막대를 누르면 이름과 시간이 나옵니다.')+'</p></div>':'<p class="hint">이 시간대에 보여 줄 당직이 없습니다.</p>')+'</details>'}
 function swPlan(P){const ymA=P.a.d.slice(0,7),ymB=P.b?P.b.d.slice(0,7):ymA,yms=[...new Set([ymA,ymB])];const A={};for(const ym of yms)A[ym]=structuredClone(S.sched[ym]?.a||{});
   const curA=A[ymA][P.a.d]?.[P.a.s],curB=P.b?A[ymB][P.b.d]?.[P.a.s]:null;const okNow=curA===P.a.p&&(!P.b||curB===P.to);
   if(okNow){A[ymA][P.a.d][P.a.s]=P.to;if(P.b)A[ymB][P.b.d][P.a.s]=P.a.p}
@@ -63,24 +80,3 @@ function swapReviewHtml(){const P=S.swapIn;if(!P)return '';const nm=id=>pName(id
   if(!X.okNow)h+='<p class="bad">지금 당직표와 맞지 않습니다(그 사이 바뀜). 승인할 수 없습니다.</p>';
   else h+=X.newIss.length?'<div class="rulec" style="margin:8px 0"><b>바꾸면 새로 생기는 문제 '+X.newIss.length+'건</b><ul>'+X.newIss.slice(0,10).map(i=>'<li class="'+(i.hard?'bad':'')+'">'+(i.d?esc(fd(i.d))+' ':'')+esc(nm(i.pid))+' — '+esc(i.msg)+'</li>').join('')+'</ul></div>':'<p class="good" style="margin:8px 0">✓ 바꿔도 전공의법·병원 규칙 문제가 새로 생기지 않습니다.</p>';
   h+='<p class="hint" style="margin:4px 0 8px">링크는 누구나 만들 수 있으므로, 두 사람에게 직접 확인한 뒤 승인하세요.</p><div class="row"><button class="hot" data-swap="ok"'+(X.okNow?'':' disabled')+'>승인하고 병동에 올리기</button><input id="swWhy" placeholder="반려 사유" style="width:200px;min-height:40px" aria-label="반려 사유"><button data-swap="no">반려</button><button data-swap="close">닫기</button></div><p id="swMsg" role="status" style="margin:8px 0 0">'+(S.swMsg||'')+'</p></div>';return h}
-function swapLogHtml(){const L=swLog().slice(-20).reverse();if(!L.length)return '';const nm=id=>pName(id)?.name||id,fd=d=>(+d.slice(5,7))+'/'+(+d.slice(8));
-  return '<div class="panel" id="swLogBox"><h3 style="margin-top:0">🔁 맞교환 기록 <span class="hint">최근 '+L.length+'건</span></h3><table class="agtab swlog"><thead><tr><th>처리</th><th>내용</th><th>결과</th></tr></thead><tbody>'+L.map(x=>'<tr><td>'+esc(fmtStamp(x.at))+'</td><td>'+esc(fd(x.p.a.d))+' '+esc(nm(x.p.a.p))+' ↔ '+esc(nm(x.p.to))+(x.p.b?' ('+esc(fd(x.p.b.d))+')':'')+'</td><td class="'+(x.st==='승인'?'good':'bad')+'">'+esc(x.st)+(x.why?' · '+esc(x.why):'')+'</td></tr>').join('')+'</tbody></table></div>'}
-function ghH(){return{'Authorization':'Bearer '+pubTok(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
-async function ghGetFile(path){const c=pubCfg();if(!c.repo||!pubTok())throw new Error('이 기기에 GitHub 열쇠가 없습니다. 「올리기 설정 · GitHub 열쇠 · 보안 QR」에서 먼저 넣으세요.');const api='https://api.github.com/repos/'+c.repo+'/contents/'+path+'?ref='+c.branch;
-  const r=await fetch(api,{headers:ghH(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw ghE(r);const j=await r.json();let txt;
-  if(j.content&&j.encoding==='base64')txt=new TextDecoder().decode(b64d(String(j.content).replace(/\s/g,'')));else{const r2=await fetch(api,{headers:{...ghH(),'Accept':'application/vnd.github.raw+json'},cache:'no-store'});if(!r2.ok)throw ghE(r2);txt=await r2.text()}
-  return{sha:j.sha,data:JSON.parse(txt)}}
-async function ghPutFile(path,obj,sha,msg){const c=pubCfg();const api='https://api.github.com/repos/'+c.repo+'/contents/'+path;
-  const r=await fetch(api,{method:'PUT',headers:ghH(),body:JSON.stringify({message:msg,content:b64e(new TextEncoder().encode(JSON.stringify(obj))),branch:c.branch,...(sha?{sha}:{})})});
-  if(r.status===409||r.status===422){const e=new Error('다른 PC가 방금 저장했습니다.');e.conflict=true;throw e}if(!r.ok)throw ghE(r);return (await r.json()).content?.sha}
-async function syncSave(force){const pw=syncPw();if(pw.length<10)throw new Error('공유 비밀번호(10자 이상)를 먼저 정하세요.');const rem=await ghGetFile(SYNC_PATH);
-  if(rem&&!force&&rem.sha!==LSg('ocSyncSha')){const e=new Error('다른 PC가 먼저 저장했습니다.');e.conflict=true;e.meta=rem.data;throw e}
-  const data={};for(const k of bkKeys())if(!SYNC_LOCAL.has(k))data[k]=localStorage.getItem(k);
-  const meta={made:new Date().toISOString(),by:pcName()||'이름 없는 PC',user:S.me?.name||S.me?.id||''};const pack={type:'oncall-store',v:1,...meta,sealed:await pubSeal(data,[pw])};
-  const sha=await ghPutFile(SYNC_PATH,pack,rem?.sha,'관리 앱 자료 저장 ('+meta.by+')');LSs('ocSyncSha',sha||'');LSs('ocSyncMeta',JSON.stringify(meta));S.syncNewer=null;S.syncConflict=null;logAct('여러 PC 저장 ('+meta.by+')');return meta}
-async function syncLoad(){const pw=syncPw();if(pw.length<10)throw new Error('공유 비밀번호(10자 이상)를 먼저 넣으세요.');const rem=await ghGetFile(SYNC_PATH);if(!rem)throw new Error('아직 GitHub에 저장된 관리 자료가 없습니다. 먼저 자료가 있는 PC에서 「지금 저장」을 누르세요.');
-  const data=await bkOpen(rem.data.sealed,pw);if(!data)throw new Error('공유 비밀번호가 맞지 않습니다.');
-  for(const k of bkKeys())if(!SYNC_LOCAL.has(k))localStorage.removeItem(k);for(const[k,v]of Object.entries(data))if(!SYNC_LOCAL.has(k))localStorage.setItem(k,v);
-  LSs('ocSyncSha',rem.sha);LSs('ocSyncMeta',JSON.stringify({made:rem.data.made,by:rem.data.by,user:rem.data.user}));return rem.data}
-async function syncCheck(){if(syncPw().length<10||!pubTok())return;try{const rem=await ghGetFile(SYNC_PATH);if(rem&&rem.sha!==LSg('ocSyncSha')){S.syncNewer={made:rem.data.made,by:rem.data.by};render()}}catch{}}
-async function syncAuto(){if(syncPw().length<10||LSg('ocSyncAuto')==='0')return;try{await syncSave(false)}catch(x){if(x.conflict){S.syncConflict={made:x.meta?.made,by:x.meta?.by};render()}}}

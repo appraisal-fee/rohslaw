@@ -1,3 +1,24 @@
+function swapLogHtml(){const L=swLog().slice(-20).reverse();if(!L.length)return '';const nm=id=>pName(id)?.name||id,fd=d=>(+d.slice(5,7))+'/'+(+d.slice(8));
+  return '<div class="panel" id="swLogBox"><h3 style="margin-top:0">🔁 맞교환 기록 <span class="hint">최근 '+L.length+'건</span></h3><table class="agtab swlog"><thead><tr><th>처리</th><th>내용</th><th>결과</th></tr></thead><tbody>'+L.map(x=>'<tr><td>'+esc(fmtStamp(x.at))+'</td><td>'+esc(fd(x.p.a.d))+' '+esc(nm(x.p.a.p))+' ↔ '+esc(nm(x.p.to))+(x.p.b?' ('+esc(fd(x.p.b.d))+')':'')+'</td><td class="'+(x.st==='승인'?'good':'bad')+'">'+esc(x.st)+(x.why?' · '+esc(x.why):'')+'</td></tr>').join('')+'</tbody></table></div>'}
+function ghH(){return{'Authorization':'Bearer '+pubTok(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+async function ghGetFile(path){const c=pubCfg();if(!c.repo||!pubTok())throw new Error('이 기기에 GitHub 열쇠가 없습니다. 「올리기 설정 · GitHub 열쇠 · 보안 QR」에서 먼저 넣으세요.');const api='https://api.github.com/repos/'+c.repo+'/contents/'+path+'?ref='+c.branch;
+  const r=await fetch(api,{headers:ghH(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw ghE(r);const j=await r.json();let txt;
+  if(j.content&&j.encoding==='base64')txt=new TextDecoder().decode(b64d(String(j.content).replace(/\s/g,'')));else{const r2=await fetch(api,{headers:{...ghH(),'Accept':'application/vnd.github.raw+json'},cache:'no-store'});if(!r2.ok)throw ghE(r2);txt=await r2.text()}
+  return{sha:j.sha,data:JSON.parse(txt)}}
+async function ghPutFile(path,obj,sha,msg){const c=pubCfg();const api='https://api.github.com/repos/'+c.repo+'/contents/'+path;
+  const r=await fetch(api,{method:'PUT',headers:ghH(),body:JSON.stringify({message:msg,content:b64e(new TextEncoder().encode(JSON.stringify(obj))),branch:c.branch,...(sha?{sha}:{})})});
+  if(r.status===409||r.status===422){const e=new Error('다른 PC가 방금 저장했습니다.');e.conflict=true;throw e}if(!r.ok)throw ghE(r);return (await r.json()).content?.sha}
+async function syncSave(force){const pw=syncPw();if(pw.length<10)throw new Error('공유 비밀번호(10자 이상)를 먼저 정하세요.');const rem=await ghGetFile(SYNC_PATH);
+  if(rem&&!force&&rem.sha!==LSg('ocSyncSha')){const e=new Error('다른 PC가 먼저 저장했습니다.');e.conflict=true;e.meta=rem.data;throw e}
+  const data={};for(const k of bkKeys())if(!SYNC_LOCAL.has(k))data[k]=localStorage.getItem(k);
+  const meta={made:new Date().toISOString(),by:pcName()||'이름 없는 PC',user:S.me?.name||S.me?.id||''};const pack={type:'oncall-store',v:1,...meta,sealed:await pubSeal(data,[pw])};
+  const sha=await ghPutFile(SYNC_PATH,pack,rem?.sha,'관리 앱 자료 저장 ('+meta.by+')');LSs('ocSyncSha',sha||'');LSs('ocSyncMeta',JSON.stringify(meta));S.syncNewer=null;S.syncConflict=null;logAct('여러 PC 저장 ('+meta.by+')');return meta}
+async function syncLoad(){const pw=syncPw();if(pw.length<10)throw new Error('공유 비밀번호(10자 이상)를 먼저 넣으세요.');const rem=await ghGetFile(SYNC_PATH);if(!rem)throw new Error('아직 GitHub에 저장된 관리 자료가 없습니다. 먼저 자료가 있는 PC에서 「지금 저장」을 누르세요.');
+  const data=await bkOpen(rem.data.sealed,pw);if(!data)throw new Error('공유 비밀번호가 맞지 않습니다.');
+  for(const k of bkKeys())if(!SYNC_LOCAL.has(k))localStorage.removeItem(k);for(const[k,v]of Object.entries(data))if(!SYNC_LOCAL.has(k))localStorage.setItem(k,v);
+  LSs('ocSyncSha',rem.sha);LSs('ocSyncMeta',JSON.stringify({made:rem.data.made,by:rem.data.by,user:rem.data.user}));return rem.data}
+async function syncCheck(){if(syncPw().length<10||!pubTok())return;try{const rem=await ghGetFile(SYNC_PATH);if(rem&&rem.sha!==LSg('ocSyncSha')){S.syncNewer={made:rem.data.made,by:rem.data.by};render()}}catch{}}
+async function syncAuto(){if(syncPw().length<10||LSg('ocSyncAuto')==='0')return;try{await syncSave(false)}catch(x){if(x.conflict){S.syncConflict={made:x.meta?.made,by:x.meta?.by};render()}}}
 function syncBannerHtml(){const n=S.syncConflict||S.syncNewer;if(!n)return '';const when=n.made?fmtStamp(Date.parse(n.made)):'';
   return '<div class="panel syncban" role="alert"><b>☁ '+(S.syncConflict?'다른 PC가 먼저 저장해서 이 PC 내용을 올리지 못했습니다.':'다른 PC에서 새로 저장한 관리 자료가 있습니다.')+'</b> <span class="hint">'+esc(n.by||'')+(when?' · '+esc(when):'')+'</span><div class="row" style="margin-top:8px"><button class="pri" data-sync="load">새 내용 불러오기</button>'+(S.syncConflict?'<button data-sync="force">내 것으로 덮기</button>':'')+'<button data-sync="later">나중에</button></div></div>'}
 function syncHtml(){const m=syncMeta(),pw=syncPw(),ok=pw.length>=10;
@@ -60,23 +81,3 @@ function autoBoxHtml(){const g=autoGrp(),cur=curYm(),yms=[cur,shiftYm(cur,1),shi
    on.map(([k,n])=>'<label class="chk"><input type="checkbox" data-agpick="'+k+'"'+(pick.includes(k)?' checked':'')+'> '+n+'</label>').join('')+
    '<label class="chk"><input type="checkbox" id="agKeep"'+(S.agKeep===false?'':' checked')+'> 이미 넣은 칸은 그대로 두기</label></div>'+
    '<div class="row" style="margin-top:12px"><button class="hot" id="agGo">초안 만들기</button><span id="agMsg" class="hint" role="status"></span></div></div>'}
-async function agMake(){const ym=$('#agYm')?.value||S.draft?.ym||shiftYm(curYm(),1);const gs=$('#agYm')?[...document.querySelectorAll('[data-agpick]:checked')].map(x=>x.dataset.agpick):S.draft.gs;const keep=$('#agKeep')?$('#agKeep').checked:S.draft.keep;
-  S.agYm=ym;S.agPick=gs;S.agKeep=keep;const msg=t=>{const m=$('#agMsg');if(m)m.textContent=t};
-  if(!gs.length){msg('만들 근무표를 하나 이상 고르세요.');return}
-  if(!people(ym).length){msg(ym.slice(0,4)+'년 '+(+ym.slice(5))+'월에 쓸 명단이 없습니다. ① 명단을 먼저 올리세요.');return}
-  const sl=grpSlots(ym,gs);if(!sl.length){msg('고른 근무표에 당직 그룹이 없습니다. ⚙ 설정 → 병동·QR·규칙에서 당직 그룹을 만드세요.');return}
-  msg('초안을 만드는 중…');await new Promise(r=>setTimeout(r,30));const ONLY=new Set(sl.map(x=>x.id));GEN_ONLY=ONLY;GEN_FORCE=true;let b;try{b=generate(ym,keep)}finally{GEN_ONLY=null;GEN_FORCE=false}
-  gapClean(ym,b.a,ONLY);try{erFill(ym,b.a,ONLY,keep)}catch(x){console.error(x)}try{fairBalance(ym,b.a,ONLY)}catch(x){console.error(x)}try{fillTurns(ym,b.a,ONLY,keep)}catch{}
-  S.draft={ym,gs,keep,a:b.a,sids:sl.map(x=>x.id),at:Date.now(),tries:(S.draft?.ym===ym?(S.draft.tries||1)+1:1)};logAct(ym+' 자동 초안 만들기 ('+gs.join(',')+')');render();scrollTo({top:0,behavior:'smooth'})}
-function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=slots(ym).filter(s=>D.sids.includes(s.id));const names=sl.map(x=>x.name),pids=new Set(sl.flatMap(x=>pool(x,ppl).map(p=>p.id)));
-  let is=validate(ym,D.a).issues.filter(i=>i.pid?pids.has(i.pid):names.some(n=>(i.msg||'').startsWith(n)));let empty=0;const erP=new Set(),otP=new Set();for(const d of days)for(const s of slots(ym)){const v=D.a[d]?.[s.id];if(v)(isErShift(s)?erP:otP).add(v)}const erOnly=id=>erP.has(id)&&!otP.has(id);
-  for(const d of days)for(const s of sl)if(!isOptSlot(s)&&!D.a[d]?.[s.id]&&!gapSkip(gapsOf(ym),s,d))empty++;
-  is=is.filter(i=>!(i.pid&&erOnly(i.pid)&&/연속|간격|주말|평균/.test(i.msg||''))&&!(!i.pid&&/빈칸/.test(i.msg||'')&&sl.some(s=>isOptSlot(s)&&(i.msg||'').startsWith(s.name))));
-  const cnt={},hc={};for(const d of days)for(const s of sl){const v=D.a[d]?.[s.id];if(!v)continue;cnt[v]=(cnt[v]||0)+1;if(isHol(d,H))hc[v]=(hc[v]||0)+1}
-  const byGrp={};for(const s of sl)for(const p of pool(s,ppl)){(byGrp[s.id]??=[]).push(p.id)}
-  const fair=sl.map(s=>{const ps=byGrp[s.id]||[];if(!ps.length)return null;const c=ps.map(id=>cnt[id]||0),h=ps.map(id=>hc[id]||0);return{s,n:ps.length,min:Math.min(...c),max:Math.max(...c),hmin:Math.min(...h),hmax:Math.max(...h)}}).filter(Boolean);
-  const capOf=i=>{if(!i.pid)return false;const mine=sl.filter(s=>pool(s,ppl).some(p=>p.id===i.pid));if(!mine.length)return false;const n=Math.min(...mine.map(s=>pool(s,ppl).length)),R=hr(mine[0].dept);
-    if(/간격/.test(i.msg||''))return n<=(+R.minGap||0)+1;if(/주말/.test(i.msg||''))return n<=3;return false};
-  const rules=is.filter(i=>i.rule);
-  return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:rules.filter(i=>!capOf(i)),cap:rules.filter(capOf),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
-function draftSave(){try{S.draft?localStorage.setItem('ocDraft',JSON.stringify(S.draft)):localStorage.removeItem('ocDraft')}catch{}}

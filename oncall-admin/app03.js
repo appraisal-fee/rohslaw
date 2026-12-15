@@ -15,6 +15,7 @@ function renderNow(){const{date,phase}=dutyNow(),r=cfg().rules,ym=ymOf(date);wat
   const q=$('#q').value.trim();let list=S.ward==='전체'?sl:sl.filter(s=>(ws.find(w=>w.name===S.ward)?.slots||[]).includes(s.id));
   if(q)list=sl.filter(s=>(s.name+s.dept+s.sub+(pName(dutyOf(date,s.id))?.name||'')+dutyOf(date,s.id)).includes(q));
   const groups={};for(const s of list)(groups[s.dept]??=[]).push(s);
+  $('#nowTl').innerHTML=admTlHtml(Object.values(groups).flatMap(ss=>[...ss].sort((x,y)=>x.level-y.level)));
   $('#nowBoard').innerHTML=list.length?Object.entries(groups).map(([d,ss])=>'<div class="grp"><h3 style="margin:0 0 8px">'+esc(d)+'</h3><div class="board">'+ss.sort((x,y)=>x.level-y.level).map(s=>tagHtml(s,date,H2)).join('')+'</div></div>').join(''):'<p class="banner">이 병동에 연결된 당직 그룹이 없습니다. 관리자가 설정에서 연결합니다.</p>';
   $('#nowNote').textContent=H2?'교대 전후 '+r.handMin+'분 동안은 교대 전·후 의사를 함께 보여 줍니다. 인계가 끝났는지 모르면 교대 후 의사에게 먼저 연락하세요.':phase==='day'?'지금은 평일 정규 근무시간입니다. 우선 담당 주치의·의국으로 연락하고, '+r.nightStart+'부터는 위 당직 의사에게 연락합니다.':'연락한 뒤 「연락함」을 누르면 기록되고, '+r.escMin+'분 안에 응답이 없으면 다음 단계 연락처를 안내합니다. 당직은 '+r.dayStart+'에 교대합니다.'}
 function myDuties(pid,from){const out=[];for(const m of [ymOf(from),shiftYm(ymOf(from),1)]){watch('sched/'+m);const a=S.sched[m]?.a||{};for(const d of mDays(m))if(d>=from)for(const s of slots(m))if(a[d]?.[s.id]===pid)out.push({d,s,pub:S.sched[m]?.pub})}return out}

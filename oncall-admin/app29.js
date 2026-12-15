@@ -31,7 +31,11 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#ntcBox');
 document.addEventListener('drop',e=>{const d=e.target.closest?.('#ntcBox');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer?.files?.[0];if(isImg(f))ocrNotice(f);else if(f)alertMsg('공지는 사진·캡처 파일(PNG·JPG)을 넣어 주세요.')});
 document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const it=[...(e.clipboardData?.items||[])].find(x=>x.kind==='file'&&/^image\//.test(x.type));if(!it)return;const f=it.getAsFile();if(!f)return;
   const a=document.activeElement;if(a&&a.closest?.('#ntcBox')){e.preventDefault();ocrNotice(f);return}if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;e.preventDefault();ocrTable(f)},true);
-/* ================= 시작 ================= */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-atlr],[data-atld],[data-atli]');if(!b)return;
+  if(b.dataset.atlr){S.tlR=b.dataset.atlr;S.tlD=0;S.tlI='';render();return}
+  if(b.dataset.atld!==undefined){S.tlD=b.dataset.atld==='0'?0:(S.tlD||0)+(+b.dataset.atld);S.tlI='';render();return}
+  if(b.dataset.atli){S.tlI=b.dataset.atli;const p=$('.tlwrap .tlinfo');if(p)p.textContent=S.tlI}});
+document.addEventListener('toggle',e=>{if(e.target.classList?.contains('tlwrap'))S.tlOpen=e.target.open},true);
 /* ================= 당직 맞교환 검토·승인 ================= */
 const ub64u=t=>{try{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0))))}catch{return null}};
 (()=>{const m=/^#swap=([A-Za-z0-9_-]+)$/.exec(location.hash);if(!m)return;const P=ub64u(m[1]);history.replaceState(null,'',location.pathname+location.search+'#month');if(P&&P.t==='swap'&&P.a?.d&&P.a?.s&&P.a?.p&&P.to)S.swapIn=P;else setTimeout(()=>alertMsg('맞교환 링크를 읽지 못했습니다.'),500)})();
@@ -106,9 +110,3 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-qstep],#mo
       catch(x){b.disabled=false;b.textContent='다시 시도';const m=x.message||String(x);msgEl.innerHTML=/확정된 달이 없/.test(m)?'<b style="color:#b42318">이 기기에는 올린 당직표가 없습니다.</b><br>당직표는 그것을 올린 <b>PC의 브라우저</b>에만 저장되어 있습니다. 당직표를 올린 그 PC에서 이 링크를 열어 주세요.':'<b style="color:#b42318">올리지 못했습니다</b> — '+esc(m)}}});
 })();
 tick();setInterval(()=>{tick();if(['now','mine'].includes(curView()))render()},30000);
-(async()=>{try{await BE.init();const meta=await BE.get('app/meta');if(!meta)gateMode='init';S.me=await BE.me();
-    const wq=new URLSearchParams(location.search).get('w'),qk=wq||(!S.me||S.me.qr?LS.get('qrkey'):null);
-    if(qk&&meta){try{if(wq&&S.me&&!S.me.qr)await BE.logout();S.me=await BE.loginQr(qk);S.ward=S.me.ward;LS.set('ward',S.me.ward)}catch(e){LS.set('qrkey',null);if(S.me?.qr){await BE.logout();S.me=null}S.qrErr='이 QR 코드는 쓸 수 없습니다 (새로 만들어졌거나 QR 보기가 꺼짐). 간호부·관리자에게 새 QR을 받으세요.'}}
-    S.ready=true;if(S.me)startWatches();render()}
-  catch(x){S.bootErr='연결하지 못했습니다: '+(x.message||x)+' — firebase-config.js와 인터넷 연결을 확인하세요.';render()}})();
-

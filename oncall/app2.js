@@ -1,7 +1,7 @@
 'use strict';
 function lockScreen(msg){document.body.classList.add('locked');$('#main').innerHTML='<div class="lockscr"><div class="lk">🔒</div><h2>보안 QR을 찍어 주세요</h2><p>간호스테이션에 붙은 <b>보안 QR</b>을 휴대폰 카메라나 아래 버튼으로 한 번 찍으면 당직표가 열립니다.<br>한 번 열면 이 기기에서는 다음부터 바로 보입니다.</p>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="pri big" data-lock>📷 보안 QR 찍기</button><label class="big qrimgbtn" for="qrImg">🖼 QR 사진·캡처로 열기</label><input type="file" id="qrImg" accept="image/*" hidden><p class="hint" style="font-size:13px;margin:4px 0 0">받은 QR 사진이나 화면 캡처를 고르면 바로 열립니다.</p><p id="qrImgMsg" class="err" role="status"></p><p class="hint" style="font-size:13px">이 앱은 병동 보안 QR로만 열립니다.</p>'+(RAW?.demoKey?'<button class="linkish" id="demoOpen">미리보기 전용: 예시 QR을 찍은 것처럼 열기</button>':'')+'</div>';$('#foot').innerHTML='<span class="cred"><span class="nw">개발 김은선(나04병동Unit)</span></span>'}
 function render(){if(!D)return;document.body.classList.remove('locked');document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V));
-  ({now:renderNow,days:renderDays,table:renderTable,search:renderSearch})[V]();
+  ({now:renderNow,tl:renderTl,days:renderDays,table:renderTable,search:renderSearch}[V]||renderNow)();
   $('#lockBtn').textContent=RAW?.sealed?'🔒':D.priv?(PRIV?'🔓 연락처 잠그기':'🔒 연락처 보기'):'';$('#lockBtn').title=PRIV?'이 기기에서 연락처를 다시 숨깁니다':'';$('#lockBtn').hidden=!D.priv;
   {const t=new Date(D.made);$('#foot').innerHTML='<span>자료 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+' 기준</span> · <span>수련교육부 확정 당직표</span><span class="cred"><span class="nw">개발 김은선(나04병동Unit)</span></span>'}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -131,7 +131,7 @@ $('#pwDlg').addEventListener('close',scanStop);
       if(wd){$('#ward').value=wd;LS.set('ward',wd);V='now'}else{Q=t.replace(/(당직|의사|찾아\s*줘|누구|지금|좀|알려\s*줘|전화|번호)/g,' ').replace(/\s+/g,' ').trim();V='search'}render()};
     rec.onend=()=>{rec=null;m.classList.remove('on');m.textContent='🎤'};rec.onerror=rec.onend;try{rec.start()}catch{rec.onend()}})})();
 if(WALL)document.body.classList.add('wall');
-load();setInterval(()=>{if(D&&V==='now'&&!$('#pwDlg').open)render()},30000);setInterval(()=>{if(!document.hidden)load()},120000);
+load();setInterval(()=>{if(D&&(V==='now'||V==='tl')&&!$('#pwDlg').open)render()},30000);setInterval(()=>{if(!document.hidden)load()},120000);
 /* 병동 태블릿: 지금 당직 화면을 켜 두면 화면이 꺼지지 않게 (지원 기기만) */
 let WL=null;async function wake(){try{if('wakeLock' in navigator&&!document.hidden&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch{}}document.addEventListener('click',wake,{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();WL=null;wake()}});
@@ -174,3 +174,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-swne
   if(b.hasAttribute('data-swok')){const P=ub64u(QP.get('sw'));if(!P)return;const Q={...P,ok:1,okAt:Date.now()};SWLINK=location.origin+location.pathname.replace(/oncall\/?[^/]*$/,'oncall-admin/')+'#swap='+b64u(Q);render();return}
   if(b.hasAttribute('data-swno')){swClearQ();SWLINK='';alert('거절했습니다. 신청한 분께 직접 알려 주세요.');render();return}
   if(b.hasAttribute('data-swdone')){swClearQ();SWLINK='';render();return}});
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tlr],[data-tld],[data-tli]');if(!b)return;
+  if(b.dataset.tlr){TLR=b.dataset.tlr;LS.set('tlr',TLR);TLD=0;TLI='';render();return}
+  if(b.dataset.tld!==undefined){TLD=b.dataset.tld==='0'?0:TLD+(+b.dataset.tld);TLI='';render();return}
+  if(b.dataset.tli){TLI=b.dataset.tli;const p=document.querySelector('.tlinfo');if(p)p.textContent=TLI}});
