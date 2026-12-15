@@ -190,3 +190,14 @@ h1 .en,h2 .en{font-size:.55em;font-weight:600;opacity:.75;margin-left:6px;letter
 .tlb.ty-half{background:light-dark(#fef3c7,#4a3a0c);color:light-dark(#92400e,#ffe7a3)}.tlb.ty-er{background:light-dark(#ede9fe,#35286b);color:light-dark(#5b21b6,#e3dbff)}
 .ftab th,.ftab td{border-bottom-color:var(--line)}
 .themebtn{background:transparent;border:1px solid light-dark(#ffffff55,#ffffff44);color:inherit;border-radius:8px;min-height:32px;padding:0 10px;cursor:pointer}
+
+/* ===== 진료과 풀네임 · 과별 색 ===== */
+.dpn{white-space:nowrap}.dpn.dc{color:var(--dc);font-weight:800}
+.dpn.dc::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--dc);margin:0 .25em .08em 0;vertical-align:middle}
+th .dpn,.thty .dpn,.tlb .dpn,.hint .dpn,.m .dpn{font-weight:inherit}
+.thty .dpn,.tlb .dpn{color:inherit}.thty .dpn::before,.tlb .dpn::before{display:none}
+.dc-md{--dc:light-dark(#1d4ed8,#7cb2ff)}.dc-gs{--dc:light-dark(#047857,#5ee0a8)}.dc-gy{--dc:light-dark(#be185d,#f9a8d4)}.dc-pd{--dc:light-dark(#c2410c,#fdba74)}
+.dc-os{--dc:light-dark(#6d28d9,#c4b5fd)}.dc-ns{--dc:light-dark(#0e7490,#67e8f9)}.dc-ur{--dc:light-dark(#4338ca,#a5b4fc)}.dc-ent{--dc:light-dark(#0f766e,#5eead4)}
+.dc-cs{--dc:light-dark(#9f1239,#fda4af)}.dc-rm{--dc:light-dark(#4d7c0f,#bef264)}.dc-an{--dc:light-dark(#475569,#cbd5e1)}.dc-ps{--dc:light-dark(#a21caf,#f0abfc)}
+.dc-ey{--dc:light-dark(#0369a1,#7dd3fc)}.dc-dm{--dc:light-dark(#a16207,#fde047)}.dc-er{--dc:light-dark(#b91c1c,#fca5a5)}.dc-icu{--dc:light-dark(#b45309,#fcd34d)}.dc-etc{--dc:light-dark(#475569,#cbd5e1)}
+
