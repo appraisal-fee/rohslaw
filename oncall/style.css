@@ -321,3 +321,22 @@ nav{grid-template-columns:repeat(3,1fr)!important}nav button{font-size:17px!impo
 .rbleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:10px 0 0;font-size:12px;color:var(--sub)}.rbleg .rb{margin:0 2px 0 0}.rbleg span{margin-left:6px}
 .tdnav+.tlbar+.rbleg,.tlbar+.rbleg{margin:0 0 10px}
 .rsub{display:block;font-size:.55em;font-weight:700;color:var(--sub);line-height:1.5;margin-top:2px}.tdn .rsub{font-size:.8em}
+/* 지금 화면: 장소 탭 + 과별 당직 현황판 */
+.loctabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0 0 12px}
+.loctabs button{min-height:46px;font-size:16px;font-weight:800;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.loctabs button[aria-selected=true]{background:light-dark(#0f766e,#2dd4bf);color:light-dark(#fff,#042f2e);border-color:transparent}
+.board{padding:12px 14px}.board h2{margin:0 0 8px;font-size:16px}.board h2 .hint{display:block;font-size:12px;font-weight:500}
+.board #bq{width:100%;box-sizing:border-box;margin:0 0 4px;font-size:15px}
+.board .rbleg{margin:6px 0 8px}
+.bhead,.brow>summary,.brow.imref{display:grid;grid-template-columns:6.6em minmax(0,1fr) 5.6em;column-gap:10px;align-items:center}
+.bhead{font-size:11px;font-weight:700;color:var(--sub);padding:4px 0;border-bottom:2px solid var(--line)}.bhead span:last-child{text-align:right}
+.brow{border-bottom:1px solid var(--line)}.brow>summary{list-style:none;cursor:pointer;padding:10px 0}.brow>summary::-webkit-details-marker{display:none}
+.brow.imref{padding:10px 0}
+.bd{font-size:14px;font-weight:700;word-break:keep-all;line-height:1.3}
+.bn{font-size:20px;font-weight:900;line-height:1.35;word-break:keep-all}.bn .rb{font-size:11px;top:-2px;position:relative}
+.bi{font-size:13px;color:var(--sub);line-height:1.45;word-break:keep-all}.bi b{color:var(--ink)}.bi small{display:block;font-size:11px;margin-top:2px}
+.bu{font-size:12px;color:var(--sub);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.brow[open]>summary{background:var(--soft);margin:0 -8px;padding:10px 8px;border-radius:8px}
+.bdet{padding:8px 0 12px}.bdet p{margin:6px 0}.bsch>b{display:block;font-size:12px;color:var(--sub);margin:4px 0 0}
+.bnote{margin-top:10px;font-size:13px}.bnote summary{cursor:pointer;font-weight:700}.bnote p{line-height:1.7;color:var(--sub)}
+.loctabs button{white-space:nowrap;padding:0 4px;font-size:15px}

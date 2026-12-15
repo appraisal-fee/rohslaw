@@ -341,3 +341,32 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-askd],[dat
   if(b.dataset.askd!==undefined){ASKD=ASKD===b.dataset.askd?null:b.dataset.askd;render();setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30);return}
   if(b.dataset.ploc){PLOC=b.dataset.ploc;LS.set('ploc',PLOC);if(V==='now'&&ASKD&&!planAt(PLOC,NOW())?.has(ASKD))ASKD=null;render();return}
   if(b.dataset.pday!==undefined){const n=+b.dataset.pday;TDAY=n===0?ymd(NOW()):addD(TDAY||ymd(NOW()),n);render()}});
+
+/* ===== 「지금」 화면을 당직진료운영계획 구조(병동·중환자실·응급실·CPR)에 맞춰 다시 구성 ===== */
+PLOC='';planAskHtml=function(){return ''};
+const refIMt=x=>/내과 당직스케줄 참조/.test(x);
+function internNow(code){try{const c=curFor('int-'+code,NOW());const w=c&&who(c);return w?w.name:''}catch{return ''}}
+function boardRowHtml(key,g,loc,day,open){const on=g.on.filter(x=>!refIMt(x.t));let names=on.map(x=>roleHtml(x.t));
+  if(loc==='cpr'||/인턴/.test(g.d))names=on.map(x=>{const m=x.t.match(/당직\s*(내과|외과)\s*인턴/);const nm=m&&internNow(m[1]==='내과'?'md':'gs');return m&&nm?'<span class="nofd">'+esc(nm)+'</span>'+rb('int',m[1]+' 인턴'):roleHtml(x.t)});
+  const until=on.length?tTxt(isoOf(new Date(Math.min(...on.map(x=>+x.end)))))+'까지':'';const info=g.info.filter(x=>!refIMt(x));
+  const free=on.length&&on.every(x=>RB_FREE.test(x.t)&&!/년차\)|\(인턴\)/.test(x.t)&&!/당직\s*(내과|외과)\s*인턴/.test(x.t));const main=free?'<span class="bi">'+on.map(x=>esc(x.t)).join('<br>')+'</span>':names.length?'<b class="bn">'+names.join('<br>')+'</b>':'<span class="bi">'+(info.length?esc(info[0]):'지금은 정해진 당직 없음')+'</span>';
+  const rows=(planRowsOn(loc,day)||[]).filter(x=>((x.r.g?x.r.g+' · ':'')+x.r.d)===key);
+  let body='<div class="bdet">'+(g.k?'<p><span class="stc busy">'+esc(KINDKO(g.k))+'</span></p>':'')+(g.ds?'<p class="hint">'+esc(g.ds)+'</p>':'')+'<div class="bsch"><b>오늘 전체</b>'+rows.map(({r,segs})=>segs.map(q=>'<div class="tdr pl"><span class="tdt">'+(q.s==null?'안내':esc(mmTxt(q.s)+'~'+mmTxt(q.e)))+'</span><span class="tds">'+esc(r.b==='-'?'':r.b)+'</span><b class="tdn'+(q.t.length>12?' long':'')+'">'+roleHtml(q.t)+'</b></div>').join('')).join('')+'</div>'+(names.length&&info.length?'<p class="hint">'+info.map(esc).join('<br>')+'</p>':'')+(g.n?'<p class="hint">※ '+esc(g.n)+'</p>':'')+'</div>';
+  return '<details class="brow'+(names.length?'':' none')+'" data-bk="'+esc(key)+'"'+(open?' open':'')+'><summary><span class="bd">'+esc(key)+'</span>'+main+'<span class="bu">'+esc(until)+'</span></summary>'+body+'</details>'}
+let BOPEN=null,BQ='';
+function planBoardHtml(loc,now){const G=planAt(loc,now);if(!G)return '';const day=ymd(now);const im=[],rest=[];for(const[k,g]of G){const isRef=(g.on.length&&g.on.every(x=>refIMt(x.t)))||(!g.on.length&&g.info.some(refIMt));(isRef?im:rest).push([k,g])}
+  const q=BQ.trim();const alt=(()=>{try{const r=expandKo(q);return Array.isArray(r)?r:(r&&r[Symbol.iterator]&&typeof r!=='string'?[...r]:[String(r||'')])}catch{return []}})().filter(Boolean);const hit=k=>!q||k.includes(q)||alt.some(x=>k.includes(x));
+  let h='<section class="card board" aria-label="과별 지금 당직"><h2>'+(loc==='cpr'?'지금 CPR 팀':'지금 '+PLB[loc]+' · 과별 당직')+' <span class="hint">전공의·스탭 · 줄을 누르면 오늘 전체가 펼쳐집니다</span></h2>'+(loc==='cpr'?'':'<input id="bq" type="search" placeholder="과 이름으로 찾기 (예: 정형, 내과)" value="'+esc(BQ)+'" aria-label="과 이름으로 찾기">')+RB_LEG+'<div class="bhead"><span>진료과</span><span>지금 당직</span><span>언제까지</span></div>';
+  const R=rest.filter(([k])=>hit(k));h+=R.map(([k,g])=>boardRowHtml(k,g,loc,day,BOPEN===k)).join('');
+  if(im.length&&(!q||im.some(([k])=>hit(k))||hit('내과')))h+='<div class="brow imref"><span class="bd">내과 세부과</span><span class="bi">위 <b>내과통합A·B</b> 당직이 봅니다<small>'+im.map(([k])=>esc(k)).join(' · ')+'</small></span><span class="bu"></span></div>';
+  if(!R.length&&!im.length)h+='<p class="hint">찾는 과가 없습니다.</p>';
+  const note=[...G.values()].map(g=>g.n).filter(Boolean);if(loc==='cpr'&&note.length)h+='<details class="bnote"><summary>CPR 팀 구성 규칙 보기</summary><p>'+esc(note[0]).replace(/\s\*\s|\s-\s|\s\d\)\s/g,m=>'<br>'+m.trim()+' ')+'</p></details>';
+  return h+'</section>'}
+{const _rn2=renderNow;renderNow=function(){_rn2();if(WALL||QUICK||MDED||!D.plan)return;const M=$('#main'),top=M.querySelector('.hmtop');if(!top)return;const now=NOW();const locs=['ward','icu','er','cpr'].filter(k=>planAt(k,now)?.size);if(!locs.length)return;let loc=PLOC||wardLoc();if(!locs.includes(loc))loc=locs[0];
+  top.insertAdjacentHTML('afterend','<div class="loctabs nofd" role="tablist" aria-label="장소">'+locs.map(k=>'<button type="button" role="tab" data-ploc="'+k+'" aria-selected="'+(k===loc)+'">'+PLB[k]+'</button>').join('')+'</div>');
+  const hm=M.querySelector('section.hm:not(.ans)');const wsel=$('#ward').value;let iw=wsel;
+  if(loc==='icu'&&wardLoc()!=='icu')iw=D.wards.find(w=>/중환자/.test(w.name))?.name||'';if(loc==='er'&&wardLoc()!=='er')iw=D.wards.find(w=>/응급/.test(w.name))?.name||'';if(loc==='ward'&&wardLoc()!=='ward')iw=wsel;
+  if(hm){if(loc==='cpr')hm.remove();else{const c=iw===wsel?null:(iw?homeCards(now,iw,true):'');if(c!==null){if(c)hm.innerHTML='<h2 class="hmh"></h2>'+c;else hm.remove()}const t=hm.isConnected&&hm.querySelector('.hmh');if(t)t.innerHTML='지금 '+esc(loc==='ward'?wsel:PLB[loc])+' 인턴 '+rb('int','인턴')}}
+  const anchor=(hm&&hm.isConnected)?hm:M.querySelector('.loctabs');anchor.insertAdjacentHTML('afterend',planBoardHtml(loc,now))}}
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contains('brow'))return;if(d.open){BOPEN=d.dataset.bk;document.querySelectorAll('details.brow[open]').forEach(x=>{if(x!==d)x.open=false})}else if(BOPEN===d.dataset.bk)BOPEN=null},true);
+document.addEventListener('input',e=>{if(e.target.id!=='bq')return;BQ=e.target.value;const pos=e.target.selectionStart;render();const n=$('#bq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}});
