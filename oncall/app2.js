@@ -232,3 +232,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-chgok],[da
   const mb=M.querySelector('.mbtns');if(mb&&!mb.querySelector('[data-big]'))mb.insertAdjacentHTML('beforeend','<button class="sm" data-big aria-pressed="'+document.documentElement.classList.contains('big')+'">🔠 글자 '+(document.documentElement.classList.contains('big')?'보통으로':'크게')+'</button>');
   const CM=chgMapV();if(Object.keys(CM).length){
     M.querySelectorAll('table td[data-k],.tlb[data-k]').forEach(x=>{const c=CM[x.dataset.k];if(c){x.classList.add('chgd');x.title='바뀜: '+(c[2]||'빈칸')+' → '+(c[3]||'빈칸')}})}}catch(x){console.warn(x)}}}
+
+/* 당직표 보기 방식 조작 */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tmode],[data-tday],[data-texp]');if(!b)return;
+  if(b.dataset.tmode){TMODE=b.dataset.tmode;LS.set('tmode',TMODE);TCELL=null;render();return}
+  if(b.dataset.tday!==undefined){const n=+b.dataset.tday;if(n===0)TDAY=ymd(NOW());else{const nd=addD(TDAY||ymd(NOW()),n);if(!monthOf(nd)){return}TDAY=nd}LS.set('tym',TDAY.slice(0,7));render();return}
+  if(b.dataset.texp){TCELL=b.dataset.texp;const x=$('#tExp');if(x){x.innerHTML=tExplain(TCELL);document.querySelectorAll('td.sel').forEach(t=>t.classList.remove('sel'));b.classList.add('sel');x.scrollIntoView({block:'nearest',behavior:'smooth'})}return}});
+document.addEventListener('change',e=>{if(e.target.id==='tPid'){TPID=e.target.value;LS.set('tpid',TPID);render()}});

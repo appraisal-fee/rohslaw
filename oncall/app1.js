@@ -151,13 +151,57 @@ function renderDays(){const now=NOW(),sl=wardSlots(),n={day:1,week:7,two:14,mont
     h+='<div class="day'+(d===t0?' today':'')+(dc(d)?' we '+dc(d):'')+'"><div class="d '+dc(d)+'">'+esc(fmtD(d))+(D.hol[d]?'<div class="hint hol">'+esc(D.hol[d])+'</div>':'')+'</div><ul>'+(L||'<li class="hint">당직 없음</li>')+'</ul></div>'}
   $('#main').innerHTML=h+'</div>'}
 const dc=d=>D.hol[d]?'hol':pd(d).getDay()===0?'sun':pd(d).getDay()===6?'sat':'';
-function renderTable(){const ms=Object.keys(D.months).sort();let ym=LS.get('tym');if(!ms.includes(ym))ym=ms.includes(ymd(NOW()).slice(0,7))?ymd(NOW()).slice(0,7):ms[0];const M=D.months[ym],sl=wardSlots(),t0=ymd(NOW());
-  let h='<div class="chips">'+ms.map(m=>'<button data-tm="'+m+'" aria-pressed="'+(m===ym)+'">'+(+m.slice(0,4))+'년 '+(+m.slice(5))+'월</button>').join('')+'</div>';
-  h+=(M.ver?'<p class="hint" style="margin:0 0 6px">ver.'+M.ver+(M.verAt?' · '+esc(new Date(M.verAt).toLocaleString('ko-KR'))+' 기준':'')+(M.verMemo?' ('+esc(M.verMemo)+')':'')+'</p>':'')+(M.notice?'<div class="ntc">'+esc(M.notice)+'</div>':'')+(M.gaps||[]).filter(g=>g.all!==false).map(g=>'<p class="gap">※ '+esc(g.line)+'</p>').join('')+((M.gaps||[]).some(g=>g.all===false)?'<p class="hint" style="margin:4px 0 8px">개인 휴가는 「지금 당직」 위 내 근무 달력에 표시됩니다.</p>':'');
-  const days=[...new Set(M.cells.map(c=>c[0]))].sort();const cols=sl;
-  h+='<div class="scroll"><table><thead><tr><th>날짜</th>'+cols.map(s=>'<th class="thty ty-'+(s.dept==='인턴'?slTy(s):'duty')+'">'+esc(s.name)+'</th>').join('')+'</tr></thead><tbody>';
-  for(const d of days){const C=cellsOn(d);h+='<tr class="'+[d===t0?'today':'',dc(d)?'we '+dc(d):''].filter(Boolean).join(' ')+'"><th class="'+dc(d)+'">'+esc(fmtD(d))+'</th>'+cols.map(s=>{const c=C.find(c=>c[1]===s.id);return '<td data-k="'+esc(d+'|'+s.id)+'">'+(c?esc(who(c).name):(s.turn?'<span class="hint">·</span>':''))+'</td>'}).join('')+'</tr>'}
-  $('#main').innerHTML=h+'</tbody></table></div>'}
+/* ===== 당직표: 하루 · 한 주 · 사람별 · 원본 모양 ===== */
+let TMODE=LS.get('tmode')||'day',TDAY=null,TPID=LS.get('tpid')||'',TCELL=null;
+const DKO=[['MD','내과'],['IM','내과'],['GS','외과'],['GY','산부인과'],['OG','산부인과'],['PD','소아청소년과'],['OS','정형외과'],['NS','신경외과'],['NU','신경과'],['UR','비뇨의학과'],['GU','비뇨의학과'],['ENT','이비인후과'],['ET','이비인후과'],['OL','이비인후과'],['CS','흉부외과'],['RM','재활의학과'],['AN','마취통증의학과'],['PS','성형외과'],['EY','안과'],['DM','피부과'],['ER','응급실'],['EM','응급실']];
+function slDept(s){if(!s)return '기타';if(s.dept&&s.dept!=='인턴')return s.dept;const n=String(s.name||'');for(const[k,v]of DKO)if(new RegExp('(^|[^A-Za-z])'+k+'(?![A-Za-z])').test(n))return v;for(const[,v]of DKO)if(n.includes(v))return v;if(/응급/.test(n))return '응급실';if(/ICU|중환자/.test(n))return '내과';return '기타'}
+const slShort=s=>plain(String(s?.name||'').replace(/^인턴\s*/,''));
+const tRange=c=>hhmm(c[4])+'~'+(c[5].slice(0,10)!==c[4].slice(0,10)?'익일 ':'')+hhmm(c[5]);
+const cName=c=>{const w=who(c);return w?w.name:(c[3]||'—')};
+function tGroups(sl){const G=new Map();for(const s of sl){const k=(s.prof?'교수':s.dept==='인턴'?'인턴':'전공의')+' · '+slDept(s);if(!G.has(k))G.set(k,[]);G.get(k).push(s)}return [...G.entries()]}
+function gapsOnDay(M,d){return (M?.gaps||[]).filter(g=>T(g.s)<T(addD(d,1)+'T00:00')&&T(d+'T09:00')<T(g.e))}
+function tDayHtml(ym,sl){const ds=[...new Set(D.months[ym].cells.map(c=>c[0]))].sort();const t0=ymd(NOW());let d=TDAY&&TDAY.startsWith(ym)?TDAY:(ds.includes(t0)?t0:ds[0]);TDAY=d;
+  const C=cellsOn(d);let h='<div class="tdnav"><button class="sm" data-tday="-1" aria-label="전날">◀</button><b class="'+dc(d)+'">'+esc(fmtD(d))+(D.hol[d]?' <small>'+esc(D.hol[d])+'</small>':'')+'</b><button class="sm" data-tday="1" aria-label="다음 날">▶</button>'+(d!==t0&&monthOf(t0)?'<button class="sm" data-tday="0">오늘</button>':'')+'</div>';
+  const gs=gapsOnDay(D.months[ym],d);if(gs.length)h+='<div class="tdgap">'+gs.map(g=>'<div>※ '+esc(g.line)+'</div>').join('')+'</div>';
+  for(const[g,L]of tGroups(sl)){const rows=L.flatMap(s=>C.filter(c=>c[1]===s.id).map(c=>({s,c}))).sort((a,b)=>a.c[4]<b.c[4]?-1:a.c[4]>b.c[4]?1:0);if(!rows.length)continue;
+    h+='<section class="card tdg"><h3>'+esc(g)+'</h3>'+rows.map(({s,c})=>'<div class="tdr"><span class="tdt">'+esc(tRange(c))+'</span><span class="tds">'+esc(slShort(s))+'</span><b class="tdn">'+esc(cName(c))+'</b></div>').join('')+'</section>'}
+  return h}
+function weekOf(d){const x=pd(d),wd=(x.getDay()+6)%7;const m=addD(d,-wd);return [0,1,2,3,4,5,6].map(i=>addD(m,i))}
+function tWeekHtml(ym,sl){const ds=[...new Set(D.months[ym].cells.map(c=>c[0]))].sort();const t0=ymd(NOW());let d=TDAY&&TDAY.startsWith(ym)?TDAY:(ds.includes(t0)?t0:ds[0]);TDAY=d;const W=weekOf(d);
+  let h='<div class="tdnav"><button class="sm" data-tday="-7" aria-label="앞 주">◀</button><b>'+esc(fmtD(W[0]))+' ~ '+esc(fmtD(W[6]))+'</b><button class="sm" data-tday="7" aria-label="다음 주">▶</button>'+(!W.includes(t0)&&monthOf(t0)?'<button class="sm" data-tday="0">이번 주</button>':'')+'</div>';
+  h+='<div class="scroll wk"><table class="wkt"><thead><tr><th class="wkl">당직</th>'+W.map(x=>'<th class="'+[dc(x),x===t0?'today':''].join(' ')+'">'+esc(fmtD(x).replace(/^\d+\//,''))+'<br><small>'+(+x.slice(5,7))+'/'+(+x.slice(8))+'</small></th>').join('')+'</tr></thead><tbody>';
+  for(const[g,L]of tGroups(sl)){const live=L.filter(s=>W.some(x=>cellsOn(x).some(c=>c[1]===s.id)));if(!live.length)continue;h+='<tr class="wkg"><th class="wkl">'+esc(g)+'</th><td colspan="7"></td></tr>';
+    for(const s of live){const ref=W.flatMap(cellsOn).find(c=>c[1]===s.id);h+='<tr><th class="wkl">'+esc(slShort(s))+(ref?'<small>'+esc(tRange(ref))+'</small>':'')+'</th>'+W.map(x=>{const cs=cellsOn(x).filter(c=>c[1]===s.id);return '<td class="'+[dc(x)?'we '+dc(x):'',x===t0?'today':''].join(' ')+'" data-k="'+esc(x+'|'+s.id)+'">'+cs.map(c=>esc(cName(c))+(cs.length>1?'<small>'+esc(tRange(c))+'</small>':'')).join('<br>')+'</td>'}).join('')+'</tr>'}}
+  return h+'</tbody></table></div><p class="hint">빨간 칸 = 일요일·공휴일 · 파란 칸 = 토요일 · 한 칸에 두 사람이면 시간을 나눠 섭니다.</p>'}
+function tPersonHtml(ym){const P=Object.entries(D.people).filter(([id])=>D.months[ym].cells.some(c=>c[2]===id)).sort((a,b)=>((a[1].dp==='인턴'?'0':'1')+a[1].dp+a[1].n).localeCompare((b[1].dp==='인턴'?'0':'1')+b[1].dp+b[1].n,'ko'));
+  if(!P.some(([id])=>id===TPID))TPID=(ME()&&P.some(([id])=>id===ME()))?ME():'';
+  let h='<div class="tdnav"><select id="tPid" aria-label="사람 고르기" style="flex:1"><option value="">이름을 고르세요</option>'+P.map(([id,p])=>'<option value="'+esc(id)+'"'+(id===TPID?' selected':'')+'>'+esc(p.n+' · '+(p.dp==='인턴'?'인턴':p.dp+(p.y?' '+p.y+'년차':'')))+'</option>').join('')+'</select></div>';
+  if(!TPID)return h+'<p class="hint">이름을 고르면 그 사람의 한 달 당직이 달력과 목록으로 나옵니다.</p>';
+  const p=D.people[TPID];const L=D.months[ym].cells.filter(c=>c[2]===TPID).sort((a,b)=>a[4]<b[4]?-1:1);const y=+ym.slice(0,4),m=+ym.slice(5),first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate();const t0=ymd(NOW());
+  let cal='<div class="pcal">'+['일','월','화','수','목','금','토'].map((w,i)=>'<div class="pw'+(i===0?' sun':i===6?' sat':'')+'">'+w+'</div>').join('');for(let i=0;i<first.getDay();i++)cal+='<div></div>';
+  for(let dd=1;dd<=nd;dd++){const d=ym+'-'+pad(dd),cs=L.filter(c=>c[0]===d);cal+='<div class="pd '+[cs.length?'on':'',dc(d),d===t0?'today':''].join(' ')+'"><b>'+dd+'</b>'+cs.map(c=>'<span>'+esc(slShort(slotOf(c[1])).replace(/\s*\(.*?\)/g,'').slice(0,8))+'</span>').join('')+'</div>'}
+  cal+='</div>';
+  return h+'<section class="card"><h3 style="margin:0 0 6px">'+esc(p.n)+' <small class="hint">'+(+ym.slice(5))+'월 당직 '+L.length+'번</small></h3>'+cal+'<ul class="plist">'+L.map(c=>'<li><span class="num '+dc(c[0])+'">'+esc(fmtD(c[0]))+'</span><span>'+esc(slShort(slotOf(c[1])))+'</span><b>'+esc(tRange(c))+'</b></li>').join('')+'</ul></section>'}
+function tOrigHtml(ym,sl){const days=[...new Set(D.months[ym].cells.map(c=>c[0]))].sort();const t0=ymd(NOW());
+  let h='<p class="hint" style="margin:0 0 6px">수련교육부 게시용 표와 같은 방향(줄 = 당직, 칸 = 날짜)입니다. <b>칸을 누르면</b> 시간과 뜻을 풀어 드립니다.</p><div id="tExp" class="texp" role="status">'+(TCELL?tExplain(TCELL):'')+'</div>';
+  h+='<div class="scroll og"><table class="ogt"><thead><tr><th class="wkl">당직</th>'+days.map(d=>'<th class="'+[dc(d),d===t0?'today':''].join(' ')+'">'+(+d.slice(8))+'<br><small>'+WD[pd(d).getDay()]+'</small></th>').join('')+'</tr></thead><tbody>';
+  for(const[g,L]of tGroups(sl)){const live=L.filter(s=>D.months[ym].cells.some(c=>c[1]===s.id));if(!live.length)continue;h+='<tr class="wkg"><th class="wkl">'+esc(g)+'</th><td colspan="'+days.length+'"></td></tr>';
+    for(const s of live)h+='<tr><th class="wkl">'+esc(slShort(s))+'</th>'+days.map(d=>{const cs=cellsOn(d).filter(c=>c[1]===s.id);return '<td class="'+[dc(d)?'we '+dc(d):'',d===t0?'today':'',cs.length>1?'split':'',TCELL===d+'|'+s.id?'sel':''].join(' ')+'" data-k="'+esc(d+'|'+s.id)+'" data-texp="'+esc(d+'|'+s.id)+'">'+cs.map(c=>esc(cName(c))).join('<br>')+'</td>'}).join('')+'</tr>'}
+  return h+'</tbody></table></div>'}
+function tExplain(k){const[d,sid]=k.split('|');const s=slotOf(sid);const cs=cellsOn(d).filter(c=>c[1]===sid).sort((a,b)=>a[4]<b[4]?-1:1);const we=!!D.hol[d]||[0,6].includes(pd(d).getDay());
+  if(!s)return '';let h='<b>'+esc(fmtD(d))+(D.hol[d]?' ('+esc(D.hol[d])+')':'')+' · '+esc(plain(s.name))+'</b>';
+  if(!cs.length)return h+'<div>이날은 이 당직이 없습니다.</div>';
+  h+='<ul>'+cs.map(c=>{const w=who(c);return '<li><b>'+esc(cName(c))+'</b>'+(w&&w.meta?' <small>'+esc(w.meta)+'</small>':'')+' — '+esc(tRange(c))+'</li>'}).join('')+'</ul>';
+  const notes=[];if(cs.length>1)notes.push(we?'주말·공휴일이라 하루를 시간으로 나눠 섭니다.':'하루를 시간으로 나눠 섭니다.');if(cs.some(c=>c[5].slice(0,10)!==c[4].slice(0,10)))notes.push('「익일」은 다음 날 아침까지라는 뜻입니다.');
+  const nms=cs.map(cName);const gs=gapsOnDay(monthOf(d),d).filter(g=>g.all!==false||nms.some(n=>String(g.line).includes(n)));if(gs.length)notes.push('이날 안내: '+gs.map(g=>g.line).join(' / '));
+  return h+(notes.length?'<div class="hint">'+notes.map(esc).join('<br>')+'</div>':'')}
+function renderTable(){const ms=Object.keys(D.months).sort();let ym=LS.get('tym');if(!ms.includes(ym))ym=ms.includes(ymd(NOW()).slice(0,7))?ymd(NOW()).slice(0,7):ms[0];const M=D.months[ym],sl=wardSlots();
+  let h=mainBar()+'<div class="chips">'+ms.map(m=>'<button data-tm="'+m+'" aria-pressed="'+(m===ym)+'">'+(+m.slice(0,4))+'년 '+(+m.slice(5))+'월</button>').join('')+'</div>';
+  h+='<div class="tlbar"><div class="seg" role="group" aria-label="보기 방식">'+[['day','하루'],['week','한 주'],['person','사람별'],['orig','원본 모양']].map(([k,l])=>'<button type="button" data-tmode="'+k+'" aria-pressed="'+(TMODE===k)+'">'+l+'</button>').join('')+'</div></div>';
+  h+=(M.ver?'<p class="hint" style="margin:0 0 6px">제'+M.ver+'판'+(M.verAt?' · '+esc(new Date(M.verAt).toLocaleString('ko-KR'))+' 기준':'')+(M.verMemo?' ('+esc(M.verMemo)+')':'')+'</p>':'')+(M.notice?'<div class="ntc">'+esc(M.notice)+'</div>':'');
+  if(TMODE!=='day')h+=(M.gaps||[]).filter(g=>g.all!==false).map(g=>'<p class="gap">※ '+esc(g.line)+'</p>').join('');
+  h+=TMODE==='week'?tWeekHtml(ym,sl):TMODE==='person'?tPersonHtml(ym):TMODE==='orig'?tOrigHtml(ym,sl):tDayHtml(ym,sl);
+  $('#main').innerHTML=h}
 const KO={MD:'내과',IM:'내과',GS:'외과',GY:'산부인과',OG:'산부인과',PD:'소아청소년과',OS:'정형외과',NS:'신경외과',NU:'신경과',NR:'신경과',UR:'비뇨의학과',GU:'비뇨의학과',ET:'이비인후과',OL:'이비인후과',CS:'흉부외과',RM:'재활의학과',AN:'마취통증의학과',PS:'성형외과',EY:'안과',DM:'피부과',DE:'피부과',ER:'응급실 응급의학과',EM:'응급의학과',OR:'수술실',ICU:'중환자실',FM:'가정의학과',NP:'정신건강의학과',RO:'방사선종양학과'};
 const expandKo=t=>{t=String(t||'');const add=[];t.replace(/[A-Za-z]{2,3}/g,m=>{const k=KO[m.toUpperCase()];if(k)add.push(k);return m});return t+' '+add.join(' ')};
 const KOA={소아과:'소아청소년과',산과:'산부인과',부인과:'산부인과',비뇨기과:'비뇨의학과',재활과:'재활의학과',마취과:'마취통증의학과',응급실:'응급',중환자실:'ICU'};
