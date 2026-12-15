@@ -51,4 +51,40 @@ function ocrNoticeHtml(){const O=S.ocr;if(!O||O.kind!=='notice')return '';let h=
 function dayGap(d0,kind,g){const y=+d0.slice(0,4),m=+d0.slice(5,7),d=+d0.slice(8,10);const nx=ymd(new Date(y,m-1,d+1));
   if(kind==='custom'&&g){const sd=d0,sh=g.s.slice(11),ed=g.e.slice(0,10)!==g.s.slice(0,10)?nx:d0;return [sd+' '+sh,ed+' '+g.e.slice(11)]}
   return kind==='day'?[d0+' 08:00',d0+' 17:30']:kind==='night'?[d0+' 17:30',nx+' 08:00']:[d0+' 08:00',nx+' 08:00']}
-function setMore(on){document.body.classList.toggle('moreOn',on);try{localStorage.setItem('ocMoreOn',on?'1':'0')}catch{}}
+/* 응급실 인턴: Day → 다음 날 Night → 쉼 (3명 순환) */
+function erFill(ym,a,ONLY,keep){const sl=slots(ym),D0=sl.find(s=>s.code==='D'&&isErShift(s)&&ONLY.has(s.id)),N0=sl.find(s=>s.code==='N'&&isErShift(s)&&ONLY.has(s.id));if(!D0||!N0)return 0;
+  const ppl=people(ym),ps=pool(N0,ppl).map(p=>p.id).sort();if(ps.length<3)return 0;const L=leaveMap(ym),days=mDays(ym);
+  for(const d of days)for(const s of sl)if(isErShift(s)&&ONLY.has(s.id)&&!(keep&&S.sched[ym]?.a?.[d]?.[s.id]))delete a[d]?.[s.id];
+  const prev=S.sched[shiftYm(ym,-1)]?.a||{},pd0=mDays(shiftYm(ym,-1)).slice(-3).map(d=>prev[d]?.[N0.id]).filter(v=>ps.includes(v));
+  let cyc=ps.slice(0,3);if(pd0.length===3&&new Set(pd0).size===3)cyc=pd0;else if(pd0.length){const last=pd0[pd0.length-1];const i=ps.indexOf(last);cyc=[...ps.slice(i),...ps.slice(0,i)].slice(0,3);cyc.push(cyc.shift());cyc.unshift(cyc.pop())}
+  let st=pd0.length===3&&new Set(pd0).size===3?0:0,n=0;
+  days.forEach((d,k)=>{a[d]??={};const N=cyc[(st+k+1)%3],Dp=cyc[(st+k+2)%3];
+    if(!(keep&&a[d][N0.id])&&!L[N]?.has(d)){a[d][N0.id]=N;n++}if(!(keep&&a[d][D0.id])&&!L[Dp]?.has(d)){a[d][D0.id]=Dp;n++}});return n}
+function grpSlots(ym,gs){return slots(ym).filter(s=>s.mode!=='turn'&&gs.includes(grpOf(s)))}
+function autoCfgHtml(){const g=autoGrp(),ym=shiftYm(curYm(),1);
+  return '<div class="panel" id="autoCfg"><h3 style="margin-top:0">근무표 자동 초안</h3><p class="hint" style="margin:0 0 10px">켜 둔 근무표는 「당직표 올리기 → ② 근무표」에서 <b>앱이 한 달 초안을 만들어 줍니다.</b> 꺼 두면 지금처럼 다 짠 엑셀·사진만 올립니다.</p>'+
+   '<table class="agtab"><thead><tr><th>근무표</th><th class="n">당직 그룹</th><th>자동 초안</th></tr></thead><tbody>'+AGRP.map(([k,n])=>{const c=grpSlots(ym,[k]).length,on=g[k];
+     return '<tr><th scope="row">'+n+'</th><td class="n">'+c+'개</td><td><div class="seg" role="group" aria-label="'+n+' 자동 초안"><button type="button" data-agrp="'+k+'" data-on="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">켬</button><button type="button" data-agrp="'+k+'" data-on="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">끔</button></div>'+(on&&!c?' <span class="hint">당직 그룹이 없어 지금은 만들 것이 없습니다</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function autoBoxHtml(){const g=autoGrp(),cur=curYm(),yms=[cur,shiftYm(cur,1),shiftYm(cur,2)],sel=S.agYm||shiftYm(cur,1),on=AGRP.filter(([k])=>g[k]);const pick=S.agPick||on.map(([k])=>k);
+  return '<div class="panel qbox stepbox autobox"><h3>② 🪄 앱이 초안 만들기</h3><p class="hint" style="margin:0 0 10px">명단·휴가·전공의법 기준(연속 당직 금지, 주당 상한)과 병원 규칙을 지키면서 <b>횟수와 주말·휴일을 고르게</b> 나눕니다. 만든 뒤 ③에서 칸을 눌러 고칠 수 있습니다.</p>'+
+   '<div class="agrow"><label>달 <select id="agYm">'+yms.map(y=>'<option value="'+y+'"'+(y===sel?' selected':'')+'>'+y.slice(0,4)+'년 '+(+y.slice(5))+'월</option>').join('')+'</select></label>'+
+   on.map(([k,n])=>'<label class="chk"><input type="checkbox" data-agpick="'+k+'"'+(pick.includes(k)?' checked':'')+'> '+n+'</label>').join('')+
+   '<label class="chk"><input type="checkbox" id="agKeep"'+(S.agKeep===false?'':' checked')+'> 이미 넣은 칸은 그대로 두기</label></div>'+
+   '<div class="row" style="margin-top:12px"><button class="hot" id="agGo">초안 만들기</button><span id="agMsg" class="hint" role="status"></span></div></div>'}
+async function agMake(){const ym=$('#agYm')?.value||S.draft?.ym||shiftYm(curYm(),1);const gs=$('#agYm')?[...document.querySelectorAll('[data-agpick]:checked')].map(x=>x.dataset.agpick):S.draft.gs;const keep=$('#agKeep')?$('#agKeep').checked:S.draft.keep;
+  S.agYm=ym;S.agPick=gs;S.agKeep=keep;const msg=t=>{const m=$('#agMsg');if(m)m.textContent=t};
+  if(!gs.length){msg('만들 근무표를 하나 이상 고르세요.');return}
+  if(!people(ym).length){msg(ym.slice(0,4)+'년 '+(+ym.slice(5))+'월에 쓸 명단이 없습니다. ① 명단을 먼저 올리세요.');return}
+  const sl=grpSlots(ym,gs);if(!sl.length){msg('고른 근무표에 당직 그룹이 없습니다. ⚙ 설정 → 병동·QR·규칙에서 당직 그룹을 만드세요.');return}
+  msg('초안을 만드는 중…');await new Promise(r=>setTimeout(r,30));const ONLY=new Set(sl.map(x=>x.id));GEN_ONLY=ONLY;GEN_FORCE=true;let b;try{b=generate(ym,keep)}finally{GEN_ONLY=null;GEN_FORCE=false}
+  gapClean(ym,b.a,ONLY);try{erFill(ym,b.a,ONLY,keep)}catch(x){console.error(x)}try{fillTurns(ym,b.a,ONLY,keep)}catch{}
+  S.draft={ym,gs,keep,a:b.a,sids:sl.map(x=>x.id),at:Date.now(),tries:(S.draft?.ym===ym?(S.draft.tries||1)+1:1)};logAct(ym+' 자동 초안 만들기 ('+gs.join(',')+')');render();scrollTo({top:0,behavior:'smooth'})}
+function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=slots(ym).filter(s=>D.sids.includes(s.id));const names=sl.map(x=>x.name),pids=new Set(sl.flatMap(x=>pool(x,ppl).map(p=>p.id)));
+  let is=validate(ym,D.a).issues.filter(i=>i.pid?pids.has(i.pid):names.some(n=>(i.msg||'').startsWith(n)));let empty=0;const erP=new Set(),otP=new Set();for(const d of days)for(const s of slots(ym)){const v=D.a[d]?.[s.id];if(v)(isErShift(s)?erP:otP).add(v)}const erOnly=id=>erP.has(id)&&!otP.has(id);
+  for(const d of days)for(const s of sl)if(!isOptSlot(s)&&!D.a[d]?.[s.id]&&!gapSkip(gapsOf(ym),s,d))empty++;
+  is=is.filter(i=>!(i.pid&&erOnly(i.pid)&&/연속|간격|주말|평균/.test(i.msg||''))&&!(!i.pid&&/빈칸/.test(i.msg||'')&&sl.some(s=>isOptSlot(s)&&(i.msg||'').startsWith(s.name))));
+  const cnt={},hc={};for(const d of days)for(const s of sl){const v=D.a[d]?.[s.id];if(!v)continue;cnt[v]=(cnt[v]||0)+1;if(isHol(d,H))hc[v]=(hc[v]||0)+1}
+  const byGrp={};for(const s of sl)for(const p of pool(s,ppl)){(byGrp[s.id]??=[]).push(p.id)}
+  const fair=sl.map(s=>{const ps=byGrp[s.id]||[];if(!ps.length)return null;const c=ps.map(id=>cnt[id]||0),h=ps.map(id=>hc[id]||0);return{s,n:ps.length,min:Math.min(...c),max:Math.max(...c),hmin:Math.min(...h),hmax:Math.max(...h)}}).filter(Boolean);
+  return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:is.filter(i=>i.rule),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
+function draftSave(){try{S.draft?localStorage.setItem('ocDraft',JSON.stringify(S.draft)):localStorage.removeItem('ocDraft')}catch{}}

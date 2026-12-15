@@ -1,5 +1,5 @@
 /* 2단계: 다 채운 뒤 같은 당직 그룹 안에서 맞바꾸기·교체로 규칙 위반을 줄임 (법 기준은 더 나빠지는 변경을 받지 않음) */
-function repair(ym,a){const days=mDays(ym),H=holSet(),r=cfg().rules,all=slots(ym),sl=all.filter(s=>s.mode==='auto'&&(!GEN_ONLY||GEN_ONLY.has(s.id))),ppl=people(ym),L=leaveMap(ym),P=prefMap(ym),ctx=ruleCtx(ym),byId=Object.fromEntries(ppl.map(p=>[p.id,p]));
+function repair(ym,a){const days=mDays(ym),H=holSet(),r=cfg().rules,all=slots(ym),sl=all.filter(s=>isAutoS(s)&&(!GEN_ONLY||GEN_ONLY.has(s.id))),ppl=people(ym),L=leaveMap(ym),P=prefMap(ym),ctx=ruleCtx(ym),byId=Object.fromEntries(ppl.map(p=>[p.id,p]));
   const HC={};const isH=d=>HC[d]??=isHol(d,H);const prev=S.sched[shiftYm(ym,-1)]?.a||{},next=S.sched[shiftYm(ym,1)]?.a||{};
   const pools=Object.fromEntries(sl.map(s=>[s.id,pool(s,ppl)]));const slById=Object.fromEntries(all.map(s=>[s.id,s]));const RG=gapsOf(ym);
   const tgt={},htgt={};const nh=days.filter(isH).length;for(const s of sl){const n=pools[s.id].length;for(const p of pools[s.id]){tgt[p.id]=(tgt[p.id]||0)+days.length/n;htgt[p.id]=(htgt[p.id]||0)+nh/n}}

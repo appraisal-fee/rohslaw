@@ -5,7 +5,7 @@ async function fileOut(name,blob){const dl=await dlNs();if(dl){try{await dl.save
   if(inFrame&&window.claude){alertMsg('이 미리보기 창에서는 파일 받기가 허용되지 않았습니다.');return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
 function doPrint(){if(inFrame&&window.claude){document.body.classList.remove('qrprint','rpprint');alertMsg('이 미리보기 창에서는 인쇄가 막혀 있습니다. 「이미지 고화질」이나 「엑셀」로 받아 인쇄하세요. 실제 설치본에서는 바로 인쇄됩니다.');return}window.print()}
 function download(name,text){fileOut(name,new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}))}
-function norm(c){return {plan:c.plan==='B'?'B':(c.plan==='A'||!window.FB_CONFIG)?'A':'B',qr:c.qr!==false,approval:c.approval!==false,holApi:c.holApi||null,holApiAt:c.holApiAt||0,rules:{...DEF_RULES,...(c.rules||{})},hol:c.hol===OLD_DEF_HOL?'':(c.hol??DEF_HOL),slots:c.slots||null,wards:c.wards||null,idOnly:c.idOnly!==false,idOnlyTel:c.idOnlyTel!==false,shifts:c.shifts||DEF_SHIFTS,callLog:c.callLog!==false}}
+function norm(c){return {plan:c.plan==='B'?'B':(c.plan==='A'||!window.FB_CONFIG)?'A':'B',qr:c.qr!==false,approval:c.approval!==false,holApi:c.holApi||null,holApiAt:c.holApiAt||0,rules:{...DEF_RULES,...(c.rules||{})},hol:c.hol===OLD_DEF_HOL?'':(c.hol??DEF_HOL),slots:c.slots||null,wards:c.wards||null,idOnly:c.idOnly!==false,idOnlyTel:c.idOnlyTel!==false,shifts:c.shifts||DEF_SHIFTS,callLog:c.callLog!==false,autoGrp:c.autoGrp||null}}
 function watchHr(){if(subs['app/hrules'])return;subs['app/hrules']=1;BE.watchDoc('app/hrules',d=>{S.hr=d;if(!document.activeElement?.closest?.('#v-rules')){HR.common=null;HR.by=null}render()})}
 function watch(path){if(subs[path])return;subs[path]=1;const[c,id]=path.split('/');
   BE.watchDoc(path,d=>{if(path==='app/config'){S.cfg=d?norm(d):null;S.cfgSaved=!!d}else if(path==='app/private'){S.priv=d||{};holAuto().catch(e=>console.warn('holiday',e))}else if(path==='profs/list')S.profs=d?.items||[];else if(c==='sched'){S.sched[id]=d;try{notifyHist(id,d)}catch(e){console.warn(e)}}else if(c==='leave')S.leave[id]=d;else if(c==='actual')S.actual[id]=d;render()})}
@@ -61,13 +61,13 @@ function ruleBonus(p,d,X){let b=0;const q=quotaOf(p);if(q&&(X.cnt[p.id]||0)<q[0]
 /* ================= 자동 편성 ================= */
 function weekKey(d){const x=pd(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return ymd(x)}
 function yearBase(ym,incl){const H=holSet(),tot={},hol={};for(const k of tyMonths(tyOf(ym)).filter(k=>incl?k<=ym:k<ym)){for(const[d,row]of Object.entries(S.sched[k]?.a||{}))for(const v of DV(row)){tot[v]=(tot[v]||0)+1;if(isHol(d,H))hol[v]=(hol[v]||0)+1}}return{tot,hol}}
-function generate(ym,keep){const days=mDays(ym),H=holSet(),r=cfg().rules,all=slots(ym),sl=all.filter(s=>s.mode==='auto'&&(!GEN_ONLY||GEN_ONLY.has(s.id))),ppl=people(ym),L=leaveMap(ym),P=prefMap(ym),YB=yearBase(ym),ctx=ruleCtx(ym),byId=Object.fromEntries(ppl.map(p=>[p.id,p]));
+function generate(ym,keep){const days=mDays(ym),H=holSet(),r=cfg().rules,all=slots(ym),sl=all.filter(s=>isAutoS(s)&&(!GEN_ONLY||GEN_ONLY.has(s.id))),ppl=people(ym),L=leaveMap(ym),P=prefMap(ym),YB=yearBase(ym),ctx=ruleCtx(ym),byId=Object.fromEntries(ppl.map(p=>[p.id,p]));
   const prev=S.sched[shiftYm(ym,-1)]?.a||{},next=S.sched[shiftYm(ym,1)]?.a||{},cur=S.sched[ym]?.a||{};
   const pools=Object.fromEntries(sl.map(s=>[s.id,pool(s,ppl)]));const HC={};const isH=d=>HC[d]??=isHol(d,H);
   const WK=Object.fromEntries(days.map(d=>[d,weekKey(d)])),slS=[...sl].sort((x,y)=>pools[x.id].length-pools[y.id].length||x.level-y.level);
   let best=null;const G0=gapsOf(ym);
   for(let it=0;it<80;it++){
-    const a={};for(const d of days){a[d]={};for(const s of all){const v=cur[d]?.[s.id];if(v&&(keep||s.mode!=='auto'||(GEN_ONLY&&!GEN_ONLY.has(s.id)))){if(s.mode==='auto'&&(!GEN_ONLY||GEN_ONLY.has(s.id))&&byId[v]){if(gapSkip(G0,s,d))continue;const W=dutyWin(s,d);if(gapPersonal(G0,byId[v],W[0],W[1]).length)continue}a[d][s.id]=v}}}
+    const a={};for(const d of days){a[d]={};for(const s of all){const v=cur[d]?.[s.id];if(v&&(keep||s.mode!=='auto'||(GEN_ONLY&&!GEN_ONLY.has(s.id)))){if(isAutoS(s)&&(!GEN_ONLY||GEN_ONLY.has(s.id))&&byId[v]){if(gapSkip(G0,s,d))continue;const W=dutyWin(s,d);if(gapPersonal(G0,byId[v],W[0],W[1]).length)continue}a[d][s.id]=v}}}
     const on={};const mark=(p,d)=>(on[p]??=new Set).add(di(d));
     for(const src of [prev,next])for(const[d,row]of Object.entries(src))for(const v of DV(row))mark(v,d);
     for(const d of days)for(const v of DV(a[d]))mark(v,d);
