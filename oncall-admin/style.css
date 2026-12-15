@@ -231,3 +231,21 @@ button.hot.big{font-size:17px;padding:12px 26px}
 
 .planbox{margin-top:14px}.planpick{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;font-weight:700;margin:0 0 10px}
 .planpick:hover{border-color:var(--pink)}.planpick small{display:block;font-weight:500;color:var(--sub);margin-top:4px}
+
+/* ===== 휴대폰(좁은 화면) 정비 ===== */
+.moretg{flex-wrap:wrap;height:auto}.moretg .hint{white-space:normal;min-width:0}
+@media(max-width:720px){
+ .panel{overflow-x:auto;max-width:100%}
+ .agtab:not(.drtab),.agtab:not(.drtab) tbody{display:block;width:100%;min-width:0}
+ .agtab:not(.drtab) thead{display:none}
+ .agtab:not(.drtab) tr{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .agtab:not(.drtab) th,.agtab:not(.drtab) td{display:block;width:auto!important;border:0!important;padding:0!important;text-align:left!important;white-space:normal!important}
+ .agtab:not(.drtab) input:not([type=checkbox]):not([type=radio]),.agtab:not(.drtab) select{width:100%;max-width:100%;box-sizing:border-box}
+ .agtab.drtab{min-width:560px}
+ .top{flex-wrap:wrap}.top .hb,.top button{white-space:nowrap}
+ .row{flex-wrap:wrap}
+ input,select,textarea{max-width:100%;box-sizing:border-box}
+ .stepbar .sl{font-size:12px}
+ .lvcg{grid-template-columns:1fr}.fairg{grid-template-columns:1fr}
+ .seg{display:flex;flex-wrap:wrap;max-width:100%}.seg button{flex:1 1 auto;font-size:13px;padding:7px 8px;white-space:nowrap}
+}
