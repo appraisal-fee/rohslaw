@@ -61,7 +61,22 @@ function erFill(ym,a,ONLY,keep){const sl=slots(ym),D0=sl.find(s=>s.code==='D'&&i
   days.forEach((d,k)=>{a[d]??={};const N=cyc[(st+k+1)%3],Dp=cyc[(st+k+2)%3];
     if(!(keep&&a[d][N0.id])&&!L[N]?.has(d)){a[d][N0.id]=N;n++}if(!(keep&&a[d][D0.id])&&!L[Dp]?.has(d)){a[d][D0.id]=Dp;n++}});return n}
 function grpSlots(ym,gs){return slots(ym).filter(s=>s.mode!=='turn'&&gs.includes(grpOf(s)))}
-function telCfgHtml(){const on=cfg().showTel;return '<div class="panel" id="telCfg"><h3 style="margin-top:0">병동 화면에 보일 정보</h3><table class="agtab"><tbody><tr><th scope="row">전공의·인턴 연락처(휴대폰·내선)</th><td><div class="seg" role="group" aria-label="전공의 연락처 표시"><button type="button" data-showtel="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">보임</button><button type="button" data-showtel="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">안 보임</button></div></td><td class="hint">기본값은 「안 보임」입니다. 바꾼 뒤 「병동에 다시 올리기」를 눌러야 병동 화면에 반영됩니다.</td></tr></tbody></table></div>'}
+function telCfgHtml(){const on=cfg().showTel;return '<div class="panel" id="telCfg"><h3 style="margin-top:0">병동 화면에 보일 정보</h3><table class="agtab"><tbody><tr><th scope="row">전공의·인턴 연락처(휴대폰·내선)</th><td><div class="seg" role="group" aria-label="전공의 연락처 표시"><button type="button" data-showtel="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">보임</button><button type="button" data-showtel="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">안 보임</button></div></td><td class="hint">기본값은 「안 보임」입니다. 바꾼 뒤 「병동에 다시 올리기」를 눌러야 병동 화면에 반영됩니다.</td></tr></tbody></table>'+
+  '<div class="telstrip"><button type="button" id="telStrip" class="hot">📵 지금 병동 화면에서 연락처 지우기</button><span class="hint">당직표를 올린 PC가 아니어도 됩니다. 병동에 올라가 있는 자료에서 <b>전화번호만</b> 빼고 당직표는 그대로 둡니다. (이 기기에 GitHub 열쇠와 보안 QR 열쇠가 있어야 합니다)</span></div><p id="telStripMsg" role="status" style="margin:8px 0 0">'+(S.telStripMsg||'')+'</p></div>'}
+/* 올린 PC가 아니어도: 병동에 올라간 자료를 열어 전화번호만 지우고 다시 잠가 올리기 */
+async function stripLiveTel(){const c=pubCfg(),tok=pubTok(),key=pubQrKey();
+  if(!c.repo||!tok)throw new Error('이 기기에 GitHub 열쇠가 없습니다. 「올리기 설정 · GitHub 열쇠 · 보안 QR」에서 열쇠를 먼저 넣으세요.');
+  if(!key)throw new Error('이 기기에 보안 QR 열쇠가 없습니다. 병동 QR 열쇠 맞춤 링크(#setqr=…)를 이 기기에서 한 번 연 뒤 다시 누르세요.');
+  const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path,H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  const r=await fetch(api+'?ref='+c.branch,{headers:H,cache:'no-store'});if(r.status===404)throw new Error('병동에 올라간 자료가 없습니다.');if(!r.ok)throw ghE(r);
+  const j=await r.json();const data=JSON.parse(new TextDecoder().decode(b64d(String(j.content||'').replace(/\s/g,''))));const sd=data.sealed;if(!sd?.wraps)throw new Error('잠긴 자료가 아닙니다.');
+  let K=null;for(const w of sd.wraps){try{const wk=await pubKey(key,b64d(w.salt));K=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},wk,b64d(w.ct)));break}catch{}}
+  if(!K)throw new Error('이 기기의 보안 QR 열쇠로는 병동 자료가 열리지 않습니다. 병동에 붙인 QR과 같은 열쇠인지 확인하세요.');
+  const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt','decrypt']);const inner=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(sd.iv)},ck,b64d(sd.ct))));
+  const n=Object.keys(inner.tel?.p||{}).length+Object.keys(inner.tel?.m||{}).length+Object.keys(inner.ext||{}).length;
+  inner.tel={p:{},m:{}};inner.ext={};const iv=crypto.getRandomValues(new Uint8Array(12));
+  data.sealed={...sd,iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(inner))))};data.made=new Date().toISOString();
+  await ghPut(data);logAct('병동 자료에서 연락처 지움 ('+n+'건)');return n}
 function autoCfgHtml(){const g=autoGrp(),ym=shiftYm(curYm(),1);
   return '<div class="panel" id="autoCfg"><h3 style="margin-top:0">근무표 자동 초안</h3><p class="hint" style="margin:0 0 10px">켜 둔 근무표는 「당직표 올리기 → ② 근무표」에서 <b>앱이 한 달 초안을 만들어 줍니다.</b> 꺼 두면 지금처럼 다 짠 엑셀·사진만 올립니다.</p>'+
    '<table class="agtab"><thead><tr><th>근무표</th><th class="n">당직 그룹</th><th>자동 초안</th></tr></thead><tbody>'+AGRP.map(([k,n])=>{const c=grpSlots(ym,[k]).length,on=g[k];
@@ -72,19 +87,3 @@ function autoBoxHtml(){const g=autoGrp(),cur=curYm(),yms=[cur,shiftYm(cur,1),shi
    on.map(([k,n])=>'<label class="chk"><input type="checkbox" data-agpick="'+k+'"'+(pick.includes(k)?' checked':'')+'> '+n+'</label>').join('')+
    '<label class="chk"><input type="checkbox" id="agKeep"'+(S.agKeep===false?'':' checked')+'> 이미 넣은 칸은 그대로 두기</label></div>'+
    '<div class="row" style="margin-top:12px"><button class="hot" id="agGo">초안 만들기</button><span id="agMsg" class="hint" role="status"></span></div></div>'}
-async function agMake(){const ym=$('#agYm')?.value||S.draft?.ym||shiftYm(curYm(),1);const gs=$('#agYm')?[...document.querySelectorAll('[data-agpick]:checked')].map(x=>x.dataset.agpick):S.draft.gs;const keep=$('#agKeep')?$('#agKeep').checked:S.draft.keep;
-  S.agYm=ym;S.agPick=gs;S.agKeep=keep;const msg=t=>{const m=$('#agMsg');if(m)m.textContent=t};
-  if(!gs.length){msg('만들 근무표를 하나 이상 고르세요.');return}
-  if(!people(ym).length){msg(ym.slice(0,4)+'년 '+(+ym.slice(5))+'월에 쓸 명단이 없습니다. ① 명단을 먼저 올리세요.');return}
-  const sl=grpSlots(ym,gs);if(!sl.length){msg('고른 근무표에 당직 그룹이 없습니다. ⚙ 설정 → 병동·QR·규칙에서 당직 그룹을 만드세요.');return}
-  msg('초안을 만드는 중…');await new Promise(r=>setTimeout(r,30));const ONLY=new Set(sl.map(x=>x.id));GEN_ONLY=ONLY;GEN_FORCE=true;let b;try{b=generate(ym,keep)}finally{GEN_ONLY=null;GEN_FORCE=false}
-  gapClean(ym,b.a,ONLY);try{erFill(ym,b.a,ONLY,keep)}catch(x){console.error(x)}try{fillTurns(ym,b.a,ONLY,keep)}catch{}
-  S.draft={ym,gs,keep,a:b.a,sids:sl.map(x=>x.id),at:Date.now(),tries:(S.draft?.ym===ym?(S.draft.tries||1)+1:1)};logAct(ym+' 자동 초안 만들기 ('+gs.join(',')+')');render();scrollTo({top:0,behavior:'smooth'})}
-function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=slots(ym).filter(s=>D.sids.includes(s.id));const names=sl.map(x=>x.name),pids=new Set(sl.flatMap(x=>pool(x,ppl).map(p=>p.id)));
-  let is=validate(ym,D.a).issues.filter(i=>i.pid?pids.has(i.pid):names.some(n=>(i.msg||'').startsWith(n)));let empty=0;const erP=new Set(),otP=new Set();for(const d of days)for(const s of slots(ym)){const v=D.a[d]?.[s.id];if(v)(isErShift(s)?erP:otP).add(v)}const erOnly=id=>erP.has(id)&&!otP.has(id);
-  for(const d of days)for(const s of sl)if(!isOptSlot(s)&&!D.a[d]?.[s.id]&&!gapSkip(gapsOf(ym),s,d))empty++;
-  is=is.filter(i=>!(i.pid&&erOnly(i.pid)&&/연속|간격|주말|평균/.test(i.msg||''))&&!(!i.pid&&/빈칸/.test(i.msg||'')&&sl.some(s=>isOptSlot(s)&&(i.msg||'').startsWith(s.name))));
-  const cnt={},hc={};for(const d of days)for(const s of sl){const v=D.a[d]?.[s.id];if(!v)continue;cnt[v]=(cnt[v]||0)+1;if(isHol(d,H))hc[v]=(hc[v]||0)+1}
-  const byGrp={};for(const s of sl)for(const p of pool(s,ppl)){(byGrp[s.id]??=[]).push(p.id)}
-  const fair=sl.map(s=>{const ps=byGrp[s.id]||[];if(!ps.length)return null;const c=ps.map(id=>cnt[id]||0),h=ps.map(id=>hc[id]||0);return{s,n:ps.length,min:Math.min(...c),max:Math.max(...c),hmin:Math.min(...h),hmax:Math.max(...h)}}).filter(Boolean);
-  return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:is.filter(i=>i.rule),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
