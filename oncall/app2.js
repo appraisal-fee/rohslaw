@@ -287,3 +287,46 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-askw]');if
 
 function tlBar(now){const[t0]=tlRange(now);const lab={day:'07~익일 07','12h':'지금 12시간','24h':'지금 24시간','3d':'3일'};
   return '<div class="tlbar"><div class="seg" role="group" aria-label="타임라인 범위">'+['day','12h','24h','3d'].map(k=>'<button type="button" data-tlr="'+k+'" aria-pressed="'+(TLR===k)+'">'+lab[k]+'</button>').join('')+'</div>'+((TLR==='day'||TLR==='3d')?'<div class="tlnav"><button type="button" class="sm" data-tld="-1" aria-label="하루 앞">◀</button><b>'+esc(fmtD(ymd(new Date(t0))))+' 07:00</b><button type="button" class="sm" data-tld="1" aria-label="하루 뒤">▶</button>'+(TLD?'<button type="button" class="sm" data-tld="0">오늘</button>':'')+'</div>':'')+'</div>'}
+
+/* ===== 전공의·교수 과별 당직 (기획팀 주간 당직진료운영계획) ===== */
+let ASKD=null,PLOC=LS.get('ploc')||'';
+const PLB={ward:'병동',er:'응급실',icu:'중환자실',cpr:'CPR'};
+const monOf=d=>{const x=pd(d);return addD(d,-((x.getDay()+6)%7))};
+const wardLoc=()=>{const w=$('#ward')?.value||'';return /중환자|ICU/i.test(w)?'icu':/응급|ER/i.test(w)?'er':'ward'};
+const mmTxt=m=>{const d=Math.floor(m/1440),h=Math.floor((m%1440)/60),n=m%60;return (d?'익일 ':'')+pad(h)+':'+pad(n)};
+function planRowsOn(loc,day){const w=D.plan?.[monOf(day)];if(!w)return null;const di=(pd(day).getDay()+6)%7;return (w.sh[loc]||[]).map(r=>({r,segs:r.c[di]||[]})).filter(x=>x.segs.length)}
+/* 지금(when) 그 과에서 부를 사람 */
+function planAt(loc,when){const day=ymd(when),m=when.getHours()*60+when.getMinutes(),G=new Map();let has=false;
+  for(const[dd,off]of[[day,0],[addD(day,-1),1440]]){const L=planRowsOn(loc,dd);if(!L)continue;has=true;for(const{r,segs}of L){const key=(r.g?r.g+' · ':'')+r.d;if(!G.has(key))G.set(key,{d:r.d,ds:r.ds,k:r.k,n:'',on:[],info:[]});const g=G.get(key);if(r.n)g.n=r.n;
+    for(const q of segs){if(q.s==null){if(!off&&!g.info.includes(q.t))g.info.push(q.t)}else if(q.s<=m+off&&m+off<q.e)g.on.push({t:q.t,b:r.b,end:new Date(pd(dd).getTime()+q.e*60000)})}}}
+  return has?G:null}
+const KINDKO=k=>/킵/.test(k)&&!/온콜/.test(k)?'원내 당직(병원 안에 있음)':/온콜/.test(k)?'온콜(전화로 부름)'+(/내과통합/.test(k)?' · 내과통합 당직이 먼저 봄':''):k;
+function planAnsHtml(key,g,G){const refIM=x=>/내과 당직스케줄 참조/.test(x);let on=g.on,extra='';
+  if(!on.length||on.every(x=>refIM(x.t))||(!on.length&&g.info.some(refIM))){const im=[...G.entries()].filter(([k,v])=>/^내과통합/.test(v.d)&&v.on.length);if(im.length&&(on.some(x=>refIM(x.t))||g.info.some(refIM))){extra=im.map(([k,v])=>'<div class="pim"><small>'+esc(v.d)+(v.ds?' <i>'+esc(v.ds)+'</i>':'')+'</small><b>'+v.on.map(x=>esc(x.t)).join(' · ')+'</b><span>'+esc(v.on[0].b)+' · '+esc(tTxt(isoOf(v.on[0].end)))+'까지</span></div>').join('');on=[]}}
+  const names=on.map(x=>x.t);const long=names.join(' · ').length>14;
+  let h='<div class="hmc ans plan" id="hAns"><small>지금 '+esc(PLB[PLOC||wardLoc()])+' · '+esc(key)+' 환자는</small>';
+  if(names.length)h+='<b class="'+(long?'sm2':'')+'">'+names.map(esc).join('<br>')+'</b><span>'+esc(on[0].b)+' · '+esc(tTxt(isoOf(new Date(Math.min(...on.map(x=>+x.end))))))+'까지</span>';
+  else if(extra)h+='<b class="off">내과 당직이 봅니다</b>';
+  else h+='<b class="off">'+(g.info.length?esc(g.info[0]):'지금은 정해진 당직이 없습니다')+'</b>';
+  h+=extra;const inf=g.info.filter(x=>!(names.length===0&&!extra&&x===g.info[0])&&!refIM(x));if(inf.length)h+='<span class="pinfo">'+inf.map(esc).join('<br>')+'</span>';
+  if(g.k)h+='<span class="stc busy" style="justify-self:start">'+esc(KINDKO(g.k))+'</span>';if(g.n)h+='<span class="pinfo">※ '+esc(g.n)+'</span>';
+  return h+'</div>'}
+function planAskHtml(now){if(!D.plan)return '';const loc=PLOC||wardLoc();const G=planAt(loc,now);if(!G)return '<section class="card hq"><h2>전공의·교수 과별 당직 <span class="hint">이번 주 당직표가 아직 올라오지 않았습니다</span></h2></section>';
+  const keys=[...G.keys()];let h='<section class="card hq"><h2>어느 과 환자인가요? <span class="hint">과를 누르면 지금 부를 전공의·교수가 나옵니다</span></h2><div class="seg plseg" role="group" aria-label="장소">'+['ward','icu','er','cpr'].filter(k=>planAt(k,now)?.size).map(k=>'<button type="button" data-ploc="'+k+'" aria-pressed="'+(k===loc)+'">'+PLB[k]+'</button>').join('')+'</div><div class="fchips">'+keys.map(k=>'<button data-askd="'+esc(k)+'" aria-pressed="'+(ASKD===k)+'">'+esc(k)+'</button>').join('')+'</div></section>';
+  if(ASKD&&G.has(ASKD))h+=planAnsHtml(ASKD,G.get(ASKD),G);return h}
+{const _ha=homeAsk;homeAsk=function(now){return planAskHtml(now)+_ha(now)}}
+/* 일정 탭: 과별 하루 보기 */
+function planDayHtml(){const ds=Object.keys(D.plan||{}).sort();const t0=ymd(NOW());let d=TDAY||t0;if(!D.plan?.[monOf(d)])d=D.plan?.[monOf(t0)]?t0:ds.length?ds[ds.length-1]:t0;TDAY=d;const loc=PLOC||wardLoc();
+  let h='<div class="tdnav"><button class="sm" data-pday="-1" aria-label="전날">◀</button><b class="'+dc(d)+'">'+esc(fmtD(d))+'</b><button class="sm" data-pday="1" aria-label="다음 날">▶</button>'+(d!==t0?'<button class="sm" data-pday="0">오늘</button>':'')+'</div><div class="tlbar"><div class="seg plseg" role="group" aria-label="장소">'+['ward','icu','er','cpr'].map(k=>'<button type="button" data-ploc="'+k+'" aria-pressed="'+(k===loc)+'">'+PLB[k]+'</button>').join('')+'</div></div>';
+  const L=planRowsOn(loc,d);if(!L)return h+'<div class="card hint">이 주의 전공의·교수 당직표가 아직 올라오지 않았습니다.</div>';if(!L.length)return h+'<div class="card hint">이날 '+PLB[loc]+'에 적힌 당직이 없습니다.</div>';
+  const G=new Map();for(const x of L){const k=(x.r.g?x.r.g+' · ':'')+x.r.d;if(!G.has(k))G.set(k,[]);G.get(k).push(x)}
+  for(const[k,A]of G){const r0=A[0].r;h+='<section class="card tdg"><h3>'+esc(k)+(r0.k?' <small class="hint">'+esc(KINDKO(r0.k))+'</small>':'')+'</h3>'+(r0.ds?'<p class="hint" style="margin:0 0 4px">'+esc(r0.ds)+'</p>':'');
+    for(const{r,segs}of A)for(const q of segs)h+='<div class="tdr pl"><span class="tdt">'+(q.s==null?'안내':esc(mmTxt(q.s)+'~'+mmTxt(q.e)))+'</span><span class="tds">'+esc(r.b==='-'?'':r.b)+'</span><b class="tdn'+(q.t.length>12?' long':'')+'">'+esc(q.t)+'</b></div>';
+    const nt=A.map(x=>x.r.n).filter(Boolean);if(nt.length)h+='<p class="hint" style="margin:6px 0 0">※ '+nt.map(esc).join(' / ')+'</p>';h+='</section>'}
+  return h}
+{const _rt=renderTable;renderTable=function(){_rt();if(!D.plan)return;const seg=$('#main .tlbar .seg');if(!seg)return;seg.insertAdjacentHTML('beforeend','<button type="button" data-tmode="plan" aria-pressed="'+(TMODE==='plan')+'">전공의·교수</button>');
+  if(TMODE==='plan'){const bar=seg.closest('.tlbar');while(bar.nextSibling)bar.nextSibling.remove();$('#main .chips')?.remove();bar.insertAdjacentHTML('afterend',planDayHtml())}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-askd],[data-ploc],[data-pday]');if(!b)return;
+  if(b.dataset.askd!==undefined){ASKD=ASKD===b.dataset.askd?null:b.dataset.askd;render();setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30);return}
+  if(b.dataset.ploc){PLOC=b.dataset.ploc;LS.set('ploc',PLOC);if(V==='now'&&ASKD&&!planAt(PLOC,NOW())?.has(ASKD))ASKD=null;render();return}
+  if(b.dataset.pday!==undefined){const n=+b.dataset.pday;TDAY=n===0?ymd(NOW()):addD(TDAY||ymd(NOW()),n);render()}});

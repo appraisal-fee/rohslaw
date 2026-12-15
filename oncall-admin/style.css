@@ -228,3 +228,6 @@ button.hot.big{font-size:17px;padding:12px 26px}
 .dtw.swapping select{pointer-events:none}.dtw.swapping td[data-sw]{cursor:pointer}.dtw.swapping td[data-sw]:hover{outline:2px dashed light-dark(#7c3aed,#a78bfa);outline-offset:-2px}
 .dtab td.swa{outline:3px solid light-dark(#7c3aed,#a78bfa)!important;outline-offset:-3px}
 .fgrp{border-top:1px solid var(--line);padding:6px 0}.fgrp>summary{cursor:pointer;font-size:14px;padding:2px 0}.fgrp[open]>summary{margin-bottom:6px}
+
+.planbox{margin-top:14px}.planpick{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;font-weight:700;margin:0 0 10px}
+.planpick:hover{border-color:var(--pink)}.planpick small{display:block;font-weight:500;color:var(--sub);margin-top:4px}

@@ -439,5 +439,47 @@ document.addEventListener('dragstart',e=>{const td=e.target.closest?.('td[data-s
 document.addEventListener('dragover',e=>{if(S.swapMode&&e.target.closest?.('td[data-sw]'))e.preventDefault()});
 document.addEventListener('drop',e=>{const td=e.target.closest?.('td[data-sw]');if(td&&S.swapMode&&S.swapA){e.preventDefault();drSwap(S.swapA,td.dataset.sw)}});
 </script>
+<script>
+/* ===== 기획팀 「당직진료운영계획」(주간 과별 당직표: 응급실·병동·중환자실·CPR) 읽기 ===== */
+const PLAN_SH=[['er',/^응급실/],['ward',/^병동/],['icu',/^중환자실/],['cpr',/^CPR/i]];
+function planAll(){try{return JSON.parse(LSg('ocPlan')||'{}')||{}}catch{return {}}}
+function planPub(){const P=planAll(),lim=ymd(new Date(Date.now()-21*864e5)),o={};for(const k of Object.keys(P).sort())if(k>=lim)o[k]=P[k];if(!Object.keys(o).length)return null;/* 전화번호는 설정에서 켠 경우에만 싣는다 */return cfg().showTel?o:JSON.parse(JSON.stringify(o).replace(/\(?01\d[- ]?\d{3,4}[- ]?\d{4}\)?/g,''))}
+const pHM=(h,m)=>(+h)*60+(+(m||0));
+function planBand(lab){const t=String(lab||'').replace(/\s+/g,'');const m=t.match(/(\d{1,2}):(\d{2})~(익일)?(\d{1,2}):(\d{2})/);if(m){const s=pHM(m[1],m[2]);let e=pHM(m[4],m[5]);if(m[3]||e<=s)e+=1440;return{s,e}}if(/전일/.test(t))return{s:420,e:1860};return{s:null,e:null}}
+const P_TIME=/\(?\s*(\d{1,2})?(?::(\d{2}))?\s*~\s*(익일\s*)?(\d{1,2})?(?::(\d{2}))?\s*\)/;
+function planSegs(txt,band){const raw=String(txt??'').replace(/\r/g,'').trim();if(!raw||/^[-–—]+$/.test(raw))return [];const lines=[];for(const l of raw.split('\n').map(x=>x.trim()).filter(Boolean)){if((/^[(:：]/.test(l)||/^[+]$/.test(l)||(lines.length&&/[+]$/.test(lines[lines.length-1])))&&lines.length)lines[lines.length-1]+=' '+l;else lines.push(l)}
+  const parts=[];for(const l of lines){const n=(l.match(new RegExp(P_TIME.source,'g'))||[]).filter(x=>/\d/.test(x)).length;if(n>=2){let rest=l,m;while((m=rest.match(P_TIME))){const cut=m.index+m[0].length;parts.push(rest.slice(0,cut));rest=rest.slice(cut).trim()}if(rest)parts.push(rest)}else parts.push(l)}
+  return parts.map(x=>{const m=x.match(P_TIME);let s=band.s,e=band.e,t=x;if(m&&(m[1]!=null||m[4]!=null)){t=(x.slice(0,m.index)+' '+x.slice(m.index+m[0].length)).replace(/^[\s:·]+|[\s:·]+$/g,'').trim();if(m[1]!=null)s=pHM(m[1],m[2]);else if(s==null)s=420;if(m[4]!=null){e=pHM(m[4],m[5]);if(m[3]||e<=s)e+=1440}else if(e==null||e<=s)e=s<1140?1140:1860}
+    {const t2=t.replace(/^전일\s*[:：]?\s*/,'').trim();if(t2)t=t2}t=t.replace(/R(\d)\s*([가-힣]{2,4})/g,'$2($1년차)').replace(/인턴\s+([가-힣]{2,4})(?![가-힣])/g,'$1(인턴)').replace(/\s{2,}/g,' ').trim();return t?{t,s,e}:null}).filter(Boolean)}
+function planParseSheet(ws){const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});const MG={};for(const m of ws['!merges']||[])for(let r=m.s.r;r<=m.e.r;r++)for(let c=m.s.c;c<=m.e.c;c++)MG[r+','+c]=m;
+  const val=(r,c)=>{const m=MG[r+','+c];return m?(A[m.s.r]||[])[m.s.c]:(A[r]||[])[c]};
+  let hr=-1,c0=-1;for(let r=0;r<Math.min(8,A.length)&&hr<0;r++)for(let c=0;c<(A[r]||[]).length;c++)if(String(A[r][c]||'').trim()==='월요일'){hr=r;c0=c;break}if(hr<0)return null;
+  let mon=null;for(let r=0;r<hr;r++){const v=(A[r]||[])[c0];if(typeof v==='number'&&v>40000){mon=ymd(new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5+12*3600e3));break}if(v instanceof Date){mon=ymd(v);break}}
+  const dc=c0===3?2:0,bc=1,kc=c0===3?-1:c0+7,nc=c0===3?c0+7:c0+8,rows=[];let lastN='';
+  for(let r=hr+1;r<A.length;r++){let dept=String(val(r,dc)??'').trim();const bandL=String(val(r,bc)??'').replace(/\s*\n\s*/g,'').trim();if(!dept)continue;const band=planBand(bandL);
+    const cells=[];let any=false;for(let i=0;i<7;i++){const c=c0+i,m=MG[r+','+c];if(m&&m.s.r!==r){cells.push([]);continue}let b=band;if(m&&m.e.r>m.s.r){const last=planBand(String(val(m.e.r,bc)??''));if(band.s!=null&&last.e!=null)b={s:band.s,e:last.e<=band.s?last.e+1440:Math.max(last.e,band.e)}}
+      const sg=planSegs(val(r,c),b);if(sg.length)any=true;cells.push(sg)}
+    if(!any)continue;const dm=dept.match(/^([^\n(]+)\s*\n?\s*(\([\s\S]*\))?$/);const kind=kc<0?'':String(val(r,kc)??'').replace(/\s*\n\s*/g,' ').trim(),note=String(val(r,nc)??'').replace(/\s*\n\s*/g,' ').trim();
+    const n1=note===lastN?'':note;lastN=note;rows.push({d:(dm?dm[1]:dept.split('\n')[0]).trim(),ds:dm&&dm[2]?dm[2].replace(/\s*\n\s*/g,' ').trim():'',g:c0===3?String(val(r,0)??'').replace(/\s*\n\s*/g,' ').trim():'',b:bandL.replace(/\(.*$/,'').trim()||bandL,s:band.s,e:band.e,k:kind==='-'?'':kind,n:n1,c:cells})}
+  return{mon,rows}}
+async function planRead(f){S.planRes={busy:1,name:f.name};render();try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());const out={},cnt={};let mon=null;
+    for(const n of wb.SheetNames){const k=PLAN_SH.find(x=>x[1].test(n.trim()));if(!k)continue;const r=planParseSheet(wb.Sheets[n]);if(!r)continue;out[k[0]]=r.rows;cnt[k[0]]=r.rows.length;if(r.mon&&!mon)mon=r.mon}
+    if(!Object.keys(out).length)throw new Error('「응급실·병동·중환자실·CPR」 시트가 있는 당직진료운영계획 엑셀이 아닙니다.');
+    if(!mon){const y=(f.name.match(/(20\d{2})년/)||[])[1]||String(new Date().getFullYear()),m=f.name.match(/(\d{1,2})\.(\d{1,2})\s*[~\-]/);if(m)mon=y+'-'+pad(m[1])+'-'+pad(m[2])}
+    if(!mon)throw new Error('몇 월 며칠 주인지 읽지 못했습니다. 파일 이름에 「12.14~12.20」처럼 날짜가 있어야 합니다.');
+    const P=planAll();const was=!!P[mon];P[mon]={at:Date.now(),name:f.name,sh:out};const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P));
+    S.planRes={ok:1,mon,cnt,was,name:f.name};try{logAct('주간 과별 당직표 읽음: '+mon+' 주')}catch{}}catch(e){S.planRes={err:e.message||String(e),name:f.name}}render()}
+function planBoxHtml(){const P=planAll(),R=S.planRes,ks=Object.keys(P).sort().reverse();const wk=m=>{const a=pd(m),b=new Date(a.getTime()+6*864e5);return (a.getMonth()+1)+'/'+a.getDate()+'~'+(b.getMonth()+1)+'/'+b.getDate()};const LB={er:'응급실',ward:'병동',icu:'중환자실',cpr:'CPR'};
+  let h='<div class="panel qbox planbox" id="planBox"><h3>📅 전공의·교수 과별 당직표 올리기 <span class="hint">기획팀 「당직진료운영계획」 주간 엑셀 — 매주 한 번</span></h3><p class="hint" style="margin:0 0 10px">엑셀 파일을 그대로 넣으면 응급실·병동·중환자실·CPR 시트를 읽어, 병동 화면에서 <b>과 이름만 누르면 지금 부를 전공의·교수</b>가 나옵니다. 인턴 당직표와 따로 올립니다.</p>'+
+   '<label class="planpick"><input type="file" id="planFile" accept=".xlsx,.xls" multiple hidden><span>여기를 눌러 엑셀 파일 고르기 <small>여러 주를 한꺼번에 골라도 됩니다</small></span></label>';
+  if(R?.busy)h+='<p class="hint">읽는 중… '+esc(R.name)+'</p>';else if(R?.err)h+='<p class="bad">✕ '+esc(R.err)+' <span class="hint">('+esc(R.name)+')</span></p>';
+  else if(R?.ok)h+='<p class="good">✓ '+esc(wk(R.mon))+' 주를 읽었습니다'+(R.was?' (전에 올린 같은 주를 바꿈)':'')+' — '+Object.entries(R.cnt).map(([k,n])=>LB[k]+' '+n+'줄').join(' · ')+'</p><div class="row"><button class="hot" id="planPush">병동 화면에 올리기</button><span class="hint" id="planMsg" role="status">'+esc(S.planMsg||'')+'</span></div>';
+  if(ks.length)h+='<p class="hint" style="margin:10px 0 0">들어 있는 주: '+ks.map(k=>'<b>'+esc(wk(k))+'</b>').join(' · ')+' <button class="sm" id="planClr" style="margin-left:8px">모두 지우기</button></p>';
+  return h+'</div>'}
+{const _q=quickHtml;quickHtml=function(){const h=_q();return (stepOf()===2&&!S.draft&&staff())?h+planBoxHtml():h}}
+document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const fs=[...(t.files||[])];const mine=t.id==='planFile'||(fs.length&&fs.every(f=>/당직진료운영계획/.test(f.name||'')));if(!mine)return;e.stopImmediatePropagation();t.value='';(async()=>{for(const f of fs.filter(f=>/\.(xlsx|xls)$/i.test(f.name)))await planRead(f);S.step=2;render();$('#planBox')?.scrollIntoView({block:'center'})})()},true);
+document.addEventListener('click',async e=>{const t=e.target;if(t.id==='planPush'){t.disabled=true;S.planMsg='올리는 중…';try{await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}catch(x){S.planMsg='올리지 못했습니다 — '+(x.message||x)}render()}
+  if(t.id==='planClr'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더 누르면 지웁니다';return}LSs('ocPlan',null);S.planRes=null;render()}});
+</script>
 </body>
 </html>
