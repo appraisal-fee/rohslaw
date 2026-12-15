@@ -1,3 +1,4 @@
+function draftSave(){try{S.draft?localStorage.setItem('ocDraft',JSON.stringify(S.draft)):localStorage.removeItem('ocDraft')}catch{}}
 function draftHtml(){draftSave();const D=S.draft,ym=D.ym,days=mDays(ym),H=holSet(),T=draftStat(D),ppl=T.ppl,nm=id=>ppl.find(p=>p.id===id)?.name||id,W='일월화수목금토';
   const chip=(n,lab,bad)=>'<div class="dchip '+(n?bad:'ok')+'"><b class="num">'+n+'</b><span>'+lab+'</span></div>';
   const fairBad=T.fair.filter(f=>f.max-f.min>1||f.hmax-f.hmin>1).length;

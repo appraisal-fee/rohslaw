@@ -61,6 +61,7 @@ function erFill(ym,a,ONLY,keep){const sl=slots(ym),D0=sl.find(s=>s.code==='D'&&i
   days.forEach((d,k)=>{a[d]??={};const N=cyc[(st+k+1)%3],Dp=cyc[(st+k+2)%3];
     if(!(keep&&a[d][N0.id])&&!L[N]?.has(d)){a[d][N0.id]=N;n++}if(!(keep&&a[d][D0.id])&&!L[Dp]?.has(d)){a[d][D0.id]=Dp;n++}});return n}
 function grpSlots(ym,gs){return slots(ym).filter(s=>s.mode!=='turn'&&gs.includes(grpOf(s)))}
+function telCfgHtml(){const on=cfg().showTel;return '<div class="panel" id="telCfg"><h3 style="margin-top:0">병동 화면에 보일 정보</h3><table class="agtab"><tbody><tr><th scope="row">전공의·인턴 연락처(휴대폰·내선)</th><td><div class="seg" role="group" aria-label="전공의 연락처 표시"><button type="button" data-showtel="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">보임</button><button type="button" data-showtel="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">안 보임</button></div></td><td class="hint">기본값은 「안 보임」입니다. 바꾼 뒤 「병동에 다시 올리기」를 눌러야 병동 화면에 반영됩니다.</td></tr></tbody></table></div>'}
 function autoCfgHtml(){const g=autoGrp(),ym=shiftYm(curYm(),1);
   return '<div class="panel" id="autoCfg"><h3 style="margin-top:0">근무표 자동 초안</h3><p class="hint" style="margin:0 0 10px">켜 둔 근무표는 「당직표 올리기 → ② 근무표」에서 <b>앱이 한 달 초안을 만들어 줍니다.</b> 꺼 두면 지금처럼 다 짠 엑셀·사진만 올립니다.</p>'+
    '<table class="agtab"><thead><tr><th>근무표</th><th class="n">당직 그룹</th><th>자동 초안</th></tr></thead><tbody>'+AGRP.map(([k,n])=>{const c=grpSlots(ym,[k]).length,on=g[k];
@@ -87,4 +88,3 @@ function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=
   const byGrp={};for(const s of sl)for(const p of pool(s,ppl)){(byGrp[s.id]??=[]).push(p.id)}
   const fair=sl.map(s=>{const ps=byGrp[s.id]||[];if(!ps.length)return null;const c=ps.map(id=>cnt[id]||0),h=ps.map(id=>hc[id]||0);return{s,n:ps.length,min:Math.min(...c),max:Math.max(...c),hmin:Math.min(...h),hmax:Math.max(...h)}}).filter(Boolean);
   return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:is.filter(i=>i.rule),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
-function draftSave(){try{S.draft?localStorage.setItem('ocDraft',JSON.stringify(S.draft)):localStorage.removeItem('ocDraft')}catch{}}

@@ -39,7 +39,8 @@ const autoGrp=()=>({int:false,res:false,staff:false,...(cfg().autoGrp||{})});
 const autoAny=()=>{const g=autoGrp();return !!(g.int||g.res||g.staff)};
 const isErShift=s=>/^int-er/.test(s.id)||['D','N','3N','N3'].includes(s.code);
 const isOptSlot=s=>/브릿지/.test(s.name)||['3N','N3'].includes(s.code);
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-agrp],#agGo,#agAgain,#agBack,#agPub');if(!b)return;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-agrp],[data-showtel],#agGo,#agAgain,#agBack,#agPub');if(!b)return;
+  if(b.dataset.showtel){const on=b.dataset.showtel==='1';if(on===cfg().showTel)return;await BE.merge('app/config',{showTel:on,at:Date.now()});logAct('병동 화면 전공의 연락처 '+(on?'보임':'안 보임'));render();alertMsg('전공의 연락처를 병동 화면에서 '+(on?'보이게':'안 보이게')+' 했습니다. 「당직표 올리기」 화면의 「병동에 다시 올리기」를 누르면 반영됩니다.');return}
   if(b.dataset.agrp){await BE.merge('app/config',{autoGrp:{...autoGrp(),[b.dataset.agrp]:b.dataset.on==='1'},at:Date.now()});logAct('자동 초안 '+b.dataset.agrp+' '+(b.dataset.on==='1'?'켬':'끔'));render();return}
   if(b.id==='agGo'||b.id==='agAgain'){b.disabled=true;try{await agMake()}finally{b.disabled=false}return}
   if(b.id==='agBack'){S.draft=null;draftSave();S.step=2;render();return}
