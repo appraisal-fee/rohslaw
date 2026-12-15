@@ -77,6 +77,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
       else{await ghPutV(d);snapSave();logAct('병동 보기 주소에 당직표 올림 ('+Object.keys(d.months).join(', ')+')');msg('<span class="good">올렸습니다. 1~2분 뒤 병동 화면에 반영됩니다.</span>')}}
     catch(x){msg('<span class="bad">'+esc(x.message||x)+'</span>')}finally{t.disabled=false}return}
   if(t.id==='pubQr'){await qrPrint(wards(curYm()).map(w=>w.name));return}
+  if(t.id==='qrCommon'){if(!pubQrKey()){alertMsg('보안 QR 열쇠가 없습니다.');return}const u=pubCfg().url+'#k='+pubQrKey();$('#qrPrint').innerHTML='<div class="qp"><h1>지금당직</h1><p class="qs">지금 당직 의사 바로 보기 · 모든 병동 공용</p><a class="qi" href="'+esc(u)+'" target="_blank" rel="noopener" style="display:block">'+qrSvg(u)+'</a><p class="qt">휴대폰 카메라로 찍으면 바로 열립니다.<br>처음 한 번 <b>이 기기에서 볼 진료과</b>를 고르면 다음부터 그 과만 보입니다.</p><p class="qt2">간호스테이션 안쪽에만 붙이세요.</p><p class="qt2">개발 김은선(나04병동Unit)</p></div>';document.body.classList.add('qrprint');pageSize('A4 portrait');setTimeout(()=>doPrint(),80);return}
  }catch(x){console.error(x);alertMsg('처리하지 못했습니다: '+(x.message||x))}});
 
 
@@ -109,8 +110,3 @@ document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qDrop');if
 document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qDrop');if(d)d.classList.remove('over')});
 document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const fs=[...(e.dataTransfer?.files||[])];if(fs.length>1){S.qRes=null;impMany(fs);return}const f=fs[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
 document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;const t=e.clipboardData?.getData('text');if(t&&t.includes('\t')){e.preventDefault();S.qRes=null;S.impName='붙여넣은 표';impRead('text',t)}});
-
-/* ===== 백업 파일 저장·불러오기 (이 PC 브라우저에 있는 명단·설정·당직표를 파일 하나로, 비밀번호로 잠금) ===== */
-const BK_SKIP=new Set(['ocGhTok']);
-const bkKeys=()=>Object.keys(localStorage).filter(k=>(k.startsWith('oncall:')||/^oc[A-Z]/.test(k))&&!BK_SKIP.has(k));
-const lastBk=()=>+(localStorage.getItem('ocLastBk')||0);

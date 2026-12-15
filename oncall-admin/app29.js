@@ -1,3 +1,4 @@
+document.addEventListener('click',e=>{const t=e.target.closest('button[data-impsel]');if(!t||!S.impList)return;S.imp=S.impList[+t.dataset.impsel];S.month=S.imp.ym;S.impName=S.imp.fname;render();impCheck()});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.id==='suTokSave'){const v=$('#suTok').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){alertMsg('github_pat_ 또는 ghp_로 시작하는 열쇠를 넣으세요.');return}t.disabled=true;t.textContent='확인 중…';const D2=await ghDiag(v,pubCfg().repo);if(!D2.ok&&!/접속하지 못했|응답 오류/.test(D2.msg)){S.ghChk={ok:false,msg:'열쇠를 저장하지 않았습니다. '+D2.msg};render();return}localStorage.setItem('ocGhTok',v);S.ghChk=D2;logAct('GitHub 열쇠 저장');render();return}
   if(t.id==='ghChk'){t.disabled=true;t.textContent='확인 중…';S.ghChk=await ghDiag(pubTok(),pubCfg().repo);render();return}

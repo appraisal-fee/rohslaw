@@ -6,14 +6,14 @@ function renderNow(){const{date,phase}=dutyNow(),r=cfg().rules,ym=ymOf(date);wat
   $('#shiftChips').innerHTML=[{name:'지금'},...SH].map(x=>'<button class="chip" data-shift="'+esc(x.name)+'" aria-pressed="'+(x.name===S.shift)+'">'+esc(x.name)+(x.start?' <span class="num" style="font-weight:500">'+x.start+'~'+x.end+'</span>':'')+'</button>').join('');
   $('#shDate').hidden=S.shift==='지금';
   if(S.shift!=='지금'){const sh=SH.find(x=>x.name===S.shift);const dd=normDate($('#shDate').value)||ymd(NOW());if(document.activeElement!==$('#shDate'))$('#shDate').value=dd.replaceAll('-','');
-    [add(dd,-1),dd,add(dd,1)].forEach(x=>watch('sched/'+ymOf(x)));const{sl,list:l0,q}=nowSlotsFor(ymOf(dd));let list=l0;if(q)list=sl.filter(s=>(s.name+s.dept+s.sub).includes(q));
+    [add(dd,-1),dd,add(dd,1)].forEach(x=>watch('sched/'+ymOf(x)));const{sl,list:l0,q}=nowSlotsFor(ymOf(dd));let list=l0;if(q)list=sl.filter(s=>qHit(s.name+' '+s.dept+' '+s.sub,q));
     $('#nowTitle').textContent=fmtD(dd)+' '+sh.name+' 근무 ('+sh.start+' ~ '+(toMin(sh.end)<=toMin(sh.start)?'익일 ':'')+sh.end+') 동안의 당직';
     const groups={};for(const s of list)(groups[s.dept]??=[]).push(s);
     $('#nowBoard').innerHTML=list.length?Object.entries(groups).map(([d,ss])=>'<div class="grp"><h3 style="margin:0 0 8px">'+esc(d)+'</h3><div class="board">'+ss.sort((x,y)=>x.level-y.level).map(s=>'<div class="tag'+(+s.level>1?' l2':'')+'"><div class="slot"><span>'+esc(s.name)+'</span><span class="lv">'+LV(s.level)+'</span></div>'+shiftSegments(s,dd,sh).map(e=>blockHtml(s,e)).join('')+'</div>').join('')+'</div></div>').join(''):'<p class="banner">이 병동에 연결된 당직 그룹이 없습니다.</p>';
     $('#nowNote').textContent='근무조 시간 동안 연락할 당직 의사를 시간대 순서로 보여 줍니다. 「지금」을 누르면 현재 시각 기준으로 돌아갑니다.';return}
   $('#nowTitle').textContent=H2?'교대 시간 — '+fmtD(ymd(NOW()))+' '+H2.at+' 전후 '+r.handMin+'분':(phase==='day'?'오늘 밤 당직 ':'지금 당직 ')+fmtD(date)+' '+(isHol(date)?r.dayStart:nsOf(date))+' ~ '+fmtD(add(date,1))+' '+r.dayStart;
   const q=$('#q').value.trim();let list=S.ward==='전체'?sl:sl.filter(s=>(ws.find(w=>w.name===S.ward)?.slots||[]).includes(s.id));
-  if(q)list=sl.filter(s=>(s.name+s.dept+s.sub+(pName(dutyOf(date,s.id))?.name||'')+dutyOf(date,s.id)).includes(q));
+  if(q)list=sl.filter(s=>qHit(s.name+' '+s.dept+' '+s.sub+' '+(pName(dutyOf(date,s.id))?.name||'')+' '+dutyOf(date,s.id),q));
   const groups={};for(const s of list)(groups[s.dept]??=[]).push(s);
   $('#nowTl').innerHTML=admTlHtml(Object.values(groups).flatMap(ss=>[...ss].sort((x,y)=>x.level-y.level)));
   $('#nowBoard').innerHTML=list.length?Object.entries(groups).map(([d,ss])=>'<div class="grp"><h3 style="margin:0 0 8px">'+esc(d)+'</h3><div class="board">'+ss.sort((x,y)=>x.level-y.level).map(s=>tagHtml(s,date,H2)).join('')+'</div></div>').join(''):'<p class="banner">이 병동에 연결된 당직 그룹이 없습니다. 관리자가 설정에서 연결합니다.</p>';

@@ -9,8 +9,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.dataset.calm!==undefined){if(b.dataset.calm){CALM=b.dataset.calm;render()}return}
   if(b.hasAttribute('data-mded')){MDED=true;MDTMP=mainDepts().slice();render();return}
   if(b.dataset.mdt){const d=b.dataset.mdt;MDTMP=MDTMP||[];const i=MDTMP.indexOf(d);i>=0?MDTMP.splice(i,1):MDTMP.push(d);render();return}
-  if(b.hasAttribute('data-mdsave')){const w=$('#ward').value;if(w){if(!MDTMP||!MDTMP.length){LS.set('md:'+w,null)}else LS.set('md:'+w,JSON.stringify(MDTMP))}MDED=false;MDTMP=null;ALL=false;render();return}
-  if(b.hasAttribute('data-mdreset')){const w=$('#ward').value;if(w)LS.set('md:'+w,null);MDED=false;MDTMP=null;render();return}
+  if(b.hasAttribute('data-mdsave')){LS.set('mydepts',MDTMP&&MDTMP.length?JSON.stringify(MDTMP):null);MDED=false;MDTMP=null;ALL=false;render();return}
+  if(b.hasAttribute('data-mdreset')){const w=$('#ward').value;LS.set('mydepts',null);if(w)LS.set('md:'+w,null);MDED=false;MDTMP=null;render();return}
   if(b.hasAttribute('data-mdx')){MDED=false;MDTMP=null;render();return}
   if(b.dataset.v){V=b.dataset.v;LS.set('view',V);render();return}
   if(b.dataset.r){RANGE=b.dataset.r;LS.set('range',RANGE);render();return}

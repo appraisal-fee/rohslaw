@@ -1,3 +1,7 @@
+/* ===== 백업 파일 저장·불러오기 (이 PC 브라우저에 있는 명단·설정·당직표를 파일 하나로, 비밀번호로 잠금) ===== */
+const BK_SKIP=new Set(['ocGhTok']);
+const bkKeys=()=>Object.keys(localStorage).filter(k=>(k.startsWith('oncall:')||/^oc[A-Z]/.test(k))&&!BK_SKIP.has(k));
+const lastBk=()=>+(localStorage.getItem('ocLastBk')||0);
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.id==='bkSave'||t.id==='bkSaveQ'){const pw=($('#bkPw')?.value||'').trim();if(pw.length<6){if(t.id==='bkSaveQ'){location.hash='#setup';setTimeout(()=>{$('#bkPw')?.focus()},300);return}$('#bkMsg').innerHTML='<span class="bad">백업 비밀번호를 6자 이상 넣으세요.</span>';return}
     const data={};for(const k of bkKeys())data[k]=localStorage.getItem(k);const pack={type:'oncall-backup',v:1,app:'지금당직 (Duty Now)',made:new Date().toISOString(),keys:Object.keys(data).length,sealed:await pubSeal(data,[pw])};
@@ -14,6 +18,8 @@ document.addEventListener('change',async e=>{if(e.target.id!=='bkFile')return;co
 /* ===== 병동 코드·과 약어 (부천성모병원 병동표) ===== */
 const CODE_DEPT={OS:'정형외과',RM:'재활의학과',PD:'소아청소년과',GS:'외과',PS:'성형외과',CS:'흉부외과',OL:'이비인후과',ET:'이비인후과',GU:'비뇨의학과',UR:'비뇨의학과',NS:'신경외과',NU:'신경과',NR:'신경과',OG:'산부인과',GY:'산부인과',EY:'안과',OP:'안과',DM:'피부과',DE:'피부과',AN:'마취통증의학과',ER:'응급의학과',EM:'응급의학과',RO:'방사선종양학과',NP:'정신건강의학과',PY:'정신건강의학과',FM:'가정의학과',MD:'내과',IM:'내과',HM:'내과'};
 const BLDG={'가':'성모관','나':'성심관'};
+/* 검색: 「내과」로 찾아도 MD가, 「md」로 찾아도 내과가 나오게 */
+const KO_ALIAS={소아과:'소아청소년과',산과:'산부인과',부인과:'산부인과',비뇨기과:'비뇨의학과',재활과:'재활의학과',마취과:'마취통증의학과',응급실:'응급의학과',ICU:'중환자실',OR:'수술실'};
 const WARD_PRESET=`가10 (비포괄)OS, RM, PD
 가09 GS, PS(남), CS, OL, GU
 가08 (비포괄) NS
@@ -136,4 +142,3 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button[dat
   catch(x){steps.push([0,'지우지 못함 — '+(x.message||x)])}
   S.qRes={steps,extra:''};render()});
 document.addEventListener('click',e=>{const t=e.target.closest('button[data-impdrop]');if(!t||!S.impSrcs)return;S.impSrcs.splice(+t.dataset.impdrop,1);const L=mergeImps(S.impSrcs);S.impList=L.length?L:null;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname;impCheck()}else S.impSrcs=null;render()});
-document.addEventListener('click',e=>{const t=e.target.closest('button[data-impsel]');if(!t||!S.impList)return;S.imp=S.impList[+t.dataset.impsel];S.month=S.imp.ym;S.impName=S.imp.fname;render();impCheck()});
