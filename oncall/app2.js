@@ -269,7 +269,7 @@ function homeAsk(now){const deps=[...new Set(D.slots.filter(s=>!s.turn&&s.dept&&
   for(const g of gapsNow(now))if(g.all!==false)h+='<div class="banner">지금 인턴 공백 · '+esc(g.line)+'</div>';
   if(!mainDepts().length)h+=mainBar();
   h+=cards?'<section class="hm" aria-label="지금 부를 사람"><h2 class="hmh">지금 부를 사람</h2>'+cards+'</section>':'<div class="card hint">이 병동에 지금 표시할 당직이 없습니다. 아래 「다른 과 환자인가요?」에서 과를 골라 보세요.</div>';
-  h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 오늘 하루 흐름 <span class="hint">07시~내일 07시 · 빨간 줄이 지금</span></summary>'+(HF.tl?tlHtml({range:[b.getTime(),b.getTime()+864e5]}):'')+'</details>';
+  h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 시간대별 흐름 <span class="hint">빨간 줄이 지금</span></summary>'+(HF.tl?tlBar(now)+tlHtml():'')+'</details>';
   h+=homeAsk(now)+myCard();
   h+='<details class="hfold" data-hf="all"'+(HF.all?' open':'')+'><summary>📋 전체 당직 목록 · 진료과 설정</summary><div class="oldnow">'+old+'</div></details>';
   h+='<p class="hhelp"><button class="sm" data-onb>❓ 사용법 보기</button></p>';
@@ -284,3 +284,6 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-onb]'))onbShow(
 {const _r2=render;let done=false;render=function(){_r2.apply(this,arguments);if(!done&&D&&!WALL&&!QUICK&&!LS.get('onb')&&!document.body.classList.contains('locked')){done=true;setTimeout(onbShow,300)}}}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-askw]');if(!b)return;ASKW=b.dataset.askw===ASKW?null:(b.dataset.askw||null);render();setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30)});
+
+function tlBar(now){const[t0]=tlRange(now);const lab={day:'07~익일 07','12h':'지금 12시간','24h':'지금 24시간','3d':'3일'};
+  return '<div class="tlbar"><div class="seg" role="group" aria-label="타임라인 범위">'+['day','12h','24h','3d'].map(k=>'<button type="button" data-tlr="'+k+'" aria-pressed="'+(TLR===k)+'">'+lab[k]+'</button>').join('')+'</div>'+((TLR==='day'||TLR==='3d')?'<div class="tlnav"><button type="button" class="sm" data-tld="-1" aria-label="하루 앞">◀</button><b>'+esc(fmtD(ymd(new Date(t0))))+' 07:00</b><button type="button" class="sm" data-tld="1" aria-label="하루 뒤">▶</button>'+(TLD?'<button type="button" class="sm" data-tld="0">오늘</button>':'')+'</div>':'')+'</div>'}
