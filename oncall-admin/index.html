@@ -396,5 +396,48 @@ function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,No
  new MutationObserver(()=>{if(!busy&&!q){q=true;queueMicrotask(run)}}).observe(document.body,{childList:true,subtree:true});run()}
 
 </script>
+<script>
+/* ===== 쉽게 짜기: 못 서는 날 달력 · 사람별 횟수 막대 · 두 칸 바꾸기 · 위반 칸 빨간 표시 ===== */
+function lvcHtml(ym){try{watch('leave/'+ym)}catch{}const ppl=people(ym);if(!ppl.length)return '';const pid=ppl.some(p=>p.id===S.lvcP)?S.lvcP:(S.lvcP=ppl[0].id);const L=leaveMap(ym),mine=L[pid]||new Set,H=holSet();
+  const[y,m]=ym.split('-').map(Number),first=new Date(y,m-1,1).getDay();
+  let cal='<div class="lvcal" role="group" aria-label="못 서는 날 고르기">'+['일','월','화','수','목','금','토'].map((w,i)=>'<span class="lvw'+(i===0?' sun':i===6?' sat':'')+'">'+w+'</span>').join('')+'<span></span>'.repeat(first);
+  for(const d of mDays(ym)){const w=pd(d).getDay(),on=mine.has(d);cal+='<button type="button" data-lvc="'+d+'" aria-pressed="'+on+'" class="'+(w===0||H.has(d)?'sun':w===6?'sat':'')+'">'+(+d.slice(8))+(on?'<small>못 섬</small>':'')+'</button>'}
+  cal+='</div>';
+  const sum=ppl.filter(p=>L[p.id]?.size).map(p=>'<li><b>'+esc(p.name)+'</b> '+[...L[p.id]].sort().map(d=>(+d.slice(8))+'일').join(', ')+'</li>').join('');
+  return '<div class="lvc"><h4>못 서는 날 넣기 <span class="hint">휴가·시험·파견 — 사람을 고르고 날짜를 누르세요</span></h4><div class="lvcg"><div><select id="lvcP" aria-label="사람 고르기">'+ppl.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===pid?' selected':'')+'>'+esc(p.name)+(p.dept?' · '+esc(p.dept):'')+(L[p.id]?.size?' ('+L[p.id].size+'일)':'')+'</option>').join('')+'</select>'+cal+'</div><div class="lvsum"><b>지금까지 넣은 날</b>'+(sum?'<ul>'+sum+'</ul>':'<p class="hint">아직 없습니다. 없으면 그냥 「당직표 짜기」를 누르세요.</p>')+'<p class="hint" id="lvcMsg" role="status"></p></div></div></div>'}
+async function lvcToggle(ym,pid,d){const cur=S.leave[ym]||{ym,items:[]};const items=structuredClone(cur.items||[]);let it=items.find(x=>x.pid===pid&&x.reason==='달력 입력');
+  if(it&&it.dates.includes(d)){it.dates=it.dates.filter(x=>x!==d)}
+  else if(items.some(x=>x.pid===pid&&x.dates.includes(d))||(leaveMap(ym)[pid]?.has(d)&&!(it&&it.dates.includes(d)))){S.lvcMsg='이 날은 다른 곳(제외일·승인된 휴가 신청)에서 넣은 날이라 여기서는 지울 수 없습니다.';render();return}
+  else{if(!it){it={pid,dates:[],reason:'달력 입력'};items.push(it)}it.dates.push(d);it.dates.sort()}
+  const next={ym,items:items.filter(x=>x.dates.length)};S.leave[ym]=next;S.lvcMsg='';render();try{await BE.set('leave/'+ym,next)}catch(e){S.lvcMsg='저장하지 못했습니다 — '+(e.message||e);render()}}
+{const _ab=autoBoxHtml;autoBoxHtml=function(){let h=_ab();const ym=S.agYm||shiftYm(curYm(),1);const k='<div class="row" style="margin-top:12px"><button class="hot" id="agGo">초안 만들기</button>';
+  return h.replace('<h3>② 🪄 앱이 초안 만들기</h3>','<h3>② 🪄 당직표 짜기 <span class="hint">못 서는 날만 넣고 단추를 누르면 한 달 표가 나옵니다</span></h3>').replace(k,lvcHtml(ym)+'<div class="row" style="margin-top:12px"><button class="hot big" id="agGo">🪄 당직표 짜기</button>')}}
+function drCounts(D){const ym=D.ym,H=holSet(),ppl=people(ym),sl=slots(ym).filter(s=>D.sids.includes(s.id)&&!isErShift(s));const ids=new Set(sl.flatMap(s=>pool(s,ppl).map(p=>p.id)));const c={},h={};
+  for(const d of mDays(ym))for(const s of sl){const v=D.a[d]?.[s.id];if(!v)continue;ids.add(v);c[v]=(c[v]||0)+1;if(isHol(d,H))h[v]=(h[v]||0)+1}
+  return [...ids].map(id=>({id,name:ppl.find(p=>p.id===id)?.name||id,n:c[id]||0,h:h[id]||0})).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'ko'))}
+function drFairHtml(D){const L=drCounts(D);if(!L.length)return '';const ppl=people(D.ym);const G=new Map();for(const x of L){const q=ppl.find(p=>p.id===x.id);const k=q?(q.dept==='인턴'?'인턴':(q.prof||q.role==='교수'?'교수 · ':'')+(q.dept||'기타')):'기타';if(!G.has(k))G.set(k,[]);G.get(k).push(x)}
+  const keys=[...G.keys()].sort((a,b)=>(a==='인턴'?-1:b==='인턴'?1:a.localeCompare(b,'ko')));let uneven=0;
+  const blocks=keys.map(k=>{const A=G.get(k),mx=Math.max(1,...A.map(x=>x.n)),mn=Math.min(...A.map(x=>x.n)),avg=A.reduce((a,x)=>a+x.n,0)/A.length,ok=mx-mn<=1;if(!ok)uneven++;
+    return '<details class="fgrp"'+(!ok||k==='인턴'||keys.length<=2?' open':'')+'><summary><b>'+esc(k)+'</b> '+A.length+'명 · 평균 '+avg.toFixed(1)+'번 · 차이 '+(mx-mn)+'번 '+(ok?'<span class="good">✓ 고름</span>':'<span class="bad">고르지 않음</span>')+'</summary><div class="fairg">'+A.map(x=>'<div class="fr'+(x.n-avg>1.5?' hi':avg-x.n>1.5?' lo':'')+'"><span class="fn">'+esc(x.name)+'</span><span class="fb"><i style="width:'+(x.n/mx*100).toFixed(0)+'%"></i><i class="fh" style="width:'+(x.h/mx*100).toFixed(0)+'%"></i></span><span class="fc"><b>'+x.n+'</b>번 <small>주말·휴일 '+x.h+'</small></span></div>').join('')+'</div></details>'}).join('');
+  return '<div class="fairbox"><h4>사람별 당직 횟수 <span class="hint">같은 그룹 안에서 비교 · '+(uneven?uneven+'개 그룹이 2번 이상 차이':'모든 그룹이 고르게 나뉨 ✓')+'</span></h4>'+blocks+'<p class="hint" style="margin:6px 0 0">진한 색 = 주말·휴일 당직 · 빨간 이름 = 평균보다 많음 · 파란 이름 = 적음 · 응급실 교대 근무는 빼고 셉니다.</p></div>'}
+{const _dh=draftHtml;draftHtml=function(){const h=_dh();const bar='<div class="row swbar"><button type="button" id="dSwap" aria-pressed="'+!!S.swapMode+'">⇄ 두 칸 서로 바꾸기</button><span class="hint">'+(S.swapMode?(S.swapA?'<b>바꿀 상대 칸</b>을 누르세요 (끌어다 놓아도 됩니다)':'<b>먼저 바꿀 칸</b>을 누르세요 · 다시 누르면 끝냅니다'):'바꿔 달라는 요청이 오면: 이 단추를 누르고 두 칸을 차례로 누르면 서로 바뀝니다 · 빨간 칸 = 법 위반, 노란 칸 = 병원 규칙 경고')+'</span>'+(S.swapMsg?'<span class="bad">'+esc(S.swapMsg)+'</span>':'')+'</div>';
+  return h.replace('<div class="dtw">',drFairHtml(S.draft)+bar+'<div class="dtw'+(S.swapMode?' swapping':'')+'">')}}
+function drMark(){const w=$('.dtw');if(!w||!S.draft)return;let T;try{T=draftStat(S.draft)}catch{return}
+  if(w.dataset.mk==='1')return;w.dataset.mk='1';const mark=(i,cls)=>{if(!i.d||!i.pid)return;w.querySelectorAll('select[data-dc^="'+i.d+'|"]').forEach(x=>{if(x.value===i.pid){const td=x.closest('td');td.classList.add(cls);td.title=(td.title?td.title+'\n':'')+i.msg}})};
+  T.rule.forEach(i=>mark(i,'warnc'));T.hard.forEach(i=>mark(i,'vio'));
+  if(S.swapMode){w.querySelectorAll('td').forEach(td=>{const s=td.querySelector('select[data-dc]');if(!s)return;td.draggable=true;td.dataset.sw=s.dataset.dc;if(S.swapA===s.dataset.dc)td.classList.add('swa')})}}
+function drSwap(a,b){if(a===b){S.swapA=null;render();return}const[d1,s1]=a.split('|'),[d2,s2]=b.split('|');const D=S.draft,ym=D.ym,ppl=people(ym),SL=slots(ym);const v1=D.a[d1]?.[s1]||'',v2=D.a[d2]?.[s2]||'';
+  const ok=(v,sid)=>!v||pool(SL.find(x=>x.id===sid),ppl).some(p=>p.id===v);
+  if(!ok(v1,s2)||!ok(v2,s1)){S.swapMsg='이 두 칸은 서로 설 수 없는 사람이라 바꾸지 못했습니다 (당직 그룹이 다름).';S.swapA=null;render();return}
+  (D.a[d1]??={});(D.a[d2]??={});if(v2)D.a[d1][s1]=v2;else delete D.a[d1][s1];if(v1)D.a[d2][s2]=v1;else delete D.a[d2][s2];S.swapA=null;S.swapMsg='';const sx=$('.dtw')?.scrollLeft||0,sy=scrollY;render();requestAnimationFrame(()=>{const w=$('.dtw');if(w)w.scrollLeft=sx;scrollTo(0,sy)})}
+{const _r=render;render=function(){const r=_r.apply(this,arguments);const go=()=>{try{drMark();const m=$('#lvcMsg');if(m&&S.lvcMsg)m.textContent=S.lvcMsg}catch(e){console.warn(e)}};go();Promise.resolve(r).then(()=>{go();requestAnimationFrame(go);setTimeout(go,60)});return r}}
+document.addEventListener('click',e=>{const t=e.target;const lv=t.closest?.('[data-lvc]');if(lv){lvcToggle(S.agYm||shiftYm(curYm(),1),S.lvcP,lv.dataset.lvc);return}
+  if(t.id==='dSwap'){S.swapMode=!S.swapMode;S.swapA=null;S.swapMsg='';render();return}
+  const td=t.closest?.('td[data-sw]');if(td&&S.swapMode){if(!S.swapA){S.swapA=td.dataset.sw;S.swapMsg='';const sx=$('.dtw')?.scrollLeft||0,sy=scrollY;render();requestAnimationFrame(()=>{const w=$('.dtw');if(w)w.scrollLeft=sx;scrollTo(0,sy)})}else drSwap(S.swapA,td.dataset.sw)}});
+document.addEventListener('change',e=>{if(e.target.id==='lvcP'){S.lvcP=e.target.value;S.lvcMsg='';render()}if(e.target.id==='agYm'){S.agYm=e.target.value;render()}});
+document.addEventListener('dragstart',e=>{const td=e.target.closest?.('td[data-sw]');if(td&&S.swapMode){S.swapA=td.dataset.sw;e.dataTransfer.setData('text/plain',td.dataset.sw);e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragover',e=>{if(S.swapMode&&e.target.closest?.('td[data-sw]'))e.preventDefault()});
+document.addEventListener('drop',e=>{const td=e.target.closest?.('td[data-sw]');if(td&&S.swapMode&&S.swapA){e.preventDefault();drSwap(S.swapA,td.dataset.sw)}});
+</script>
 </body>
 </html>
