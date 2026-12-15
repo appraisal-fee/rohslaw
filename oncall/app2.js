@@ -136,3 +136,4 @@ load();setInterval(()=>{if(D&&V==='now'&&!$('#pwDlg').open)render()},30000);setI
 let WL=null;async function wake(){try{if('wakeLock' in navigator&&!document.hidden&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch{}}document.addEventListener('click',wake,{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();WL=null;wake()}});
 if('serviceWorker' in navigator&&!/claude|usercontent/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('toggle',e=>{if(e.target.classList?.contains('morebox'))try{LS.set('moreOpen',e.target.open?'1':'0')}catch{}},true);

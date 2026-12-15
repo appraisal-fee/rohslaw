@@ -36,7 +36,7 @@ function wardSlots(){const w=D.wards.find(x=>x.name===$('#ward').value);let ids=
   const M=mainDepts(),rank=s=>{const i=M.indexOf(s.dept);return i<0?99:i};if(w)for(const s of D.slots)if(M.includes(s.dept)||(ALL&&M.length&&!s.turn))set.add(s.id);
   let L=D.slots.filter(s=>set.has(s.id));if(M.length&&!ALL)L=L.filter(s=>M.includes(s.dept)||s.dept==='인턴');
   return L.sort((a,b)=>rank(a)-rank(b)||(a.dept==='인턴'?1:0)-(b.dept==='인턴'?1:0)||(a.prof?1:0)-(b.prof?1:0))}
-function mainBar(){const w=D.wards.find(x=>x.name===$('#ward').value);if(!w)return '';const M=mainDepts();if(MDED)return mdEditHtml(w);const mine=!!mdMine(w.name);return '<div class="mbar"><div class="mtx">'+(mine?'<span class="mdmine">이 기기에서 바꾼 과</span>':'')+(w?.note?'<span class="wnote">'+esc(w.note)+'</span>':'')+''+M.map(d=>'<b class="nw">'+esc(d)+'</b>').join('<span>·</span>')+'<span class="nw">+ 인턴</span></div><div class="mbtns"><button class="sm" data-mded>✏️ 진료과 바꾸기</button><button class="sm" id="findBtn">🔎 과로 찾기</button><button class="sm" data-all aria-pressed="'+ALL+'">'+(ALL?'주 진료과만':'모든 과')+'</button></div></div>'}
+function mainBar(){const w=D.wards.find(x=>x.name===$('#ward').value);if(!w)return '';const M=mainDepts();if(MDED)return mdEditHtml(w);const mine=!!mdMine(w.name);return '<div class="mbar"><div class="mtx">'+(mine?'<span class="mdmine">이 기기에서 바꾼 과</span>':'')+(w?.note?'<span class="wnote">'+esc(w.note)+'</span>':'')+''+M.map(d=>'<b class="nw">'+esc(d)+'</b>').join('<span>·</span>')+'<span class="nw">+ 인턴</span></div><details class="mmore"><summary aria-label="진료과 설정 열기">⋯ 진료과</summary><div class="mbtns"><button class="sm" data-mded>✏️ 진료과 바꾸기</button><button class="sm" id="findBtn">🔎 과로 찾기</button><button class="sm" data-all aria-pressed="'+ALL+'">'+(ALL?'주 진료과만':'모든 과')+'</button></div></details></div>'}
 function mdEditHtml(w){const T=MDTMP||mainDepts();const def=mainDefault(w);const all=[...new Set([...D.slots.filter(s=>!s.turn&&s.dept&&s.dept!=='인턴'&&!s.prof).map(s=>s.dept),...def,...T])].sort((a,b)=>a.localeCompare(b,'ko'));
   return '<div class="card mded"><div class="myrow"><b>✏️ '+esc(w.name)+' 진료과 바꾸기</b><span class="hint">이 기기에서만 바뀝니다</span></div><p class="hint" style="margin:4px 0 8px">눌러서 켜고 끕니다. 켠 순서대로 위에 나옵니다. QR 기본값: '+esc(def.join(' · ')||'없음')+'</p><div class="fchips">'+
    all.map(d=>{const i=T.indexOf(d);return '<button data-mdt="'+esc(d)+'" aria-pressed="'+(i>=0)+'">'+(i>=0?'<span class="mdno">'+(i+1)+'</span>':'')+esc(d)+'</button>'}).join('')+'</div><div class="row mdbtns"><button class="pri" data-mdsave>이대로 저장</button><button data-mdreset>QR 기본값으로</button><button data-mdx>취소</button></div></div>'}
@@ -63,6 +63,37 @@ function skillsHtml(now){const K=D.skills,nm=sid=>{const c=curFor(sid,now),w=who
   return '<details class="card skbox"><summary><b>🩺 술기 담당 · Back-up</b> <span class="hint">'+esc(K.title||'')+'</span></summary>'+(live?'<div class="sk-live">지금 '+live+'</div>':'')+
    '<div class="sk-list">'+K.rows.map(r=>'<div class="sk"><b class="sk-n">'+esc(r[0])+'</b><div class="sk-r"><span class="sk-l">담당</span><span>'+esc(r[1])+'</span></div><div class="sk-r"><span class="sk-l">Back-up</span><span>'+esc(r[2])+'</span></div></div>').join('')+'</div>'+
    (K.notes&&K.notes.length?'<ul class="sk-notes">'+K.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+'</details>'}
+/* ===== A안: 지금 우리 병동에 연락할 사람 ===== */
+const PLAIN=[[/\bMD\b/g,'내과'],[/\bGS\b/g,'외과'],[/\bPD\b/g,'소아청소년과'],[/\bGY\b/g,'산부인과'],[/\bOS\b/g,'정형외과'],[/\bNS\b/g,'신경외과'],[/\bER\b/g,'응급실'],[/\bOR\b/g,'수술실']];
+const plain=t=>PLAIN.reduce((x,[a,b])=>x.replace(a,b),String(t||''));
+function wardIn(label,ward){label=String(label||'');if(!ward)return false;if(ward==='중환자실')return /ICU|중환자/.test(label);if(ward==='응급실')return /\bER\b|응급/.test(label);
+  const m=/^([가-힣])(\d{2})$/.exec(ward);if(!m)return label.includes(ward);const re=/([가-힣])(\d{2})(?:\s*~\s*([가-힣])?(\d{2}))?/g;let x;
+  while((x=re.exec(label))){if(x[1]!==m[1])continue;const a=+x[2],b=x[4]?+x[4]:a;if((!x[3]||x[3]===m[1])&&+m[2]>=Math.min(a,b)&&+m[2]<=Math.max(a,b))return true}return false}
+function wardIn2(label,ward){const m=/^([가-힣])(\d{2})$/.exec(ward);if(m&&new RegExp(m[1]+'병동').test(label))return true;return wardIn(label,ward)}
+function rCat(label,ward){const L=String(label||''),isER=/\bER\b|응급/.test(L),isICU=/ICU|중환자/.test(L);
+  if(ward==='응급실')return isER?(isICU?{k:'proc',lab:'복수천자'}:{k:'er',lab:'응급실 인턴'}):null;
+  if(isICU)return ward==='중환자실'?(/복수천자/.test(L)?{k:'proc',lab:'복수천자'}:{k:'icu',lab:'중환자실 내과 환자'}):null;
+  if(isER)return null;
+  if(/MD\s*\/\s*GS\s*외/.test(L))return /병동/.test(L)?{k:'etc',lab:'그 외 과 환자'}:null;
+  if(/수술/.test(L))return null;
+  if(/\bMD\b/.test(L)){if(/[가-힣]\d{2}|[가-힣]병동/.test(L)&&!wardIn2(L,ward))return null;return ward==='중환자실'?{k:'icu',lab:'중환자실 내과 환자'}:{k:'md',lab:'내과 환자'}}
+  if(/\bGS\b/.test(L))return{k:'gs',lab:'외과 환자'};return null}
+const CATS=['er','icu','md','gs','etc','proc'];
+function catNow(t,ward,k){const out=[];for(const d of [ymd(t),addD(ymd(t),-1)])for(const r of monthOf(d)?.routes||[]){if(!r[0].startsWith(d))continue;if(T(r[0])<=t&&t<T(r[1])){const c=rCat(r[2],ward);if(c&&c.k===k){const sid=r[3].find(id=>curFor(id,t));if(sid){const cc=curFor(sid,t);out.push({r,c,w:who(cc),lab:c.lab})}}}}return out}
+function tTxt(iso){return (iso.slice(0,10)!==ymd(NOW())?'내일 ':'')+hhmm(iso)}
+const isoOf=t=>ymd(t)+'T'+pad(t.getHours())+':'+pad(t.getMinutes());
+function heroHtml(now,res){const ward=$('#ward').value;if(!ward||ALL)return '';let h='',rw='';
+  for(const k of CATS){const cur=catNow(now,ward,k);if(!cur.length)continue;const names=[...new Set(cur.map(x=>x.w.name))];const first=cur[0];
+    let end=new Date(Math.min(...cur.map(x=>+T(x.r[1])))),nxt=null;
+    for(let hop=0;hop<4;hop++){const nn=catNow(new Date(end.getTime()+60000),ward,k);if(!nn.length)break;const nm=[...new Set(nn.map(x=>x.w.name))];if(nm.join()===names.join()){end=new Date(Math.min(...nn.map(x=>+T(x.r[1]))));continue}nxt={names:nm,at:end};break}
+    rw+='<div class="hrow"><div class="hk">'+esc(first.lab)+'</div><div class="hname">'+(names.length>1?cur.filter((x,i,A)=>A.findIndex(y=>y.w.name===x.w.name)===i).map(x=>esc(x.w.name)+' <small>'+esc(plain(x.r[2]).replace(/\s*내과\s*/,' ').trim())+'</small>').join('<br>'):esc(names[0]))+'</div><div class="hmeta">'+esc(tTxt(isoOf(end)))+'까지'+(nxt?' → <b>'+nxt.names.map(esc).join(' · ')+'</b>':'')+'</div>'+cur.map(x=>callBtn(x.w)).filter((v,i,a)=>v&&a.indexOf(v)===i).join('')+'</div>'}
+  if(rw&&ward!=='응급실'&&ward!=='중환자실'&&!catNow(now,ward,'etc').length){let nx=null;for(let m=30;m<=16*60&&!nx;m+=30){const t2=new Date(now.getTime()+m*60000),c2=catNow(t2,ward,'etc');if(c2.length){const st=new Date(Math.max(...c2.map(x=>+T(x.r[0]))));nx={at:st,name:c2[0].w.name}}}
+    rw+='<div class="hrow"><div class="hk">그 외 과 환자</div><div class="hname off">각 과 담당 의사</div><div class="hmeta">'+(nx?esc(tTxt(isoOf(nx.at)))+'부터 → <b>'+esc(nx.name)+'</b>':'')+'</div></div>'}
+  if(rw)h+='<div class="hlab">지금 우리 병동 인턴</div>'+rw;
+  const M=mainDepts(),rows=res.filter(s=>M.includes(s.dept)).sort((a,b)=>M.indexOf(a.dept)-M.indexOf(b.dept));
+  if(rows.length){h+=(h?'<div class="hsep"></div>':'')+'<div class="hlab">우리 병동 진료과 당직</div><table class="htab"><tbody>'+rows.map(s=>{const c=curFor(s.id,now),w=who(c),nx=nextFor(s.id,now),lab=s.name.replace(/\s*당직$/,'');
+      return '<tr><th scope="row">'+esc(lab)+'</th>'+(w?'<td class="hn">'+esc(w.name)+'</td><td class="ht">'+esc(tTxt(c[5]))+'까지'+(callBtn(w)?' '+callBtn(w):'')+'</td>':'<td class="hn off">낮에는 과 담당의</td><td class="ht">'+(nx?esc(tTxt(nx[4]))+'부터 '+esc(who(nx).name):'')+'</td>')+'</tr>'}).join('')+'</tbody></table>'}
+  return h?'<section class="card hero" aria-label="지금 연락할 사람">'+h+'</section>':''}
 function renderNow(){const now=NOW(),sl=wardSlots(),ids=new Set(sl.map(s=>s.id)),H=D.hand||30;const wo=D.wards.find(x=>x.name===$('#ward').value);let h=(WALL?'<div class="wallbar"><b>'+esc(($('#ward').value||'전체 병동')+(wo?.label?' · '+wo.label:''))+'</b><span class="wclock">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span><button class="sm" id="wallBtn">벽걸이 끄기</button></div>':'')+findPanel(now)+mainBar();
   const res=sl.filter(s=>s.dept!=='인턴'&&!s.prof),int=sl.filter(s=>s.dept==='인턴'),prof=sl.filter(s=>s.prof);
   const anyOn=res.some(s=>curFor(s.id,now));const hol=!!D.hol[ymd(now)]||[0,6].includes(now.getDay());
@@ -70,9 +101,11 @@ function renderNow(){const now=NOW(),sl=wardSlots(),ids=new Set(sl.map(s=>s.id))
   for(const g of gapsNow(now))if(g.all!==false)h+='<div class="banner">지금 인턴 공백 · '+esc(g.line)+'</div>';
   if(D.priv&&!PRIV)h+='<div class="lockinfo"><span>🔒 <b>전화 버튼</b>은 간호스테이션의 <b>보안 QR</b>을 한 번 찍으면 나옵니다.</span><button data-lock>📷 QR 찍기</button></div>';
   const sec=(title,list,cls)=>{const rows=list.map(s=>rowHtml(s,now,H,anyOn)).join('');return rows?'<section class="card list '+(cls||'')+'"><h2>'+title+'</h2>'+rows+'</section>':''};
+  const HERO=heroHtml(now,res);h+=HERO;const ST=h.length;
   h+=sec('레지던트 당직',res)+sec('인턴 당직',int)+sec('교수 당직 <span class="hint">필요할 때</span>',prof,'prof');
   const R=routesNow(now,ids);if(R.length)h+='<details class="card rtbox" open><summary><b>지금 콜 받는 인턴 (구역·시간대별)</b> <span class="hint">'+R.length+'건</span></summary>'+R.map(r=>'<div class="route"><div><b>'+esc(r[2])+'</b><div class="hint">'+esc(hhmm(r[0]))+'~'+esc(hhmm(r[1]))+(r[5]?' · '+esc(r[5]):'')+'</div></div><div class="who">'+(L=>L.length?L:r[3].slice(0,1))(r[3].filter(sid=>curFor(sid,now))).map((sid,i,A)=>{const c=curFor(sid,now),w=who(c),s=slotOf(sid);return '<div class="wr"><span><span class="hint">'+(A.length>1?(i+1)+'순위 ':'')+esc((s?.name||sid).replace(/^인턴 /,''))+'</span><br><b>'+esc(w?w.name:'근무 아님')+'</b></span>'+(w?callBtn(w):'')+'</div>'}).join('')+(r[4]?'<div class="wr"><b>'+esc(r[4])+'</b></div>':'')+'</div></div>').join('')+'</details>';
   if(D.skills&&D.skills.rows&&!WALL)h+=skillsHtml(now);
+  if(HERO&&h.length>ST){const rest=h.slice(ST);h=h.slice(0,ST)+'<details class="card morebox"'+(LS.get('moreOpen')==='1'?' open':'')+'><summary>다른 과 · 인턴 전체 · 술기 담당 보기</summary>'+rest.replace(/<details class="card rtbox" open>/,'<details class="card rtbox">')+'</details>'}
   if(!Object.keys(D.months||{}).length)h+='<div class="card hint">아직 올라간 당직표가 없습니다. 수련교육부가 당직표를 올리면 여기에 나옵니다.</div>';else if(!res.length&&!int.length&&!prof.length)h+='<div class="card hint">이 병동에 연결된 당직이 없습니다.</div>';if(!ME())h+='<p class="mereg"><button class="linkish" data-mepick>전공의·인턴이신가요? 내 이름을 등록하면 내 당직과 바뀐 내용을 맨 위에 보여 드립니다</button></p>';$('#main').innerHTML=h}
 function renderDays(){const now=NOW(),sl=wardSlots(),n={day:1,week:7,two:14,month:31}[RANGE]||1;const t0=ymd(now);
   let h=mainBar()+'<div class="chips">'+[['day','오늘'],['week','1주일'],['two','2주일'],['month','한 달']].map(([k,l])=>'<button data-r="'+k+'" aria-pressed="'+(k===RANGE)+'">'+l+'</button>').join('')+'</div><div class="card">';
