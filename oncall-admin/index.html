@@ -356,6 +356,27 @@
 <script src="app29.js"></script>
 <script src="app30.js"></script>
 <script>
+/* ===== 이달 당직표에서 칸을 눌러 바로 고치기 ===== */
+let TED=null;
+function tedIssues(ym,a,d,pids){const res=validate(ym,a);const near=x=>!x.d||Math.abs((pd(x.d)-pd(d))/864e5)<=7;return res.issues.filter(i=>(i.hard||i.rule)&&near(i)&&(!i.pid||pids.includes(i.pid)))}
+function tedOpen(ym,d,sid){const s=slots(ym).find(x=>x.id===sid);if(!s)return;const sc=S.sched[ym]||{a:{}};const v=sc.a?.[d]?.[sid]||'';const ppl=people(ym),L=leaveMap(ym),P=prefMap(ym);
+  TED={ym,d,sid,old:v};let dlg=$('#tedDlg');if(!dlg){dlg=document.createElement('dialog');dlg.id='tedDlg';dlg.className='teddlg';document.body.append(dlg)}
+  const pick=s.mode==='auto'?'<select id="tedSel" aria-label="당직 설 사람"><option value="">— 비우기</option>'+pool(s,ppl).map(q=>{const on=Object.entries(sc.a?.[d]||{}).some(([k,x])=>x===q.id&&k!==sid&&!isTurnId(k));return '<option value="'+esc(q.id)+'"'+(q.id===v?' selected':'')+'>'+esc(q.name)+(yr(q)?' '+q.year:'')+(L[q.id]?.has(d)?' (휴가)':P.off[q.id]?.has(d)?' (불가희망)':on?' (같은 날 다른 당직)':P.want[q.id]?.has(d)?' (희망)':'')+'</option>'}).join('')+(v&&!pool(s,ppl).some(q=>q.id===v)?'<option value="'+esc(v)+'" selected>'+esc(pName(v)?.name||v)+'</option>':'')+'</select>'
+    :'<input id="tedSel" value="'+esc(v)+'" placeholder="이름 연락처" aria-label="당직 설 사람">';
+  dlg.innerHTML='<form method="dialog"><h3 style="margin:0 0 4px">'+esc(fmtD(d))+' · '+esc(s.name)+'</h3><p class="hint" style="margin:0 0 10px">지금: <b>'+esc(v?(pName(v)?.name||v):'(빈칸)')+'</b></p>'+pick+'<div id="tedChk" class="tedchk"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button value="x">닫기</button><button class="pri" id="tedSave" type="button">저장</button></div><p class="hint" style="margin:8px 0 0">저장하면 칸에 「수정」 표시가 남고, 위 「병동에 다시 올리기」로 병동 화면에 반영됩니다.</p></form>';
+  dlg.showModal();tedCheck()}
+function tedCheck(){if(!TED)return;const{ym,d,sid,old}=TED;const nv=($('#tedSel')?.value||'').trim();const a=structuredClone(S.sched[ym]?.a||{});(a[d]??={});if(nv)a[d][sid]=nv;else delete a[d][sid];
+  const box=$('#tedChk');if(!box)return;if(nv===old){box.innerHTML='';return}
+  let I=[];try{const before=new Set(tedIssues(ym,S.sched[ym]?.a||{},d,[old,nv].filter(Boolean)).map(i=>i.d+'|'+i.pid+'|'+i.msg));I=tedIssues(ym,a,d,[old,nv].filter(Boolean)).filter(i=>!before.has(i.d+'|'+i.pid+'|'+i.msg))}catch(e){console.warn(e)}
+  box.innerHTML=I.length?'<p class="bad" style="margin:10px 0 4px"><b>바꾸면 새로 생기는 문제 '+I.length+'건</b></p><ul class="issues" style="margin:0">'+I.slice(0,6).map(i=>'<li class="'+(i.hard?'bad':'rulec')+'">'+(i.d?esc(fmtD(i.d))+' ':'')+esc(pName(i.pid)?.name||'')+' — '+esc(i.msg)+'</li>').join('')+'</ul><p class="hint" style="margin:4px 0 0">그래도 저장할 수 있습니다.</p>':'<p class="good" style="margin:10px 0 0">✓ 바꿔도 전공의법·병원 규칙 문제 없음</p>'}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-ted]');if(c){const[d,sid]=c.dataset.ted.split('|');tedOpen(S.tMonth||curYm(),d,sid);return}
+  if(e.target.id==='tedSave'){(async()=>{const{ym,d,sid,old}=TED;const nv=($('#tedSel')?.value||'').trim();if(nv===old){$('#tedDlg').close();return}const a=structuredClone(S.sched[ym]?.a||{});(a[d]??={});if(nv)a[d][sid]=nv;else delete a[d][sid];
+    try{await setSched(ym,a,null,'이달 당직표에서 수정');logAct(fmtD(d)+' '+(slots(ym).find(x=>x.id===sid)?.name||'')+' → '+(pName(nv)?.name||nv||'(비움)'));$('#tedDlg').close();TED=null;render()}catch(x){alertMsg('저장하지 못했습니다 — '+(x.message||x))}})()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[data-ted]')){e.preventDefault();e.target.click()}});
+document.addEventListener('change',e=>{if(e.target.id==='tedSel')tedCheck()});
+document.addEventListener('input',e=>{if(e.target.id==='tedSel'&&e.target.tagName==='INPUT')tedCheck()});
+</script>
+<script>
 /* ===== 진료과 풀네임 + 과별 색 표시 (화면 글자만 바꿈 · 저장 자료는 그대로) ===== */
 const FULLD={MD:'내과',IM:'내과',HM:'내과',GS:'외과',GY:'산부인과',OG:'산부인과',OBGY:'산부인과',PD:'소아청소년과',PED:'소아청소년과',OS:'정형외과',NS:'신경외과',NU:'신경과',NR:'신경과',UR:'비뇨의학과',GU:'비뇨의학과',ET:'이비인후과',ENT:'이비인후과',OL:'이비인후과',CS:'흉부외과',TS:'흉부외과',RM:'재활의학과',AN:'마취통증의학과',PS:'성형외과',EY:'안과',OP:'안과',DM:'피부과',DE:'피부과',ER:'응급실',EM:'응급의학과',OR:'수술실',ICU:'중환자실',FM:'가정의학과',NP:'정신건강의학과',PY:'정신건강의학과',RO:'방사선종양학과'};
 const DCOL={'내과':'md','외과':'gs','산부인과':'gy','소아청소년과':'pd','정형외과':'os','신경외과':'ns','신경과':'ns','비뇨의학과':'ur','이비인후과':'ent','흉부외과':'cs','재활의학과':'rm','마취통증의학과':'an','성형외과':'ps','안과':'ey','피부과':'dm','응급실':'er','응급의학과':'er','수술실':'an','중환자실':'icu','가정의학과':'etc','정신건강의학과':'etc','방사선종양학과':'etc'};

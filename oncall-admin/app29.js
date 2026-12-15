@@ -1,3 +1,12 @@
+document.addEventListener('click',async e=>{const t=e.target.closest('button[data-updel]');if(!t)return;const ym=t.dataset.updel;
+  if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent=(+ym.slice(5))+'월 당직표를 지웁니다 — 한 번 더 누르세요';t.classList.add('danger');setTimeout(()=>{if(t.isConnected){t.dataset.arm='';t.textContent='삭제';t.classList.remove('danger')}},6000);return}
+  t.disabled=true;t.textContent='지우는 중…';const steps=[];
+  try{const sc=S.sched[ym]||{};await setSched(ym,{},{pub:false,appr:null},'당직표 삭제');await schedMerge(ym,{tw:{},files:[],upAt:0,gaps:(sc.gaps||[]).filter(g=>g.src!=='imp')});logAct(ym+' 올린 당직표 삭제');steps.push([1,ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 당직표 삭제']);
+    const miss=setupMiss();if(miss.length)steps.push([0,'병동 화면에는 아직 반영되지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);
+    else{const left=(await pubMonths()).filter(x=>x.pub).length;const d=await buildPub({empty:!left});await ghPutV(d);snapSave();steps.push([1,'병동 화면에서도 뺌 — 반영 확인 중'+(left?'':' (올라간 당직표 없음)')])}}
+  catch(x){steps.push([0,'지우지 못함 — '+(x.message||x)])}
+  S.qRes={steps,extra:''};render()});
+document.addEventListener('click',e=>{const t=e.target.closest('button[data-impdrop]');if(!t||!S.impSrcs)return;S.impSrcs.splice(+t.dataset.impdrop,1);const L=mergeImps(S.impSrcs);S.impList=L.length?L:null;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname;impCheck()}else S.impSrcs=null;render()});
 document.addEventListener('click',e=>{const t=e.target.closest('button[data-impsel]');if(!t||!S.impList)return;S.imp=S.impList[+t.dataset.impsel];S.month=S.imp.ym;S.impName=S.imp.fname;render();impCheck()});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.id==='suTokSave'){const v=$('#suTok').value.trim();if(!/^(github_pat_|ghp_)/.test(v)){alertMsg('github_pat_ 또는 ghp_로 시작하는 열쇠를 넣으세요.');return}t.disabled=true;t.textContent='확인 중…';const D2=await ghDiag(v,pubCfg().repo);if(!D2.ok&&!/접속하지 못했|응답 오류/.test(D2.msg)){S.ghChk={ok:false,msg:'열쇠를 저장하지 않았습니다. '+D2.msg};render();return}localStorage.setItem('ocGhTok',v);S.ghChk=D2;logAct('GitHub 열쇠 저장');render();return}

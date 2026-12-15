@@ -65,3 +65,9 @@ async function pubSeal(obj,secrets){const K=crypto.getRandomValues(new Uint8Arra
 async function pubMonths(){const now=ymOf(ymd(NOW())),out=[];for(const ym of [shiftYm(now,-1),now,shiftYm(now,1),shiftYm(now,2)]){let sc=S.sched[ym];if(!sc){try{sc=await BE.get('sched/'+ym);if(sc)S.sched[ym]=sc}catch{}}if(sc?.a&&Object.keys(sc.a).length)out.push({ym,pub:!!sc.pub})}return out}
 /* dutyWin 분(일 번호×1440+분) → 'YYYY-MM-DDTHH:MM' */
 function absT(d,min){const off=min-di(d)*1440,dt=pd(d);dt.setMinutes(dt.getMinutes()+off);return ymd(dt)+'T'+pad(dt.getHours())+':'+pad(dt.getMinutes())}
+/* 병동 화면 「바뀐 칸」: 확정 뒤 14일 안에 바뀐 칸 (처음 값 → 지금 값) */
+function pubChg(ym){const sc=S.sched[ym];if(!sc?.pubAt)return [];const since=Date.now()-14*864e5,m={};const nm=v=>{if(!v)return '';const p=pName(v);return p?p.name:String(v).replace(TEL_RE,'').replace(/\s{2,}/g,' ').trim()};
+  for(const h of histOf(ym)){if(h.at<since||isTurnId(h.s))continue;const k=h.d+'|'+h.s;if(!m[k])m[k]={d:h.d,s:h.s,from:h.from,at:h.at};m[k].to=h.to;m[k].at=h.at}
+  return Object.values(m).filter(x=>(x.from||'')!==(sc.a?.[x.d]?.[x.s]||'')).map(x=>[x.d,x.s,nm(x.from),nm(sc.a?.[x.d]?.[x.s]||''),x.at]).sort((a,b)=>b[4]-a[4]).slice(0,200)}
+/* 올린 판 기록 (되돌리기용) — 이 PC에 최근 6판 */
+function pubHist(){try{return JSON.parse(localStorage.getItem('ocPubHist')||'[]')}catch{return []}}

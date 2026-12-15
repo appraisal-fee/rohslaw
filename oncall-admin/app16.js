@@ -1,3 +1,10 @@
+function pubHistPush(){try{const cur=localStorage.getItem('ocPubSnap');if(!cur)return;const at=+(localStorage.getItem('ocPubAt')||0);const L=pubHist().filter(x=>x.at!==at);L.unshift({at,by:S.me?.name||S.me?.id||'',snap:JSON.parse(cur)});localStorage.setItem('ocPubHist',JSON.stringify(L.slice(0,6)))}catch(e){console.warn(e)}}
+function pubHistHtml(){if(!planA()||!staff())return '';const L=pubHist();const cnt=sn=>Object.entries(sn||{}).map(([ym,x])=>(+ym.slice(5))+'월 '+Object.values(snapA(x)).reduce((n,r)=>n+Object.keys(r||{}).length,0)+'칸').join(', ');
+  return '<div class="panel"><h3 style="margin-top:0">↩️ 올린 판 되돌리기 <span class="hint">— 병동 화면에 잘못 올렸을 때</span></h3>'+(L.length?'<p class="hint" style="margin:0 0 8px">이 PC에서 올렸던 바로 전 판들입니다. 고르면 그 판으로 당직표를 되돌린 뒤 병동 화면에 다시 올립니다. 되돌린 기록은 칸마다 「수정」으로 남습니다.</p><ul class="issues" style="margin:0">'+L.map((x,i)=>'<li class="row" style="justify-content:space-between;align-items:center;gap:8px"><span><b>'+esc(fmtT(x.at))+'</b>에 올렸던 판'+(x.by?' · '+esc(x.by):'')+' <span class="hint">('+esc(cnt(x.snap))+')</span></span><button class="sm" data-rbk="'+i+'">이 판으로 되돌리기</button></li>').join('')+'</ul><p class="hint" id="rbkMsg" style="margin:6px 0 0"></p>'+(S.rbkRes?'<ul class="issues" style="margin:8px 0 0">'+S.rbkRes+'</ul>':''):'<p class="hint" style="margin:0">아직 기록이 없습니다. 다음에 병동 화면에 올릴 때부터 바로 전 판이 여기 남습니다.</p>')+'</div>'}
+async function pubRollback(i){const x=pubHist()[i];if(!x)throw new Error('기록을 찾지 못했습니다');const steps=[];let extra='';
+  for(const[ym,v]of Object.entries(x.snap)){const OLD=structuredClone(S.sched[ym]?.a||{});const ex={pub:true};if(v.a){ex.notice=v.n||'';try{ex.gaps=JSON.parse(v.g||'[]')}catch{}}await setSched(ym,structuredClone(snapA(v)),ex,'이전 판으로 되돌리기');extra+=changeNotice(ym,OLD,S.sched[ym]?.a||{},true);steps.push([1,(+ym.slice(5))+'월 당직표를 '+fmtT(x.at)+' 판으로 되돌림'])}
+  try{await pushAll();steps.push([1,'병동 화면에 다시 올림 — 반영 확인 중'])}catch(e){steps.push([0,'병동 화면에 올리지 못함 — '+(e.message||e)])}
+  logAct('올린 판 되돌리기 ('+fmtT(x.at)+')');return{steps,extra}}
 async function buildPub(opt={}){const M=(await pubMonths()).filter(x=>x.pub);if(!M.length&&!opt.empty)throw new Error('확정된 달이 없습니다. 「월 당직표」에서 확정한 뒤 올리세요.');
   const pw=pubPw();if((!pw||pw.length<4)&&!pubQrOn())throw new Error('병동 비밀번호(4자 이상)를 먼저 정하거나 보안 QR을 켜세요.');
   const people={},tels={},mt={},hol={};const sl=[],slSeen=new Set(),months={};const r=cfg().rules;
@@ -7,7 +14,7 @@ async function buildPub(opt={}){const M=(await pubMonths()).filter(x=>x.pub);if(
       if(p){people[p.id]??={n:p.name,dp:p.dept,y:p.year?String(p.year):'',r:p.dept==='인턴'?rot(p):''};if(p.tel)tels[p.id]=String(p.tel);cells.push([d,s.id,p.id,null,absT(d,x),absT(d,y)])}
       else{const t=String(v);const ph=t.match(TEL_RE);const clean=t.replace(TEL_RE,'').replace(/\s{2,}/g,' ').replace(/[\s,/·-]+$/,'').trim();if(ph)mt[d+'|'+s.id]=ph.join(', ');cells.push([d,s.id,null,clean||'—',absT(d,x),absT(d,y)])}}}
     const rts=[];for(const d of mDays(ym))for(const rt of OPS().routes||[]){const ok=rt.days==='all'||(rt.days==='ho'?isHol(d):!isHol(d));if(!ok)continue;if(rt.cond&&sc.a?.[d]?.[rt.cond])continue;if(rt.need&&!sc.a?.[d]?.[rt.need])continue;let x=di(d)*1440+toMin(rt.s),y=di(d)*1440+toMin(rt.e);if(y<=x)y+=1440;rts.push([absT(d,x),absT(d,y),rt.area,rt.to||[],rt.text||'',rt.note||'',rt.scope||''])}
-    months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts}}
+    months[ym]={ver:sc.ver||0,verAt:sc.verAt||0,verMemo:sc.verMemo||'',notice:sc.notice||'',gaps:(sc.gaps||[]).map(g=>({s:g.s.replace(' ','T'),e:g.e.replace(' ','T'),line:gapLine(g),all:g.who!=='ids'})),cells,routes:rts,chg:pubChg(ym)}}
   const ws=wards(M[0]?.ym||curYm()).map(w=>({name:w.name,slots:w.slots,main:mainOf(w),label:w.label||wardLabel(w.name),note:w.note||''}));
   if(pubQrOn()&&!pubQrKey())throw new Error('보안 QR 열쇠가 없습니다 — 「처음 설정」에서 받은 열쇠를 넣으세요');const secrets=pubQrOn()?[pubQrKey()]:[pw];
   const inner={v:2,app:'지금당직 (Duty Now)',org:'가톨릭대학교 부천성모병원',made:new Date().toISOString(),madeBy:S.me?.name||S.me?.id||'',hand:+r.handMin||30,slots:sl,wards:ws,people,hol,months,tel:cfg().showTel?{p:tels,m:mt}:{p:{},m:{}},ext:cfg().showTel?extGet():{},/* 기본: 병동 화면에 전화번호를 싣지 않음 (설정에서 켤 수 있음) */skills:OPS().skills||null};
@@ -52,20 +59,3 @@ async function qrPrintItems(items){if(!pubCfg().url){alertMsg('「⚙ 병동 보
   $('#qrPrint').innerHTML=h;document.body.classList.add('qrprint');pageSize('A4 portrait');setTimeout(()=>doPrint(),80)}
 async function bkOpen(pack,pw){for(const w of pack.wraps){try{const wk=await pubKey(pw,b64d(w.salt));const K=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},wk,b64d(w.ct));const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['decrypt']);
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(pack.iv)},ck,b64d(pack.ct))))}catch{}}return null}
-function bkHtml(){if(BE.mode!=='local'||!staff())return '';const lb=lastBk(),days=lb?Math.floor((Date.now()-lb)/864e5):null;
-  return '<div class="panel" id="bkBox"><h3 style="margin:0 0 6px">💾 백업 · 다른 PC로 옮기기</h3>'+
-   '<p class="hint" style="margin:0 0 8px">명단·연락처, 병동·QR 설정, 보안 QR 열쇠, 열 짝, 올린 당직표가 <b>이 PC의 브라우저</b>에만 있습니다. 백업 파일로 저장해 두면 PC를 바꾸거나 브라우저 기록이 지워져도 그대로 되살릴 수 있습니다. 파일은 백업 비밀번호로 잠기고, GitHub 열쇠는 넣지 않습니다.</p>'+
-   '<p style="margin:0 0 8px">마지막 백업: '+(lb?'<b>'+esc(fmtStamp(lb))+'</b>'+(days>30?' <span class="rulec">('+days+'일 전 — 새로 저장하세요)</span>':''):'<span class="rulec">아직 없음</span>')+'</p>'+
-   '<div class="row"><input type="password" id="bkPw" placeholder="백업 비밀번호 (6자 이상)" autocomplete="new-password" style="width:200px;min-height:40px" aria-label="백업 비밀번호"><button class="pri" id="bkSave">백업 파일 저장</button><label class="btnlike" for="bkFile">백업 불러오기</label><input type="file" id="bkFile" accept=".json,.ocbak" hidden><span class="hint" id="bkMsg"></span></div></div>'}
-function qHit(text,q){const exp=String(text).replace(/[A-Za-z]{2,3}/g,m=>m+' '+(CODE_DEPT[m.toUpperCase()]||''));const hay=exp.replace(/\s+/g,'').toUpperCase();
-  const qq=String(q).replace(/\s+/g,'');const alt=[qq,CODE_DEPT[qq.toUpperCase()]||'',KO_ALIAS[qq]||''].filter(Boolean);return alt.some(x=>hay.includes(x.toUpperCase()))}
-function wardLabel(n){const m=String(n).match(/^([가나])0?(\d{1,2})$/);return m?BLDG[m[1]]+' '+(+m[2])+'층':''}
-/* 「가10 (비포괄)OS, RM, PD」 → {name:'가10', main:[과…], note, codes} */
-function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.split('\t').map(x=>x.trim());name=c.shift();rest=c.join(', ')}else{const m=l.match(/^(\S+)\s*(.*)$/);name=m?m[1]:l;rest=m?m[2]:''}
-  name=name.replace(/^([가나])(\d)$/,'$10$2');const notes=[],main=[],unk=[];
-  rest=rest.replace(/^\s*\(([^)]*)\)\s*/,(_,x)=>{notes.push(x.trim());return ''}).replace(/(^|[,\s])\(([^)]*)\)/g,(_,a,x)=>{notes.push(x.trim());return a});
-  for(let tok of rest.split(/[,，·\/]+/).map(x=>x.trim()).filter(Boolean)){let sub='';tok=tok.replace(/\(([^)]*)\)/,(_,x)=>{sub=x.trim();return ''}).trim();
-    if(/^sub\s*icu$/i.test(tok)){notes.push('SUB ICU');continue}if(/항암/.test(tok)){if(!main.includes('내과'))main.push('내과');notes.push('항암병동');continue}
-    const up=tok.toUpperCase().replace(/\s/g,'');let d=CODE_DEPT[up]||(/^IM[A-Z]$/.test(up)?'내과':'')||(known||[]).find(k=>k===tok||k.startsWith(tok)||tok.startsWith(k.replace(/과$/,'')));
-    if(d){if(!main.includes(d))main.push(d);if(sub)notes.push((/^[A-Z]+$/.test(up)?up+' ':'')+sub)}else unk.push(tok)}
-  return{name,main:main.slice(0,5),note:[...new Set(notes)].join(' · '),codes:rest.replace(/\s+/g,' ').trim(),unk}}

@@ -1,3 +1,20 @@
+function bkHtml(){if(BE.mode!=='local'||!staff())return '';const lb=lastBk(),days=lb?Math.floor((Date.now()-lb)/864e5):null;
+  return '<div class="panel" id="bkBox"><h3 style="margin:0 0 6px">💾 백업 · 다른 PC로 옮기기</h3>'+
+   '<p class="hint" style="margin:0 0 8px">명단·연락처, 병동·QR 설정, 보안 QR 열쇠, 열 짝, 올린 당직표가 <b>이 PC의 브라우저</b>에만 있습니다. 백업 파일로 저장해 두면 PC를 바꾸거나 브라우저 기록이 지워져도 그대로 되살릴 수 있습니다. 파일은 백업 비밀번호로 잠기고, GitHub 열쇠는 넣지 않습니다.</p>'+
+   '<p style="margin:0 0 8px">마지막 백업: '+(lb?'<b>'+esc(fmtStamp(lb))+'</b>'+(days>30?' <span class="rulec">('+days+'일 전 — 새로 저장하세요)</span>':''):'<span class="rulec">아직 없음</span>')+'</p>'+
+   '<div class="row"><input type="password" id="bkPw" placeholder="백업 비밀번호 (6자 이상)" autocomplete="new-password" style="width:200px;min-height:40px" aria-label="백업 비밀번호"><button class="pri" id="bkSave">백업 파일 저장</button><label class="btnlike" for="bkFile">백업 불러오기</label><input type="file" id="bkFile" accept=".json,.ocbak" hidden><span class="hint" id="bkMsg"></span></div></div>'}
+function qHit(text,q){const exp=String(text).replace(/[A-Za-z]{2,3}/g,m=>m+' '+(CODE_DEPT[m.toUpperCase()]||''));const hay=exp.replace(/\s+/g,'').toUpperCase();
+  const qq=String(q).replace(/\s+/g,'');const alt=[qq,CODE_DEPT[qq.toUpperCase()]||'',KO_ALIAS[qq]||''].filter(Boolean);return alt.some(x=>hay.includes(x.toUpperCase()))}
+function wardLabel(n){const m=String(n).match(/^([가나])0?(\d{1,2})$/);return m?BLDG[m[1]]+' '+(+m[2])+'층':''}
+/* 「가10 (비포괄)OS, RM, PD」 → {name:'가10', main:[과…], note, codes} */
+function parseWardLine(l,known){let name,rest;if(l.includes('\t')){const c=l.split('\t').map(x=>x.trim());name=c.shift();rest=c.join(', ')}else{const m=l.match(/^(\S+)\s*(.*)$/);name=m?m[1]:l;rest=m?m[2]:''}
+  name=name.replace(/^([가나])(\d)$/,'$10$2');const notes=[],main=[],unk=[];
+  rest=rest.replace(/^\s*\(([^)]*)\)\s*/,(_,x)=>{notes.push(x.trim());return ''}).replace(/(^|[,\s])\(([^)]*)\)/g,(_,a,x)=>{notes.push(x.trim());return a});
+  for(let tok of rest.split(/[,，·\/]+/).map(x=>x.trim()).filter(Boolean)){let sub='';tok=tok.replace(/\(([^)]*)\)/,(_,x)=>{sub=x.trim();return ''}).trim();
+    if(/^sub\s*icu$/i.test(tok)){notes.push('SUB ICU');continue}if(/항암/.test(tok)){if(!main.includes('내과'))main.push('내과');notes.push('항암병동');continue}
+    const up=tok.toUpperCase().replace(/\s/g,'');let d=CODE_DEPT[up]||(/^IM[A-Z]$/.test(up)?'내과':'')||(known||[]).find(k=>k===tok||k.startsWith(tok)||tok.startsWith(k.replace(/과$/,'')));
+    if(d){if(!main.includes(d))main.push(d);if(sub)notes.push((/^[A-Z]+$/.test(up)?up+' ':'')+sub)}else unk.push(tok)}
+  return{name,main:main.slice(0,5),note:[...new Set(notes)].join(' · '),codes:rest.replace(/\s+/g,' ').trim(),unk}}
 function extGuess(rows){const ws=wardList(),D=deptChoices(),cand=[];for(const r of rows){const cells=r.map(v=>String(v??'').trim()).filter(Boolean);if(!cells.length)continue;const num=cells.find(v=>/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,'')));if(!num)continue;cand.push({label:cells.filter(v=>v!==num).join(' '),num:num.replace(/\s/g,'')})}
   const pick=(test,pref)=>{const L=cand.filter(c=>test(c.label.replace(/\s/g,'')));return(L.find(c=>pref.test(c.label))||L[0])?.num||''};
   const out={dept:{},ward:{},edu:''};for(const d of D){const dd=d.replace(/\s/g,'');const v=pick(l=>l.includes(dd)&&!new RegExp('[가-힣]'+dd).test(l.replace(dd,'')),/의국|전공의|당직|의사실|레지던트/);if(v)out.dept[d]=v}
@@ -17,7 +34,7 @@ async function extRead(){let rows=[];const f=$('#extFile').files[0];if(f){if(/\.
   const flat=[];for(const r of rows){const c=r.map(v=>String(v??'').trim());let buf=[];for(const v of c){buf.push(v);if(/^(\d{4}|0\d{1,2}-?\d{3,4}-?\d{4})$/.test(v.replace(/\s/g,''))){flat.push(buf);buf=[]}}}
   const g=extGuess(flat);const E=extGet();const m={dept:{...(E.dept||{}),...g.out.dept},ward:{...(E.ward||{}),...g.out.ward},edu:g.out.edu||E.edu||''};extSet(m);S.extOpen=true;for(const el of $$('[data-ext]')){const k=el.dataset.ext;const v=k==='edu'?m.edu:(k.startsWith('dept:')?m.dept[k.slice(5)]:m.ward[k.slice(5)]);if(v)el.value=v}
   setTimeout(()=>{const x=$('#extMsg');if(x)x.innerHTML='<span class="good">번호 '+g.n+'개를 읽어 의국 '+Object.keys(g.out.dept).length+' · 병동 '+Object.keys(g.out.ward).length+(g.out.edu?' · 수련교육부':'')+'를 채웠습니다. 확인 후 「내선 저장」.</span>'},80)}
-function snapSave(){const o={};for(const[ym,sc]of Object.entries(S.sched))if(sc?.pub&&sc.a)o[ym]={a:sc.a,n:sc.notice||'',g:JSON.stringify(sc.gaps||[])};try{localStorage.setItem('ocPubSnap',JSON.stringify(o));localStorage.setItem('ocPubAt',String(Date.now()))}catch{}}
+function snapSave(){pubHistPush();const o={};for(const[ym,sc]of Object.entries(S.sched))if(sc?.pub&&sc.a)o[ym]={a:sc.a,n:sc.notice||'',g:JSON.stringify(sc.gaps||[])};try{localStorage.setItem('ocPubSnap',JSON.stringify(o));localStorage.setItem('ocPubAt',String(Date.now()))}catch{}}
 function pendingDiff(){const snap=snapGet(),out=[];for(const[ym,sc]of Object.entries(S.sched)){if(!sc?.pub)continue;if(!snap[ym]){out.push({ym,kind:'all'});continue}const A=snapA(snap[ym]),B=sc.a||{};if(snap[ym].a){if((snap[ym].n||'')!==(sc.notice||''))out.push({ym,kind:'notice'});if((snap[ym].g||'[]')!==JSON.stringify(sc.gaps||[]))out.push({ym,kind:'gaps'})}for(const d of mDays(ym))for(const s of slots(ym)){if(s.mode==='turn')continue;const a=A[d]?.[s.id]||'',b=B[d]?.[s.id]||'';if(a!==b)out.push({ym,d,s,a,b})}}return out}
 async function pushAll(){const miss=setupMiss();if(miss.length)throw new Error('처음 설정이 끝나지 않았습니다 ('+miss.join(', ')+') — 위 「처음 설정」에서 넣어 주세요');const d=await buildPub();await ghPutV(d);snapSave();return 'gh'}
 function pendingHtml(){if(!planA()||!staff())return '';const P=pendingDiff();if(!P.length)return '';const nm=v=>v?(pName(v)?.name||String(v)):'—';const mo=ym=>(+ym.slice(5))+'월';

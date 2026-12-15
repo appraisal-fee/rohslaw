@@ -12,7 +12,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.hasAttribute('data-mdsave')){LS.set('mydepts',MDTMP&&MDTMP.length?JSON.stringify(MDTMP):null);MDED=false;MDTMP=null;ALL=false;render();return}
   if(b.hasAttribute('data-mdreset')){const w=$('#ward').value;LS.set('mydepts',null);if(w)LS.set('md:'+w,null);MDED=false;MDTMP=null;render();return}
   if(b.hasAttribute('data-mdx')){MDED=false;MDTMP=null;render();return}
-  if(b.dataset.v){V=b.dataset.v;LS.set('view',V);render();return}
+  if(b.dataset.v){V=b.dataset.v;LS.set('view2',V);render();return}
   if(b.dataset.r){RANGE=b.dataset.r;LS.set('range',RANGE);render();return}
   if(b.dataset.tm){LS.set('tym',b.dataset.tm);render();return}
   if(b.id==='qGo'){Q=$('#q').value;renderSearch();return}
@@ -130,7 +130,7 @@ $('#pwDlg').addEventListener('close',scanStop);
     rec.onresult=e=>{const t=e.results[0][0].transcript.replace(/[.?!]/g,'').trim();const ws=D?D.wards.map(w=>w.name):[];const wd=ws.find(w=>t.replace(/\s/g,'').includes(w.replace(/\s/g,'')));
       if(wd){$('#ward').value=wd;LS.set('ward',wd);V='now'}else{Q=t.replace(/(당직|의사|찾아\s*줘|누구|지금|좀|알려\s*줘|전화|번호)/g,' ').replace(/\s+/g,' ').trim();V='search'}render()};
     rec.onend=()=>{rec=null;m.classList.remove('on');m.textContent='🎤'};rec.onerror=rec.onend;try{rec.start()}catch{rec.onend()}})})();
-if(WALL)document.body.classList.add('wall');
+if(WALL){document.body.classList.add('wall');V='now'}
 load();setInterval(()=>{if(D&&(V==='now'||V==='tl')&&!$('#pwDlg').open)render()},30000);setInterval(()=>{if(!document.hidden)load()},120000);
 /* 병동 태블릿: 지금 당직 화면을 켜 두면 화면이 꺼지지 않게 (지원 기기만) */
 let WL=null;async function wake(){try{if('wakeLock' in navigator&&!document.hidden&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch{}}document.addEventListener('click',wake,{once:true});
@@ -199,3 +199,33 @@ function fullDom(root){if(!root)return;const W=document.createTreeWalker(root,No
     if(i<s.length)f.append(s.slice(i));n.replaceWith(f)}}
 {let busy=false;const run=()=>{if(busy)return;busy=true;try{fullDom($('#main'));fullDom($('#ward'))}finally{busy=false}};
  new MutationObserver(()=>{if(!busy)queueMicrotask(run)}).observe($('#main'),{childList:true,subtree:true});run()}
+
+/* ===== 바뀐 칸 · 빈 당직 경고 · 글자 크게 · 내 당직 달력 바로가기 ===== */
+function chgAll(){return Object.values(D?.months||{}).flatMap(m=>m.chg||[])}
+function chgMapV(){const m={};for(const c of chgAll())m[c[0]+'|'+c[1]]=c;return m}
+function chgBox(){const t0=addD(ymd(NOW()),-1),ids=new Set(wardSlots().map(s=>s.id)),since=Date.now()-7*864e5;
+  const L=chgAll().filter(c=>c[0]>=t0&&ids.has(c[1])&&c[4]>=since).sort((a,b)=>a[0]<b[0]?-1:1);if(!L.length)return '';
+  const seen=+(LS.get('chgseen')||0),fresh=L.some(c=>c[4]>seen);
+  return '<details class="card chgbox'+(fresh?' fresh':'')+'"'+(fresh?' open':'')+'><summary>🔔 최근 바뀐 당직 <b>'+L.length+'건</b>'+(fresh?' <span class="newb">새로 바뀜</span>':'')+'</summary><ul>'+L.slice(0,20).map(c=>'<li><span class="num">'+esc(fmtD(c[0]))+'</span> '+esc(plain(slotOf(c[1])?.name||c[1]))+': <s>'+esc(c[2]||'빈칸')+'</s> → <b>'+esc(c[3]||'빈칸')+'</b></li>').join('')+'</ul>'+(fresh?'<button class="sm" data-chgok>확인했어요</button>':'')+'</details>'}
+function gapWarn(){const now=NOW(),night=ymd(now.getHours()<7?new Date(now.getTime()-864e5):now);const m=monthOf(night);if(!m)return '';const isWE=d=>!!D.hol[d]||[0,6].includes(pd(d).getDay());
+  const days=[...new Set(m.cells.map(c=>c[0]))];const L=[];
+  for(const s of wardSlots()){if(s.turn||s.prof)continue;if(m.cells.some(c=>c[0]===night&&c[1]===s.id))continue;
+    const same=days.filter(d=>d!==night&&isWE(d)===isWE(night));const on=same.filter(d=>m.cells.some(c=>c[0]===d&&c[1]===s.id)).length;
+    if(!(same.length&&on/same.length>=.8))continue;const ref=m.cells.find(c=>c[1]===s.id&&isWE(c[0])===isWE(night));if(!ref)continue;
+    const off=x=>+T(x)-+pd(ref[0]);const a0=+pd(night)+off(ref[4]),a1=+pd(night)+off(ref[5]);if(a1<=+now||a0>=+now+12*3600e3)continue;
+    L.push(plain(s.name)+' ('+hhmm(ref[4])+'~'+(ref[5].slice(0,10)!==ref[4].slice(0,10)?'익일 ':'')+hhmm(ref[5])+')')}
+  if(!L.length)return '';const g=(m.gaps||[]).filter(x=>x.all!==false&&T(x.s)<=T(night+'T20:00')&&T(night+'T20:00')<T(x.e)).map(x=>x.line);
+  return '<div class="gapw" role="alert"><b>⚠ 지금부터 12시간 안에 비어 있는 당직</b><div>'+L.map(esc).join(' · ')+'</div><small>'+(g.length?'당직표 안내: '+esc(g.join(' / ')):'평소에는 있는 당직인데 오늘은 비어 있습니다. 과 의국이나 수련교육부에 확인하세요.')+'</small></div>'}
+function bigSet(on){document.documentElement.classList.toggle('big',on);LS.set('big',on?'1':null)}
+if(LS.get('big'))document.documentElement.classList.add('big');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chgok],[data-big],[data-calgo]');if(!b)return;
+  if(b.hasAttribute('data-chgok')){LS.set('chgseen',String(Date.now()));render();return}
+  if(b.hasAttribute('data-big')){bigSet(!document.documentElement.classList.contains('big'));render();return}
+  if(b.hasAttribute('data-calgo')){if(ME()&&D.people[ME()]){const n=icsOut(ME());b.textContent=n?'📅 '+n+'개 당직을 달력 파일로 받았습니다':'📅 남은 당직이 없습니다'}else mePicker();return}});
+/* 화면마다 끼워 넣기 */
+{const _r=render;render=function(){_r.apply(this,arguments);try{if(!D)return;const M=$('#main');if(!M)return;
+  if(V==='tl'||V==='now'){const top=gapWarn()+chgBox();if(top){const ref=M.querySelector('.tnstrip,.tlbar,.nowline');ref?ref.insertAdjacentHTML('beforebegin',top):M.insertAdjacentHTML('afterbegin',top)}}
+  if(V==='table'&&!M.querySelector('[data-calgo]'))M.insertAdjacentHTML('afterbegin','<div class="calgo"><button class="sm" data-calgo>📅 내 당직을 휴대폰 달력에 넣기</button><span class="hint">전공의·인턴 본인용 — 이름을 한 번 고르면 됩니다</span></div>');
+  const mb=M.querySelector('.mbtns');if(mb&&!mb.querySelector('[data-big]'))mb.insertAdjacentHTML('beforeend','<button class="sm" data-big aria-pressed="'+document.documentElement.classList.contains('big')+'">🔠 글자 '+(document.documentElement.classList.contains('big')?'보통으로':'크게')+'</button>');
+  const CM=chgMapV();if(Object.keys(CM).length){
+    M.querySelectorAll('table td[data-k],.tlb[data-k]').forEach(x=>{const c=CM[x.dataset.k];if(c){x.classList.add('chgd');x.title='바뀜: '+(c[2]||'빈칸')+' → '+(c[3]||'빈칸')}})}}catch(x){console.warn(x)}}}

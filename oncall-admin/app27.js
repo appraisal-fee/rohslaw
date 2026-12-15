@@ -65,6 +65,8 @@ const b64e=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const pubQrKey=(mk)=>{try{let k=localStorage.getItem('ocQrKey');if(!k&&mk){const a=crypto.getRandomValues(new Uint8Array(15));k=b64e(a).replace(/\+/g,'-').replace(/\//g,'_');localStorage.setItem('ocQrKey',k);localStorage.setItem('ocQrKeyAt',String(Date.now()))}return k}catch{return ''}};
 const pubQrOn=()=>{try{return localStorage.getItem('ocQrTel')!=='0'}catch{return true}};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rbk]');if(!b)return;if(b.dataset.arm!=='1'){document.querySelectorAll('[data-rbk]').forEach(x=>{x.dataset.arm='';x.textContent='이 판으로 되돌리기'});b.dataset.arm='1';b.textContent='한 번 더 누르면 되돌립니다';const m=$('#rbkMsg');if(m)m.textContent='지금 당직표가 이 판으로 바뀌고 병동 화면에도 바로 올라갑니다.';return}
+  b.disabled=true;b.textContent='되돌리는 중…';try{const r=await pubRollback(+b.dataset.rbk);S.rbkRes=r.steps.map(x=>'<li class="'+(x[0]?'good':'bad')+'">'+(x[0]?'✓ ':'✕ ')+esc(x[1])+'</li>').join('')+(r.extra||'');render()}catch(x){S.rbkRes='<li class="bad">되돌리지 못했습니다 — '+esc(x.message||x)+'</li>';render()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='pubBox')S.pubOpen=e.target.open;if(e.target.id==='mdBox')S.mdOpen=e.target.open},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const msg=h=>{const m=$('#pubMsg');if(m)m.innerHTML=h};
  try{
@@ -108,5 +110,3 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
 
 document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qDrop');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qDrop');if(d)d.classList.remove('over')});
-document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const fs=[...(e.dataTransfer?.files||[])];if(fs.length>1){S.qRes=null;impMany(fs);return}const f=fs[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
-document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;const t=e.clipboardData?.getData('text');if(t&&t.includes('\t')){e.preventDefault();S.qRes=null;S.impName='붙여넣은 표';impRead('text',t)}});

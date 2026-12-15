@@ -1,3 +1,6 @@
+document.addEventListener('drop',e=>{const d=e.target.closest?.('#qDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const fs=[...(e.dataTransfer?.files||[])];if(fs.length>1){S.qRes=null;impMany(fs);return}const f=fs[0];if(f){S.qRes=null;impRead('file',f).catch(x=>alertMsg('읽지 못했습니다: '+(x.message||x)))}});
+document.addEventListener('paste',e=>{if(!planA()||!staff()||location.hash!=='#month')return;const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;const t=e.clipboardData?.getData('text');if(t&&t.includes('\t')){e.preventDefault();S.qRes=null;S.impName='붙여넣은 표';impRead('text',t)}});
+
 /* ===== 백업 파일 저장·불러오기 (이 PC 브라우저에 있는 명단·설정·당직표를 파일 하나로, 비밀번호로 잠금) ===== */
 const BK_SKIP=new Set(['ocGhTok']);
 const bkKeys=()=>Object.keys(localStorage).filter(k=>(k.startsWith('oncall:')||/^oc[A-Z]/.test(k))&&!BK_SKIP.has(k));
@@ -133,12 +136,3 @@ document.addEventListener('change',e=>{if(e.target.id==='rosFile'&&e.target.file
 document.addEventListener('dragover',e=>{const d=e.target.closest?.('#qRosDrop');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest?.('#qRosDrop');if(d)d.classList.remove('over')});
 document.addEventListener('drop',e=>{const d=e.target.closest?.('#qRosDrop');if(!d)return;e.preventDefault();d.classList.remove('over');const f=e.dataTransfer?.files?.[0];if(f)rosQuick(f)});
-document.addEventListener('click',async e=>{const t=e.target.closest('button[data-updel]');if(!t)return;const ym=t.dataset.updel;
-  if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent=(+ym.slice(5))+'월 당직표를 지웁니다 — 한 번 더 누르세요';t.classList.add('danger');setTimeout(()=>{if(t.isConnected){t.dataset.arm='';t.textContent='삭제';t.classList.remove('danger')}},6000);return}
-  t.disabled=true;t.textContent='지우는 중…';const steps=[];
-  try{const sc=S.sched[ym]||{};await setSched(ym,{},{pub:false,appr:null},'당직표 삭제');await schedMerge(ym,{tw:{},files:[],upAt:0,gaps:(sc.gaps||[]).filter(g=>g.src!=='imp')});logAct(ym+' 올린 당직표 삭제');steps.push([1,ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 당직표 삭제']);
-    const miss=setupMiss();if(miss.length)steps.push([0,'병동 화면에는 아직 반영되지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);
-    else{const left=(await pubMonths()).filter(x=>x.pub).length;const d=await buildPub({empty:!left});await ghPutV(d);snapSave();steps.push([1,'병동 화면에서도 뺌 — 반영 확인 중'+(left?'':' (올라간 당직표 없음)')])}}
-  catch(x){steps.push([0,'지우지 못함 — '+(x.message||x)])}
-  S.qRes={steps,extra:''};render()});
-document.addEventListener('click',e=>{const t=e.target.closest('button[data-impdrop]');if(!t||!S.impSrcs)return;S.impSrcs.splice(+t.dataset.impdrop,1);const L=mergeImps(S.impSrcs);S.impList=L.length?L:null;S.imp=L[0]||null;if(S.imp){S.month=S.imp.ym;S.impName=S.imp.fname;impCheck()}else S.impSrcs=null;render()});

@@ -201,3 +201,8 @@ th .dpn,.thty .dpn,.tlb .dpn,.hint .dpn,.m .dpn{font-weight:inherit}
 .dc-cs{--dc:light-dark(#9f1239,#fda4af)}.dc-rm{--dc:light-dark(#4d7c0f,#bef264)}.dc-an{--dc:light-dark(#475569,#cbd5e1)}.dc-ps{--dc:light-dark(#a21caf,#f0abfc)}
 .dc-ey{--dc:light-dark(#0369a1,#7dd3fc)}.dc-dm{--dc:light-dark(#a16207,#fde047)}.dc-er{--dc:light-dark(#b91c1c,#fca5a5)}.dc-icu{--dc:light-dark(#b45309,#fcd34d)}.dc-etc{--dc:light-dark(#475569,#cbd5e1)}
 
+
+td.ted{cursor:pointer}td.ted:hover,td.ted:focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
+.teddlg{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;width:min(440px,92vw)}
+.teddlg::backdrop{background:rgba(0,0,0,.45)}.teddlg select,.teddlg input{width:100%;font-size:16px}
+.tedtip{color:var(--pink);font-weight:700}
