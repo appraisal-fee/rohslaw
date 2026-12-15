@@ -13,13 +13,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('ocTheme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <h1>지금당직 <small class="en">Duty Now</small></h1>
   <div><div class="clock num" id="clock">--:--</div><div class="phase" id="phase">불러오는 중</div></div>
   <span class="mode" id="mode"></span>
-  <button class="hb" id="instBtn" hidden>앱 설치</button><button class="hb" id="ntfBtn" hidden>알림 켜기</button>
+  <button class="hb" id="themeBtn" title="화면 밝기: 자동 → 어둡게 → 밝게" aria-label="화면 밝기 바꾸기">🌓 자동</button><button class="hb" id="instBtn" hidden>앱 설치</button><button class="hb" id="ntfBtn" hidden>알림 켜기</button>
   <span class="who" id="who" hidden><b id="whoName"></b><button id="pwBtn">비밀번호 변경</button><button id="outBtn">로그아웃</button></span>
 </div></header>
 

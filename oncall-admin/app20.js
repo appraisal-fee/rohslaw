@@ -28,6 +28,8 @@ function syncHtml(){const m=syncMeta(),pw=syncPw(),ok=pw.length>=10;
    '<tr><th scope="row">자동 저장</th><td><label class="chk"><input type="checkbox" id="syAuto"'+(LSg('ocSyncAuto')==='0'?'':' checked')+'> 병동에 올릴 때마다 함께 저장</label></td></tr>'+
    '<tr><th scope="row">마지막 저장</th><td>'+(m?'<b>'+esc(fmtStamp(Date.parse(m.made)))+'</b> · '+esc(m.by||'')+(m.user?' · '+esc(m.user):''):'<span class="hint">아직 없음</span>')+'</td></tr></tbody></table>'+
    '<div class="row" style="margin-top:12px"><button class="pri" data-sync="save">☁ 지금 저장</button><button data-sync="load">☁ 불러오기</button></div><p id="syMsg" role="status" style="margin:8px 0 0">'+(S.syMsg||'')+'</p></div>'}
+/* 화면 밝기: 자동(기기 설정) → 어둡게 → 밝게 */
+function themeLabel(){const t=document.documentElement.dataset.theme||'auto';const b=document.getElementById('themeBtn');if(b)b.textContent={auto:'🌓 자동',dark:'🌙 어둡게',light:'☀️ 밝게'}[t]}
 /* 응급실 인턴: Day → 다음 날 Night → 쉼 (3명 순환) */
 function erFill(ym,a,ONLY,keep){const sl=slots(ym),D0=sl.find(s=>s.code==='D'&&isErShift(s)&&ONLY.has(s.id)),N0=sl.find(s=>s.code==='N'&&isErShift(s)&&ONLY.has(s.id));if(!D0||!N0)return 0;
   const ppl=people(ym),ps=pool(N0,ppl).map(p=>p.id).sort();if(ps.length<3)return 0;const L=leaveMap(ym),days=mDays(ym);

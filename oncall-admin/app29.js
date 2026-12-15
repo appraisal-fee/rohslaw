@@ -50,7 +50,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-swap
       let msg='당직표에 반영했습니다.';if(!setupMiss().length){try{const d=await buildPub();await ghPutV(d);msg+=' 병동 화면에도 올렸습니다(1~2분 뒤 반영).'}catch(x){msg+=' 병동에는 올리지 못했습니다 — '+(x.message||x)}}
       S.swapIn=null;S.swMsg='';alertMsg('✓ 맞교환 승인 — '+msg);render()}catch(x){S.swMsg='<span class="bad">'+esc(x.message||String(x))+'</span>';render()}return}});
 /* ================= 여러 PC에서 함께 쓰기 (GitHub에 잠가 두기) ================= */
-const SYNC_PATH='oncall-admin/store.sealed.json',SYNC_LOCAL=new Set(['ocGhTok','ocSyncPw','ocSyncSha','ocSyncMeta','ocPcName','ocMoreOn','ocDraft','ocSyncAuto']);
+const SYNC_PATH='oncall-admin/store.sealed.json',SYNC_LOCAL=new Set(['ocGhTok','ocSyncPw','ocSyncSha','ocSyncMeta','ocPcName','ocMoreOn','ocDraft','ocSyncAuto','ocTheme']);
 const LSg=k=>{try{return localStorage.getItem(k)}catch{return null}},LSs=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
 const syncPw=()=>LSg('ocSyncPw')||'',syncMeta=()=>{try{return JSON.parse(LSg('ocSyncMeta')||'null')}catch{return null}},pcName=()=>LSg('ocPcName')||'';
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-sync]');if(!b)return;const k=b.dataset.sync;const pwIn=$('#syPw')?.value?.trim(),pcIn=$('#syPc')?.value?.trim();
@@ -61,6 +61,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-sync
   catch(x){if(x.conflict){S.syncConflict={made:x.meta?.made,by:x.meta?.by};S.syMsg='<span class="bad">다른 PC가 먼저 저장했습니다. 위 안내에서 고르세요.</span>'}else S.syMsg='<span class="bad">'+esc(x.message||String(x))+'</span>';render()}});
 document.addEventListener('change',e=>{if(e.target.id==='syAuto')LSs('ocSyncAuto',e.target.checked?'1':'0')});
 setTimeout(syncCheck,2500);
+document.addEventListener('click',e=>{if(e.target.closest('#themeBtn')){const cur=document.documentElement.dataset.theme||'auto',nx={auto:'dark',dark:'light',light:'auto'}[cur];if(nx==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=nx;try{nx==='auto'?localStorage.removeItem('ocTheme'):localStorage.setItem('ocTheme',nx)}catch{}themeLabel()}});
+setTimeout(themeLabel,0);
 /* ================= 자동 초안 (플랜 A 안에서) ================= */
 const AGRP=[['int','인턴 당직표'],['res','전공의 과별 당직표'],['staff','스태프(교수) 콜 당직']];
 const grpOf=s=>(s.dept==='인턴'||/^int-/.test(s.id))?'int':(+s.level===3?'staff':'res');
@@ -89,25 +91,3 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-qstep],#mo
   if(b.dataset.qstep){S.qRes=null;S.step=+b.dataset.qstep;render();scrollTo({top:0,behavior:'smooth'});return}
   if(b.id==='moreTg'){setMore(!document.body.classList.contains('moreOn'));render();return}
   if(b.id==='goPubSet'){setMore(true);S.pubOpen=true;location.hash='#month';setTimeout(()=>{const x=$('#pubBox');if(x){x.open=true;x.scrollIntoView({behavior:'smooth',block:'start'})}},400)}});
-/* ----- 링크 한 번으로 보안 QR 열쇠 맞추기 (#setqr=열쇠) ----- */
-(()=>{const m=/^#setqr=([A-Za-z0-9_-]{16,64})$/.exec(location.hash);if(!m)return;
-  try{localStorage.setItem('ocQrKey',m[1]);localStorage.setItem('ocQrTel','1');localStorage.setItem('ocQrKeyAt',String(Date.now()))}catch{}
-  history.replaceState(null,'',location.pathname+location.search);
-  const box=document.createElement('div');box.id='qrFix';box.setAttribute('role','dialog');box.setAttribute('aria-label','보안 QR 열쇠 맞춤');
-  box.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
-  box.innerHTML='<div style="background:#fff;color:#111;max-width:420px;width:100%;border-radius:14px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center;line-height:1.6">'+
-   '<div style="font-size:40px">✅</div><h3 style="margin:6px 0 4px">병동 QR 열쇠를 맞췄습니다</h3>'+
-   '<p style="margin:0 0 14px">이제 아래 버튼 하나만 누르면<br>병동에 붙인 QR로 다시 열립니다.</p>'+
-   '<button id="qrFixGo" style="width:100%;font-size:18px;padding:14px;border:0;border-radius:10px;background:#1a7f37;color:#fff;font-weight:700">병동에 다시 올리기</button>'+
-   '<p id="qrFixMsg" style="margin:10px 0 0;min-height:1.6em"></p>'+
-   '<button id="qrFixClose" style="margin-top:6px;background:none;border:0;color:#555;text-decoration:underline">닫기</button></div>';
-  const show=()=>document.body.appendChild(box);document.body?show():addEventListener('DOMContentLoaded',show);
-  box.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const msgEl=box.querySelector('#qrFixMsg');
-    if(b.id==='qrFixClose'){box.remove();render();return}
-    if(b.id==='qrFixGo'){if(!S.me){msgEl.textContent='먼저 로그인해 주세요. 로그인한 뒤 이 버튼을 다시 누르면 됩니다.';box.style.alignItems='flex-start';return}
-      b.disabled=true;b.textContent='올리는 중…';msgEl.textContent='';
-      try{const d=await buildPub();await ghPutV(d);snapSave();try{logAct('보안 QR 열쇠 맞춤 후 다시 올림')}catch{}
-        b.textContent='✓ 올렸습니다';msgEl.innerHTML='1~2분 뒤 병동 QR을 다시 찍어 보세요.'}
-      catch(x){b.disabled=false;b.textContent='다시 시도';const m=x.message||String(x);msgEl.innerHTML=/확정된 달이 없/.test(m)?'<b style="color:#b42318">이 기기에는 올린 당직표가 없습니다.</b><br>당직표는 그것을 올린 <b>PC의 브라우저</b>에만 저장되어 있습니다. 당직표를 올린 그 PC에서 이 링크를 열어 주세요.':'<b style="color:#b42318">올리지 못했습니다</b> — '+esc(m)}}});
-})();
-tick();setInterval(()=>{tick();if(['now','mine'].includes(curView()))render()},30000);

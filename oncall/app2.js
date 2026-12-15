@@ -179,3 +179,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tlr],[data
   if(b.dataset.tlr){TLR=b.dataset.tlr;LS.set('tlr',TLR);TLD=0;TLI='';render();return}
   if(b.dataset.tld!==undefined){TLD=b.dataset.tld==='0'?0:TLD+(+b.dataset.tld);TLI='';render();return}
   if(b.dataset.tli){TLI=b.dataset.tli;const p=document.querySelector('.tlinfo');if(p)p.textContent=TLI}});
+
+/* 화면 밝기: 자동(기기 설정) → 어둡게 → 밝게 */
+function themeIcon(){const t=document.documentElement.dataset.theme||'auto',b=document.getElementById('themeBtn');if(b){b.textContent={auto:'🌓',dark:'🌙',light:'☀️'}[t];b.title='화면 밝기: '+{auto:'기기 설정 따라',dark:'어둡게',light:'밝게'}[t]+' (누르면 바뀜)'}}
+document.addEventListener('click',e=>{if(!e.target.closest('#themeBtn'))return;const cur=document.documentElement.dataset.theme||'auto',nx={auto:'dark',dark:'light',light:'auto'}[cur];if(nx==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=nx;LS.set('theme',nx==='auto'?null:nx);themeIcon()});
+themeIcon();

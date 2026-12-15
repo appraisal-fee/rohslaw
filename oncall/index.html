@@ -8,11 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('ocv_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header>
   <h1>지금당직 <small class="en">Duty Now</small> <small>가톨릭대학교 부천성모병원</small></h1>
-  <div class="hrow"><select id="ward" aria-label="병동"></select><button class="lockbtn ic" id="wallBtn" aria-label="벽걸이 모드" title="벽걸이 모드 (큰 화면)">📺</button><button class="lockbtn ic" id="refBtn" aria-label="새로 고침" title="새로 고침">⟳</button><button class="lockbtn" id="lockBtn">연락처 보기</button></div>
+  <div class="hrow"><select id="ward" aria-label="병동"></select><button class="lockbtn ic" id="wallBtn" aria-label="벽걸이 모드" title="벽걸이 모드 (큰 화면)">📺</button><button class="lockbtn ic" id="themeBtn" aria-label="화면 밝기 바꾸기" title="화면 밝기: 자동 → 어둡게 → 밝게">🌓</button><button class="lockbtn ic" id="refBtn" aria-label="새로 고침" title="새로 고침">⟳</button><button class="lockbtn" id="lockBtn">연락처 보기</button></div>
 </header>
 <nav aria-label="화면"><button data-v="now">지금 당직</button><button data-v="tl">타임라인</button><button data-v="days">기간 보기</button><button data-v="table">당직표</button><button data-v="search">검색</button></nav>
 <main id="main"><p class="hint">불러오는 중…</p></main>
