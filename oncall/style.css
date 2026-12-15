@@ -133,3 +133,11 @@ th.thty{border-top:4px solid #e11d48}th.thty.ty-day{border-top-color:#3b82f6}th.
 .tlax b{color:#0f172a}
 .tlov{min-height:0!important}.tlov .tlt{height:100%!important}.tlc .tlax{font-size:14px;height:24px}.tlc .tlnow i{font-size:14px}
 .setdev{border:2px dashed #0f766e}
+.stcs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.stc{display:inline-flex;align-items:center;min-height:26px;padding:0 9px;border-radius:999px;font-size:13px;font-weight:700}
+.stc.warn{background:#fef3c7;color:#92400e;animation:stcp 1.6s ease-in-out infinite}.stc.or{background:#ede9fe;color:#5b21b6}.stc.busy{background:#e0f2fe;color:#075985}
+@keyframes stcp{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.stc.warn{animation:none}}
+.btnlike{display:inline-flex;align-items:center;text-decoration:none;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;min-height:36px;color:#0f172a;background:#fff}
+/* 간단 화면: 홈 화면 바로가기용 — 지금 연락할 사람만 크게 */
+html.quick nav,html.quick .mbar,html.quick .morebox,html.quick .live,html.quick .mereg,html.quick .mycard,html.quick #lockBtn,html.quick #wallBtn{display:none!important}
+html.quick .hero .hname{font-size:36px}html.quick .hero .hk{font-size:16px}html.quick .hero .hmeta{font-size:17px}
