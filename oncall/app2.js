@@ -239,3 +239,48 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tmode],[da
   if(b.dataset.tday!==undefined){const n=+b.dataset.tday;if(n===0)TDAY=ymd(NOW());else{const nd=addD(TDAY||ymd(NOW()),n);if(!monthOf(nd)){return}TDAY=nd}LS.set('tym',TDAY.slice(0,7));render();return}
   if(b.dataset.texp){TCELL=b.dataset.texp;const x=$('#tExp');if(x){x.innerHTML=tExplain(TCELL);document.querySelectorAll('td.sel').forEach(t=>t.classList.remove('sel'));b.classList.add('sel');x.scrollIntoView({block:'nearest',behavior:'smooth'})}return}});
 document.addEventListener('change',e=>{if(e.target.id==='tPid'){TPID=e.target.value;LS.set('tpid',TPID);render()}});
+
+/* ===== 새 첫 화면 「지금」: 답만 크게 · 질문으로 찾기 · 나머지는 접기 ===== */
+const HF={tl:LS.get('hf_tl')==='1',all:false};
+if(V==='tl'){V='now';if(QP.get('v')==='tl')HF.tl=true}if(V==='days')V='table';
+let ASKW=null;
+function homeCards(now,ward,only){let h='';
+  for(const k of CATS){const cur=catNow(now,ward,k);if(!cur.length)continue;const names=[...new Set(cur.map(x=>x.w.name))];const first=cur[0];
+    let end=new Date(Math.min(...cur.map(x=>+T(x.r[1])))),nxt=null;
+    for(let hop=0;hop<4;hop++){const nn=catNow(new Date(end.getTime()+60000),ward,k);if(!nn.length)break;const nm=[...new Set(nn.map(x=>x.w.name))];if(nm.join()===names.join()){end=new Date(Math.min(...nn.map(x=>+T(x.r[1]))));continue}nxt={names:nm,at:end};break}
+    h+='<div class="hmc"><small>'+esc(first.lab)+'는</small><b>'+names.map(esc).join(' · ')+'</b><span>'+esc(tTxt(isoOf(end)))+'까지'+(nxt?' · 그다음 <em>'+nxt.names.map(esc).join(' · ')+'</em>':'')+'</span>'+(names.length===1?statusChips(first.pid,first.sid,+end,now,ward):'')+cur.map(x=>callBtn(x.w)).filter((v,i,a)=>v&&a.indexOf(v)===i).join('')+'</div>'}
+  if(only)return h;
+  const M=mainDepts(),res=wardSlots().filter(s=>s.dept!=='인턴'&&!s.prof&&M.includes(s.dept)).sort((a,b)=>M.indexOf(a.dept)-M.indexOf(b.dept));
+  for(const s of res){const c=curFor(s.id,now),w=c&&who(c);h+='<div class="hmc dept"><small>'+esc(s.name.replace(/\s*당직$/,''))+' 당직은</small>'+(w?'<b>'+esc(w.name)+'</b><span>'+esc(tTxt(c[5]))+'까지</span>'+(callBtn(w)||''):'<b class="off">낮에는 과 담당 의사</b><span>당직 시간이 되면 이름이 나옵니다</span>')+'</div>'}
+  return h}
+function homeAsk(now){const deps=[...new Set(D.slots.filter(s=>!s.turn&&s.dept&&s.dept!=='인턴').map(s=>s.dept))].sort((a,b)=>a.localeCompare(b,'ko'));if(!deps.filter(d=>d!=='기타').length){const W=D.wards.filter(w=>w.name!==$('#ward').value);if(!W.length)return '';
+    let h='<section class="card hq"><h2>다른 병동·부서 환자인가요? <span class="hint">누르면 그곳에서 지금 부를 사람이 나옵니다</span></h2><div class="fchips">'+W.map(w=>'<button data-askw="'+esc(w.name)+'" aria-pressed="'+(ASKW===w.name)+'">'+esc(w.name)+'</button>').join('')+'</div></section>';
+    if(ASKW){const c=homeCards(now,ASKW,true);h+='<section class="hm ans" id="hAns"><h2 class="hmh">지금 '+esc(ASKW)+'에서 부를 사람 <button class="sm" data-askw="" style="float:right">닫기</button></h2>'+(c||'<p class="hint" style="margin:0">지금은 표시할 인턴 당직이 없습니다. 각 과 담당 의사에게 연락하세요.</p>')+'</section>'}
+    return h}
+  let h='<section class="card hq"><h2>다른 과 환자인가요? <span class="hint">과를 누르면 지금 부를 사람이 나옵니다</span></h2><div class="fchips">'+deps.map(d=>'<button data-find="'+esc(d)+'" aria-pressed="'+(FIND===d)+'">'+esc(d)+'</button>').join('')+'</div></section>';
+  if(FIND&&FIND!==true){const dept=DEPT_ALIAS[FIND]||FIND;const L=D.slots.filter(s=>!s.turn&&s.dept===dept&&!s.prof).sort((a,b)=>(a.lv||1)-(b.lv||1));const on=L.map(s=>({s,c:curFor(s.id,now)})).find(x=>x.c);
+    h+='<div class="hmc ans" id="hAns"><small>지금 '+esc(dept)+' 환자는</small>'+(on?'<b>'+esc(who(on.c).name)+'</b><span>'+esc(plain(on.s.name))+' · '+esc(tTxt(on.c[5]))+'까지</span>'+(callBtn(who(on.c))||''):'<b class="off">과 담당 의사에게</b><span>지금은 당직 시간이 아닙니다'+(deptExt(dept)?' · '+esc(dept)+' 의국으로 연락하세요':'')+'</span>')+'</div>'+findPanel(now)}
+  return h}
+{const _rn=renderNow;renderNow=function(){const ward=$('#ward').value;if(WALL||QUICK||MDED||!ward||ALL)return _rn();
+  const now=NOW();const f0=FIND;FIND=null;_rn();FIND=f0;const old=$('#main').innerHTML;const wo=D.wards.find(x=>x.name===ward);
+  const cards=homeCards(now,ward);const b=new Date(now);if(now.getHours()<7)b.setDate(b.getDate()-1);b.setHours(7,0,0,0);
+  let h=(typeof swIncomingHtml==='function'?swIncomingHtml():'')+(OFF?'<div class="banner">인터넷 연결이 끊겨 마지막으로 받은 당직표로 보여 줍니다.</div>':'');
+  h+='<div class="nowline hmtop"><b>'+esc(ward+(wo?.label?' · '+wo.label:''))+'</b><span>'+esc(fmtD(ymd(now)))+' '+pad(now.getHours())+':'+pad(now.getMinutes())+' 기준</span></div>';
+  for(const g of gapsNow(now))if(g.all!==false)h+='<div class="banner">지금 인턴 공백 · '+esc(g.line)+'</div>';
+  if(!mainDepts().length)h+=mainBar();
+  h+=cards?'<section class="hm" aria-label="지금 부를 사람"><h2 class="hmh">지금 부를 사람</h2>'+cards+'</section>':'<div class="card hint">이 병동에 지금 표시할 당직이 없습니다. 아래 「다른 과 환자인가요?」에서 과를 골라 보세요.</div>';
+  h+=homeAsk(now)+myCard();
+  h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 오늘 하루 흐름 보기 <span class="hint">시간대별 막대</span></summary>'+(HF.tl?tlHtml({range:[b.getTime(),b.getTime()+864e5]}):'')+'</details>';
+  h+='<details class="hfold" data-hf="all"'+(HF.all?' open':'')+'><summary>📋 전체 당직 목록 · 진료과 설정</summary><div class="oldnow">'+old+'</div></details>';
+  h+='<p class="hhelp"><button class="sm" data-onb>❓ 사용법 보기</button></p>';
+  $('#main').innerHTML=h}}
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.hf;if(!k)return;const was=HF[k];HF[k]=e.target.open;if(k==='tl'){LS.set('hf_tl',HF.tl?'1':null);if(HF.tl&&!was)render()}},true);
+document.addEventListener('click',e=>{if(e.target.closest('[data-find]')&&V==='now')setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30)});
+/* 처음 쓰는 사람 안내 (3단계) */
+function onbShow(){let d=$('#onbDlg');if(!d){d=document.createElement('dialog');d.id='onbDlg';d.className='onb';document.body.append(d)}
+  d.innerHTML='<form method="dialog"><h2>지금당직 사용법</h2><ol><li><b>병동 고르기</b><span>맨 위에서 우리 병동을 고릅니다. 한 번만 하면 기억합니다.</span></li><li><b>큰 이름이 지금 부를 사람</b><span>「내과 환자는 ○○○」처럼 환자에 따라 부를 사람이 크게 나옵니다. 교대 시간이 되면 저절로 바뀝니다.</span></li><li><b>다른 과·다른 날은 아래에서</b><span>다른 과 환자는 과 이름을 누르고, 내일·이번 주는 「일정」, 이름으로는 「찾기」를 누릅니다.</span></li></ol><button class="pri" value="ok">시작하기</button></form>';
+  d.showModal();LS.set('onb','1')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-onb]'))onbShow()});
+{const _r2=render;let done=false;render=function(){_r2.apply(this,arguments);if(!done&&D&&!WALL&&!QUICK&&!LS.get('onb')&&!document.body.classList.contains('locked')){done=true;setTimeout(onbShow,300)}}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-askw]');if(!b)return;ASKW=b.dataset.askw===ASKW?null:(b.dataset.askw||null);render();setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30)});
