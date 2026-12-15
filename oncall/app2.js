@@ -40,7 +40,7 @@ function myCard(){const pid=ME(),p=D.people[pid];
   let h='<div class="card mycard"><div class="myrow"><div><b>👤 '+esc(p.n)+'</b> <span class="hint">'+esc(p.dp==='인턴'?'인턴'+(p.r?' · '+p.r:''):p.dp+(p.y&&/^\d+$/.test(p.y)?' · '+p.y+'년차':''))+'</span></div><button class="sm" data-mepick>바꾸기</button></div>';
   if(df.add.length||df.del.length){h+='<div class="mychg"><b>🔔 내 당직이 바뀌었습니다</b><ul>'+df.add.map(c=>'<li class="good">+ '+esc(fmtD(c[0]))+' '+sn(c)+' 추가</li>').join('')+df.del.map(([d,sid])=>'<li class="err">− '+esc(fmtD(d))+' '+esc(slotOf(sid)?.name||sid)+' 빠짐</li>').join('')+'</ul><button class="sm" data-meok>확인했어요</button></div>';try{navigator.vibrate?.(200)}catch{}}
   h+='<div class="mynext">'+(on?'<span class="good">지금 당직 중</span> · '+sn(on)+' · '+esc(untilTxt(on)):nx?'다음 당직 <b>'+esc(fmtD(nx[0]))+'</b> '+sn(nx)+' · '+esc(hhmm(nx[4]))+'부터':'남은 당직 없음')+'</div>'+
-   '<div class="myrow"><span class="hint">이번 달 당직 '+cnt+'번</span><button class="sm" data-meics>📅 내 당직 달력에 넣기</button></div>'+myCal(pid,p)+'</div>';return h}
+   '<div class="myrow"><span class="hint">이번 달 당직 '+cnt+'번</span><button class="sm" data-meics>📅 내 당직 달력에 넣기</button></div>'+(SWF?swFormHtml(pid):'<div class="myrow"><span></span><button class="sm" data-swnew>🔁 맞교환 신청</button></div>')+myCal(pid,p)+'</div>';return h}
 const slTy=s=>{if(!s)return 'duty';const c=String(s.code||'');if(/^int-er/.test(s.id)||/^(D|N|3N|N3)$/.test(c))return 'er';if(/^(반|저녁)$/.test(c)||/반당직|저녁/.test(s.name))return 'half';if(s.turn)return 'day';return 'duty'};
 let CALM=null;function myCal(pid,p){const ms=Object.keys(D.months).sort();if(!ms.length)return '';const t0=ymd(NOW());let ym=CALM&&ms.includes(CALM)?CALM:(ms.includes(t0.slice(0,7))?t0.slice(0,7):ms[0]);
   const y=+ym.slice(0,4),m=+ym.slice(5),first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate();const L=myCells(pid).filter(c=>c[0].startsWith(ym));const lv=d=>(D.months[ym]?.gaps||[]).some(g=>g.all===false&&String(g.line).includes(p.n)&&T(g.s)<=T(d+'T12:00')&&T(d+'T12:00')<T(g.e));
@@ -137,3 +137,40 @@ let WL=null;async function wake(){try{if('wakeLock' in navigator&&!document.hidd
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();WL=null;wake()}});
 if('serviceWorker' in navigator&&!/claude|usercontent/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('toggle',e=>{if(e.target.classList?.contains('morebox'))try{LS.set('moreOpen',e.target.open?'1':'0')}catch{}},true);
+
+/* ===== 당직 맞교환 신청 (서버 없이 링크로) ===== */
+let SWF=null,SWLINK='';
+const b64u=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64u=t=>{try{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0))))}catch{return null}};
+const allCells=()=>Object.values(D.months).flatMap(m=>m.cells);
+const cellAt=(d,sid)=>allCells().find(c=>c[0]===d&&c[1]===sid);
+const pn=id=>D.people[id]?.n||'?';const sname=id=>(slotOf(id)?.name||id).replace(/^인턴\s*/,'인턴 ');
+function swFormHtml(pid){const today=ymd(NOW()),mine=myCells(pid).filter(c=>c[0]>=today&&!slotOf(c[1])?.turn);const f=SWF;if(!mine.length)return '<div class="swbox"><p class="hint">앞으로 남은 내 당직이 없습니다.</p><button class="sm" data-swx>닫기</button></div>';
+  const a=f.a||(mine[0][0]+'|'+mine[0][1]),[ad,as]=a.split('|');const mates=[...new Set(allCells().filter(c=>c[1]===as&&c[2]&&c[2]!==pid).map(c=>c[2]))].sort((x,y)=>pn(x).localeCompare(pn(y),'ko'));
+  const to=f.to&&mates.includes(f.to)?f.to:'';const theirs=to?allCells().filter(c=>c[1]===as&&c[2]===to&&c[0]>=today&&c[0]!==ad).sort((x,y)=>x[0]<y[0]?-1:1):[];
+  return '<div class="swbox"><b>🔁 맞교환 신청</b><label>내 당직<select data-swk="a">'+mine.map(c=>'<option value="'+c[0]+'|'+c[1]+'"'+(c[0]+'|'+c[1]===a?' selected':'')+'>'+esc(fmtD(c[0]))+' · '+esc(sname(c[1]))+'</option>').join('')+'</select></label>'+
+   '<label>바꿀 상대<select data-swk="to"><option value="">고르세요</option>'+mates.map(id=>'<option value="'+esc(id)+'"'+(id===to?' selected':'')+'>'+esc(pn(id))+'</option>').join('')+'</select></label>'+
+   (to?'<label>대신 받을 상대 당직<select data-swk="b"><option value="">없음 — 상대가 대신 서 주기</option>'+theirs.map(c=>'<option value="'+c[0]+'"'+(f.b===c[0]?' selected':'')+'>'+esc(fmtD(c[0]))+'</option>').join('')+'</select></label>':'')+
+   '<label>사유<input data-swk="why" value="'+esc(f.why||'')+'" maxlength="60" placeholder="예: 학회 참석"></label>'+
+   '<div class="row"><button class="pri sm" data-swmake'+(to?'':' disabled')+'>신청 링크 만들기</button><button class="sm" data-swx>닫기</button></div>'+
+   (SWLINK?'<div class="swlink"><p class="hint">아래 링크를 <b>'+esc(pn(to))+'</b>님에게 보내세요. 상대가 동의하면 수련교육부로 가는 링크가 만들어집니다. 이름·전화번호는 링크에 들어가지 않습니다.</p><input readonly value="'+esc(SWLINK)+'" aria-label="신청 링크"><div class="row"><button class="sm" data-swcopy>📋 복사</button>'+(navigator.share?'<button class="sm" data-swshare>공유</button>':'')+'</div></div>':'')+'</div>'}
+function swIncomingHtml(){const q=QP.get('sw');if(!q||!D)return '';const P=ub64u(q);if(!P||P.t!=='swap')return '<div class="card swin"><b>맞교환 링크를 읽지 못했습니다.</b></div>';
+  const ca=cellAt(P.a.d,P.a.s),cb=P.b?cellAt(P.b.d,P.a.s):null,valid=ca&&ca[2]===P.a.p&&(!P.b||(cb&&cb[2]===P.to));
+  let h='<div class="card swin"><b>🔁 맞교환 요청</b><p><b>'+esc(pn(P.a.p))+'</b>님이 <b>'+esc(pn(P.to))+'</b>님께 요청했습니다.</p><ul><li>'+esc(fmtD(P.a.d))+' '+esc(sname(P.a.s))+' — '+esc(pn(P.a.p))+' → <b>'+esc(pn(P.to))+'</b></li>'+(P.b?'<li>'+esc(fmtD(P.b.d))+' '+esc(sname(P.a.s))+' — '+esc(pn(P.to))+' → <b>'+esc(pn(P.a.p))+'</b></li>':'<li class="hint">대신 받는 당직 없음 (대신 서 주기)</li>')+'</ul>'+(P.why?'<p class="hint">사유: '+esc(P.why)+'</p>':'');
+  if(!valid)return h+'<p class="err">당직표가 그 사이 바뀌어 이 요청은 쓸 수 없습니다. 다시 신청해 주세요.</p></div>';
+  if(ME()&&ME()!==P.to)h+='<p class="hint">이 요청은 '+esc(pn(P.to))+'님에게 온 것입니다.</p>';
+  if(SWLINK)return h+'<div class="swlink"><p class="hint">아래 링크를 <b>수련교육부</b>에 보내 주세요. 수련교육부가 승인하면 당직표에 반영됩니다.</p><input readonly value="'+esc(SWLINK)+'" aria-label="수련교육부로 보낼 링크"><div class="row"><button class="sm" data-swcopy>📋 복사</button>'+(navigator.share?'<button class="sm" data-swshare>공유</button>':'')+'<button class="sm" data-swdone>닫기</button></div></div></div>';
+  return h+'<div class="row"><button class="pri" data-swok>동의 — 수련교육부에 보낼 링크 만들기</button><button data-swno>거절</button></div></div>'}
+function swClearQ(){const u=new URL(location.href);u.searchParams.delete('sw');history.replaceState(null,'',u.pathname+u.search+u.hash);QP.delete('sw')}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.swk||!SWF)return;SWF[t.dataset.swk]=t.value;if(t.dataset.swk==='a'){SWF.to='';SWF.b=''}if(t.dataset.swk==='to')SWF.b='';SWLINK='';if(t.dataset.swk!=='why')render()});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.swk==='why'&&SWF)SWF.why=t.value});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-swnew],[data-swx],[data-swmake],[data-swcopy],[data-swshare],[data-swok],[data-swno],[data-swdone]');if(!b)return;
+  if(b.hasAttribute('data-swnew')){SWF={};SWLINK='';render();return}
+  if(b.hasAttribute('data-swx')){SWF=null;SWLINK='';render();return}
+  if(b.hasAttribute('data-swmake')){const f=SWF,me=ME(),today=ymd(NOW()),mine=myCells(me).filter(c=>c[0]>=today&&!slotOf(c[1])?.turn);const a=f.a||(mine[0][0]+'|'+mine[0][1]),[ad,as]=a.split('|');if(!f.to)return;
+    const P={t:'swap',v:1,a:{d:ad,s:as,p:me},to:f.to,b:f.b?{d:f.b}:null,why:(f.why||'').slice(0,60),at:Date.now()};SWLINK=location.origin+location.pathname+'?sw='+b64u(P);render();return}
+  if(b.hasAttribute('data-swcopy')){try{await navigator.clipboard.writeText(SWLINK);b.textContent='✓ 복사됨'}catch{const i=b.closest('.swlink')?.querySelector('input');i?.select();document.execCommand?.('copy');b.textContent='✓ 복사됨'}return}
+  if(b.hasAttribute('data-swshare')){try{await navigator.share({title:'지금당직 맞교환',url:SWLINK})}catch{}return}
+  if(b.hasAttribute('data-swok')){const P=ub64u(QP.get('sw'));if(!P)return;const Q={...P,ok:1,okAt:Date.now()};SWLINK=location.origin+location.pathname.replace(/oncall\/?[^/]*$/,'oncall-admin/')+'#swap='+b64u(Q);render();return}
+  if(b.hasAttribute('data-swno')){swClearQ();SWLINK='';alert('거절했습니다. 신청한 분께 직접 알려 주세요.');render();return}
+  if(b.hasAttribute('data-swdone')){swClearQ();SWLINK='';render();return}});

@@ -1,10 +1,72 @@
+function syncBannerHtml(){const n=S.syncConflict||S.syncNewer;if(!n)return '';const when=n.made?fmtStamp(Date.parse(n.made)):'';
+  return '<div class="panel syncban" role="alert"><b>☁ '+(S.syncConflict?'다른 PC가 먼저 저장해서 이 PC 내용을 올리지 못했습니다.':'다른 PC에서 새로 저장한 관리 자료가 있습니다.')+'</b> <span class="hint">'+esc(n.by||'')+(when?' · '+esc(when):'')+'</span><div class="row" style="margin-top:8px"><button class="pri" data-sync="load">새 내용 불러오기</button>'+(S.syncConflict?'<button data-sync="force">내 것으로 덮기</button>':'')+'<button data-sync="later">나중에</button></div></div>'}
+function syncHtml(){const m=syncMeta(),pw=syncPw(),ok=pw.length>=10;
+  return '<div class="panel" id="syncCfg"><h3 style="margin-top:0">☁ 여러 PC에서 함께 쓰기</h3><p class="hint" style="margin:0 0 10px">명단·설정·당직표를 <b>공유 비밀번호로 잠가</b> 팀 저장소에 올려 둡니다. 다른 PC에서도 GitHub 열쇠와 공유 비밀번호만 넣으면 같은 자료로 일할 수 있습니다. (잠근 파일은 공개 저장소에 있으므로 비밀번호는 10자 이상, 남이 짐작하기 어렵게 정하세요.)</p>'+
+   '<table class="agtab sytab"><tbody><tr><th scope="row">공유 비밀번호</th><td><input type="password" id="syPw" autocomplete="new-password" placeholder="'+(ok?'저장됨 — 바꿀 때만 입력':'10자 이상')+'" style="width:220px;min-height:40px" aria-label="공유 비밀번호"></td></tr>'+
+   '<tr><th scope="row">이 PC 이름</th><td><input id="syPc" value="'+esc(pcName())+'" placeholder="예: 수련교육부 PC1" style="width:220px;min-height:40px" aria-label="이 PC 이름"></td></tr>'+
+   '<tr><th scope="row">자동 저장</th><td><label class="chk"><input type="checkbox" id="syAuto"'+(LSg('ocSyncAuto')==='0'?'':' checked')+'> 병동에 올릴 때마다 함께 저장</label></td></tr>'+
+   '<tr><th scope="row">마지막 저장</th><td>'+(m?'<b>'+esc(fmtStamp(Date.parse(m.made)))+'</b> · '+esc(m.by||'')+(m.user?' · '+esc(m.user):''):'<span class="hint">아직 없음</span>')+'</td></tr></tbody></table>'+
+   '<div class="row" style="margin-top:12px"><button class="pri" data-sync="save">☁ 지금 저장</button><button data-sync="load">☁ 불러오기</button></div><p id="syMsg" role="status" style="margin:8px 0 0">'+(S.syMsg||'')+'</p></div>'}
+/* 응급실 인턴: Day → 다음 날 Night → 쉼 (3명 순환) */
+function erFill(ym,a,ONLY,keep){const sl=slots(ym),D0=sl.find(s=>s.code==='D'&&isErShift(s)&&ONLY.has(s.id)),N0=sl.find(s=>s.code==='N'&&isErShift(s)&&ONLY.has(s.id));if(!D0||!N0)return 0;
+  const ppl=people(ym),ps=pool(N0,ppl).map(p=>p.id).sort();if(ps.length<3)return 0;const L=leaveMap(ym),days=mDays(ym);
+  for(const d of days)for(const s of sl)if(isErShift(s)&&ONLY.has(s.id)&&!(keep&&S.sched[ym]?.a?.[d]?.[s.id]))delete a[d]?.[s.id];
+  const prev=S.sched[shiftYm(ym,-1)]?.a||{},pd0=mDays(shiftYm(ym,-1)).slice(-3).map(d=>prev[d]?.[N0.id]).filter(v=>ps.includes(v));
+  let cyc=ps.slice(0,3);if(pd0.length===3&&new Set(pd0).size===3)cyc=pd0;else if(pd0.length){const last=pd0[pd0.length-1];const i=ps.indexOf(last);cyc=[...ps.slice(i),...ps.slice(0,i)].slice(0,3);cyc.push(cyc.shift());cyc.unshift(cyc.pop())}
+  let st=pd0.length===3&&new Set(pd0).size===3?0:0,n=0;
+  days.forEach((d,k)=>{a[d]??={};const N=cyc[(st+k+1)%3],Dp=cyc[(st+k+2)%3];
+    if(!(keep&&a[d][N0.id])&&!L[N]?.has(d)){a[d][N0.id]=N;n++}if(!(keep&&a[d][D0.id])&&!L[Dp]?.has(d)){a[d][D0.id]=Dp;n++}});return n}
+/* 공평 배분: 같은 당직 그룹 안에서 많이 선 사람 → 적게 선 사람으로 옮기기 (법 기준을 해치지 않는 경우만) */
+function fairBalance(ym,a,ONLY){const vh=()=>{const is=validate(ym,a).issues;return is.filter(x=>x.hard).length*1000+is.filter(x=>x.rule).length};let base=vh();const days=mDays(ym),H=holSet(),all=slots(ym),ppl=people(ym),L=leaveMap(ym),P=prefMap(ym),hol=d=>isHol(d,H),r=cfg().rules;let moves=0;
+  const busy=(pid,d)=>{const i=di(d);for(const k of [-1,0,1]){const dd=days.find(x=>di(x)===i+k);const row=dd?a[dd]:(k<0?S.sched[shiftYm(ym,-1)]?.a?.[addDay(d,-1)]:S.sched[shiftYm(ym,1)]?.a?.[addDay(d,1)]);if(row&&Object.values(row).includes(pid))return true}return false};
+  const wkCnt=(pid,d)=>{const w=weekKey(d);let n=0;for(const x of days)if(weekKey(x)===w&&a[x]&&Object.values(a[x]).includes(pid))n++;return n};
+  for(const s of all){if(!ONLY.has(s.id)||isErShift(s)||isOptSlot(s))continue;const ps=pool(s,ppl).map(p=>p.id);if(ps.length<2)continue;
+    const rej=new Set();for(let it=0;it<200;it++){const cnt=Object.fromEntries(ps.map(id=>[id,0])),hc=Object.fromEntries(ps.map(id=>[id,0]));for(const d of days){const v=a[d]?.[s.id];if(v in cnt){cnt[v]++;if(hol(d))hc[v]++}}
+      const avail=id=>days.length-(L[id]?.size||0);const sc=id=>cnt[id]/Math.max(1,avail(id));
+      const byC=[...ps].sort((x,y)=>sc(y)-sc(x)),hi=byC[0],lo=byC[byC.length-1];const byH=[...ps].sort((x,y)=>hc[y]-hc[x]),hh=byH[0],hl=byH[byH.length-1];
+      let mv=null;const tryMove=(from,to,onlyHol)=>{for(const d of days){if(a[d]?.[s.id]!==from||rej.has(d+'|'+to))continue;if(onlyHol!==undefined&&hol(d)!==onlyHol)continue;if(L[to]?.has(d)||P.off[to]?.has(d))continue;
+          const row=a[d];if(Object.values(row).includes(to))continue;delete row[s.id];const bad=busy(to,d)||wkCnt(to,d)>=Math.max(1,Math.floor((+r.weekMax||80)/24));row[s.id]=from;if(bad)continue;return d}return null};
+      if(hc[hh]-hc[hl]>1){const d=tryMove(hh,hl,true);if(d)mv=[d,hl]}
+      if(!mv&&cnt[hi]-cnt[lo]>1){const d=tryMove(hi,lo,hc[hi]-hc[lo]>0?true:false)||tryMove(hi,lo);if(d)mv=[d,lo]}
+      if(!mv)break;const old=a[mv[0]][s.id];a[mv[0]][s.id]=mv[1];const nv=vh();if(nv>base){a[mv[0]][s.id]=old;rej.add(mv[0]+'|'+mv[1]);continue}base=nv;moves++}}
+  return moves}
+function grpSlots(ym,gs){return slots(ym).filter(s=>s.mode!=='turn'&&gs.includes(grpOf(s)))}
+function deptRuleHtml(){const ym=shiftYm(curYm(),1),ppl=people(ym),sl=slots(ym).filter(s=>s.mode!=='turn'&&!isErShift(s)&&!isOptSlot(s));const depts=[...new Set(sl.map(s=>s.dept))];if(!depts.length)return '';
+  return '<div class="panel" id="drCfg"><h3 style="margin-top:0">과별 당직 규칙 <span class="hint">자동 초안·규칙 검사에 쓰입니다</span></h3><table class="agtab drtab"><thead><tr><th>과</th><th class="n">인원</th><th>당직 사이 최소 간격</th><th>한 주말에 한 번만</th></tr></thead><tbody>'+depts.map(d=>{const R=hr(d),n=Math.min(...sl.filter(s=>s.dept===d).map(s=>pool(s,ppl).length));
+    return '<tr><th scope="row">'+esc(d)+'</th><td class="n">'+n+'명</td><td><select data-drk="minGap" data-drd="'+esc(d)+'" aria-label="'+esc(d)+' 당직 간격">'+[0,1,2,3,4].map(v=>'<option value="'+v+'"'+((+R.minGap||0)===v?' selected':'')+'>'+(v?v+'일 이상':'제한 없음')+'</option>').join('')+'</select>'+((+R.minGap||0)+1>=n&&n?' <span class="hint">인원상 어려움</span>':'')+'</td><td><label class="chk"><input type="checkbox" data-drk="wkendOnce" data-drd="'+esc(d)+'"'+(R.wkendOnce?' checked':'')+'> 지키기</label></td></tr>'}).join('')+'</tbody></table><p id="drMsg" class="hint" role="status" style="margin:6px 0 0">'+(S.drMsg||'')+'</p></div>'}
+function telCfgHtml(){const on=cfg().showTel;return '<div class="panel" id="telCfg"><h3 style="margin-top:0">병동 화면에 보일 정보</h3><table class="agtab"><tbody><tr><th scope="row">전공의·인턴 연락처(휴대폰·내선)</th><td><div class="seg" role="group" aria-label="전공의 연락처 표시"><button type="button" data-showtel="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">보임</button><button type="button" data-showtel="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">안 보임</button></div></td><td class="hint">기본값은 「안 보임」입니다. 바꾼 뒤 「병동에 다시 올리기」를 눌러야 병동 화면에 반영됩니다.</td></tr></tbody></table>'+
+  '<div class="telstrip"><button type="button" id="telStrip" class="hot">📵 지금 병동 화면에서 연락처 지우기</button><span class="hint">당직표를 올린 PC가 아니어도 됩니다. 병동에 올라가 있는 자료에서 <b>전화번호만</b> 빼고 당직표는 그대로 둡니다. (이 기기에 GitHub 열쇠와 보안 QR 열쇠가 있어야 합니다)</span></div><p id="telStripMsg" role="status" style="margin:8px 0 0">'+(S.telStripMsg||'')+'</p></div>'}
+/* 올린 PC가 아니어도: 병동에 올라간 자료를 열어 전화번호만 지우고 다시 잠가 올리기 */
+async function stripLiveTel(){const c=pubCfg(),tok=pubTok(),key=pubQrKey();
+  if(!c.repo||!tok)throw new Error('이 기기에 GitHub 열쇠가 없습니다. 「올리기 설정 · GitHub 열쇠 · 보안 QR」에서 열쇠를 먼저 넣으세요.');
+  if(!key)throw new Error('이 기기에 보안 QR 열쇠가 없습니다. 병동 QR 열쇠 맞춤 링크(#setqr=…)를 이 기기에서 한 번 연 뒤 다시 누르세요.');
+  const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path,H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  const r=await fetch(api+'?ref='+c.branch,{headers:H,cache:'no-store'});if(r.status===404)throw new Error('병동에 올라간 자료가 없습니다.');if(!r.ok)throw ghE(r);
+  const j=await r.json();const data=JSON.parse(new TextDecoder().decode(b64d(String(j.content||'').replace(/\s/g,''))));const sd=data.sealed;if(!sd?.wraps)throw new Error('잠긴 자료가 아닙니다.');
+  let K=null;for(const w of sd.wraps){try{const wk=await pubKey(key,b64d(w.salt));K=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},wk,b64d(w.ct)));break}catch{}}
+  if(!K)throw new Error('이 기기의 보안 QR 열쇠로는 병동 자료가 열리지 않습니다. 병동에 붙인 QR과 같은 열쇠인지 확인하세요.');
+  const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt','decrypt']);const inner=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(sd.iv)},ck,b64d(sd.ct))));
+  const n=Object.keys(inner.tel?.p||{}).length+Object.keys(inner.tel?.m||{}).length+Object.keys(inner.ext||{}).length;
+  inner.tel={p:{},m:{}};inner.ext={};const iv=crypto.getRandomValues(new Uint8Array(12));
+  data.sealed={...sd,iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(inner))))};data.made=new Date().toISOString();
+  await ghPut(data);logAct('병동 자료에서 연락처 지움 ('+n+'건)');return n}
+function autoCfgHtml(){const g=autoGrp(),ym=shiftYm(curYm(),1);
+  return '<div class="panel" id="autoCfg"><h3 style="margin-top:0">근무표 자동 초안</h3><p class="hint" style="margin:0 0 10px">켜 둔 근무표는 「당직표 올리기 → ② 근무표」에서 <b>앱이 한 달 초안을 만들어 줍니다.</b> 꺼 두면 지금처럼 다 짠 엑셀·사진만 올립니다.</p>'+
+   '<table class="agtab"><thead><tr><th>근무표</th><th class="n">당직 그룹</th><th>자동 초안</th></tr></thead><tbody>'+AGRP.map(([k,n])=>{const c=grpSlots(ym,[k]).length,on=g[k];
+     return '<tr><th scope="row">'+n+'</th><td class="n">'+c+'개</td><td><div class="seg" role="group" aria-label="'+n+' 자동 초안"><button type="button" data-agrp="'+k+'" data-on="1" aria-pressed="'+on+'" class="'+(on?'pri':'')+'">켬</button><button type="button" data-agrp="'+k+'" data-on="0" aria-pressed="'+!on+'" class="'+(!on?'pri':'')+'">끔</button></div>'+(on&&!c?' <span class="hint">당직 그룹이 없어 지금은 만들 것이 없습니다</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function autoBoxHtml(){const g=autoGrp(),cur=curYm(),yms=[cur,shiftYm(cur,1),shiftYm(cur,2)],sel=S.agYm||shiftYm(cur,1),on=AGRP.filter(([k])=>g[k]);const pick=S.agPick||on.map(([k])=>k);
+  return '<div class="panel qbox stepbox autobox"><h3>② 🪄 앱이 초안 만들기</h3><p class="hint" style="margin:0 0 10px">명단·휴가·전공의법 기준(연속 당직 금지, 주당 상한)과 병원 규칙을 지키면서 <b>횟수와 주말·휴일을 고르게</b> 나눕니다. 만든 뒤 ③에서 칸을 눌러 고칠 수 있습니다.</p>'+
+   '<div class="agrow"><label>달 <select id="agYm">'+yms.map(y=>'<option value="'+y+'"'+(y===sel?' selected':'')+'>'+y.slice(0,4)+'년 '+(+y.slice(5))+'월</option>').join('')+'</select></label>'+
+   on.map(([k,n])=>'<label class="chk"><input type="checkbox" data-agpick="'+k+'"'+(pick.includes(k)?' checked':'')+'> '+n+'</label>').join('')+
+   '<label class="chk"><input type="checkbox" id="agKeep"'+(S.agKeep===false?'':' checked')+'> 이미 넣은 칸은 그대로 두기</label></div>'+
+   '<div class="row" style="margin-top:12px"><button class="hot" id="agGo">초안 만들기</button><span id="agMsg" class="hint" role="status"></span></div></div>'}
 async function agMake(){const ym=$('#agYm')?.value||S.draft?.ym||shiftYm(curYm(),1);const gs=$('#agYm')?[...document.querySelectorAll('[data-agpick]:checked')].map(x=>x.dataset.agpick):S.draft.gs;const keep=$('#agKeep')?$('#agKeep').checked:S.draft.keep;
   S.agYm=ym;S.agPick=gs;S.agKeep=keep;const msg=t=>{const m=$('#agMsg');if(m)m.textContent=t};
   if(!gs.length){msg('만들 근무표를 하나 이상 고르세요.');return}
   if(!people(ym).length){msg(ym.slice(0,4)+'년 '+(+ym.slice(5))+'월에 쓸 명단이 없습니다. ① 명단을 먼저 올리세요.');return}
   const sl=grpSlots(ym,gs);if(!sl.length){msg('고른 근무표에 당직 그룹이 없습니다. ⚙ 설정 → 병동·QR·규칙에서 당직 그룹을 만드세요.');return}
   msg('초안을 만드는 중…');await new Promise(r=>setTimeout(r,30));const ONLY=new Set(sl.map(x=>x.id));GEN_ONLY=ONLY;GEN_FORCE=true;let b;try{b=generate(ym,keep)}finally{GEN_ONLY=null;GEN_FORCE=false}
-  gapClean(ym,b.a,ONLY);try{erFill(ym,b.a,ONLY,keep)}catch(x){console.error(x)}try{fillTurns(ym,b.a,ONLY,keep)}catch{}
+  gapClean(ym,b.a,ONLY);try{erFill(ym,b.a,ONLY,keep)}catch(x){console.error(x)}try{fairBalance(ym,b.a,ONLY)}catch(x){console.error(x)}try{fillTurns(ym,b.a,ONLY,keep)}catch{}
   S.draft={ym,gs,keep,a:b.a,sids:sl.map(x=>x.id),at:Date.now(),tries:(S.draft?.ym===ym?(S.draft.tries||1)+1:1)};logAct(ym+' 자동 초안 만들기 ('+gs.join(',')+')');render();scrollTo({top:0,behavior:'smooth'})}
 function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=slots(ym).filter(s=>D.sids.includes(s.id));const names=sl.map(x=>x.name),pids=new Set(sl.flatMap(x=>pool(x,ppl).map(p=>p.id)));
   let is=validate(ym,D.a).issues.filter(i=>i.pid?pids.has(i.pid):names.some(n=>(i.msg||'').startsWith(n)));let empty=0;const erP=new Set(),otP=new Set();for(const d of days)for(const s of slots(ym)){const v=D.a[d]?.[s.id];if(v)(isErShift(s)?erP:otP).add(v)}const erOnly=id=>erP.has(id)&&!otP.has(id);
@@ -13,27 +75,8 @@ function draftStat(D){const ym=D.ym,days=mDays(ym),H=holSet(),ppl=people(ym),sl=
   const cnt={},hc={};for(const d of days)for(const s of sl){const v=D.a[d]?.[s.id];if(!v)continue;cnt[v]=(cnt[v]||0)+1;if(isHol(d,H))hc[v]=(hc[v]||0)+1}
   const byGrp={};for(const s of sl)for(const p of pool(s,ppl)){(byGrp[s.id]??=[]).push(p.id)}
   const fair=sl.map(s=>{const ps=byGrp[s.id]||[];if(!ps.length)return null;const c=ps.map(id=>cnt[id]||0),h=ps.map(id=>hc[id]||0);return{s,n:ps.length,min:Math.min(...c),max:Math.max(...c),hmin:Math.min(...h),hmax:Math.max(...h)}}).filter(Boolean);
-  return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:is.filter(i=>i.rule),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
+  const capOf=i=>{if(!i.pid)return false;const mine=sl.filter(s=>pool(s,ppl).some(p=>p.id===i.pid));if(!mine.length)return false;const n=Math.min(...mine.map(s=>pool(s,ppl).length)),R=hr(mine[0].dept);
+    if(/간격/.test(i.msg||''))return n<=(+R.minGap||0)+1;if(/주말/.test(i.msg||''))return n<=3;return false};
+  const rules=is.filter(i=>i.rule);
+  return{sl,is,empty,hard:is.filter(i=>i.hard&&!/빈칸/.test(i.msg)),rule:rules.filter(i=>!capOf(i)),cap:rules.filter(capOf),pref:is.filter(i=>i.pref),cnt,hc,fair,ppl}}
 function draftSave(){try{S.draft?localStorage.setItem('ocDraft',JSON.stringify(S.draft)):localStorage.removeItem('ocDraft')}catch{}}
-function draftHtml(){draftSave();const D=S.draft,ym=D.ym,days=mDays(ym),H=holSet(),T=draftStat(D),ppl=T.ppl,nm=id=>ppl.find(p=>p.id===id)?.name||id,W='일월화수목금토';
-  const chip=(n,lab,bad)=>'<div class="dchip '+(n?bad:'ok')+'"><b class="num">'+n+'</b><span>'+lab+'</span></div>';
-  const fairBad=T.fair.filter(f=>f.max-f.min>1||f.hmax-f.hmin>1).length;
-  let h='<div class="panel qbox stepbox"><h3>③ 초안 확인 — '+ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 <span class="hint">'+esc(D.gs.map(k=>AGRP.find(x=>x[0]===k)[1]).join(' · '))+(D.tries>1?' · '+D.tries+'번째 초안':'')+'</span></h3>'+
-   '<div class="dchips">'+chip(T.empty,'빈칸','bad')+chip(T.hard.length,'전공의법 위반','bad')+chip(T.rule.length,'병원 규칙 경고','warn')+chip(T.pref.length,'불가 희망일 배정','warn')+chip(fairBad,'횟수 차이 2회 이상 그룹','warn')+'</div>';
-  const iss=[...T.hard,...T.rule,...T.pref];if(iss.length||T.empty)h+='<details class="diss"><summary>확인할 것 '+(iss.length+(T.empty?1:0))+'건 보기</summary><ul>'+(T.empty?'<li class="bad">빈칸 '+T.empty+'개 — 기준을 지키며 넣을 사람이 없는 칸입니다. 표에서 직접 고르세요.</li>':'')+iss.slice(0,40).map(i=>'<li class="'+(i.hard?'bad':'')+'">'+(i.d?(+i.d.slice(5,7))+'/'+(+i.d.slice(8))+' ':'')+(i.pid?esc(nm(i.pid))+' — ':'')+esc(i.msg)+'</li>').join('')+'</ul></details>';
-  h+='<div class="dtw"><table class="dtab"><thead><tr><th class="dd">날짜</th>'+T.sl.map(s=>'<th>'+esc(s.name)+'</th>').join('')+'</tr></thead><tbody>';
-  for(const d of days){const hol=isHol(d,H),w=pd(d).getDay();h+='<tr class="'+(hol?'hol':'')+'"><th class="dd" scope="row">'+(+d.slice(5,7))+'/'+(+d.slice(8))+' <span class="'+(w===0||H.has(d)?'sun':w===6?'sat':'')+'">'+W[w]+'</span></th>';
-    for(const s of T.sl){const v=D.a[d]?.[s.id]||'',ps=pool(s,ppl);h+='<td class="'+(v||isOptSlot(s)?'':'emp')+'"><select data-dc="'+d+'|'+s.id+'" aria-label="'+(+d.slice(5,7))+'월 '+(+d.slice(8))+'일 '+esc(s.name)+'"><option value="">—</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===v?' selected':'')+'>'+esc(p.name)+'</option>').join('')+(v&&!ps.some(p=>p.id===v)?'<option value="'+esc(v)+'" selected>'+esc(nm(v))+'</option>':'')+'</select></td>'}h+='</tr>'}
-  h+='</tbody></table></div>';
-  h+='<details class="diss"><summary>사람별 횟수 (공평하게 나뉘었는지)</summary><table class="ftab"><thead><tr><th>당직 그룹</th><th class="n">인원</th><th class="n">한 사람당 횟수</th><th class="n">주말·휴일</th></tr></thead><tbody>'+T.fair.map(f=>'<tr><td>'+esc(f.s.name)+'</td><td class="n">'+f.n+'명</td><td class="n'+(f.max-f.min>1?' warn':'')+'">'+f.min+(f.max!==f.min?'~'+f.max:'')+'회</td><td class="n'+(f.hmax-f.hmin>1?' warn':'')+'">'+f.hmin+(f.hmax!==f.hmin?'~'+f.hmax:'')+'회</td></tr>').join('')+'</tbody></table></details>';
-  h+='<div class="row stepnav"><span class="row" style="gap:8px"><button id="agBack">← ② 로 돌아가기</button><button id="agAgain">🔄 다시 만들기</button></span><button class="hot" id="agPub">④ 확정하고 병동에 올리기</button></div>'+(T.empty||T.hard.length?'<p class="bad" style="margin:8px 0 0;text-align:right">빈칸·법 위반이 남아 있어도 올릴 수는 있습니다. 가능하면 고친 뒤 올리세요.</p>':'')+'</div>';
-  return h}
-async function agPublish(btn){const D=S.draft,ym=D.ym;btn.disabled=true;btn.textContent='올리는 중…';const steps=[];let extra='';
-  try{const OLD=structuredClone(S.sched[ym]?.a||{}),wasPub=!!S.sched[ym]?.pub;const a=structuredClone(OLD);for(const d of mDays(ym)){a[d]??={};for(const sid of Object.keys(D.a[d]||{}))if(D.a[d][sid])a[d][sid]=D.a[d][sid];for(const sid of D.sids)if(!D.a[d]?.[sid])delete a[d][sid]}
-    await setSched(ym,a,{pub:true,appr:{st:'승인',okBy:S.me.id,okName:S.me.name||S.me.id,okAt:Date.now(),note:'자동 초안 확정'}},'자동 초안 확정');
-    steps.push([1,ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 당직표 저장·확정']);extra+=changeNotice(ym,OLD,S.sched[ym]?.a||{},wasPub);
-    const miss=setupMiss();if(miss.length)steps.push([0,'병동 화면에는 아직 올라가지 않았습니다 — 처음 설정 필요: '+miss.join(', ')]);
-    else try{const d=await buildPub();await ghPutV(d);snapSave();steps.push([1,'병동 화면에 올림 — 반영 확인 중'])}catch(x){steps.push([0,'병동 화면에 올리지 못함 — '+(x.message||x)]);if(x.gh)S.ghChk={ok:false,msg:x.message}}
-    logAct(ym+' 자동 초안 확정·올리기')}catch(x){steps.push([0,'저장하지 못함 — '+(x.message||x)])}
-  S.qRes={steps,extra};S.draft=null;draftSave();render()}
-function setMore(on){document.body.classList.toggle('moreOn',on);try{localStorage.setItem('ocMoreOn',on?'1':'0')}catch{}}

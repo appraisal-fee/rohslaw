@@ -105,3 +105,7 @@ th.thty{border-top:4px solid #e11d48}th.thty.ty-day{border-top-color:#3b82f6}th.
 .hero .hname small{font-size:14px;font-weight:600;color:#64748b}
 .hero .hname.off{font-size:18px;font-weight:700;color:#64748b;padding:4px 0}
 .hero .call{width:128px;justify-content:center;padding-left:6px;padding-right:6px}.hero .call small{font-size:12px}
+.swbox,.swin{display:flex;flex-direction:column;gap:8px}.swbox{margin:10px 0;padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc}
+.swbox label{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:8px;font-size:14px;color:#475569}.swbox select,.swbox input{min-height:42px;font-size:16px;width:100%}
+.swin{border:2px solid #7c3aed}.swin ul{margin:4px 0;padding-left:20px}.swin p{margin:2px 0}
+.swlink input{width:100%;min-height:40px;font-size:13px}.swlink .row{margin-top:6px}

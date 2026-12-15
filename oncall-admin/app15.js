@@ -40,7 +40,7 @@ function quickHtml(){const st=stepOf();let body;
   else body=(st===2&&autoAny()&&!S.imp&&S.ocr?.kind!=='table'?autoBoxHtml():'')+quickHtml0();
   return stepBarHtml(st)+body}
 function moreBtnHtml(){const on=document.body.classList.contains('moreOn');return '<button type="button" id="moreTg" class="moretg" aria-expanded="'+on+'">'+(on?'▾ 접기':'▸ 더 보기')+' <span class="hint">— 올린 당직표 칸 고치기 · 공지·인턴 없는 날 · 통계 · 올리기 설정</span></button>'}
-function impHtml(){if(planA()&&staff())return setupHtml()+liveHtml()+remindHtml()+(S.imp?'':pendingHtml())+quickHtml()+moreBtnHtml();if(!planA()||!staff())return '';const ym=S.month||curYm();const I=S.imp?.ym===ym?S.imp:null;const sl=slots(ym);
+function impHtml(){if(planA()&&staff())return swapReviewHtml()+syncBannerHtml()+setupHtml()+liveHtml()+remindHtml()+(S.imp?'':pendingHtml())+quickHtml()+moreBtnHtml();if(!planA()||!staff())return '';const ym=S.month||curYm();const I=S.imp?.ym===ym?S.imp:null;const sl=slots(ym);
   let body='';if(I?.err)body='<p class="bad">'+esc(I.err)+'</p>';
   else if(I){const ppl=people(ym);let ok=0,unk=new Set(),tx=0;const dates=Object.keys(I.byDate).sort();
     for(const h of I.heads){if(!h.map||h.map==='skip')continue;const s=sl.find(x=>x.id===h.map);for(const d of dates){const v=I.byDate[d][h.c];if(v==null)continue;const m=matchName(v,s,ppl);if(m.skip)continue;if(m.id)ok++;else if(m.unknown){unk.add(m.unknown);tx++}else tx++}}
