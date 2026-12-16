@@ -443,7 +443,7 @@ document.addEventListener('drop',e=>{const td=e.target.closest?.('td[data-sw]');
 /* ===== 기획팀 「당직진료운영계획」(주간 과별 당직표: 응급실·병동·중환자실·CPR) 읽기 ===== */
 const PLAN_SH=[['er',/^응급실/],['ward',/^병동/],['icu',/^중환자실/],['cpr',/^CPR/i]];
 function planAll(){try{return JSON.parse(LSg('ocPlan')||'{}')||{}}catch{return {}}}
-function planPub(){const P=planAll(),lim=ymd(new Date(Date.now()-21*864e5)),o={};for(const k of Object.keys(P).sort())if(k>=lim)o[k]=P[k];if(!Object.keys(o).length)return null;/* 전화번호는 설정에서 켠 경우에만 싣는다 */if(cfg().showTel)return o;const SH=/공용|스케줄폰|당직폰|대표\s*번호/,keep=cfg().showShared!==false,PH=/\(?01\d[- ]?\d{3,4}[- ]?\d{4}\)?/g;const cl=t=>(keep&&SH.test(t))?t:String(t).replace(PH,'');const c=structuredClone(o);for(const w of Object.values(c))for(const rows of Object.values(w.sh||{}))for(const r of rows){r.n=cl(r.n||'');for(const day of r.c)for(const q of day)q.t=cl(q.t)}return c}
+function planPub(){const P=planAll(),lim=ymd(new Date(Date.now()-21*864e5)),o={};for(const k of Object.keys(P).sort())if(k>=lim)o[k]=P[k];if(!Object.keys(o).length)return null;/* 전화번호는 설정에서 켠 경우에만 싣는다 */const SH=/공용|스케줄폰|당직폰|대표\s*번호/,keep=cfg().showShared!==false,PH=/\(?01\d[- ]?\d{3,4}[- ]?\d{4}\)?/g;const cl=t=>(keep&&SH.test(t))?t:String(t).replace(PH,'');const c=structuredClone(o);for(const w of Object.values(c))for(const rows of Object.values(w.sh||{}))for(const r of rows){r.n=cl(r.n||'');for(const day of r.c)for(const q of day)q.t=cl(q.t)}return c}
 const pHM=(h,m)=>(+h)*60+(+(m||0));
 function planBand(lab){const t=String(lab||'').replace(/\s+/g,'');const m=t.match(/(\d{1,2}):(\d{2})~(익일)?(\d{1,2}):(\d{2})/);if(m){const s=pHM(m[1],m[2]);let e=pHM(m[4],m[5]);if(m[3]||e<=s)e+=1440;return{s,e}}if(/전일/.test(t))return{s:420,e:1860};return{s:null,e:null}}
 const P_TIME=/\(?\s*(\d{1,2})?(?::(\d{2}))?\s*~\s*(익일\s*)?(\d{1,2})?(?::(\d{2}))?\s*\)/;
@@ -493,6 +493,11 @@ async function planLive(){try{const c=pubCfg(),key=pubQrKey();if(!key||!c.repo)r
 async function planLiveMerge(){const mine=planPub()||{};const P=planAll();const live=await planLive();if(live){const lim=ymd(new Date(Date.now()-21*864e5));let got=0;for(const[k,v]of Object.entries(live)){if(k<lim||P[k])continue;mine[k]=v;P[k]=v;got++}
     if(got){try{const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P))}catch{}}}
   return Object.keys(mine).length?mine:null}
+</script>
+<script>
+/* 병동 화면 자료에서 개인 전화번호를 마지막으로 한 번 더 걸러낸다 (당직 그룹 이름·메모 등 어디에 있든). 공용폰은 과별 당직표(plan) 안에서만 남는다. */
+function scrubTel(inner){const PH=/\(?0\d{1,2}[- .]?\d{3,4}[- .]?\d{4}\)?/g;const walk=o=>{if(Array.isArray(o)){for(let i=0;i<o.length;i++){if(typeof o[i]==='string')o[i]=o[i].replace(PH,'').replace(/\s{2,}/g,' ').trim();else walk(o[i])}}else if(o&&typeof o==='object'){for(const k of Object.keys(o)){if(k==='plan')continue;if(typeof o[k]==='string'){if(k==='made'||k==='at')continue;o[k]=o[k].replace(PH,'').replace(/\s{2,}/g,' ').trim()}else walk(o[k])}}};
+  walk(inner);for(const s of inner.slots||[])if(!s.name)s.name='기타 당직';return inner}
 </script>
 </body>
 </html>
