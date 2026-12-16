@@ -484,5 +484,15 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.id==='planPush
 <script>
 document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-showshared]');if(!b)return;const on=b.dataset.showshared==='1';if(on===(cfg().showShared!==false))return;await BE.merge('app/config',{showShared:on,at:Date.now()});try{logAct('공용폰 번호 표시 '+(on?'보임':'안 보임'))}catch{}render()});
 </script>
+<script>
+/* 올릴 때: 이 PC에 전공의·교수 당직표가 없거나 일부 주만 있으면, 병동에 이미 올라가 있는 것을 이어받아 함께 올린다 (사라지지 않게) */
+async function planLive(){try{const c=pubCfg(),key=pubQrKey();if(!key||!c.repo)return null;const tok=pubTok();let data=null;
+    if(tok){const r=await fetch('https://api.github.com/repos/'+c.repo+'/contents/'+c.path+'?ref='+c.branch,{headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'},cache:'no-store'});if(r.ok)data=await r.json()}
+    if(!data)return null;const sd=data.sealed;if(!sd?.wraps)return null;let K=null;for(const w of sd.wraps){try{K=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},await pubKey(key,b64d(w.salt)),b64d(w.ct)));break}catch{}}if(!K)return null;
+    const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['decrypt']);const inner=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(sd.iv)},ck,b64d(sd.ct))));return inner.plan||null}catch(e){console.warn('planLive',e);return null}}
+async function planLiveMerge(){const mine=planPub()||{};const P=planAll();const live=await planLive();if(live){const lim=ymd(new Date(Date.now()-21*864e5));let got=0;for(const[k,v]of Object.entries(live)){if(k<lim||P[k])continue;mine[k]=v;P[k]=v;got++}
+    if(got){try{const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P))}catch{}}}
+  return Object.keys(mine).length?mine:null}
+</script>
 </body>
 </html>
