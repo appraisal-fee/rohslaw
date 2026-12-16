@@ -443,7 +443,7 @@ document.addEventListener('drop',e=>{const td=e.target.closest?.('td[data-sw]');
 /* ===== 기획팀 「당직진료운영계획」(주간 과별 당직표: 응급실·병동·중환자실·CPR) 읽기 ===== */
 const PLAN_SH=[['er',/^응급실/],['ward',/^병동/],['icu',/^중환자실/],['cpr',/^CPR/i]];
 function planAll(){try{return JSON.parse(LSg('ocPlan')||'{}')||{}}catch{return {}}}
-function planPub(){const P=planAll(),lim=ymd(new Date(Date.now()-21*864e5)),o={};for(const k of Object.keys(P).sort())if(k>=lim)o[k]=P[k];if(!Object.keys(o).length)return null;/* 전화번호는 설정에서 켠 경우에만 싣는다 */return cfg().showTel?o:JSON.parse(JSON.stringify(o).replace(/\(?01\d[- ]?\d{3,4}[- ]?\d{4}\)?/g,''))}
+function planPub(){const P=planAll(),lim=ymd(new Date(Date.now()-21*864e5)),o={};for(const k of Object.keys(P).sort())if(k>=lim)o[k]=P[k];if(!Object.keys(o).length)return null;/* 전화번호는 설정에서 켠 경우에만 싣는다 */if(cfg().showTel)return o;const SH=/공용|스케줄폰|당직폰|대표\s*번호/,keep=cfg().showShared!==false,PH=/\(?01\d[- ]?\d{3,4}[- ]?\d{4}\)?/g;const cl=t=>(keep&&SH.test(t))?t:String(t).replace(PH,'');const c=structuredClone(o);for(const w of Object.values(c))for(const rows of Object.values(w.sh||{}))for(const r of rows){r.n=cl(r.n||'');for(const day of r.c)for(const q of day)q.t=cl(q.t)}return c}
 const pHM=(h,m)=>(+h)*60+(+(m||0));
 function planBand(lab){const t=String(lab||'').replace(/\s+/g,'');const m=t.match(/(\d{1,2}):(\d{2})~(익일)?(\d{1,2}):(\d{2})/);if(m){const s=pHM(m[1],m[2]);let e=pHM(m[4],m[5]);if(m[3]||e<=s)e+=1440;return{s,e}}if(/전일/.test(t))return{s:420,e:1860};return{s:null,e:null}}
 const P_TIME=/\(?\s*(\d{1,2})?(?::(\d{2}))?\s*~\s*(익일\s*)?(\d{1,2})?(?::(\d{2}))?\s*\)/;
@@ -480,6 +480,9 @@ function planBoxHtml(){const P=planAll(),R=S.planRes,ks=Object.keys(P).sort().re
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const fs=[...(t.files||[])];const mine=t.id==='planFile'||(fs.length&&fs.every(f=>/당직진료운영계획/.test(f.name||'')));if(!mine)return;e.stopImmediatePropagation();t.value='';(async()=>{for(const f of fs.filter(f=>/\.(xlsx|xls)$/i.test(f.name)))await planRead(f);S.step=2;render();$('#planBox')?.scrollIntoView({block:'center'})})()},true);
 document.addEventListener('click',async e=>{const t=e.target;if(t.id==='planPush'){t.disabled=true;S.planMsg='올리는 중…';try{await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}catch(x){S.planMsg='올리지 못했습니다 — '+(x.message||x)}render()}
   if(t.id==='planClr'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더 누르면 지웁니다';return}LSs('ocPlan',null);S.planRes=null;render()}});
+</script>
+<script>
+document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-showshared]');if(!b)return;const on=b.dataset.showshared==='1';if(on===(cfg().showShared!==false))return;await BE.merge('app/config',{showShared:on,at:Date.now()});try{logAct('공용폰 번호 표시 '+(on?'보임':'안 보임'))}catch{}render()});
 </script>
 </body>
 </html>

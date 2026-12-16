@@ -346,13 +346,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-askd],[dat
 PLOC='';planAskHtml=function(){return ''};
 const refIMt=x=>/내과 당직스케줄 참조/.test(x);
 function internNow(code){try{const c=curFor('int-'+code,NOW());const w=c&&who(c);return w?w.name:''}catch{return ''}}
+
+/* 과 공용폰: 개인 연락처와 따로, 눌러서 바로 걸 수 있게 */
+const SHP=/\(?(01\d)[- ]?(\d{3,4})[- ]?(\d{4})\)?/g;
+function sharedPhones(g){const out=[];for(const t of [...g.info,...g.on.map(x=>x.t),g.n||'']){if(!/공용|스케줄폰|당직폰|대표\s*번호/.test(t))continue;for(const m of t.matchAll(SHP)){const n=m[1]+'-'+m[2]+'-'+m[3];if(!out.includes(n))out.push(n)}}return out}
+const shpHtml=L=>L.map(n=>'<a class="shp nofd" href="tel:'+n.replace(/-/g,'')+'">📞 공용폰 '+n+'</a>').join('');
 function boardRowHtml(key,g,loc,day,open){const on=g.on.filter(x=>!refIMt(x.t));let names=on.map(x=>roleHtml(x.t));
   if(loc==='cpr'||/인턴/.test(g.d))names=on.map(x=>{const m=x.t.match(/당직\s*(내과|외과)\s*인턴/);const nm=m&&internNow(m[1]==='내과'?'md':'gs');return m&&nm?'<span class="nofd">'+esc(nm)+'</span>'+rb('int',m[1]+' 인턴'):roleHtml(x.t)});
   const until=on.length?tTxt(isoOf(new Date(Math.min(...on.map(x=>+x.end)))))+'까지':'';const info=g.info.filter(x=>!refIMt(x));
   const free=on.length&&on.every(x=>RB_FREE.test(x.t)&&!/년차\)|\(인턴\)/.test(x.t)&&!/당직\s*(내과|외과)\s*인턴/.test(x.t));const main=free?'<span class="bi">'+on.map(x=>esc(x.t)).join('<br>')+'</span>':names.length?'<b class="bn">'+names.join('<br>')+'</b>':'<span class="bi">'+(info.length?esc(info[0]):'지금은 정해진 당직 없음')+'</span>';
-  const rows=(planRowsOn(loc,day)||[]).filter(x=>((x.r.g?x.r.g+' · ':'')+x.r.d)===key);
+  const sp=sharedPhones(g);const spH=sp.length?'<span class="bsp">'+shpHtml(sp)+'</span>':'';const rows=(planRowsOn(loc,day)||[]).filter(x=>((x.r.g?x.r.g+' · ':'')+x.r.d)===key);
   let body='<div class="bdet">'+(g.k?'<p><span class="stc busy">'+esc(KINDKO(g.k))+'</span></p>':'')+(g.ds?'<p class="hint">'+esc(g.ds)+'</p>':'')+'<div class="bsch"><b>오늘 전체</b>'+rows.map(({r,segs})=>segs.map(q=>'<div class="tdr pl"><span class="tdt">'+(q.s==null?'안내':esc(mmTxt(q.s)+'~'+mmTxt(q.e)))+'</span><span class="tds">'+esc(r.b==='-'?'':r.b)+'</span><b class="tdn'+(q.t.length>12?' long':'')+'">'+roleHtml(q.t)+'</b></div>').join('')).join('')+'</div>'+(names.length&&info.length?'<p class="hint">'+info.map(esc).join('<br>')+'</p>':'')+(g.n?'<p class="hint">※ '+esc(g.n)+'</p>':'')+'</div>';
-  return '<details class="brow'+(names.length?'':' none')+'" data-bk="'+esc(key)+'"'+(open?' open':'')+'><summary><span class="bd">'+esc(key)+'</span>'+main+'<span class="bu">'+esc(until)+'</span></summary>'+body+'</details>'}
+  return '<details class="brow'+(names.length?'':' none')+'" data-bk="'+esc(key)+'"'+(open?' open':'')+'><summary><span class="bd">'+esc(key)+'</span>'+main+'<span class="bu">'+esc(until)+'</span>'+spH+'</summary>'+body+'</details>'}
 let BOPEN=null,BQ='';
 function planBoardHtml(loc,now){const G=planAt(loc,now);if(!G)return '';const day=ymd(now);const im=[],rest=[];for(const[k,g]of G){const isRef=(g.on.length&&g.on.every(x=>refIMt(x.t)))||(!g.on.length&&g.info.some(refIMt));(isRef?im:rest).push([k,g])}
   const q=BQ.trim();const alt=(()=>{try{const r=expandKo(q);return Array.isArray(r)?r:(r&&r[Symbol.iterator]&&typeof r!=='string'?[...r]:[String(r||'')])}catch{return []}})().filter(Boolean);const hit=k=>!q||k.includes(q)||alt.some(x=>k.includes(x));
