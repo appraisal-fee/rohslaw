@@ -528,7 +528,28 @@ async function planPushOnly(){const c=pubCfg(),tok=pubTok(),key=pubQrKey();
   const iv=crypto.getRandomValues(new Uint8Array(12));data.sealed={...sd,iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(inner))))};data.made=inner.made;
   await ghPut(data);try{logAct('전공의·교수 과별 당직표만 올림 ('+Object.keys(mine).length+'주)')}catch{}return Object.keys(mine).length}
 document.addEventListener('click',async e=>{const t=e.target;if(t.id!=='planPush')return;e.stopImmediatePropagation();t.disabled=true;S.planMsg='올리는 중…';render();
-  try{const n=await planPushOnly();if(n===null){await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}else S.planMsg='✓ 전공의·교수 당직표 '+n+'주를 병동 화면에 올렸습니다 — 인턴 당직표는 그대로 두었습니다. 1~2분 뒤 반영됩니다.'}catch(x){S.planMsg='✕ 올리지 못했습니다 — '+(x.message||x)}render()},true);
+  try{const n=await planPushOnly();if(n===null){await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}else S.planMsg='✓ 전공의·교수 당직표 '+n+'주를 병동 화면에 올렸습니다 — 인턴 당직표는 그대로 두었습니다. 1~2분 뒤 반영됩니다.';if(typeof syncAuto==='function')syncAuto()}catch(x){S.planMsg='✕ 올리지 못했습니다 — '+(x.message||x)}render()},true);
+</script>
+<script>
+/* ===== 여러 PC 자동 맞춤: 다른 PC가 올리면 이 PC도 저절로 같은 자료가 됨 ===== */
+SYNC_LOCAL.add('ocSyncHash');
+const SY_VOL=k=>SYNC_LOCAL.has(k)||/^oncall:logs/.test(k);
+async function syncLocalHash(){const ks=bkKeys().filter(k=>!SY_VOL(k)).sort();const t=ks.map(k=>k+'\u0001'+localStorage.getItem(k)).join('\u0002');return b64e(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))))}
+const syncMark=async()=>{try{LSs('ocSyncHash',await syncLocalHash())}catch{}};
+{const s0=syncSave,l0=syncLoad;
+ syncSave=async function(f){const m=await s0(f);await syncMark();return m};
+ syncLoad=async function(){const d=await l0();await syncMark();return d};}
+{const a0=syncAuto;let run=null;syncAuto=function(){return run||(run=a0().finally(()=>{run=null}))}}
+const syncIdle=()=>{const a=document.activeElement;return !S.draft&&!(S.imp&&!S.imp.err)&&!S.syncBusy&&!document.querySelector('dialog[open]')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
+syncCheck=async function(){if(syncPw().length<10||!pubTok()||S.syncBusy)return;try{const rem=await ghGetFile(SYNC_PATH);if(!rem||rem.sha===LSg('ocSyncSha'))return;
+  const h=LSg('ocSyncHash'),clean=!!h&&h===await syncLocalHash();
+  if(clean&&LSg('ocSyncAuto')!=='0'&&syncIdle()){S.syncBusy=1;try{const d=await syncLoad();try{sessionStorage.setItem('ocSyJust',JSON.stringify({by:d.by||'',made:d.made||''}))}catch{}location.reload()}catch{S.syncBusy=0;S.syncNewer={made:rem.data.made,by:rem.data.by};render()}}
+  else if(!S.syncNewer||S.syncNewer.made!==rem.data.made){S.syncNewer={made:rem.data.made,by:rem.data.by};render()}}catch{}};
+setInterval(()=>{if(document.visibilityState==='visible')syncCheck()},120000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncCheck()});
+setTimeout(async()=>{let j=null;try{j=JSON.parse(sessionStorage.getItem('ocSyJust')||'null');sessionStorage.removeItem('ocSyJust')}catch{}
+  if(j){await syncMark();const b=$('#banner');if(b){b.insertAdjacentHTML('afterbegin','<p class="banner good syjust">☁ '+esc(j.by||'다른 PC')+'에서 저장한 새 자료로 이 PC를 맞췄습니다'+(j.made?' ('+esc(fmtStamp(Date.parse(j.made)))+')':'')+'.</p>');setTimeout(()=>b.querySelector('.syjust')?.remove(),9000)}}
+  else if(!LSg('ocSyncHash')&&LSg('ocSyncSha'))syncMark()},1800);
 </script>
 </body>
 </html>

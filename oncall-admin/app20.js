@@ -25,7 +25,7 @@ function syncHtml(){const m=syncMeta(),pw=syncPw(),ok=pw.length>=10;
   return '<div class="panel" id="syncCfg"><h3 style="margin-top:0">☁ 여러 PC에서 함께 쓰기</h3><p class="hint" style="margin:0 0 10px">명단·설정·당직표를 <b>공유 비밀번호로 잠가</b> 팀 저장소에 올려 둡니다. 다른 PC에서도 GitHub 열쇠와 공유 비밀번호만 넣으면 같은 자료로 일할 수 있습니다. (잠근 파일은 공개 저장소에 있으므로 비밀번호는 10자 이상, 남이 짐작하기 어렵게 정하세요.)</p>'+
    '<table class="agtab sytab"><tbody><tr><th scope="row">공유 비밀번호</th><td><input type="password" id="syPw" autocomplete="new-password" placeholder="'+(ok?'저장됨 — 바꿀 때만 입력':'10자 이상')+'" style="width:220px;min-height:40px" aria-label="공유 비밀번호"></td></tr>'+
    '<tr><th scope="row">이 PC 이름</th><td><input id="syPc" value="'+esc(pcName())+'" placeholder="예: 수련교육부 PC1" style="width:220px;min-height:40px" aria-label="이 PC 이름"></td></tr>'+
-   '<tr><th scope="row">자동 저장</th><td><label class="chk"><input type="checkbox" id="syAuto"'+(LSg('ocSyncAuto')==='0'?'':' checked')+'> 병동에 올릴 때마다 함께 저장</label></td></tr>'+
+   '<tr><th scope="row">자동 저장</th><td><label class="chk"><input type="checkbox" id="syAuto"'+(LSg('ocSyncAuto')==='0'?'':' checked')+'> 병동에 올릴 때마다 함께 저장하고, 다른 PC가 저장하면 이 PC도 저절로 맞춤</label></td></tr>'+
    '<tr><th scope="row">마지막 저장</th><td>'+(m?'<b>'+esc(fmtStamp(Date.parse(m.made)))+'</b> · '+esc(m.by||'')+(m.user?' · '+esc(m.user):''):'<span class="hint">아직 없음</span>')+'</td></tr></tbody></table>'+
    '<div class="row" style="margin-top:12px"><button class="pri" data-sync="save">☁ 지금 저장</button><button data-sync="load">☁ 불러오기</button></div><p id="syMsg" role="status" style="margin:8px 0 0">'+(S.syMsg||'')+'</p></div>'}
 /* 화면 밝기: 자동(기기 설정) → 어둡게 → 밝게 */
