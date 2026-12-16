@@ -389,6 +389,11 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contain
 document.addEventListener('input',e=>{if(e.target.id!=='bq')return;BQ=e.target.value;const pos=e.target.selectionStart;render();const n=$('#bq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}});
 
 /* ===== 인턴·전공의·스탭 한눈에: 표 / 카드 / 직군별 / 그래프 (첫 화면에서 고름) · 우리 병동 과 먼저 ===== */
+
+/* 진료과별 고유 색 (같은 과는 어느 화면에서나 같은 색) */
+const DC_ALL=['md','gs','gy','pd','os','ns','ur','ent','cs','rm','an','ps','ey','dm','er','icu','dt','nu','im2'];
+function dcOf(name){const n=String(name||'').replace(/^CPR 통합 · /,'');if(/^내과통합B/.test(n))return 'im2';if(/내과/.test(n)&&!/신경/.test(n))return 'md';if(n==='신경과')return 'nu';if(/안센터|안과/.test(n))return 'ey';if(/치과/.test(n))return 'dt';if(/흉부외과/.test(n))return 'cs';if(n==='인턴')return 'gs';
+  if(DCOL[n])return DCOL[n];for(const k of Object.keys(DCOL))if(n.includes(k))return DCOL[k];let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return DC_ALL[h%DC_ALL.length]}
 let BMODE=LS.get('bmode')||'card';
 /* 보는 방식 단추의 작은 그림 (모양을 미리 보여 줌) */
 const _g='#22c55e',_b='#3b82f6',_p='#c026d3',_n='currentColor';
@@ -409,11 +414,11 @@ function bModel(loc,now,iw){const G=planAt(loc,now);if(!G)return null;const list
   const L=list.filter(x=>hit(x.k));return{G,mine:L.filter(x=>x.mine),rest:L.filter(x=>!x.mine),im:(!q||im.some(hit)||hit('내과'))?im:[],q}}
 const nmHtml=(L,dash)=>L.length?L.map(x=>'<span class="nofd"><b>'+esc(x.n)+'</b>'+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>').join(''):(dash?'<i class="mx">–</i>':'');
 function bCard(x){const line=(k,lab,L)=>'<div class="cl '+k+'"><span class="clh nofd">'+lab+'</span><span class="cln'+(k==='int'&&!x.planInt?' gen':'')+'">'+nmHtml(L,true)+'</span></div>';
-  return '<section class="dcard'+(x.mine?' mine':'')+'"><h3><span>'+favStar(x.name)+esc(x.name)+'</span>'+(x.until?'<small class="nofd">'+esc(x.until)+'</small>':'')+'</h3>'+line('int','① 인턴',x.R.int)+line('res','② 전공의',x.R.res)+line('stf','③ 스탭',x.R.stf)+(x.R.txt.length?'<p class="ctx">'+esc(x.R.txt[0])+'</p>':'')+(x.g.k?'<p class="ckind">'+esc(KINDKO(x.g.k))+'</p>':'')+(x.sp.length?'<p class="csp">'+shpHtml(x.sp)+'</p>':'')+'</section>'}
+  return '<section class="dcard dcx dc-'+dcOf(x.name)+(x.mine?' mine':'')+'"><h3><span>'+favStar(x.name)+esc(x.name)+'</span>'+(x.until?'<small class="nofd">'+esc(x.until)+'</small>':'')+'</h3>'+line('int','① 인턴',x.R.int)+line('res','② 전공의',x.R.res)+line('stf','③ 스탭',x.R.stf)+(x.R.txt.length?'<p class="ctx">'+esc(x.R.txt[0])+'</p>':'')+(x.g.k?'<p class="ckind">'+esc(KINDKO(x.g.k))+'</p>':'')+(x.sp.length?'<p class="csp">'+shpHtml(x.sp)+'</p>':'')+'</section>'}
 function bRoles(M){const all=[...M.mine,...M.rest];const sec=(k,lab,rows)=>'<section class="rsec '+k+'"><h3 class="nofd">'+lab+' <small>'+rows.length+'</small></h3>'+(rows.length?rows.join(''):'<p class="hint">지금 해당 없음</p>')+'</section>';
   const byP=new Map();for(const x of all)for(const p of x.R.int){if(!byP.has(p.n))byP.set(p.n,{d:[],mine:false,sub:p.sub});const o=byP.get(p.n);o.d.push(x.name);if(x.mine)o.mine=true}
   const intR=[...byP.entries()].sort((a,b)=>(b[1].mine?1:0)-(a[1].mine?1:0)).map(([n,o])=>{const im=o.d.filter(d=>/내과/.test(d));const lab=o.sub?o.sub:im.length===o.d.length&&im.length>1?'내과 계열':o.d.length>3?o.d.slice(0,2).join(' · ')+' 외 '+(o.d.length-2)+'과':o.d.join(' · ');return '<div class="rr'+(o.mine?' mine':'')+'"><b class="nofd">'+esc(n)+'</b><span>'+esc(lab)+'</span></div>'});
-  const rowsOf=k=>all.filter(x=>x.R[k].length).map(x=>'<div class="rr'+(x.mine?' mine':'')+'"><span class="rd">'+esc(x.name)+'</span><span class="rn">'+nmHtml(x.R[k])+'</span><small class="nofd">'+esc(x.until)+'</small></div>');
+  const rowsOf=k=>all.filter(x=>x.R[k].length).map(x=>'<div class="rr dcx dc-'+dcOf(x.name)+(x.mine?' mine':'')+'"><span class="rd">'+esc(x.name)+'</span><span class="rn">'+nmHtml(x.R[k])+'</span><small class="nofd">'+esc(x.until)+'</small></div>');
   return sec('int','인턴',intR)+sec('res','전공의',rowsOf('res'))+sec('stf','스탭',rowsOf('stf'))}
 let GR=LS.get('grange')||'day',GOFF=0;
 const GRS=[['6h','6시간',360],['12h','12시간',720],['day','하루',1440],['3d','3일',4320]];
@@ -426,7 +431,7 @@ function bGraph(M,loc,now,iw){const d0=ymd(now),O=+pd(d0),nowM=(+now-O)/60000;co
   const bars=L=>L.map(b=>'<i class="gb'+(b.s<=nowM&&nowM<b.e?' on':'')+(b.e<=nowM?' past':'')+(b.txt?' txt':'')+'" style="left:'+pct(b.s).toFixed(2)+'%;width:'+Math.max(1,pct(b.e)-pct(b.s)).toFixed(2)+'%" title="'+esc(b.t+' '+hm(b.s)+'~'+hm(b.e))+'"><span class="nofd">'+esc(b.t)+'</span></i>').join('');
   const one=x=>{const T={int:[],res:[],stf:[]};for(const[rows,off]of DAYS)for(const{r,segs}of rows){if(((r.g?r.g+' · ':'')+r.d)!==x.k)continue;for(const q of segs){if(q.s==null||refIMt(q.t))continue;const s=q.s+off,e=q.e+off;if(e<=W0||s>=W1)continue;const R={int:[],res:[],stf:[],txt:[]};roleSplit(q.t,R);for(const k of ['int','res','stf'])if(R[k].length)T[k].push({t:R[k].map(p=>p.n).join('·'),s:Math.max(s,W0),e:Math.min(e,W1)});if(R.txt.length&&!R.res.length&&!R.stf.length)T.stf.push({t:R.txt[0].replace(/\s*\(.*$/,''),s:Math.max(s,W0),e:Math.min(e,W1),txt:1})}}
     if(!T.int.length)T.int=intSeg(intCat(x.g.d));const tr=(k,lab)=>'<div class="gr '+k+'"><span class="gl nofd">'+lab+'</span><div class="gt">'+bars(T[k])+'</div></div>';
-    return '<section class="gdept'+(x.mine?' mine':'')+'"><h3>'+favStar(x.name)+esc(x.name)+'</h3><div class="gbody">'+tr('int','인턴')+tr('res','전공의')+tr('stf','스탭')+(nowM>=W0&&nowM<=W1?'<div class="gnow" style="left:calc(3.4em + (100% - 3.4em) * '+(pct(nowM)/100).toFixed(4)+')"></div>':'')+'</div></section>'};
+    return '<section class="gdept dcx dc-'+dcOf(x.name)+(x.mine?' mine':'')+'"><h3>'+favStar(x.name)+esc(x.name)+'</h3><div class="gbody">'+tr('int','인턴')+tr('res','전공의')+tr('stf','스탭')+(nowM>=W0&&nowM<=W1?'<div class="gnow" style="left:calc(var(--glw,3.4em) + (100% - var(--glw,3.4em)) * '+(pct(nowM)/100).toFixed(4)+')"></div>':'')+'</div></section>'};
   const step=span<=360?60:span<=720?120:span<=1440?180:720;const tk=[];for(let m=Math.ceil(W0/step)*step;m<W1;m+=step){const t=at(m);tk.push('<span style="left:'+pct(m).toFixed(2)+'%">'+(span>1440?(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours()):(t.getHours()===0?'<b>'+(t.getMonth()+1)+'/'+t.getDate()+'</b>':pad(t.getHours())))+'</span>')}
   const ax='<div class="gax nofd"><span class="gl"></span><div class="gt">'+tk.join('')+'</div></div>';
   const ctl='<div class="gctl nofd"><div class="seg grseg" role="group" aria-label="시간 범위">'+GRS.map(([k,l])=>'<button type="button" data-gr="'+k+'" aria-pressed="'+(GR===k)+'">'+l+'</button>').join('')+'</div><div class="gnav"><button type="button" class="sm" data-go="-1" aria-label="앞으로">◀</button><b>'+esc(dl(W0))+' '+hm(W0)+' ~ '+(ymd(at(W1))!==ymd(at(W0))?esc(dl(W1))+' ':'')+hm(W1)+'</b><button type="button" class="sm" data-go="1" aria-label="뒤로">▶</button>'+(GOFF?'<button type="button" class="sm" data-go="0">지금</button>':'')+'</div></div>';
@@ -439,8 +444,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-gr]'),g=e.
 let FAVED=false;
 const favStar=name=>'<button type="button" class="favs nofd" data-pd="'+esc(name)+'" aria-pressed="'+isMineDept(name)+'" aria-label="'+esc(name)+' 즐겨찾기 '+(isMineDept(name)?'빼기':'넣기')+'" title="즐겨찾기">'+(isMineDept(name)?'★':'☆')+'</button>';
 function favBarHtml(M){const all=[...M.mine,...M.rest].map(x=>x.name);const names=[...new Set([...(M.q?planDeptNames():all),...all])];const fav=names.filter(n=>isMineDept(n));
-  let h='<div class="favbar nofd"><div class="favrow"><b>★ 즐겨찾기</b>'+(fav.length?fav.map(n=>'<span class="favchip">'+esc(n)+'<button type="button" data-pd="'+esc(n)+'" aria-label="'+esc(n)+' 즐겨찾기에서 빼기">✕</button></span>').join(''):'<span class="hint">아직 없음 — 자주 보는 과를 넣어 두면 맨 위에 크게 나옵니다</span>')+'<button type="button" class="sm" data-favedit aria-expanded="'+FAVED+'">'+(FAVED?'닫기':'＋ 과 고르기')+'</button></div>';
-  if(FAVED)h+='<div class="pdgrid favpick">'+planDeptNames().map(n=>'<button type="button" data-pd="'+esc(n)+'" aria-pressed="'+isMineDept(n)+'">'+esc(n)+'</button>').join('')+'</div><p class="hint" style="margin:6px 0 0">누를 때마다 넣고 빠집니다 · 과 이름 옆 ☆를 눌러도 됩니다 · 이 기기에만 저장</p>';
+  let h='<div class="favbar nofd"><div class="favrow"><b>★ 즐겨찾기</b>'+(fav.length?fav.map(n=>'<span class="favchip dcx dc-'+dcOf(n)+'">'+esc(n)+'<button type="button" data-pd="'+esc(n)+'" aria-label="'+esc(n)+' 즐겨찾기에서 빼기">✕</button></span>').join(''):'<span class="hint">아직 없음 — 자주 보는 과를 넣어 두면 맨 위에 크게 나옵니다</span>')+'<button type="button" class="sm" data-favedit aria-expanded="'+FAVED+'">'+(FAVED?'닫기':'＋ 과 고르기')+'</button></div>';
+  if(FAVED)h+='<div class="pdgrid favpick">'+planDeptNames().map(n=>'<button type="button" class="dcx dc-'+dcOf(n)+'" data-pd="'+esc(n)+'" aria-pressed="'+isMineDept(n)+'">'+esc(n)+'</button>').join('')+'</div><p class="hint" style="margin:6px 0 0">누를 때마다 넣고 빠집니다 · 과 이름 옆 ☆를 눌러도 됩니다 · 이 기기에만 저장</p>';
   return h+'</div>'}
 planBoardHtml=function(loc,now,iw){const M=bModel(loc,now,iw);if(!M)return '';const day=ymd(now);
   let h='<section class="card board bm-'+BMODE+'" aria-label="과별 지금 당직"><h2>'+(loc==='cpr'?'지금 CPR 팀':'지금 '+PLB[loc]+' 당직')+' <span class="hint">인턴 · 전공의 · 스탭'+(loc!=='cpr'&&iw?' · 인턴은 '+esc(iw)+' 기준':'')+'</span></h2>'+
@@ -451,7 +456,7 @@ planBoardHtml=function(loc,now,iw){const M=bModel(loc,now,iw);if(!M)return '';co
   else if(BMODE==='card')h+=mineH+'<div class="dcards">'+M.mine.map(bCard).join('')+'</div>'+div+'<div class="dcards">'+M.rest.map(bCard).join('')+'</div>'+imH;
   else if(BMODE==='role')h+=bRoles(M)+imH;
   else if(BMODE==='graph')h+=bGraph(M,loc,now,iw);
-  else{const row=x=>boardRowHtml(x.k,x.g,loc,day,BOPEN===x.k,iw,now).replace('class="brow mrow"','class="brow mrow'+(x.mine?' mine':'')+'"').replace('<span class="bd">','<span class="bd">'+favStar(x.name));
+  else{const row=x=>boardRowHtml(x.k,x.g,loc,day,BOPEN===x.k,iw,now).replace('class="brow mrow"','class="brow mrow dcx dc-'+dcOf(x.name)+(x.mine?' mine':'')+'"').replace('<span class="bd">','<span class="bd">'+favStar(x.name));
     h+='<div class="bhead mhead nofd"><span>진료과</span><span class="h-int">인턴</span><span class="h-res">전공의</span><span class="h-stf">스탭</span></div>'+mineH+M.mine.map(row).join('')+div+M.rest.map(row).join('')+imH}
   const note=[...M.G.values()].map(g=>g.n).filter(Boolean);if(loc==='cpr'&&note.length)h+='<details class="bnote"><summary>CPR 팀 구성 규칙 보기</summary><p>'+esc(note[0]).replace(/\s\*\s|\s-\s|\s\d\)\s/g,m=>'<br>'+m.trim()+' ')+'</p></details>';
   return h+'<p class="rbleg"><span style="margin:0">스탭 = 교수·전문의 · 흐린 인턴 = 그 과를 맡는 병동 인턴 · ★ 먼저 볼 과는 아래 단추에서 바꿉니다</span></p><p class="bmchg"><button type="button" class="sm" data-bmpick>🖼 보는 방식 · 먼저 볼 과 바꾸기 <small>(지금: '+BMODES.find(x=>x[0]===BMODE)[1]+')</small></button></p></section>'};
@@ -465,7 +470,7 @@ function bmPick(first){let d=$('#bmDlg');if(!d){d=document.createElement('dialog
   d._first=first;const names=planDeptNames();const cur=PDEPTS||names.filter(n=>isMineDept(n));
   d.innerHTML='<form method="dialog"><h2>'+(first?'처음 설정 — 두 가지만 골라 주세요':'보는 방식 · 먼저 볼 과')+'</h2>'+
    '<h3 class="bmh">① 어떤 모양으로 볼까요? <small>고르지 않으면 카드</small></h3><div class="bmgrid nofd">'+['card','table','role','graph'].map(k=>'<button type="button" data-bmode="'+k+'" aria-pressed="'+(BMODE===k)+'">'+BICON[k]+'<b>'+BMODES.find(x=>x[0]===k)[1]+(k==='card'?' <i>기본</i>':'')+'</b><span>'+BDESC[k]+'</span></button>').join('')+'</div>'+
-   (names.length?'<h3 class="bmh">② 먼저 보고 싶은 과 <small>여러 개 고를 수 있습니다 · 맨 위에 크게 나옵니다</small></h3><div class="pdgrid nofd">'+names.map(n=>'<button type="button" data-pd="'+esc(n)+'" aria-pressed="'+cur.includes(n)+'">'+esc(n)+'</button>').join('')+'</div><p class="hint" style="margin:8px 0 12px">고른 과 <b id="pdCnt">'+cur.length+'</b>곳 · 고르지 않으면 모든 과가 같은 크기로 나옵니다. 이 기기에만 적용됩니다.</p>':'')+
+   (names.length?'<h3 class="bmh">② 먼저 보고 싶은 과 <small>여러 개 고를 수 있습니다 · 맨 위에 크게 나옵니다</small></h3><div class="pdgrid nofd">'+names.map(n=>'<button type="button" class="dcx dc-'+dcOf(n)+'" data-pd="'+esc(n)+'" aria-pressed="'+cur.includes(n)+'">'+esc(n)+'</button>').join('')+'</div><p class="hint" style="margin:8px 0 12px">고른 과 <b id="pdCnt">'+cur.length+'</b>곳 · 고르지 않으면 모든 과가 같은 크기로 나옵니다. 이 기기에만 적용됩니다.</p>':'')+
    '<button value="x" class="pri bmx">'+(first?'이대로 시작하기':'저장하고 닫기')+'</button></form>';
   if(!d.open)d.showModal()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-bmpick]')){bmPick(false);return}
