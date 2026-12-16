@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- PDF 만능 도구 v3.1 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-17 -->
+<!-- PDF 만능 도구 v3.2 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-17 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF 만능 도구 v3.1 (개발자 노상엽)</title>
+<title>PDF 만능 도구 v3.2 (개발자 노상엽)</title>
 <style>
 /* 레이아웃: 상단 작업대(불러오기·설정·실행) + 아래 쪽 순서 격자 */
 :root{
@@ -375,6 +375,14 @@ footer{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 16p
 .keytab td:first-child{white-space:nowrap;width:1%}
 kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--sunk);white-space:nowrap}
 .keysdlg{width:min(760px,100%)}
+.estbox .estline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.estbox .estl{font-size:12.5px;color:var(--muted)}
+.estbox b{font-size:17px;font-variant-numeric:tabular-nums}
+.estbox.over .estline{border-color:var(--warn)}
+.pgcard .fname.heavy{color:var(--bad);font-weight:700}
+.mode .mest{grid-column:2;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mode .mest.good{color:var(--ok);font-weight:700}
+.mode .mest:empty{display:none}
 .memodlg textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);resize:vertical}
 .tabbar #ppBtn + #soBtn{margin-left:0}
 .sendsel{width:auto;max-width:100%;padding:4px 8px;font-size:12.5px}
@@ -403,7 +411,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
 <body>
 <div class="wrap">
   <header>
-    <h1>PDF 만능 도구 <span class="hver">v3.1</span> <span class="hdev">(개발자 노상엽)</span></h1>
+    <h1>PDF 만능 도구 <span class="hver">v3.2</span> <span class="hdev">(개발자 노상엽)</span></h1>
     <span class="sub">이미지를 이 PC 안에서만 처리합니다. 인터넷 연결이 없어도 동작하며 파일이 외부로 전송되지 않습니다.</span>
   </header>
   <div class="updbar" id="updBar" role="status" hidden></div>
@@ -526,6 +534,9 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
         <div class="field full">
           <label for="nameIn">저장할 파일 이름</label>
           <input type="text" id="nameIn" autocomplete="off">
+        </div>
+        <div class="field full estbox" id="imgEstBox" hidden>
+          <div class="estline"><span class="estl">예상 PDF 용량</span><b id="imgEst">—</b><span class="note" id="imgEstNote"></span></div>
         </div>
       </div>
       <div class="stampbox pibox2" id="piBox">
@@ -1031,6 +1042,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
           <button type="button" id="pgBlank">빈 쪽 찾기</button>
           <span class="ptext" id="pgBlankMsg"></span>
         </div>
+        <div class="row" id="pgSizeRow" hidden><span class="ptext" id="pgSizeMsg"></span><button type="button" id="pgHeavy" hidden>무거운 쪽 고르기</button></div>
       </section>
       <section class="panel">
         <div class="label">2. 저장</div>
@@ -1252,6 +1264,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
         <div class="label">이미지 → PDF</div>
         <ul>
           <li>사진·스캔 이미지를 수백 장씩 한 번에 PDF로 만듭니다. 폴더째 끌어 놓아도 됩니다.</li>
+          <li><b>예상 PDF 용량</b>: 이미지를 넣거나 화질을 바꾸면 만들어질 PDF의 예상 용량이 바로 나옵니다.</li>
           <li>쪽 순서는 카드를 끌거나, 골라서(Shift·Ctrl) '맨 앞으로'·'○번째로' 단추로 바꿉니다.</li>
           <li><b>스캔 정리</b>: 비뚤어진 장 반듯하게, 검은 테두리 지우기, 옆으로 눕거나 거꾸로 된 장 바로 돌리기, 빈 장 빼기, 흑백 선명하게·순수 흑백(용량 최소).</li>
           <li><b>검색되는 PDF</b>: 글자를 읽어 Ctrl+F로 찾을 수 있게 합니다. 1장에 몇 초씩 더 걸립니다.</li>
@@ -1265,13 +1278,14 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
           <li><b>합치기</b>: 목록 순서대로 하나로 합칩니다. 파일마다 책갈피(목차)가 들어갑니다.</li>
           <li><b>나누기</b>: 한 쪽씩, 정해진 쪽수마다, 또는 '1-3, 5, 8-10'처럼 원하는 쪽만 꺼냅니다.</li>
           <li><b>PDF → 이미지</b>: PDF 여러 개를 한꺼번에 쪽마다 JPG·PNG 그림으로 바꿉니다. 모든 쪽·첫 쪽만·원하는 쪽을 고르고, ZIP 안에 PDF마다 폴더로 나눠 담습니다.</li>
-          <li><b>용량 줄이기</b>: 글자·표는 그대로 두고 문서 속 사진·스캔 이미지만 다시 압축합니다.</li>
+          <li><b>용량 줄이기</b>: 글자·표는 그대로 두고 문서 속 사진·스캔 이미지만 다시 압축합니다. 파일을 넣으면 약하게·보통·강하게마다 줄어들 예상 용량이 나옵니다.</li>
         </ul>
       </section>
       <section class="panel help">
         <div class="label">PDF 쪽 정리</div>
         <ul>
           <li>PDF 한 개의 쪽을 카드로 보여 줍니다. 끌어서 순서를 바꾸고 ↺ ↻로 돌리고 ✕로 뺍니다.</li>
+          <li><b>쪽별 용량</b>: 쪽 카드마다 그 쪽의 용량이 나오고, 유난히 큰 쪽은 빨갛게 보입니다. '무거운 쪽 고르기'로 한 번에 고릅니다.</li>
           <li><b>빈 쪽 찾기</b>를 누르면 백지를 찾아 골라 둡니다. 확인 후 '빼기'를 누르세요.</li>
           <li>고른 쪽(없으면 모든 쪽)을 JPG·PNG 그림 파일로 꺼낼 수 있습니다. PDF 여러 개를 한꺼번에 바꿀 때는 'PDF → 이미지' 탭을 쓰세요.</li>
           <li>'검색되는 PDF로 만들기'를 켜면 스캔한 쪽에 글자층을 넣습니다.</li>
@@ -4299,7 +4313,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
    (보내는 정보 없음, 인터넷이 안 되거나 막혀 있으면 조용히 넘어감)
    version.json 예: {"version":"1.1","date":"2026-11-02","notes":["…"],"download":"https://…/index.html"}
    ========================================================= */
-const APP_VERSION = "3.1", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
+const APP_VERSION = "3.2", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
 const UPDATE_URL = "https://appraisal-fee.github.io/rohslaw/pdf-converter-version.json";
 $("appVer").textContent = "v" + APP_VERSION;
 const updUrl = () => { try{ return localStorage.getItem("i2p.updUrl") || UPDATE_URL; }catch(_){ return UPDATE_URL; } };
@@ -7924,7 +7938,7 @@ window.SaveOpt = (() => {
     const fh = await d.getFileHandle(name, {create:true}), w = await fh.createWritable(); await w.write(blob); await w.close();
     return d.name;
   }
-  return {process, applyRule, wantLog:() => S.log, logFile, password:() => pw, putFax, splitBySize, faxCopy};
+  return {process, applyRule, wantLog:() => S.log, logFile, password:() => pw, putFax, splitBySize, faxCopy, maxBytes:() => S.maxOn ? Math.max(1, +S.maxMB || 10)*1048576 : 0};
 })();
 {
   const _deliver = deliver;
@@ -8215,7 +8229,7 @@ window.SCAN = (() => {
   function prep(it){
     if(!it) return null;
     if(!(O.deskew || O.border || O.color !== "color" || O.ocr)) return null;
-    return {deskew:O.deskew, border:O.border, color:O.color, ocr:O.ocr && !!TXT.font()};
+    return {deskew:O.deskew, border:O.border, color:O.color, ocr:O.ocr && !!TXT.font() && !it._est};
   }
   async function finish(c, w, h, opt, pp){
     let g = c.getContext("2d");
@@ -9306,6 +9320,176 @@ window.pgPost = async (out, list, pg) => {
   }
   return res;
 };
+
+/* =========================================================
+   용량 미리 보기 (v3.1)
+   ① 이미지 → PDF: 몇 장을 미리 만들어 보고 전체 PDF 용량을 어림한다
+   ② 쪽 정리: 쪽마다 차지하는 용량 (여러 쪽이 함께 쓰는 글꼴·그림은 나눠 셈)
+   ③ 용량 줄이기: 큰 이미지 몇 개를 단계별로 미리 줄여 보고 결과를 어림한다
+   ========================================================= */
+const EST = {t:null, gen:0, cache:new Map()};
+function imgEstSoon(){ clearTimeout(EST.t); EST.t = setTimeout(imgEstimate, 700); }
+async function imgEstimate(){
+  const gen = ++EST.gen, box = $("imgEstBox");
+  const list = items.filter(it => !it.err && !(window.SCAN && SCAN.skip(it)));
+  if(!list.length){ box.hidden = true; return; }
+  if(running){ imgEstSoon(); return; }
+  box.hidden = false;
+  const opt = QUAL[$("qualSel").value], key = $("qualSel").value + "|" + JSON.stringify(window.SCAN ? SCAN.prep({_est:true}) : null);
+  const n = Math.min(4, list.length), picks = [...new Set(Array.from({length:n}, (_, k) => list[Math.floor((k + 0.5)*list.length/n)]))];
+  $("imgEst").textContent = "계산 중…"; $("imgEstNote").textContent = "";
+  let bytes = 0;
+  for(const it of picks){
+    if(running || gen !== EST.gen) return;
+    const ck = it.id + "|" + key + "|" + (window.PII && PII.masksFor(it, 0) ? 1 : 0);
+    let r = EST.cache.get(ck);
+    if(r == null){
+      try{ const ps = await processItem(Object.assign({}, it, {_est:true}), opt); r = ps.reduce((s, p) => s + p.blob.size + 1200, 0); }catch(_){ r = 0; }
+      EST.cache.set(ck, r);
+    }
+    bytes += r;
+  }
+  if(gen !== EST.gen) return;
+  const per = bytes/picks.length, total = per*list.length + 3000, lim = +$("splitSel").value*1048576, mx = window.SaveOpt ? SaveOpt.maxBytes() : 0;
+  $("imgEst").textContent = `약 ${fmtMB(total)}`;
+  const notes = [list.length > picks.length ? `${list.length.toLocaleString("ko-KR")}장 중 ${picks.length}장을 미리 만들어 본 값 · 장당 약 ${fmtMB(per)}` : `장당 약 ${fmtMB(per)}`];
+  if(lim && total > lim) notes.push(`${$("splitSel").value}MB마다 나누면 약 ${Math.ceil(total/lim)}개 파일`);
+  if(mx && total > mx) notes.push(`저장 옵션의 최대 ${fmtMB(mx)}를 넘어 _1, _2로 나뉩니다`);
+  if(window.SCAN && SCAN.ocrOn()) notes.push("글자층은 빼고 셈");
+  $("imgEstNote").textContent = notes.join(" · ");
+  $("imgEstBox").classList.toggle("over", !!(mx && total > mx));
+}
+{
+  const _render = render;
+  render = function(){ const r = _render.apply(this, arguments); imgEstSoon(); return r; };
+  $("tab-img").addEventListener("change", e => { if(!e.target.closest(".card")) imgEstSoon(); });
+  document.addEventListener("pii-kinds", imgEstSoon);
+  $("soPanel").addEventListener("change", imgEstSoon);
+}
+
+/* ② 쪽마다 차지하는 용량 */
+async function pdfPageSizes(bytes){
+  const doc = await PDFDocument.load(bytes, {updateMetadata:false}), ctx = doc.context, pages = doc.getPages();
+  const pageKeys = new Set(pages.map(p => p.ref.toString())), owners = new Map(), refs = new Map();
+  const SKIP = new Set(["/Parent", "/P", "/Dest", "/A", "/Pg", "/StructParent", "/StructParents"]);
+  pages.forEach((p, i) => {
+    const seen = new Set(), stack = [p.ref], me = p.ref.toString();
+    while(stack.length){
+      const v = stack.pop(); if(!v) continue;
+      if(v instanceof PDFRef){
+        const k = v.toString(); if(seen.has(k) || (k !== me && pageKeys.has(k))) continue;
+        seen.add(k); refs.set(k, v);
+        if(!owners.has(k)) owners.set(k, new Set()); owners.get(k).add(i);
+        stack.push(ctx.lookup(v)); continue;
+      }
+      const d = v.dict instanceof PDFDict ? v.dict : v;
+      if(d instanceof PDFDict){ for(const [key, val] of d.entries()) if(!SKIP.has(key.toString())) stack.push(val); }
+      else if(d instanceof PDFArray) d.asArray().forEach(x => stack.push(x));
+    }
+  });
+  const sizes = new Array(pages.length).fill(0);
+  owners.forEach((set, k) => {
+    const o = ctx.lookup(refs.get(k)); let b = 0;
+    try{
+      if(o instanceof PDFRawStream) b = o.contents.length + o.dict.sizeInBytes();
+      else if(o && o.getContentsSize) b = o.getContentsSize() + o.dict.sizeInBytes();
+      else if(o && o.sizeInBytes) b = o.sizeInBytes();
+    }catch(_){}
+    set.forEach(i => { sizes[i] += b/set.size; });
+  });
+  return sizes;
+}
+{
+  const _drop = dropHandlers.pages;
+  dropHandlers.pages = async files => {
+    PG.sizes = null; $("pgSizeRow").hidden = true;
+    await _drop(files);
+    if(!PG.bytes) return;
+    const mine = PG.bytes;
+    $("pgSizeRow").hidden = false; $("pgSizeMsg").textContent = "쪽마다 용량을 세는 중…"; $("pgHeavy").hidden = true;
+    try{ const sz = await pdfPageSizes(mine); if(PG.bytes === mine){ PG.sizes = sz; pgRender(); } }
+    catch(e){ console.error(e); $("pgSizeMsg").textContent = ""; $("pgSizeRow").hidden = true; }
+  };
+  const heavyOf = () => {
+    if(!PG.sizes || !PG.list.length) return [];
+    const v = PG.list.map(pp => PG.sizes[pp.src] || 0).sort((a, b) => a - b), med = v[v.length >> 1];
+    const th = Math.max(med*2.5, 300*1024);
+    return PG.list.filter(pp => (PG.sizes[pp.src] || 0) >= th);
+  };
+  const _pgRender = pgRender;
+  pgRender = function(){
+    _pgRender.apply(this, arguments);
+    if(!PG.sizes){ return; }
+    const heavy = new Set(heavyOf());
+    PG.list.forEach(pp => {
+      if(!pp.el) return;
+      const f = pp.el.querySelector(".fname"), b = PG.sizes[pp.src] || 0;
+      f.textContent = `원래 ${pp.src + 1}쪽 · ${fmtMB(b)}`; f.classList.toggle("heavy", heavy.has(pp));
+      f.title = heavy.has(pp) ? "다른 쪽보다 용량이 큰 쪽입니다" : "";
+    });
+    if(!PG.list.length){ $("pgSizeRow").hidden = true; return; }
+    const tot = PG.list.reduce((s, pp) => s + (PG.sizes[pp.src] || 0), 0), big = PG.list.reduce((a, pp) => (PG.sizes[pp.src] || 0) > (PG.sizes[a.src] || 0) ? pp : a, PG.list[0]);
+    $("pgSizeRow").hidden = false;
+    $("pgSizeMsg").textContent = `쪽 용량 · 평균 ${fmtMB(tot/PG.list.length)} · 가장 큰 쪽 ${PG.list.indexOf(big) + 1}번째(원래 ${big.src + 1}쪽) ${fmtMB(PG.sizes[big.src] || 0)}` + (heavy.size ? ` · 무거운 쪽 ${heavy.size}쪽` : "");
+    $("pgHeavy").hidden = !heavy.size;
+  };
+  $("pgHeavy").onclick = () => {
+    if(running) return;
+    const h = heavyOf(); if(!h.length) return;
+    PG.sel.clear(); h.forEach(pp => PG.sel.add(pp)); pgSel();
+    h[0].el && h[0].el.scrollIntoView({block:"center", behavior:"smooth"});
+    toast(`무거운 쪽 ${h.length}쪽을 골랐습니다. 빼거나, '용량 줄이기' 탭으로 보내 줄일 수 있습니다.`);
+  };
+  const _reset = resetters.pages;
+  resetters.pages = () => { PG.sizes = null; $("pgSizeRow").hidden = true; _reset(); };
+}
+
+/* ③ 용량 줄이기 단계별 예상 */
+const CEST = new WeakMap(), CEST_T = {t:null, gen:0};
+function compEstFile(f){
+  if(CEST.has(f)) return CEST.get(f);
+  const pr = (async () => {
+    const doc = await openPdf(f), ctx = doc.context;
+    const imgs = ctx.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && String(ctx.lookup(o.dict.get(PDFName.of("Subtype")))) === "/Image");
+    const total = imgs.reduce((s, [, o]) => s + o.contents.length, 0);
+    const sample = imgs.slice().sort((a, b) => b[1].contents.length - a[1].contents.length).slice(0, 5);
+    const sb = sample.reduce((s, [, o]) => s + o.contents.length, 0), r = {};
+    for(const lv of ["light", "mid", "strong"]){
+      let nb = 0;
+      for(const [, st] of sample){ let ns = null; try{ ns = await recompressImage(ctx, st, CLEVEL[lv]); }catch(_){} nb += ns ? ns.contents.length : st.contents.length; await sleep(0); }
+      r[lv] = sb ? nb/sb : 1;
+    }
+    return {size:f.size, img:total, r};
+  })();
+  CEST.set(f, pr); return pr;
+}
+function compEstSoon(){ clearTimeout(CEST_T.t); CEST_T.t = setTimeout(compEstimate, 500); }
+async function compEstimate(){
+  const gen = ++CEST_T.gen, list = compItems.filter(it => !it.err && it.pages != null);
+  const spans = [...document.querySelectorAll("#tab-comp .mest")];
+  if(!list.length){ spans.forEach(s => { s.textContent = ""; }); $("compEstNote").textContent = ""; return; }
+  if(running){ compEstSoon(); return; }
+  spans.forEach(s => { s.textContent = "예상 계산 중…"; s.className = "mest"; });
+  const res = [];
+  for(const it of list){ if(gen !== CEST_T.gen || running) return; try{ res.push(await compEstFile(it.file)); }catch(_){ res.push({size:it.file.size, img:0, r:{light:1, mid:1, strong:1}}); } }
+  if(gen !== CEST_T.gen) return;
+  const now = res.reduce((s, x) => s + x.size, 0), img = res.reduce((s, x) => s + x.img, 0);
+  spans.forEach(sp => {
+    const lv = sp.dataset.l, est = res.reduce((s, x) => s + Math.min(x.size, Math.max(x.size - x.img + x.img*x.r[lv], x.size*0.02)), 0);
+    const pct = Math.round((1 - est/now)*100);
+    sp.textContent = pct >= 3 ? `예상 약 ${fmtMB(est)} · ${pct}% 줄어듦` : "예상 · 거의 줄지 않음";
+    sp.className = "mest" + (pct >= 3 ? " good" : "");
+  });
+  $("compEstNote").textContent = `지금 합계 ${fmtMB(now)}` + (img ? ` (그중 사진·스캔 이미지 ${fmtMB(img)})` : " · 줄일 사진·스캔 이미지가 없습니다") + " · 큰 이미지 몇 개를 미리 줄여 본 값이라 실제와 조금 다를 수 있습니다.";
+}
+{
+  document.querySelectorAll('#tab-comp input[name=clevel]').forEach(r => {
+    const sp = document.createElement("span"); sp.className = "mest"; sp.dataset.l = r.value; r.closest("label").appendChild(sp);
+  });
+  const last = document.querySelector('#tab-comp input[name=clevel][value=strong]').closest("label");
+  const note = document.createElement("p"); note.className = "note"; note.id = "compEstNote"; last.after(note);
+  new MutationObserver(compEstSoon).observe($("compList"), {childList:true, subtree:true, characterData:true});
+}
 
 /* ---------- 13. 처음 쓰는 분 길잡이 · 단축키표 ---------- */
 const GUIDE = [
