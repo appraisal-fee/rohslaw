@@ -250,3 +250,4 @@ button.hot.big{font-size:17px;padding:12px 26px}
  .seg{display:flex;flex-wrap:wrap;max-width:100%}.seg button{flex:1 1 auto;font-size:13px;padding:7px 8px;white-space:nowrap}
 }
 .planwho{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--soft,light-dark(#f1f5f9,#16303b));font-size:13px;line-height:1.6}
+.deptrow{gap:8px;align-items:center;margin:0 0 10px}.deptrow input{flex:0 1 240px}.pwho{font-size:11px;color:var(--sub);font-weight:500}

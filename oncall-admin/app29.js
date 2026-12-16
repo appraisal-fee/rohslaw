@@ -59,7 +59,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-swap
       let msg='당직표에 반영했습니다.';if(!setupMiss().length){try{const d=await buildPub();await ghPutV(d);msg+=' 병동 화면에도 올렸습니다(1~2분 뒤 반영).'}catch(x){msg+=' 병동에는 올리지 못했습니다 — '+(x.message||x)}}
       S.swapIn=null;S.swMsg='';alertMsg('✓ 맞교환 승인 — '+msg);render()}catch(x){S.swMsg='<span class="bad">'+esc(x.message||String(x))+'</span>';render()}return}});
 /* ================= 여러 PC에서 함께 쓰기 (GitHub에 잠가 두기) ================= */
-const SYNC_PATH='oncall-admin/store.sealed.json',SYNC_LOCAL=new Set(['ocGhTok','ocSyncPw','ocSyncSha','ocSyncMeta','ocPcName','ocMoreOn','ocDraft','ocSyncAuto','ocTheme']);
+const SYNC_PATH='oncall-admin/store.sealed.json',SYNC_LOCAL=new Set(['ocDeptName','ocGhTok','ocSyncPw','ocSyncSha','ocSyncMeta','ocPcName','ocMoreOn','ocDraft','ocSyncAuto','ocTheme']);
 const LSg=k=>{try{return localStorage.getItem(k)}catch{return null}},LSs=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
 const syncPw=()=>LSg('ocSyncPw')||'',syncMeta=()=>{try{return JSON.parse(LSg('ocSyncMeta')||'null')}catch{return null}},pcName=()=>LSg('ocPcName')||'';
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-sync]');if(!b)return;const k=b.dataset.sync;const pwIn=$('#syPw')?.value?.trim(),pcIn=$('#syPc')?.value?.trim();

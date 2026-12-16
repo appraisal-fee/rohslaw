@@ -1,9 +1,12 @@
 'use strict';
+/* 누가 올린 자료인지 (입력 부서 2곳) */
+function upWho(){const f=t=>{const x=new Date(t);return (x.getMonth()+1)+'/'+x.getDate()+' '+pad(x.getHours())+':'+pad(x.getMinutes())};const ib=D.intBy||{};let h='인턴 당직표: <b>'+esc(ib.by||'수련교육부')+'</b>'+(ib.at?' '+f(ib.at)+' 올림':' 확정');
+  try{const w=D.plan&&(D.plan[monOf(ymd(NOW()))]||null);if(D.plan)h+='</span> · <span>전공의·교수 당직표: '+(w?(w.by?'<b>'+esc(w.by)+'</b>':'올라와 있음')+(w.at&&w.at>1e12?' '+f(w.at)+' 올림':''):'이번 주 아직 없음')}catch{}return h}
 function lockScreen(msg){document.body.classList.add('locked');$('#main').innerHTML='<div class="lockscr"><div class="lk">🔒</div><h2>보안 QR을 찍어 주세요</h2><p>간호스테이션에 붙은 <b>보안 QR</b>을 휴대폰 카메라나 아래 버튼으로 한 번 찍으면 당직표가 열립니다.<br>한 번 열면 이 기기에서는 다음부터 바로 보입니다.</p>'+(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="pri big" data-lock>📷 보안 QR 찍기</button><label class="big qrimgbtn" for="qrImg">🖼 QR 사진·캡처로 열기</label><input type="file" id="qrImg" accept="image/*" hidden><p class="hint" style="font-size:13px;margin:4px 0 0">받은 QR 사진이나 화면 캡처를 고르면 바로 열립니다.</p><p id="qrImgMsg" class="err" role="status"></p><p class="hint" style="font-size:13px">이 앱은 병동 보안 QR로만 열립니다.</p>'+(RAW?.demoKey?'<button class="linkish" id="demoOpen">미리보기 전용: 예시 QR을 찍은 것처럼 열기</button>':'')+'</div>';$('#foot').innerHTML='<span class="cred"><span class="nw">개발 김은선(나04병동Unit)</span></span>'}
 function render(){if(!D)return;document.body.classList.remove('locked');document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V));
   ({now:renderNow,tl:renderTl,days:renderDays,table:renderTable,search:renderSearch}[V]||renderNow)();
   $('#lockBtn').textContent=RAW?.sealed?'🔒':D.priv?(PRIV?'🔓 연락처 잠그기':'🔒 연락처 보기'):'';$('#lockBtn').title=PRIV?'이 기기에서 연락처를 다시 숨깁니다':'';$('#lockBtn').hidden=!D.priv;
-  {const t=new Date(D.made);$('#foot').innerHTML='<span>자료 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+' 기준</span> · <span>수련교육부 확정 당직표</span><span class="cred"><span class="nw">개발 김은선(나04병동Unit)</span></span>'}}
+  {const t=new Date(D.made);$('#foot').innerHTML='<span>자료 '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+' 기준</span> · <span>'+upWho()+'</span><span class="cred"><span class="nw">개발 김은선(나04병동Unit)</span></span>'}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-all')){ALL=!ALL;render();return}
   if(b.dataset.calm!==undefined){if(b.dataset.calm){CALM=b.dataset.calm;render()}return}

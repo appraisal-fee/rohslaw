@@ -21,6 +21,11 @@
  window.purgeTelStr=function(v){if(typeof v!=='string')return v;try{return JSON.stringify(walk(JSON.parse(v)))}catch(e){return SH.test(v)?v:v.replace(PH,'')}};
  window._purged=window.purgeTel()})();
 </script>
+<script>
+const deptName=()=>(LSg('ocDeptName')||'').trim();
+document.addEventListener('click',e=>{if(e.target.id!=='deptNmSave')return;const v=($('#deptNm')?.value||'').trim().slice(0,30);LSs('ocDeptName',v||null);try{logAct('이 PC 부서 이름: '+(v||'(없음)'))}catch{}render()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='deptNm'){e.preventDefault();$('#deptNmSave')?.click()}});
+</script>
 <script>try{var t=localStorage.getItem('ocTheme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -475,14 +480,14 @@ async function planRead(f){S.planRes={busy:1,name:f.name};render();try{if(!windo
     if(!Object.keys(out).length)throw new Error('「응급실·병동·중환자실·CPR」 시트가 있는 당직진료운영계획 엑셀이 아닙니다.');
     if(!mon){const y=(f.name.match(/(20\d{2})년/)||[])[1]||String(new Date().getFullYear()),m=f.name.match(/(\d{1,2})\.(\d{1,2})\s*[~\-]/);if(m)mon=y+'-'+pad(m[1])+'-'+pad(m[2])}
     if(!mon)throw new Error('몇 월 며칠 주인지 읽지 못했습니다. 파일 이름에 「12.14~12.20」처럼 날짜가 있어야 합니다.');
-    const P=planAll();const was=!!P[mon];P[mon]={at:Date.now(),name:f.name,sh:out};const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P));
+    const P=planAll();const was=!!P[mon];P[mon]={at:Date.now(),by:deptName()||S.me?.name||'',name:f.name,sh:out};const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P));
     S.planRes={ok:1,mon,cnt,was,name:f.name};try{logAct('주간 과별 당직표 읽음: '+mon+' 주')}catch{}}catch(e){S.planRes={err:e.message||String(e),name:f.name}}render()}
 function planBoxHtml(){const P=planAll(),R=S.planRes,ks=Object.keys(P).sort().reverse();const wk=m=>{const a=pd(m),b=new Date(a.getTime()+6*864e5);return (a.getMonth()+1)+'/'+a.getDate()+'~'+(b.getMonth()+1)+'/'+b.getDate()};const LB={er:'응급실',ward:'병동',icu:'중환자실',cpr:'CPR'};
   let h='<div class="panel qbox planbox" id="planBox"><h3>📅 전공의·교수 과별 당직표 올리기 <span class="hint">기획팀 「당직진료운영계획」 주간 엑셀 — 매주 한 번</span></h3><p class="hint" style="margin:0 0 10px">엑셀 파일을 그대로 넣으면 응급실·병동·중환자실·CPR 시트를 읽어, 병동 화면에서 <b>과 이름만 누르면 지금 부를 전공의·교수</b>가 나옵니다. 인턴 당직표와 따로 올립니다.</p><p class="planwho"><b>입력 부서가 둘이어도 됩니다.</b> 수련교육부는 인턴 당직표를, 다른 부서는 이 칸만 써서 전공의·교수 당직표를 올리면 됩니다. 서로 올린 것은 지워지지 않습니다. 이 칸만 쓰는 PC는 명단 없이 「처음 설정」 1·2번(GitHub 열쇠, 보안 QR 열쇠)만 넣으면 됩니다.</p>'+
-   '<label class="planpick"><input type="file" id="planFile" accept=".xlsx,.xls" multiple hidden><span>여기를 눌러 엑셀 파일 고르기 <small>여러 주를 한꺼번에 골라도 됩니다</small></span></label>';
+   '<div class="row deptrow"><label for="deptNm"><b>이 PC의 부서 이름</b></label><input id="deptNm" value="'+esc(deptName())+'" placeholder="예: 수련교육부, 원무팀 법무Unit" maxlength="30"><button class="sm" id="deptNmSave">저장</button><span class="hint">'+(deptName()?'병동 화면 아래에 「'+esc(deptName())+' 올림」으로 표시됩니다':'누가 올렸는지 병동 화면 아래에 표시됩니다 — 한 번만 넣으세요')+'</span></div>'+'<label class="planpick"><input type="file" id="planFile" accept=".xlsx,.xls" multiple hidden><span>여기를 눌러 엑셀 파일 고르기 <small>여러 주를 한꺼번에 골라도 됩니다</small></span></label>';
   if(R?.busy)h+='<p class="hint">읽는 중… '+esc(R.name)+'</p>';else if(R?.err)h+='<p class="bad">✕ '+esc(R.err)+' <span class="hint">('+esc(R.name)+')</span></p>';
   else if(R?.ok)h+='<p class="good">✓ '+esc(wk(R.mon))+' 주를 읽었습니다'+(R.was?' (전에 올린 같은 주를 바꿈)':'')+' — '+Object.entries(R.cnt).map(([k,n])=>LB[k]+' '+n+'줄').join(' · ')+'</p><div class="row"><button class="hot" id="planPush">병동 화면에 올리기</button><span class="hint" id="planMsg" role="status">'+esc(S.planMsg||'')+'</span></div>';
-  if(ks.length)h+='<p class="hint" style="margin:10px 0 0">들어 있는 주: '+ks.map(k=>'<b>'+esc(wk(k))+'</b>').join(' · ')+' <button class="sm" id="planClr" style="margin-left:8px">모두 지우기</button></p>';
+  const who=k=>{const x=P[k];if(!x?.at)return '';const t=new Date(x.at);return ' <span class="pwho">'+esc((x.by||'올린 곳 미상')+' · '+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes()))+'</span>'};if(ks.length)h+='<p class="hint" style="margin:10px 0 0">들어 있는 주: '+ks.map(k=>'<b>'+esc(wk(k))+'</b>'+who(k)).join(' · ')+' <button class="sm" id="planClr" style="margin-left:8px">모두 지우기</button></p>';
   return h+'</div>'}
 {const _q=quickHtml;quickHtml=function(){const h=_q();return (!S.draft&&staff()&&!(S.imp&&!S.imp.err)&&!S.qRes)?h+planBoxHtml():h}}
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const fs=[...(t.files||[])];const mine=t.id==='planFile'||(fs.length&&fs.every(f=>/당직진료운영계획/.test(f.name||'')));if(!mine)return;e.stopImmediatePropagation();t.value='';(async()=>{for(const f of fs.filter(f=>/\.(xlsx|xls)$/i.test(f.name)))await planRead(f);S.step=2;render();$('#planBox')?.scrollIntoView({block:'center'})})()},true);
@@ -519,7 +524,7 @@ async function planPushOnly(){const c=pubCfg(),tok=pubTok(),key=pubQrKey();
   if(!K)throw new Error('이 기기의 보안 QR 열쇠로는 병동 자료가 열리지 않습니다. 새로 받은 보안 QR 열쇠를 「처음 설정」 2번에 다시 넣으세요.');
   const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt','decrypt']);const inner=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(sd.iv)},ck,b64d(sd.ct))));
   const mine=planPub()||{},lim=ymd(new Date(Date.now()-21*864e5)),plan={};for(const[k,v]of Object.entries(inner.plan||{}))if(k>=lim)plan[k]=v;Object.assign(plan,mine);
-  inner.plan=Object.keys(plan).length?plan:null;inner.made=new Date().toISOString();if(typeof scrubTel==='function')scrubTel(inner);
+  for(const k of Object.keys(mine)){plan[k].by=plan[k].by||deptName()||S.me?.name||'';plan[k].at=plan[k].at||Date.now()}inner.plan=Object.keys(plan).length?plan:null;inner.made=new Date().toISOString();if(typeof scrubTel==='function')scrubTel(inner);
   const iv=crypto.getRandomValues(new Uint8Array(12));data.sealed={...sd,iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(inner))))};data.made=inner.made;
   await ghPut(data);try{logAct('전공의·교수 과별 당직표만 올림 ('+Object.keys(mine).length+'주)')}catch{}return Object.keys(mine).length}
 document.addEventListener('click',async e=>{const t=e.target;if(t.id!=='planPush')return;e.stopImmediatePropagation();t.disabled=true;S.planMsg='올리는 중…';render();
