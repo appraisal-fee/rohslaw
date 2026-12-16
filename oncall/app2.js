@@ -272,7 +272,7 @@ function homeAsk(now){const deps=[...new Set(D.slots.filter(s=>!s.turn&&s.dept&&
   h+='<details class="hfold" data-hf="tl"'+(HF.tl?' open':'')+'><summary>🕒 시간대별 흐름 <span class="hint">빨간 줄이 지금</span></summary>'+(HF.tl?tlBar(now)+tlHtml():'')+'</details>';
   h+=homeAsk(now)+myCard();
   h+='<details class="hfold" data-hf="all"'+(HF.all?' open':'')+'><summary>📋 전체 당직 목록 · 진료과 설정</summary><div class="oldnow">'+old+'</div></details>';
-  h+='<p class="hhelp"><button class="sm" data-onb>❓ 사용법 보기</button>'+(D.plan?' <button class="sm" data-bmpick>🖼 보는 방식 바꾸기</button>':'')+'</p>';
+  h+='<p class="hhelp"><button class="sm" data-onb>❓ 사용법 보기</button>'+(D.plan?' <button class="sm" data-bmpick>🖼 보는 방식 · 먼저 볼 과</button>':'')+'</p>';
   $('#main').innerHTML=h}}
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.hf;if(!k)return;const was=HF[k];HF[k]=e.target.open;if(k==='tl'){LS.set('hf_tl',HF.tl?'1':'0');if(HF.tl&&!was)render()}},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-find]')&&V==='now')setTimeout(()=>$('#hAns')?.scrollIntoView({block:'center',behavior:'smooth'}),30)});
@@ -398,7 +398,8 @@ const BICON={table:'<svg viewBox="0 0 48 30" aria-hidden="true"><g opacity=".45"
  graph:'<svg viewBox="0 0 48 30" aria-hidden="true"><rect x="2" y="3" width="44" height="6" rx="2" fill="'+_g+'"/><rect x="2" y="12" width="20" height="6" rx="2" fill="'+_b+'" opacity=".5"/><rect x="24" y="12" width="22" height="6" rx="2" fill="'+_b+'"/><rect x="2" y="21" width="14" height="6" rx="2" fill="'+_p+'" opacity=".5"/><rect x="18" y="21" width="28" height="6" rx="2" fill="'+_p+'"/><rect x="29" y="0" width="1.6" height="30" fill="#dc2626"/></svg>'};
 
 const BMODES=[['table','표'],['card','카드'],['role','직군별'],['graph','그래프']];
-const isMineDept=key=>{const M=mainDepts();const k=key.replace(/^CPR 통합 · /,'');return M.some(m=>m&&m!=='인턴'&&(k===m||(/내과$/.test(m)&&(/^내과통합/.test(k)||k==='내과'))||(m==='안과'&&k==='안센터')||(m==='흉부외과'&&/흉부외과/.test(k))))};
+let PDEPTS=(()=>{try{const v=JSON.parse(LS.get('pdepts')||'null');return Array.isArray(v)?v:null}catch{return null}})();
+const isMineDept=key=>{if(PDEPTS)return PDEPTS.includes(key.replace(/^CPR 통합 · /,''));const M=mainDepts();const k=key.replace(/^CPR 통합 · /,'');return M.some(m=>m&&m!=='인턴'&&(k===m||(/내과$/.test(m)&&(/^내과통합/.test(k)||k==='내과'))||(m==='안과'&&k==='안센터')||(m==='흉부외과'&&/흉부외과/.test(k))))};
 const intCat=d=>/내과/.test(d)?'md':/^외과/.test(d)?'gs':'etc';
 function bModel(loc,now,iw){const G=planAt(loc,now);if(!G)return null;const list=[],im=[];for(const[k,g]of G){const isRef=(g.on.length&&g.on.every(x=>refIMt(x.t)))||(!g.on.length&&g.info.some(refIMt));if(isRef){im.push(k);continue}
     const on=g.on.filter(x=>!refIMt(x.t));const R={int:[],res:[],stf:[],txt:[]};for(const x of on)roleSplit(x.t,R);const planInt=R.int.length>0;if(!planInt&&loc!=='cpr')for(const n of internFor(g.d,loc,iw,now))R.int.push({n,sub:''});
@@ -427,7 +428,7 @@ function bGraph(M,loc,now,iw){const base=new Date(now);if(now.getHours()<7)base.
 planBoardHtml=function(loc,now,iw){const M=bModel(loc,now,iw);if(!M)return '';const day=ymd(now);
   let h='<section class="card board bm-'+BMODE+'" aria-label="과별 지금 당직"><h2>'+(loc==='cpr'?'지금 CPR 팀':'지금 '+PLB[loc]+' 당직')+' <span class="hint">인턴 · 전공의 · 스탭'+(loc!=='cpr'&&iw?' · 인턴은 '+esc(iw)+' 기준':'')+'</span></h2>'+
     ''+(loc==='cpr'?'':'<input id="bq" type="search" placeholder="과 이름으로 찾기 (예: 정형, 내과)" value="'+esc(BQ)+'" aria-label="과 이름으로 찾기">');
-  const div=(M.mine.length&&M.rest.length)?'<div class="bdiv">다른 과</div>':'';const mineH=M.mine.length?'<div class="bdiv me">★ 우리 병동 과</div>':'';
+  const div=(M.mine.length&&M.rest.length)?'<div class="bdiv">다른 과</div>':'';const mineH=M.mine.length?'<div class="bdiv me">★ 먼저 보는 과</div>':'';
   const imH=M.im.length?'<div class="brow imref"><span class="bd">내과 세부과</span><span class="bi" style="grid-column:2/-1"><b>내과통합A·B</b> 당직이 봅니다<small>'+M.im.map(esc).join(' · ')+'</small></span></div>':'';
   if(!M.mine.length&&!M.rest.length&&!M.im.length)h+='<p class="hint">찾는 과가 없습니다.</p>';
   else if(BMODE==='card')h+=mineH+'<div class="dcards">'+M.mine.map(bCard).join('')+'</div>'+div+'<div class="dcards">'+M.rest.map(bCard).join('')+'</div>'+imH;
@@ -436,14 +437,21 @@ planBoardHtml=function(loc,now,iw){const M=bModel(loc,now,iw);if(!M)return '';co
   else{const row=x=>boardRowHtml(x.k,x.g,loc,day,BOPEN===x.k,iw,now).replace('class="brow mrow"','class="brow mrow'+(x.mine?' mine':'')+'"');
     h+='<div class="bhead mhead nofd"><span>진료과</span><span class="h-int">인턴</span><span class="h-res">전공의</span><span class="h-stf">스탭</span></div>'+mineH+M.mine.map(row).join('')+div+M.rest.map(row).join('')+imH}
   const note=[...M.G.values()].map(g=>g.n).filter(Boolean);if(loc==='cpr'&&note.length)h+='<details class="bnote"><summary>CPR 팀 구성 규칙 보기</summary><p>'+esc(note[0]).replace(/\s\*\s|\s-\s|\s\d\)\s/g,m=>'<br>'+m.trim()+' ')+'</p></details>';
-  return h+'<p class="rbleg"><span style="margin:0">스탭 = 교수·전문의 · 흐린 인턴 = 그 과를 맡는 병동 인턴 · ★ 우리 병동 과는 ⋯ 진료과에서 바꿉니다</span></p><p class="bmchg"><button type="button" class="sm" data-bmpick>🖼 보는 방식 바꾸기 <small>(지금: '+BMODES.find(x=>x[0]===BMODE)[1]+')</small></button></p></section>'};
+  return h+'<p class="rbleg"><span style="margin:0">스탭 = 교수·전문의 · 흐린 인턴 = 그 과를 맡는 병동 인턴 · ★ 먼저 볼 과는 아래 단추에서 바꿉니다</span></p><p class="bmchg"><button type="button" class="sm" data-bmpick>🖼 보는 방식 · 먼저 볼 과 바꾸기 <small>(지금: '+BMODES.find(x=>x[0]===BMODE)[1]+')</small></button></p></section>'};
 {const _rn3=renderNow;renderNow=function(){_rn3();const M=$('#main');if(M.querySelector('.board'))M.querySelector('section.hm:not(.ans)')?.remove()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bmode]');if(!b)return;BMODE=b.dataset.bmode;LS.set('bmode',BMODE);const y=scrollY;render();scrollTo(0,y)});
 
 /* 처음 한 번: 보는 방식을 그림으로 고르기 (고르지 않으면 카드) · 그 뒤로는 「보는 방식 바꾸기」에서 */
 const BDESC={card:'과마다 카드 한 장 — ① 인턴 ② 전공의 ③ 스탭 순서',table:'과마다 한 줄 — 인턴·전공의·스탭 세 칸',role:'인턴 / 전공의 / 스탭 세 묶음으로',graph:'시간 막대 — 하루 흐름과 지금'};
-function bmPick(first){let d=$('#bmDlg');if(!d){d=document.createElement('dialog');d.id='bmDlg';d.className='onb bmdlg';document.body.append(d);d.addEventListener('close',()=>{if(!LS.get('bmode')){LS.set('bmode',BMODE);}})}
-  d.innerHTML='<form method="dialog"><h2>'+(first?'당직을 어떤 모양으로 볼까요?':'보는 방식 바꾸기')+'</h2><p class="hint" style="margin:0 0 12px">'+(first?'그림을 눌러 고르세요. 고르지 않으면 「카드」로 보여 드립니다. 나중에 화면 맨 아래 「보는 방식 바꾸기」에서 바꿀 수 있습니다.':'이 기기에만 적용됩니다.')+'</p><div class="bmgrid nofd">'+['card','table','role','graph'].map(k=>'<button type="button" data-bmode="'+k+'" aria-pressed="'+(BMODE===k)+'">'+BICON[k]+'<b>'+BMODES.find(x=>x[0]===k)[1]+(k==='card'?' <i>기본</i>':'')+'</b><span>'+BDESC[k]+'</span></button>').join('')+'</div><button value="x" class="bmx">'+(first?'카드로 시작하기':'닫기')+'</button></form>';
+function planDeptNames(){const w=D.plan?.[monOf(ymd(NOW()))]||Object.values(D.plan||{}).pop();if(!w)return [];const out=[];for(const k of ['ward','icu','er'])for(const r of w.sh[k]||[]){if(!out.includes(r.d)&&!r.c.every(day=>day.every(q=>refIMt(q.t))||!day.length))out.push(r.d)}return out}
+function bmPick(first){let d=$('#bmDlg');if(!d){d=document.createElement('dialog');d.id='bmDlg';d.className='onb bmdlg';document.body.append(d);d.addEventListener('close',()=>{if(!LS.get('bmode'))LS.set('bmode',BMODE);if(!LS.get('pdepts')&&PDEPTS)LS.set('pdepts',JSON.stringify(PDEPTS));render()})}
+  d._first=first;const names=planDeptNames();const cur=PDEPTS||names.filter(n=>isMineDept(n));
+  d.innerHTML='<form method="dialog"><h2>'+(first?'처음 설정 — 두 가지만 골라 주세요':'보는 방식 · 먼저 볼 과')+'</h2>'+
+   '<h3 class="bmh">① 어떤 모양으로 볼까요? <small>고르지 않으면 카드</small></h3><div class="bmgrid nofd">'+['card','table','role','graph'].map(k=>'<button type="button" data-bmode="'+k+'" aria-pressed="'+(BMODE===k)+'">'+BICON[k]+'<b>'+BMODES.find(x=>x[0]===k)[1]+(k==='card'?' <i>기본</i>':'')+'</b><span>'+BDESC[k]+'</span></button>').join('')+'</div>'+
+   (names.length?'<h3 class="bmh">② 먼저 보고 싶은 과 <small>여러 개 고를 수 있습니다 · 맨 위에 크게 나옵니다</small></h3><div class="pdgrid nofd">'+names.map(n=>'<button type="button" data-pd="'+esc(n)+'" aria-pressed="'+cur.includes(n)+'">'+esc(n)+'</button>').join('')+'</div><p class="hint" style="margin:8px 0 12px">고른 과 <b id="pdCnt">'+cur.length+'</b>곳 · 고르지 않으면 모든 과가 같은 크기로 나옵니다. 이 기기에만 적용됩니다.</p>':'')+
+   '<button value="x" class="pri bmx">'+(first?'이대로 시작하기':'저장하고 닫기')+'</button></form>';
   if(!d.open)d.showModal()}
-document.addEventListener('click',e=>{if(e.target.closest('[data-bmpick]')){bmPick(false);return}if(e.target.closest('#bmDlg [data-bmode]'))setTimeout(()=>$('#bmDlg')?.close(),0)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-bmpick]')){bmPick(false);return}
+  const pd=e.target.closest('#bmDlg [data-pd]');if(pd){const names=planDeptNames();let cur=PDEPTS||names.filter(n=>isMineDept(n));const n=pd.dataset.pd;cur=cur.includes(n)?cur.filter(x=>x!==n):[...cur,n];PDEPTS=names.filter(x=>cur.includes(x));LS.set('pdepts',JSON.stringify(PDEPTS));pd.setAttribute('aria-pressed',PDEPTS.includes(n));const c=$('#pdCnt');if(c)c.textContent=PDEPTS.length;return}
+  const bm=e.target.closest('#bmDlg [data-bmode]');if(bm){document.querySelectorAll('#bmDlg [data-bmode]').forEach(x=>x.setAttribute('aria-pressed',x===bm))}});
 {const _r4=render;let asked=false;render=function(){_r4.apply(this,arguments);if(asked||!D||!D.plan||WALL||QUICK||LS.get('bmode')||V!=='now'||document.body.classList.contains('locked'))return;if($('#onbDlg')?.open||!LS.get('onb')){const o=$('#onbDlg');if(o&&!o._bm){o._bm=1;o.addEventListener('close',()=>setTimeout(()=>{if(!LS.get('bmode')&&!asked){asked=true;bmPick(true)}},200))}return}asked=true;setTimeout(()=>bmPick(true),300)}}
