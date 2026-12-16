@@ -396,3 +396,6 @@ nav{grid-template-columns:repeat(3,1fr)!important}nav button{font-size:17px!impo
 .gb.past{opacity:.4}.gb.on{box-shadow:inset 0 0 0 2px light-dark(#0f172a,#fff)}
 .gnow{position:absolute;top:-2px;bottom:-2px;width:2px;background:#dc2626;z-index:2;pointer-events:none}
 .gmore>summary{cursor:pointer;font-weight:800;font-size:14px;padding:10px 0}
+.bmseg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 2px 6px;min-height:66px;font-size:13px}
+.bmseg button svg{width:48px;height:30px;display:block}
+.bmseg button[aria-pressed=true]{box-shadow:inset 0 -4px 0 light-dark(#2dd4bf,#0f766e)}
