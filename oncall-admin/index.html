@@ -478,13 +478,13 @@ async function planRead(f){S.planRes={busy:1,name:f.name};render();try{if(!windo
     const P=planAll();const was=!!P[mon];P[mon]={at:Date.now(),name:f.name,sh:out};const keys=Object.keys(P).sort();while(keys.length>8)delete P[keys.shift()];LSs('ocPlan',JSON.stringify(P));
     S.planRes={ok:1,mon,cnt,was,name:f.name};try{logAct('주간 과별 당직표 읽음: '+mon+' 주')}catch{}}catch(e){S.planRes={err:e.message||String(e),name:f.name}}render()}
 function planBoxHtml(){const P=planAll(),R=S.planRes,ks=Object.keys(P).sort().reverse();const wk=m=>{const a=pd(m),b=new Date(a.getTime()+6*864e5);return (a.getMonth()+1)+'/'+a.getDate()+'~'+(b.getMonth()+1)+'/'+b.getDate()};const LB={er:'응급실',ward:'병동',icu:'중환자실',cpr:'CPR'};
-  let h='<div class="panel qbox planbox" id="planBox"><h3>📅 전공의·교수 과별 당직표 올리기 <span class="hint">기획팀 「당직진료운영계획」 주간 엑셀 — 매주 한 번</span></h3><p class="hint" style="margin:0 0 10px">엑셀 파일을 그대로 넣으면 응급실·병동·중환자실·CPR 시트를 읽어, 병동 화면에서 <b>과 이름만 누르면 지금 부를 전공의·교수</b>가 나옵니다. 인턴 당직표와 따로 올립니다.</p>'+
+  let h='<div class="panel qbox planbox" id="planBox"><h3>📅 전공의·교수 과별 당직표 올리기 <span class="hint">기획팀 「당직진료운영계획」 주간 엑셀 — 매주 한 번</span></h3><p class="hint" style="margin:0 0 10px">엑셀 파일을 그대로 넣으면 응급실·병동·중환자실·CPR 시트를 읽어, 병동 화면에서 <b>과 이름만 누르면 지금 부를 전공의·교수</b>가 나옵니다. 인턴 당직표와 따로 올립니다.</p><p class="planwho"><b>입력 부서가 둘이어도 됩니다.</b> 수련교육부는 인턴 당직표를, 다른 부서는 이 칸만 써서 전공의·교수 당직표를 올리면 됩니다. 서로 올린 것은 지워지지 않습니다. 이 칸만 쓰는 PC는 명단 없이 「처음 설정」 1·2번(GitHub 열쇠, 보안 QR 열쇠)만 넣으면 됩니다.</p>'+
    '<label class="planpick"><input type="file" id="planFile" accept=".xlsx,.xls" multiple hidden><span>여기를 눌러 엑셀 파일 고르기 <small>여러 주를 한꺼번에 골라도 됩니다</small></span></label>';
   if(R?.busy)h+='<p class="hint">읽는 중… '+esc(R.name)+'</p>';else if(R?.err)h+='<p class="bad">✕ '+esc(R.err)+' <span class="hint">('+esc(R.name)+')</span></p>';
   else if(R?.ok)h+='<p class="good">✓ '+esc(wk(R.mon))+' 주를 읽었습니다'+(R.was?' (전에 올린 같은 주를 바꿈)':'')+' — '+Object.entries(R.cnt).map(([k,n])=>LB[k]+' '+n+'줄').join(' · ')+'</p><div class="row"><button class="hot" id="planPush">병동 화면에 올리기</button><span class="hint" id="planMsg" role="status">'+esc(S.planMsg||'')+'</span></div>';
   if(ks.length)h+='<p class="hint" style="margin:10px 0 0">들어 있는 주: '+ks.map(k=>'<b>'+esc(wk(k))+'</b>').join(' · ')+' <button class="sm" id="planClr" style="margin-left:8px">모두 지우기</button></p>';
   return h+'</div>'}
-{const _q=quickHtml;quickHtml=function(){const h=_q();return (stepOf()===2&&!S.draft&&staff())?h+planBoxHtml():h}}
+{const _q=quickHtml;quickHtml=function(){const h=_q();return (!S.draft&&staff()&&!(S.imp&&!S.imp.err)&&!S.qRes)?h+planBoxHtml():h}}
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const fs=[...(t.files||[])];const mine=t.id==='planFile'||(fs.length&&fs.every(f=>/당직진료운영계획/.test(f.name||'')));if(!mine)return;e.stopImmediatePropagation();t.value='';(async()=>{for(const f of fs.filter(f=>/\.(xlsx|xls)$/i.test(f.name)))await planRead(f);S.step=2;render();$('#planBox')?.scrollIntoView({block:'center'})})()},true);
 document.addEventListener('click',async e=>{const t=e.target;if(t.id==='planPush'){t.disabled=true;S.planMsg='올리는 중…';try{await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}catch(x){S.planMsg='올리지 못했습니다 — '+(x.message||x)}render()}
   if(t.id==='planClr'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='한 번 더 누르면 지웁니다';return}LSs('ocPlan',null);S.planRes=null;render()}});
@@ -506,6 +506,24 @@ async function planLiveMerge(){const mine=planPub()||{};const P=planAll();const 
 /* 병동 화면 자료에서 개인 전화번호를 마지막으로 한 번 더 걸러낸다 (당직 그룹 이름·메모 등 어디에 있든). 공용폰은 과별 당직표(plan) 안에서만 남는다. */
 function scrubTel(inner){const PH=/\(?0\d{1,2}[- .]?\d{3,4}[- .]?\d{4}\)?/g;const walk=o=>{if(Array.isArray(o)){for(let i=0;i<o.length;i++){if(typeof o[i]==='string')o[i]=o[i].replace(PH,'').replace(/\s{2,}/g,' ').trim();else walk(o[i])}}else if(o&&typeof o==='object'){for(const k of Object.keys(o)){if(k==='plan')continue;if(typeof o[k]==='string'){if(k==='made'||k==='at')continue;o[k]=o[k].replace(PH,'').replace(/\s{2,}/g,' ').trim()}else walk(o[k])}}};
   walk(inner);for(const s of inner.slots||[])if(!s.name)s.name='기타 당직';return inner}
+</script>
+<script>
+/* ===== 입력 부서 2곳: 인턴 당직표(수련교육부)와 전공의·교수 과별 당직표(다른 부서)를 서로 지우지 않고 따로 올리기 ===== */
+async function planPushOnly(){const c=pubCfg(),tok=pubTok(),key=pubQrKey();
+  if(!c.repo||!tok)throw new Error('이 기기에 GitHub 열쇠가 없습니다. 위 「처음 설정」 1번에 열쇠를 먼저 넣으세요.');
+  if(!key)throw new Error('이 기기에 보안 QR 열쇠가 없습니다. 위 「처음 설정」 2번에 받은 열쇠를 넣으세요.');
+  const api='https://api.github.com/repos/'+c.repo+'/contents/'+c.path,H={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'};
+  let r;try{r=await fetch(api+'?ref='+c.branch,{headers:H,cache:'no-store'})}catch{throw new Error('GitHub에 접속하지 못했습니다(인터넷·병원 보안 프로그램).')}
+  if(r.status===404)return null;if(!r.ok)throw ghE(r);const data=await r.json(),sd=data.sealed;if(!sd?.wraps)return null;
+  let K=null;for(const w of sd.wraps){try{K=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},await pubKey(key,b64d(w.salt)),b64d(w.ct)));break}catch{}}
+  if(!K)throw new Error('이 기기의 보안 QR 열쇠로는 병동 자료가 열리지 않습니다. 새로 받은 보안 QR 열쇠를 「처음 설정」 2번에 다시 넣으세요.');
+  const ck=await crypto.subtle.importKey('raw',K,'AES-GCM',false,['encrypt','decrypt']);const inner=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(sd.iv)},ck,b64d(sd.ct))));
+  const mine=planPub()||{},lim=ymd(new Date(Date.now()-21*864e5)),plan={};for(const[k,v]of Object.entries(inner.plan||{}))if(k>=lim)plan[k]=v;Object.assign(plan,mine);
+  inner.plan=Object.keys(plan).length?plan:null;inner.made=new Date().toISOString();if(typeof scrubTel==='function')scrubTel(inner);
+  const iv=crypto.getRandomValues(new Uint8Array(12));data.sealed={...sd,iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(inner))))};data.made=inner.made;
+  await ghPut(data);try{logAct('전공의·교수 과별 당직표만 올림 ('+Object.keys(mine).length+'주)')}catch{}return Object.keys(mine).length}
+document.addEventListener('click',async e=>{const t=e.target;if(t.id!=='planPush')return;e.stopImmediatePropagation();t.disabled=true;S.planMsg='올리는 중…';render();
+  try{const n=await planPushOnly();if(n===null){await pushAll();S.planMsg='✓ 병동 화면에 올렸습니다 — 1~2분 뒤 반영됩니다.'}else S.planMsg='✓ 전공의·교수 당직표 '+n+'주를 병동 화면에 올렸습니다 — 인턴 당직표는 그대로 두었습니다. 1~2분 뒤 반영됩니다.'}catch(x){S.planMsg='✕ 올리지 못했습니다 — '+(x.message||x)}render()},true);
 </script>
 </body>
 </html>
