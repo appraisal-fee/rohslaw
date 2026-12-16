@@ -484,7 +484,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-bmpick]')){bmPi
 {const _r4=render;let asked=false;render=function(){_r4.apply(this,arguments);if(asked||!D||!D.plan||WALL||QUICK||LS.get('bmode')||V!=='now'||document.body.classList.contains('locked'))return;if($('#onbDlg')?.open||!LS.get('onb')){const o=$('#onbDlg');if(o&&!o._bm){o._bm=1;o.addEventListener('close',()=>setTimeout(()=>{if(!LS.get('bmode')&&!asked){asked=true;bmPick(true)}},200))}return}asked=true;setTimeout(()=>bmPick(true),300)}}
 
 /* ===== 과 하나를 누르면: 지금 부를 의사, 없으면 백업 (병동·응급실·중환자실·CPR 한 번에) ===== */
-let ONE='';
+let ONE='',ONEALL=false,ONECPR=false;
 const ONE_ROLE={res:'전공의',stf:'스탭',int:'인턴'};
 function oneIw(loc){const w=$('#ward')?.value||'';if(loc==='icu'&&wardLoc()!=='icu')return D.wards.find(x=>/중환자/.test(x.name))?.name||'';if(loc==='er'&&wardLoc()!=='er')return D.wards.find(x=>/응급/.test(x.name))?.name||'';return w}
 /* 부르는 순서: ① 그 과 당직 의사(전공의 → 스탭) ② 부당직·백업으로 적힌 의사 ③ 그 과를 맡은 인턴 */
@@ -498,23 +498,28 @@ function oneChain(loc,name,now){const G=planAt(loc,now);if(!G)return null;let g=
   const info=g.info.filter(x=>!refIMt(x));const txt=R.txt.length?R.txt:info.slice(0,1);
   return{g,steps,via,txt,na:!doc.length&&txt.length>0&&/^\s*해당\s*없음\s*$/.test(txt[0]),until:ends.length?tTxt(isoOf(new Date(Math.min(...ends))))+'까지':'',sp:sharedPhones(g)}}
 const onePpl=L=>L.map(p=>'<span class="onen nofd"><b>'+esc(p.n)+'</b>'+rb(p.k,ONE_ROLE[p.k]+(p.sub?' '+esc(p.sub):''))+'</span>').join('');
-function oneLocHtml(loc,name,now){const c=oneChain(loc,name,now);if(!c)return '';const head='<h3><span>'+PLB[loc]+'</span>'+(c.until?'<small class="nofd">'+esc(c.until)+'</small>':'')+'</h3>';
-  if(c.none||c.na)return '<section class="oneloc off">'+head+'<p class="onex">'+(c.na?PLB[loc]+'은 해당 없음':PLB[loc]+' 당직표에 이 과가 없습니다')+'</p></section>';
-  let h='<section class="oneloc">'+head;const s=c.steps;if(c.via)h+='<p class="onevia">'+esc(c.via)+'</p>';
-  if(!s.length)h+='<p class="onex">'+(c.txt.length?esc(c.txt[0]):'지금은 정해진 당직이 없습니다')+'</p>';
-  else{const p=s[0];
-    if(p.t!=='main'){if(c.txt.length)h+='<p class="onerule">'+esc(c.txt[0])+'</p>';h+='<p class="onebk">'+(c.txt.length?'연락이 안 되면 → ':'지금 이 과 당직 의사 없음 → ')+(p.t==='bk'?'백업 의사':'그 과를 맡은 인턴')+'</p>'}
-    h+='<div class="onep '+(p.t==='main'?p.L[0].k:p.t==='bk'?'bk':'int')+'"><span class="onel">'+(p.t==='main'?'지금 부를 의사':p.t==='bk'?'백업 의사':'백업 · 인턴')+'</span>'+onePpl(p.L)+'</div>';
-    if(s.length>1)h+='<div class="onenext"><span class="onel">안 되면</span>'+s.slice(1).map(x=>'<span class="onest">'+onePpl(x.L)+'</span>').join('<i class="onear">▸</i>')+'</div>';
-    if(p.t==='main'&&c.txt.length)h+='<p class="onex sm">'+esc(c.txt[0])+'</p>'}
-  if(c.g.k)h+='<p class="ckind">'+esc(KINDKO(c.g.k))+'</p>';if(c.sp.length)h+='<p class="csp">'+shpHtml(c.sp)+'</p>';return h+'</section>'}
-function oneCprHtml(name,now){const G=planAt('cpr',now);if(!G||!G.size)return '';let rows='';let end=[];for(const[k,g]of G){const nm=k.replace(/^CPR 통합 · /,'');const R={int:[],res:[],stf:[],txt:[]};for(const x of g.on){roleSplit(x.t,R);end.push(+x.end)}
-    const ppl=['res','stf','int'].map(q=>onePpl(R[q].map(p=>({...p,k:q})))).join('');rows+='<div class="onecr'+(nm===name?' me':'')+'"><span class="onecd">'+esc(nm)+'</span><span class="onecn">'+(ppl||'<i class="mx">'+esc(R.txt[0]||g.info[0]||'–')+'</i>')+'</span></div>'}
-  return '<section class="oneloc cpr"><h3><span>CPR</span>'+(end.length?'<small class="nofd">'+esc(tTxt(isoOf(new Date(Math.min(...end)))))+'까지</small>':'')+'</h3><p class="onevia">CPR은 과와 상관없이 CPR 팀을 부릅니다</p>'+rows+'</section>'}
+/* 같은 의사가 보는 장소는 한 칸으로 합침 (인턴만 다르면 장소별로 따로 적음) */
+const oneSig=c=>JSON.stringify([c.steps.filter(x=>x.t!=='int').map(x=>[x.t,x.L.map(p=>p.n+p.k+p.sub)]),c.txt[0]||'',c.via,c.until,c.g.k||'']);
+function oneBlockHtml(locs,cs){const c=cs[0],docs=c.steps.filter(x=>x.t!=='int'),ints=cs.map(x=>x.steps.find(y=>y.t==='int')||null),nm=ints.map(x=>x?x.L.map(p=>p.n).join('·'):'');
+  const intH=!nm.some(Boolean)?'':nm.every(n=>n===nm[0])?onePpl(ints[0].L):(()=>{const by=new Map();locs.forEach((l,i)=>{if(!nm[i])return;if(!by.has(nm[i]))by.set(nm[i],[]);by.get(nm[i]).push(PLB[l])});return [...by].map(([n,L])=>'<span class="onen nofd"><b>'+esc(n)+'</b>'+rb('int','인턴')+'<small class="onewh">'+L.join('·')+'</small></span>').join('')})();
+  let h='<section class="oneloc"><h3><span class="nofd">'+locs.map(l=>PLB[l]).join(' · ')+'</span>'+(c.until?'<small class="nofd">'+esc(c.until)+'</small>':'')+'</h3>';if(c.via)h+='<p class="onevia">'+esc(c.via)+'</p>';
+  if(docs.length){const p=docs[0];if(p.t==='bk')h+='<p class="onebk">지금 이 과 당직 의사 없음 → 백업 의사</p>';
+    h+='<div class="onep"><span class="onel">'+(p.t==='main'?'지금 부를 의사':'백업 의사')+'</span>'+onePpl(p.L)+'</div>';
+    const rest=[...docs.slice(1).map(x=>onePpl(x.L)),intH].filter(Boolean);if(rest.length)h+='<div class="onenext"><span class="onel">안 되면</span>'+rest.map(x=>'<span class="onest">'+x+'</span>').join('<i class="onear">▸</i>')+'</div>';
+    if(c.txt.length)h+='<p class="onex sm">'+esc(c.txt[0])+'</p>'}
+  else{if(c.txt.length)h+='<p class="onerule">'+esc(c.txt[0])+'</p>';
+    if(intH)h+='<p class="onebk">'+(c.txt.length?'연락이 안 되면 → ':'지금 이 과 당직 의사 없음 → ')+'그 과를 맡은 인턴</p><div class="onep"><span class="onel">백업 · 인턴</span>'+intH+'</div>';
+    else if(!c.txt.length)h+='<p class="onex">지금은 정해진 당직이 없습니다</p>'}
+  if(c.g.k)h+='<p class="ckind">'+esc(KINDKO(c.g.k))+'</p>';const sp=[...new Set(cs.flatMap(x=>x.sp))];if(sp.length)h+='<p class="csp">'+shpHtml(sp)+'</p>';return h+'</section>'}
+function oneCprHtml(name,now){const G=planAt('cpr',now);if(!G||!G.size)return '';let rows='';for(const[k,g]of G){const nm=k.replace(/^CPR 통합 · /,'');const R={int:[],res:[],stf:[],txt:[]};for(const x of g.on)roleSplit(x.t,R);
+    const ppl=['res','stf','int'].map(q=>onePpl(R[q].map(p=>({...p,k:q})))).join('');rows+='<div class="onecr"><span class="onecd nofd">'+esc(nm)+'</span><span class="onecn">'+(ppl||'<i class="mx">'+esc(R.txt[0]||g.info[0]||'–')+'</i>')+'</span></div>'}
+  return '<details class="onecpr"'+(ONECPR?' open':'')+'><summary>CPR 팀 보기 <small>과와 상관없이 CPR 팀을 부릅니다</small></summary>'+rows+'</details>'}
+function oneAnsHtml(now){const G=new Map(),off=[];for(const l of ['ward','er','icu']){const c=oneChain(l,ONE,now);if(!c)continue;if(c.none||c.na){off.push(PLB[l]+(c.na?' 해당 없음':' 당직표에 없음'));continue}const k=oneSig(c);if(!G.has(k))G.set(k,{locs:[],cs:[]});G.get(k).locs.push(l);G.get(k).cs.push(c)}
+  return '<div class="onegrid">'+[...G.values()].map(x=>oneBlockHtml(x.locs,x.cs)).join('')+'</div>'+(off.length?'<p class="oneoff nofd">'+off.join(' · ')+'</p>':'')+oneCprHtml(ONE,now)}
 function oneHtml(now){if(!D.plan||!planAt('ward',now)&&!planAt('icu',now)&&!planAt('er',now))return '';const names=planDeptNames();if(!names.length)return '';if(ONE&&!names.includes(ONE))ONE='';
-  const ord=[...names.filter(n=>isMineDept(n)),...names.filter(n=>!isMineDept(n))];
-  let h='<section class="card onebox" aria-label="과로 찾기"><h2>어느 과 의사를 찾나요? <span class="hint">과를 누르면 지금 부를 의사가 나옵니다 · 없으면 백업 의사</span></h2><div class="pdgrid onepick">'+ord.map(n=>'<button type="button" class="nofd dcx dc-'+dcOf(n)+(isMineDept(n)?' fav':'')+'" data-one="'+esc(n)+'" aria-pressed="'+(ONE===n)+'">'+esc(n)+'</button>').join('')+'</div>';
-  if(ONE)h+='<div class="oneans dcx dc-'+dcOf(ONE)+'" id="oneAns"><div class="oneh"><b class="nofd">'+esc(ONE)+'</b><span>'+pad(now.getHours())+':'+pad(now.getMinutes())+' 기준</span><button type="button" class="sm" data-one="">✕ 닫기</button></div><div class="onegrid">'+['ward','er','icu'].map(l=>oneLocHtml(l,ONE,now)).join('')+oneCprHtml(ONE,now)+'</div><p class="hint onefoot">순서: 그 과 당직 의사 → 부당직·백업 의사 → 그 과를 맡은 인턴</p></div>';
-  return h+'</section>'}
-{const _rn4=renderNow;renderNow=function(){_rn4();if(WALL||QUICK||MDED||!D.plan)return;const M=$('#main'),top=M.querySelector('.hmtop');if(!top)return;top.insertAdjacentHTML('afterend',oneHtml(NOW()))}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-one]');if(!b)return;const v=b.dataset.one;ONE=(ONE===v)?'':v;render();if(ONE)setTimeout(()=>$('#oneAns')?.scrollIntoView({block:'nearest',behavior:'smooth'}),30)});
+  if(ONE)return '<section class="card onebox sel" aria-label="과로 찾기" id="oneAns"><div class="oneh"><b class="nofd">'+esc(ONE)+'</b><span>'+pad(now.getHours())+':'+pad(now.getMinutes())+' 기준</span><button type="button" class="sm" data-one="">다른 과 고르기</button></div>'+oneAnsHtml(now)+'</section>';
+  const fav=names.filter(n=>isMineDept(n)),rest=names.filter(n=>!isMineDept(n)),all=!fav.length||ONEALL;const chip=n=>'<button type="button" class="nofd'+(isMineDept(n)?' fav':'')+'" data-one="'+esc(n)+'">'+esc(n)+'</button>';
+  return '<section class="card onebox" aria-label="과로 찾기"><h2>어느 과 의사를 찾나요? <span class="hint">누르면 지금 부를 의사, 없으면 백업 의사</span></h2><div class="pdgrid onepick">'+fav.map(chip).join('')+(all?rest.map(chip).join(''):'')+(fav.length?'<button type="button" class="nofd onemore" data-oneall>'+(ONEALL?'접기':'전체 과 보기 ('+names.length+')')+'</button>':'')+'</div></section>'}
+{const _rn4=renderNow;renderNow=function(){_rn4();const M=$('#main');M.classList.remove('onesel');if(WALL||QUICK||MDED||!D.plan)return;const top=M.querySelector('.hmtop');if(!top)return;const h=oneHtml(NOW());if(!h)return;top.insertAdjacentHTML('afterend',h);M.classList.toggle('onesel',!!ONE)}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-oneall]');if(a){ONEALL=!ONEALL;render();return}const b=e.target.closest('[data-one]');if(!b)return;ONE=b.dataset.one||'';render();scrollTo(0,0)});
+document.addEventListener('toggle',e=>{if(e.target.classList?.contains('onecpr'))ONECPR=e.target.open},true);
