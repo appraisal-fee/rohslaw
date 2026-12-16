@@ -351,19 +351,31 @@ function internNow(code){try{const c=curFor('int-'+code,NOW());const w=c&&who(c)
 const SHP=/\(?(01\d)[- ]?(\d{3,4})[- ]?(\d{4})\)?/g;
 function sharedPhones(g){const out=[];for(const t of [...g.info,...g.on.map(x=>x.t),g.n||'']){if(!/공용|스케줄폰|당직폰|대표\s*번호/.test(t))continue;for(const m of t.matchAll(SHP)){const n=m[1]+'-'+m[2]+'-'+m[3];if(!out.includes(n))out.push(n)}}return out}
 const shpHtml=L=>L.map(n=>'<a class="shp nofd" href="tel:'+n.replace(/-/g,'')+'">📞 공용폰 '+n+'</a>').join('');
-function boardRowHtml(key,g,loc,day,open){const on=g.on.filter(x=>!refIMt(x.t));let names=on.map(x=>roleHtml(x.t));
-  if(loc==='cpr'||/인턴/.test(g.d))names=on.map(x=>{const m=x.t.match(/당직\s*(내과|외과)\s*인턴/);const nm=m&&internNow(m[1]==='내과'?'md':'gs');return m&&nm?'<span class="nofd">'+esc(nm)+'</span>'+rb('int',m[1]+' 인턴'):roleHtml(x.t)});
-  const until=on.length?tTxt(isoOf(new Date(Math.min(...on.map(x=>+x.end)))))+'까지':'';const info=g.info.filter(x=>!refIMt(x));
-  const free=on.length&&on.every(x=>RB_FREE.test(x.t)&&!/년차\)|\(인턴\)/.test(x.t)&&!/당직\s*(내과|외과)\s*인턴/.test(x.t));const main=free?'<span class="bi">'+on.map(x=>esc(x.t)).join('<br>')+'</span>':names.length?'<b class="bn">'+names.join('<br>')+'</b>':'<span class="bi">'+(info.length?esc(info[0]):'지금은 정해진 당직 없음')+'</span>';
-  const sp=sharedPhones(g);const spH=sp.length?'<span class="bsp">'+shpHtml(sp)+'</span>':'';const rows=(planRowsOn(loc,day)||[]).filter(x=>((x.r.g?x.r.g+' · ':'')+x.r.d)===key);
-  let body='<div class="bdet">'+(g.k?'<p><span class="stc busy">'+esc(KINDKO(g.k))+'</span></p>':'')+(g.ds?'<p class="hint">'+esc(g.ds)+'</p>':'')+'<div class="bsch"><b>오늘 전체</b>'+rows.map(({r,segs})=>segs.map(q=>'<div class="tdr pl"><span class="tdt">'+(q.s==null?'안내':esc(mmTxt(q.s)+'~'+mmTxt(q.e)))+'</span><span class="tds">'+esc(r.b==='-'?'':r.b)+'</span><b class="tdn'+(q.t.length>12?' long':'')+'">'+roleHtml(q.t)+'</b></div>').join('')).join('')+'</div>'+(names.length&&info.length?'<p class="hint">'+info.map(esc).join('<br>')+'</p>':'')+(g.n?'<p class="hint">※ '+esc(g.n)+'</p>':'')+'</div>';
-  return '<details class="brow'+(names.length?'':' none')+'" data-bk="'+esc(key)+'"'+(open?' open':'')+'><summary><span class="bd">'+esc(key)+'</span>'+main+'<span class="bu">'+esc(until)+'</span>'+spH+'</summary>'+body+'</details>'}
+/* 한 칸 글자에서 인턴·전공의·스탭을 나눠 담기 */
+function roleSplit(t,out){const add=(k,n,sub)=>{if(!out[k].some(x=>x.n===n))out[k].push({n,sub:sub||''})};let m;
+  const cp=t.match(/당직\s*(내과|외과)\s*인턴/);if(cp){const nm=internNow(cp[1]==='내과'?'md':'gs');if(nm)add('int',nm,cp[1]);else out.txt.push(t);return}
+  let rest=t;const sb=t.match(/\(부\s*:\s*([^)]*\)?)\)/);const tagOf=n=>sb&&sb[1].includes(n)?'부당직':/back\s*up|백업/i.test(t)&&new RegExp('(back\\s*up|백업)[^가-힣]*'+n,'i').test(t)?'백업':'';
+  rest=rest.replace(/([가-힣]{2,4})\((\d)년차\)/g,(x,n,y)=>{add('res',n,[y+'년차',tagOf(n)].filter(Boolean).join(' · '));return ' '});
+  rest=rest.replace(/([가-힣]{2,4})\(인턴\)/g,(x,n)=>{add('int',n,'');return ' '});
+  if(RB_FREE.test(t)){if(!out.res.length&&!out.int.length||/해당|참조|콜순서|당직시간|필요|없음/.test(t))out.txt.push(t);return}
+  rest.replace(/(^|[^가-힣])([가-힣]{2,4})(?![가-힣])/g,(x,a,n)=>{if(!RB_STOP.has(n))add('stf',n,tagOf(n));return x})}
+function internFor(d,loc,iw,now){if(!iw)return [];const pick=k=>{try{return [...new Set(catNow(now,iw,k).map(x=>x.w.name))]}catch{return []}};
+  const key=/내과/.test(d)?'md':/^외과|^CPR 통합 · 외과/.test(d)?'gs':'etc';for(const k of [key,loc==='er'?'er':null,loc==='icu'?'icu':null,'etc'].filter(Boolean)){const L=pick(k);if(L.length)return L}return []}
+const cellHtml=L=>L.length?L.map(x=>'<span class="mn nofd"><b>'+esc(x.n)+'</b>'+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>').join(''):'<span class="mx">–</span>';
+function boardRowHtml(key,g,loc,day,open,iw,now){const on=g.on.filter(x=>!refIMt(x.t));const R={int:[],res:[],stf:[],txt:[]};for(const x of on)roleSplit(x.t,R);
+  const planInt=R.int.length>0;if(!planInt&&loc!=='cpr')for(const n of internFor(g.d,loc,iw,now))R.int.push({n,sub:''});
+  const until=on.length?tTxt(isoOf(new Date(Math.min(...on.map(x=>+x.end)))))+'까지':'';const info=g.info.filter(x=>!refIMt(x));const txt=[...R.txt,...(!R.res.length&&!R.stf.length&&!R.txt.length?info.slice(0,1):[])];
+  const sp=sharedPhones(g);const spH=sp.length?'<span class="bsp">'+shpHtml(sp)+'</span>':'';
+  const rows=(planRowsOn(loc,day)||[]).filter(x=>((x.r.g?x.r.g+' · ':'')+x.r.d)===key);
+  let body='<div class="bdet">'+(g.k?'<p><span class="stc busy">'+esc(KINDKO(g.k))+'</span></p>':'')+(g.ds?'<p class="hint">'+esc(g.ds)+'</p>':'')+'<div class="bsch"><b>오늘 전체</b>'+rows.map(({r,segs})=>segs.map(q=>'<div class="tdr pl"><span class="tdt">'+(q.s==null?'안내':esc(mmTxt(q.s)+'~'+mmTxt(q.e)))+'</span><span class="tds">'+esc(r.b==='-'?'':r.b)+'</span><b class="tdn'+(q.t.length>12?' long':'')+'">'+roleHtml(q.t)+'</b></div>').join('')).join('')+'</div>'+(info.length?'<p class="hint">'+info.map(esc).join('<br>')+'</p>':'')+(g.n?'<p class="hint">※ '+esc(g.n)+'</p>':'')+'</div>';
+  const mid=(R.res.length||R.stf.length)?'<span class="mc res">'+cellHtml(R.res)+'</span><span class="mc stf">'+cellHtml(R.stf)+'</span>':'<span class="mc wide">'+(txt.length?esc(txt[0]):'지금은 정해진 당직 없음')+'</span>';
+  return '<details class="brow mrow" data-bk="'+esc(key)+'"'+(open?' open':'')+'><summary><span class="bd">'+esc(key.replace(/^CPR 통합 · /,''))+(until?'<small class="nofd">'+esc(until)+'</small>':'')+'</span><span class="mc int'+(planInt?'':' gen')+'">'+cellHtml(R.int)+'</span>'+mid+spH+'</summary>'+body+'</details>'}
 let BOPEN=null,BQ='';
-function planBoardHtml(loc,now){const G=planAt(loc,now);if(!G)return '';const day=ymd(now);const im=[],rest=[];for(const[k,g]of G){const isRef=(g.on.length&&g.on.every(x=>refIMt(x.t)))||(!g.on.length&&g.info.some(refIMt));(isRef?im:rest).push([k,g])}
+function planBoardHtml(loc,now,iw){const G=planAt(loc,now);if(!G)return '';const day=ymd(now);const im=[],rest=[];for(const[k,g]of G){const isRef=(g.on.length&&g.on.every(x=>refIMt(x.t)))||(!g.on.length&&g.info.some(refIMt));(isRef?im:rest).push([k,g])}
   const q=BQ.trim();const alt=(()=>{try{const r=expandKo(q);return Array.isArray(r)?r:(r&&r[Symbol.iterator]&&typeof r!=='string'?[...r]:[String(r||'')])}catch{return []}})().filter(Boolean);const hit=k=>!q||k.includes(q)||alt.some(x=>k.includes(x));
-  let h='<section class="card board" aria-label="과별 지금 당직"><h2>'+(loc==='cpr'?'지금 CPR 팀':'지금 '+PLB[loc]+' · 과별 당직')+' <span class="hint">전공의·스탭 · 줄을 누르면 오늘 전체가 펼쳐집니다</span></h2>'+(loc==='cpr'?'':'<input id="bq" type="search" placeholder="과 이름으로 찾기 (예: 정형, 내과)" value="'+esc(BQ)+'" aria-label="과 이름으로 찾기">')+RB_LEG+'<div class="bhead"><span>진료과</span><span>지금 당직</span><span>언제까지</span></div>';
-  const R=rest.filter(([k])=>hit(k));h+=R.map(([k,g])=>boardRowHtml(k,g,loc,day,BOPEN===k)).join('');
-  if(im.length&&(!q||im.some(([k])=>hit(k))||hit('내과')))h+='<div class="brow imref"><span class="bd">내과 세부과</span><span class="bi">위 <b>내과통합A·B</b> 당직이 봅니다<small>'+im.map(([k])=>esc(k)).join(' · ')+'</small></span><span class="bu"></span></div>';
+  let h='<section class="card board" aria-label="과별 지금 당직"><h2>'+(loc==='cpr'?'지금 CPR 팀':'지금 '+PLB[loc]+' · 과별 당직')+' <span class="hint">인턴 · 전공의 · 스탭을 한 줄에 · 줄을 누르면 오늘 전체가 펼쳐집니다</span></h2>'+(loc==='cpr'?'':'<input id="bq" type="search" placeholder="과 이름으로 찾기 (예: 정형, 내과)" value="'+esc(BQ)+'" aria-label="과 이름으로 찾기">')+'<p class="rbleg"><span style="margin:0">스탭 = 교수·전문의 · 흐린 인턴 = 그 과를 맡는 병동 인턴</span></p><div class="bhead mhead nofd"><span>진료과</span><span class="h-int">인턴</span><span class="h-res">전공의</span><span class="h-stf">스탭</span></div>';
+  const R=rest.filter(([k])=>hit(k));h+=R.map(([k,g])=>boardRowHtml(k,g,loc,day,BOPEN===k,iw,now)).join('');
+  if(im.length&&(!q||im.some(([k])=>hit(k))||hit('내과')))h+='<div class="brow imref"><span class="bd">내과 세부과</span><span class="bi" style="grid-column:2/-1">위 <b>내과통합A·B</b> 당직이 봅니다<small>'+im.map(([k])=>esc(k)).join(' · ')+'</small></span><span class="bu"></span></div>';
   if(!R.length&&!im.length)h+='<p class="hint">찾는 과가 없습니다.</p>';
   const note=[...G.values()].map(g=>g.n).filter(Boolean);if(loc==='cpr'&&note.length)h+='<details class="bnote"><summary>CPR 팀 구성 규칙 보기</summary><p>'+esc(note[0]).replace(/\s\*\s|\s-\s|\s\d\)\s/g,m=>'<br>'+m.trim()+' ')+'</p></details>';
   return h+'</section>'}
@@ -372,6 +384,6 @@ function planBoardHtml(loc,now){const G=planAt(loc,now);if(!G)return '';const da
   const hm=M.querySelector('section.hm:not(.ans)');const wsel=$('#ward').value;let iw=wsel;
   if(loc==='icu'&&wardLoc()!=='icu')iw=D.wards.find(w=>/중환자/.test(w.name))?.name||'';if(loc==='er'&&wardLoc()!=='er')iw=D.wards.find(w=>/응급/.test(w.name))?.name||'';if(loc==='ward'&&wardLoc()!=='ward')iw=wsel;
   if(hm){if(loc==='cpr')hm.remove();else{const c=iw===wsel?null:(iw?homeCards(now,iw,true):'');if(c!==null){if(c)hm.innerHTML='<h2 class="hmh"></h2>'+c;else hm.remove()}const t=hm.isConnected&&hm.querySelector('.hmh');if(t)t.innerHTML='지금 '+esc(loc==='ward'?wsel:PLB[loc])+' 인턴 '+rb('int','인턴')}}
-  const anchor=(hm&&hm.isConnected)?hm:M.querySelector('.loctabs');anchor.insertAdjacentHTML('afterend',planBoardHtml(loc,now))}}
+  const anchor=(hm&&hm.isConnected)?hm:M.querySelector('.loctabs');anchor.insertAdjacentHTML('afterend',planBoardHtml(loc,now,iw))}}
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList?.contains('brow'))return;if(d.open){BOPEN=d.dataset.bk;document.querySelectorAll('details.brow[open]').forEach(x=>{if(x!==d)x.open=false})}else if(BOPEN===d.dataset.bk)BOPEN=null},true);
 document.addEventListener('input',e=>{if(e.target.id!=='bq')return;BQ=e.target.value;const pos=e.target.selectionStart;render();const n=$('#bq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch{}}});

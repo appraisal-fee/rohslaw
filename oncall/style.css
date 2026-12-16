@@ -343,3 +343,18 @@ nav{grid-template-columns:repeat(3,1fr)!important}nav button{font-size:17px!impo
 /* 공용폰 */
 .bsp{grid-column:2/-1;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
 .shp{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:99px;background:light-dark(#fff7ed,#3b2409);color:light-dark(#9a3412,#fed7aa);border:1px solid light-dark(#fdba74,#9a5b1c);font-size:14px;font-weight:800;text-decoration:none;font-variant-numeric:tabular-nums}
+/* 인턴 · 전공의 · 스탭 한눈에 (세 칸 표) */
+.mhead,.mrow>summary,.brow.imref{grid-template-columns:5.2em repeat(3,minmax(0,1fr))!important;column-gap:6px!important;align-items:stretch!important}
+.mhead{position:sticky;top:0;background:var(--card);z-index:3;border-bottom:0;padding:0 0 4px}
+.mhead span{font-size:13px;font-weight:800;text-align:center!important;padding:6px 0;border-radius:8px}
+.mhead span:first-child{text-align:left!important;color:var(--sub);font-size:11px;align-self:end}
+.h-int{background:light-dark(#dcfce7,#0b3324);color:light-dark(#166534,#bbf7d0)}.h-res{background:light-dark(#dbeafe,#173a66);color:light-dark(#1e40af,#cfe0ff)}.h-stf{background:light-dark(#fae8ff,#4a1d57);color:light-dark(#86198f,#f5d0fe)}
+.mrow .bd{align-self:center;font-size:13px}.mrow .bd small{display:block;font-size:10px;font-weight:600;color:var(--sub);margin-top:2px;white-space:nowrap}
+.mc{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center;border-radius:8px;padding:6px 2px;min-height:44px}
+.mc.int{background:light-dark(#f0fdf4,#0a261b)}.mc.res{background:light-dark(#eff6ff,#10294a)}.mc.stf{background:light-dark(#fdf4ff,#2f1438)}
+.mc.wide{grid-column:3/-1;background:var(--soft);font-size:12px;color:var(--sub);line-height:1.4;padding:6px 8px;word-break:keep-all}
+.mn{display:flex;flex-direction:column;line-height:1.15}.mn b{font-size:16px;font-weight:900;white-space:nowrap}.mn small{font-size:10px;font-weight:700;color:var(--sub)}
+.mc.int.gen .mn b{font-weight:600;color:var(--sub);font-size:14px}
+.mx{color:var(--sub);opacity:.5}
+.mrow .bsp{grid-column:2/-1}
+.mrow .bd{overflow-wrap:anywhere;word-break:break-all;min-width:0}.mhead span:first-child{background:none}
