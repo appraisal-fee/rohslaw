@@ -26,7 +26,7 @@ function rosterParse(rows){
     const title=String(rows[0]?.[0]||''),base=String(rows[1]?.[0]||'');const m=base.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/)||title.match(/(\d{4})\D+(\d{1,2})/);
     if(!m)throw new Error('기준일을 찾지 못함');const ym=m[1]+'-'+pad(+m[2]);const hi=rows.findIndex(r=>r&&r[0]==='임상과');if(hi<0)throw new Error('「임상과」 머리글을 찾지 못함');let dept=null;const ppl=[],tel={};
     for(const r of rows.slice(hi+1)){if(!r||r[0]==='임상과')break;if(r[0])dept=String(r[0]).trim();const name=r[2]&&String(r[2]).trim();if(!name||name==='-')continue;const id=String(r[6]??name).trim();
-      ppl.push({dept,sub:r[1]?String(r[1]).trim():'',name,year:String(r[3]??'').trim(),note:String(r[4]??'').replace(/\s+/g,' ').trim(),id});tel[id]=String(r[5]??'').trim()}
+      ppl.push({dept,sub:r[1]?String(r[1]).trim():'',name,year:String(r[3]??'').trim(),note:String(r[4]??'').replace(/\s+/g,' ').trim(),id});tel[id]=''/* 개인 전화번호는 읽지도 저장하지도 않는다 */}
     const oldK=rosterKey(ym),old=oldK?S.rosters[oldK].people:[];const oi=Object.fromEntries(old.map(p=>[p.id,p]));for(const p of ppl)for(const k of ['noNight','dowOff','dowFix','acc'])if(oi[p.id]?.[k])p[k]=oi[p.id][k];
     const ni=new Set(ppl.map(p=>p.id));const added=ppl.filter(p=>!oi[p.id]),gone=old.filter(p=>!ni.has(p.id)),chg=ppl.filter(p=>oi[p.id]&&(oi[p.id].dept!==p.dept||oi[p.id].year!==p.year||oi[p.id].note!==p.note||oi[p.id].sub!==p.sub));
     let quota=null;const qi=rows.findIndex((r,i)=>i>hi&&r&&r[0]==='구분'&&String(r[1]).includes('정원'));if(qi>0){quota={};for(const r of rows.slice(qi+1)){if(!r||!r[0])break;if(typeof r[1]==='number'&&typeof r[2]==='number')quota[String(r[0]).trim()]={cap:r[1],cur:r[2]}}}

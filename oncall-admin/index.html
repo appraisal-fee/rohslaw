@@ -13,6 +13,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+/* 개인 휴대폰 번호 정리: 이 기기에 예전에 저장된 번호를 지우고, 앞으로도 남지 않게 한다. (과 공용폰은 과별 당직표 안에서 「공용·스케줄폰·당직폰」으로 적힌 것만 남김) */
+(function(){var PH=/\(?01\d[- .]?\d{3,4}[- .]?\d{4}\)?/g,SH=/공용|스케줄폰|당직폰|대표\s*번호/,SKIP={ocGhTok:1,ocQrKey:1,ocSyncPw:1,ocPw:1,ocSyncSha:1};
+ function walk(o){if(Array.isArray(o)){for(var i=0;i<o.length;i++){if(typeof o[i]==='string'){if(!SH.test(o[i]))o[i]=o[i].replace(PH,'').trim()}else walk(o[i])}}else if(o&&typeof o==='object'){for(var k in o){if(typeof o[k]==='string'){if(!SH.test(o[k]))o[k]=o[k].replace(PH,'').trim()}else walk(o[k])}}return o}
+ window.purgeTel=function(){var n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(SKIP[k])continue;var v=localStorage.getItem(k);if(!v||!/01\d[- .]?\d{3,4}[- .]?\d{4}/.test(v))continue;var nv;try{nv=JSON.stringify(walk(JSON.parse(v)))}catch(e){nv=SH.test(v)?v:v.replace(PH,'')}if(nv!==v){localStorage.setItem(k,nv);n++}}}catch(e){}return n};
+ window.purgeTelStr=function(v){if(typeof v!=='string')return v;try{return JSON.stringify(walk(JSON.parse(v)))}catch(e){return SH.test(v)?v:v.replace(PH,'')}};
+ window._purged=window.purgeTel()})();
+</script>
 <script>try{var t=localStorage.getItem('ocTheme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
