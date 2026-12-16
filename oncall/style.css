@@ -424,3 +424,9 @@ nav{grid-template-columns:repeat(3,1fr)!important}nav button{font-size:17px!impo
 .favs{border:0;background:transparent;padding:0 6px 0 0;min-height:0;width:auto;font-size:18px;line-height:1;color:light-dark(#94a3b8,#64748b);vertical-align:middle;cursor:pointer}
 .favs[aria-pressed=true]{color:light-dark(#f59e0b,#fbbf24)}
 .gdept.mine h3::before{content:none}.dcard h3>span{display:inline-flex;align-items:center}
+/* 그래프 시간 범위 */
+.gctl{margin:0 0 8px}.grseg{display:grid!important;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 8px}
+.grseg button{border:0;border-radius:0;background:var(--card);color:var(--ink);min-height:40px;font-size:14px;font-weight:800}.grseg button+button{border-left:1px solid var(--line)}
+.grseg button[aria-pressed=true]{background:light-dark(#0f172a,#e6f1f5);color:light-dark(#fff,#0b2530)}
+.gnav{display:flex;align-items:center;gap:6px}.gnav b{flex:1;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.gax .gt span{white-space:nowrap}.gax .gt b{color:var(--ink)}
