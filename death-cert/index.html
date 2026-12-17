@@ -113,6 +113,13 @@ textarea{height:auto;min-height:64px;padding:8px 10px;resize:vertical}
 .msg.i .t{color:var(--info)}
 .msg .why{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .msg .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ucibadge{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#7c3aed;border-radius:4px;padding:0 5px;vertical-align:1px}
+.ucinote{display:block;font-size:12px;color:#6d28d9;margin-top:2px}
+.evq{display:block;font-size:12px;color:var(--muted);margin-top:2px}.evq mark{background:#fef3c7;color:inherit;padding:0 1px}
+.altc{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;display:grid;grid-template-columns:64px 1fr 64px 128px;gap:10px;align-items:center;font-size:14px}.altc .sc{color:var(--muted);font-size:13px;text-align:right}.altc .btn{width:100%;justify-content:center}.altc.cur{background:#f0f9f4;border-color:#b7dfc6}
+@media(max-width:640px){.altc{grid-template-columns:52px 1fr;}.altc .sc{text-align:left}}
+.chainst{font-size:13px;margin-top:6px}.chainst.bad{color:var(--bad);font-weight:700}.chainst.ok{color:var(--ok)}
+.hlist{font-size:12px;font-family:ui-monospace,monospace;margin:6px 0 0;padding-left:24px}
 .radios{display:flex;gap:8px;flex-wrap:wrap}
 .radio{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:14.5px;background:var(--surface)}
 .radio:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -567,6 +574,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
         <details class="card" id="recCard">
           <summary class="sum"><span>기록이 엇갈릴 때</span><small>상충 기록 점검 · 진료기록용 검토 의견 만들기</small></summary>
           <p style="margin:12px 0 8px;font-size:14px">간호기록·영상 판독·협진 의견 등에 원인이 서로 다르게 적혀 있으면, 기록마다 어느 쪽을 가리키는지 고르세요. 앱이 상충 여부를 정리하고, 작성 의사의 판단과 근거를 진료기록에 남길 검토 의견 초안을 만듭니다.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px"><button class="btn sm" type="button" id="recAuto">붙여 넣은 기록에서 출처·방향 자동 판정</button><span class="mini" style="margin:0">「환자 정보 불러오기」 칸(없으면 치료 경위)의 글을 머리말(경과기록·간호기록·판독·협진·사고 보고·응급실·보호자)로 나눠 판정합니다. 결과는 고칠 수 있습니다.</span></div>
           <div class="tblwrap"><table class="rec" id="recTable"></table></div>
           <div style="margin-top:12px"><label class="f">작성 의사의 판단</label>
             <div class="radios" role="radiogroup" aria-label="작성 의사의 판단">
@@ -605,6 +613,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
             <div><label class="f">정정 전</label><pre class="corrpre" id="corrOrig">아직 저장하지 않았습니다.</pre></div>
             <div><label class="f">정정 후(지금 기재)</label><pre class="corrpre" id="corrNow"></pre></div>
           </div>
+          <div style="margin-top:10px"><label class="f">정정 이력 무결성(해시 사슬)</label><div class="chainst" id="corrChainSt">기록 없음</div><ol class="hlist" id="corrChainList"></ol></div>
           <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn primary" id="btnCorrCopy" type="button">정정 기록 복사</button></div>
         </details>
 
@@ -915,7 +924,7 @@ input.dtbad{border-color:var(--bad)!important;background:var(--bad-soft)!importa
 <footer class="bar"><div class="in"><div class="ftxt"><b>이 앱은 사망진단서 작성을 도와주는 앱이며, 실제 사망진단서 작성은 NU 프로그램에 입력하시기 바랍니다.</b><span class="warn2">이 앱은 의사의 사망진단에 대한 의학적 판단을 대신할 수 없습니다. 작성과정에서 도움을 받을 수 있으나 최종 법률적 책임은 작성의사에게 있습니다.</span></div><span class="dev"><button class="btn link" id="btnTour" type="button">사용 안내</button> · <button class="btn link" id="btnZoom" type="button">글자 크게</button> · <span id="verLabel"></span> · 개발자 노상엽</span></div></footer>
 <div id="printArea" aria-hidden="true"></div>
 <div class="tourbox" id="tourBox" hidden role="dialog" aria-live="polite"><div class="tstep" id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p><div class="tbtns"><button class="btn sm" id="tourPrev" type="button">이전</button><button class="btn sm primary" id="tourNext" type="button">다음</button><button class="btn sm" id="tourClose" type="button">닫기</button></div></div>
-<div class="scrim" id="copyDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="copyTitle" style="border-top-color:var(--warn)"><h2 id="copyTitle">복사하기 전에 확인하세요</h2><ul class="cklist" id="copyList"></ul><label id="copyVsBox" hidden style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px"><input type="checkbox" id="copyVs" style="width:auto;margin-top:3px"> <span>변사 신고 필요 여부를 확인했습니다. (<span id="copyTel"></span>)</span></label><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn primary" id="copyFix" type="button">고치러 가기</button><button class="btn" id="copyAnyway" type="button">그래도 복사</button></div></div></div>
+<div class="scrim" id="copyDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="copyTitle" style="border-top-color:var(--warn)"><h2 id="copyTitle">복사하기 전에 확인하세요</h2><ul class="cklist" id="copyList"></ul><label id="copyPiBox" hidden style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px"><input type="checkbox" id="copyPi" style="width:auto;margin-top:3px"> <span>위 글자는 환자 개인정보가 아님을 확인했습니다(개인정보면 지우고 다시 복사하세요).</span></label><label id="copyVsBox" hidden style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px"><input type="checkbox" id="copyVs" style="width:auto;margin-top:3px"> <span>변사 신고 필요 여부를 확인했습니다. (<span id="copyTel"></span>)</span></label><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn primary" id="copyFix" type="button">고치러 가기</button><button class="btn" id="copyAnyway" type="button">그래도 복사</button></div></div></div>
 <div class="scrim" id="infoDlg" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="infoTitle" style="border-top-color:var(--accent)"><h2 id="infoTitle"></h2><div id="infoBody" style="font-size:14px"></div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn primary" id="infoClose" type="button">확인</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 <div class="tipbox" id="tipbox" role="tooltip" hidden></div>
@@ -1381,6 +1390,19 @@ const BASIS = {
   report:"근거: 의료법 제26조(변사체 신고)"
 };
 
+// ---------- 시간 간격(간선별 참고 범위) ----------
+function perDays(t){ t=String(t||"").trim(); if(!t) return null; if(/1\s*시간\s*미만/.test(t)) return 0.02; if(/1\s*일\s*미만/.test(t)) return 0.5; const m=t.match(/(\d+(?:\.\d+)?)\s*(시간|일|주|개월|달|년)/); if(!m) return null; return +m[1]*({"시간":1/24,"일":1,"주":7,"개월":30.4,"달":30.4,"년":365})[m[2]]; }
+function toDeath(r){ if(r.onset&&S.deathAt){ const a=Date.parse(r.onset+"T00:00"), b=Date.parse(S.deathAt.slice(0,10)+"T00:00"); if(!isNaN(a)&&!isNaN(b)) return (b-a)/864e5; } return perDays(r.period); }
+function gapDays(cause,effect){ if(cause.onset&&effect.onset){ const a=Date.parse(cause.onset+"T00:00"), b=Date.parse(effect.onset+"T00:00"); if(!isNaN(a)&&!isNaN(b)) return (b-a)/864e5; } const a=toDeath(cause), b=toDeath(effect); return (a==null||b==null)? null : a-b; }
+function fmtDays(d){ if(d<1) return "1일 미만"; if(d<60) return Math.round(d)+"일"; if(d<730) return Math.round(d/30.4)+"개월"; return Math.round(d/365)+"년"; }
+// ---------- 원사인 영향 분석: 고침을 가상으로 적용해 통계상 원사인이 바뀌는지 계산 ----------
+function ucName(){ const u=selectUC(); return u? u.row.name.trim() : ""; }
+function simUC(spec){ const keep=S; const rows=S.rows.map(r=>Object.assign({},r));
+  if(spec.swap){ const [a,b]=spec.swap; const t=rows[a]; rows[a]=rows[b]; rows[b]=t; }
+  if(spec.remove!=null){ rows.splice(spec.remove,1); rows.push(blankRow()); }
+  S=Object.assign({},keep,{rows}); try{ return ucName(); } finally{ S=keep; } }
+function ucImpact(F){ let base; try{ base=ucName(); }catch(e){ return; } if(!base) return;
+  F.forEach(f=>{ (f.acts||[]).forEach(a=>{ if(f.uci||!a[2]) return; let to; try{ to=simUC(a[2]); }catch(e){ return; } if(to!==base) f.uci={from:base,to:to||"(없음)",act:a[0]}; }); }); }
 function findings(){
   const F=[]; // {where, el, lvl, t, why, acts:[[label,fn]]}
   const rows=S.rows, filled=rows.map(r=>!!r.name.trim());
@@ -1401,7 +1423,7 @@ function findings(){
       else add({where,row:i,lvl:"c",t:"사인이 미상이면 사망의 종류도 보통 기타 및 불상입니다. 병사·외인사로 판단한 근거가 따로 있다면 그 근거를 남기세요.",why:"",acts:[["기타 및 불상으로 바꾸기",()=>{ if(!S.unkWhy.trim()) S.unkWhy="사인을 확인할 수 없음(진료·검안 정보 부족). 검시·부검 결과로 정정 예정."; setManner("기타 및 불상"); }]]});
     } else if(fl.f==="x"||MECH_X.test(name)){
       bad=true;
-      const acts= i<lastIdx? [["이 칸 지우고 아래 사인 올리기",()=>removeRow(i)]] : [["이 칸 비우기",()=>clearRow(i)],["사인 미상으로 쓰기",()=>setUnknown()]];
+      const acts= i<lastIdx? [["이 칸 지우고 아래 사인 올리기",()=>removeRow(i),{remove:i}]] : [["이 칸 비우기",()=>clearRow(i)],["사인 미상으로 쓰기",()=>setUnknown()]];
       add({where,row:i,lvl:"x",t:(fl.h||"'"+name+"'은(는) 사망에 따르는 현상이라 사인이 될 수 없습니다.")+(i<lastIdx?" 아래 칸의 원인 질환을 위로 올리세요.":" 사망에 이른 질환이나 손상을 쓰세요."),why:BASIS.mech,acts});
     }
     if(!linked){
@@ -1452,13 +1474,14 @@ function findings(){
   for(let i=0;i<3;i++){
     const up=rows[i], lo=rows[i+1]; if(!up.name.trim()||!lo.name.trim()) continue;
     const j=pairJudge(lo,up); if(!j) continue;
-    if(j.lvl==="x"||j.lvl==="c") add({where:ROWS[i][0]+"←"+ROWS[i+1][0],row:i,lvl:j.lvl,t:ROWS[i+1][0]+" → "+ROWS[i][0]+": "+j.msg,why:j.why||"근거: WHO ICD-10 제2권 4.2.2 「매우 가능성 낮은」 관계",acts:[["순서 바꾸기",()=>swap(i,i+1)]]});
+    if(j.lvl==="x"||j.lvl==="c") add({where:ROWS[i][0]+"←"+ROWS[i+1][0],row:i,lvl:j.lvl,t:ROWS[i+1][0]+" → "+ROWS[i][0]+": "+j.msg,why:j.why||"근거: WHO ICD-10 제2권 4.2.2 「매우 가능성 낮은」 관계",acts:[["순서 바꾸기",()=>swap(i,i+1),{swap:[i,i+1]}]]});
+    if(j.edge&&j.edge.win){ const g=gapDays(lo,up), w=j.edge.win; if(g!=null&&(g>w[1]+0.5||g<w[0])) add({where:ROWS[i][0]+"←"+ROWS[i+1][0],row:i,lvl:"c",tgap:true,t:"시간 간격 확인: "+ROWS[i+1][0]+"("+lo.name.trim()+") 뒤 "+ROWS[i][0]+"("+up.name.trim()+")까지 약 "+fmtDays(g)+"입니다. 이 연결은 보통 "+w[1]+"일 안에 생깁니다. 직접 이어진 경과인지, 사이에 다른 원인이 있는지 확인하세요.",why:"근거: 인과 그래프 간선별 참고 시간 범위(「"+j.edge.why+"」 0~"+w[1]+"일) — 발병일 또는 발병부터 사망까지 기간으로 계산"}); }
   }
   // 순서(발병일) 점검
   for(let i=0;i<3;i++){
     const up=rows[i], lo=rows[i+1];
     if(up.name.trim()&&lo.name.trim()&&up.onset&&lo.onset&&lo.onset>up.onset){
-      add({where:ROWS[i+1][0],row:i+1,lvl:"c",t:ROWS[i+1][0]+"(원인)의 발병일이 "+ROWS[i][0]+"보다 늦습니다. 순서가 뒤집혔을 수 있습니다.",why:BASIS.chain,acts:[["순서 바꾸기",()=>swap(i,i+1)]]});
+      add({where:ROWS[i+1][0],row:i+1,lvl:"c",t:ROWS[i+1][0]+"(원인)의 발병일이 "+ROWS[i][0]+"보다 늦습니다. 순서가 뒤집혔을 수 있습니다.",why:BASIS.chain,acts:[["순서 바꾸기",()=>swap(i,i+1),{swap:[i,i+1]}]]});
     }
   }
   // Ⅱ부
@@ -1500,6 +1523,7 @@ function findings(){
     const v=fallVerdict();
     add({where:"종류",row:"fall",lvl:v.lvl,t:"낙상 기록이 있는 뇌출혈입니다. "+v.short,why:"근거: WHO ICD-10 제2권 — 사고는 뇌전증 외 다른 질병의 결과로 기재하지 않음"});
   }
+  ucImpact(F);
   return F;
 }
 function fallVerdict(){
@@ -1547,7 +1571,7 @@ function setUnknown(){ S.rows=[{name:"미상",code:"",ck:"",onset:"",period:"미
 function setManner(v){ S.manner=v; full(); if(v!=="병사") openDlg(); }
 
 /* ---------- 화면 갱신 ---------- */
-function msgHTML(m){ return '<div class="msg '+m.lvl+'"><span class="t">'+(m.lvl==="x"?"재작성 필요":m.lvl==="c"?"확인 필요":"안내")+'</span> · '+esc(m.t)+(m.why?'<span class="why">'+esc(m.why)+'</span>':'')+(m.acts&&m.acts.length?'<div class="acts">'+m.acts.map((a,j)=>'<button type="button" class="btn sm" data-act="'+j+'">'+esc(a[0])+'</button>').join("")+'</div>':'')+'</div>'; }
+function msgHTML(m){ return '<div class="msg '+m.lvl+'"><span class="t">'+(m.lvl==="x"?"재작성 필요":m.lvl==="c"?"확인 필요":"안내")+'</span>'+(m.uci?' <span class="ucibadge">원사인 영향</span>':'')+' · '+esc(m.t)+(m.uci?'<span class="why">「'+esc(m.uci.act)+'」을 하면 통계상 원사인이 「'+esc(m.uci.from)+'」 → 「'+esc(m.uci.to)+'」로 바뀝니다. 먼저 판단하세요.</span>':'')+(m.why?'<span class="why">'+esc(m.why)+'</span>':'')+(m.acts&&m.acts.length?'<div class="acts">'+m.acts.map((a,j)=>'<button type="button" class="btn sm" data-act="'+j+'">'+esc(a[0])+'</button>').join("")+'</div>':'')+'</div>'; }
 function fillMsgs(box,list){ box.innerHTML=list.map(msgHTML).join(""); list.forEach(m=>{}); box.querySelectorAll(".msg").forEach((el,k)=>{ el.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>list[k].acts[+b.dataset.act][1]())); }); }
 let LAST=[];
 let _rafU=0;
@@ -1575,7 +1599,7 @@ function updateNow(soft){
   $("ucPreview").innerHTML=ucPreview(F);
   if(S.rec&&$("recTable").children.length) recEval();
   $("corrNow").textContent=nuLines().map(lineText).join("\n");
-  $("corrOrig").textContent=S.corr&&S.corr.orig?S.corr.orig:"아직 저장하지 않았습니다.";
+  $("corrOrig").textContent=S.corr&&S.corr.orig?S.corr.orig:"아직 저장하지 않았습니다."; drawChain();
   $("extBox").hidden = S.manner!=="외인사";
   $("unkBox").hidden = S.manner!=="기타 및 불상";
   $("fallPanel").hidden = !S._fallOn;
@@ -1589,7 +1613,7 @@ function updateNow(soft){
   const pl=$("plist");
   const shown=F.filter(f=>f.lvl!=="i");
   if(!shown.length) pl.innerHTML='<div class="alldone">형식 검사에서 고칠 항목이 없습니다.</div>';
-  else pl.innerHTML=shown.sort((a,b)=>(a.lvl==="x"?0:1)-(b.lvl==="x"?0:1)).map((f,k)=>'<button type="button" class="pitem" data-k="'+k+'"><span class="where"><span class="flag '+f.lvl+'">'+(f.lvl==="x"?"재작성":"확인")+'</span><br>'+esc(f.where)+'</span><span>'+esc(f.t)+'</span></button>').join("");
+  else pl.innerHTML=shown.sort((a,b)=>((a.uci?0:2)+(a.lvl==="x"?0:1))-((b.uci?0:2)+(b.lvl==="x"?0:1))).map((f,k)=>'<button type="button" class="pitem" data-k="'+k+'"><span class="where"><span class="flag '+f.lvl+'">'+(f.lvl==="x"?"재작성":"확인")+'</span><br>'+esc(f.where)+'</span><span>'+(f.uci?'<span class="ucibadge">원사인 영향</span> ':'')+esc(f.t)+(f.uci?'<span class="ucinote">고치면 원사인 「'+esc(f.uci.from)+'」 → 「'+esc(f.uci.to)+'」</span>':'')+'</span></button>').join("");
   pl.querySelectorAll(".pitem").forEach(b=>b.addEventListener("click",()=>goTo(shown[+b.dataset.k])));
   $("exampleBar").hidden=!S.example; $("exNote").textContent=S.exNote||"";
   renderNU(nx); drawSteps(F,nx); drawFixAll(F); scheduleCommit();
@@ -1597,6 +1621,17 @@ function updateNow(soft){
 }
 const REC_SRC=[["doc","의사 경과기록"],["nur","간호기록"],["img","영상 판독"],["cons","협진 의견"],["inc","사고(낙상 등) 보고서"],["er","응급실 기록"],["fam","보호자 진술"]];
 const REC_OBJ={img:1,cons:1};
+const REC_HEAD=[["doc",/경과\s*기록|의사\s*기록|progress/i],["nur",/간호\s*기록|간호사\s*기록|nursing/i],["img",/영상\s*판독|판독\s*(소견|결과|지)?|CT\s*소견|MRI\s*소견/i],["cons",/협진|회신\s*(내용|의견)?|consult/i],["inc",/사고\s*보고|낙상\s*보고|환자\s*안전\s*보고/],["er",/응급실\s*(기록)?|응급\s*기록/],["fam",/보호자\s*(진술)?|가족\s*진술|유족\s*진술/]];
+const DIR_U=/불명|판단\s*(불가|어려)|배제\s*(할\s*수\s*없|하기\s*어려|불가)|가능성(을|도)?\s*(배제|있)|감별\s*필요|미상/;
+const DIR_E=/외상성|외상|낙상|넘어|추락|부딪|타박|두피\s*(열상|혈종)|두개골\s*골절|폭행|교통사고|골절|맞았|충격/;
+const DIR_D=/자발성|비외상|고혈압성|기저핵|시상|뇌교|소뇌|동맥류|병적|질병|외상\s*(소견|흔적)?\s*(이\s*)?(없|무|부재)|두통|편마비|전조/;
+const NEG_INJ=/(외상|낙상|넘어\S*|추락|부딪\S*)\s*(소견|흔적|사실|기록|목격)?\s*(이|은|은\s*)?\s*(없|무|부재|아님|아니)\S*/g;
+function recClassify(seg){ const neg=NEG_INJ.test(seg); NEG_INJ.lastIndex=0; const clean=seg.replace(/비외상\S*/g," ").replace(NEG_INJ," ");
+  const mu=seg.match(DIR_U), me=clean.match(DIR_E), md=seg.match(DIR_D)||(neg?seg.match(NEG_INJ):null); NEG_INJ.lastIndex=0;
+  if(mu) return {dir:"u",w:mu[0]}; if(me&&md) return {dir:"u",w:me[0]+"·"+md[0]}; if(me) return {dir:"e",w:me[0]}; if(md) return {dir:"d",w:md[0]}; return {dir:"",w:""}; }
+function recSplit(text){ const parts=String(text||"").replace(/\r/g,"").split(/\n|(?=\[)|(?=■)|(?=【)|(?=<)/); const seg={}; let cur=null;
+  parts.forEach(l=>{ const t=l.trim(); if(!t) return; const head=t.slice(0,24); const h=REC_HEAD.find(([k,re])=>re.test(head)); if(h){ cur=h[0]; seg[cur]=(seg[cur]||"")+" "+t.replace(h[1],""); } else if(cur) seg[cur]+=" "+t; });
+  const out={}; for(const k in seg) out[k]=recClassify(seg[k]); return out; }
 function drawRec(){
   const r=S.rec=S.rec||{src:{},j:"",why:""};
   $("recTable").innerHTML='<tbody>'+REC_SRC.map(([k,l])=>'<tr><th scope="row">'+l+'</th><td><select data-rec="'+k+'" aria-label="'+l+'"><option value="">언급 없음 · 확인 안 함</option><option value="d"'+(r.src[k]==="d"?" selected":"")+'>질병(병사) 쪽으로 기재</option><option value="e"'+(r.src[k]==="e"?" selected":"")+'>손상·외인 쪽으로 기재</option><option value="u"'+(r.src[k]==="u"?" selected":"")+'>둘 다 가능 · 불명으로 기재</option></select></td></tr>').join("")+'</tbody>';
@@ -1626,6 +1661,12 @@ function recEval(){
     $("recNote").textContent=lines.join("\n"); $("recNoteBox").hidden=false;
   } else $("recNoteBox").hidden=true;
 }
+$("recAuto").addEventListener("click",()=>{ const src=$("capText").value.trim()||$("course").value.trim(); if(!src){ toast("먼저 「환자 정보 불러오기」 칸에 기록을 붙여 넣으세요."); return; }
+  const r=recSplit(maskPII(src)); const ks=Object.keys(r).filter(k=>r[k].dir); if(!ks.length){ toast("출처 머리말(경과기록·간호기록·판독 등)을 찾지 못했습니다. 직접 고르세요."); return; }
+  S.rec=S.rec||{src:{},j:"",why:""}; S.rec.auto={}; ks.forEach(k=>{ S.rec.src[k]=r[k].dir; S.rec.auto[k]=r[k].w; }); save(); drawRec();
+  const nm=Object.fromEntries(REC_SRC); const dn={d:"질병",e:"손상·외인",u:"불명"};
+  $("recMsgs").insertAdjacentHTML("afterbegin",'<div class="msg i"><span class="t">자동 판정</span> · '+ks.map(k=>esc(nm[k])+" → "+dn[r[k].dir]+"(「"+esc(r[k].w)+"」)").join(", ")+'. 맞지 않으면 직접 고치세요.</div>');
+  toast("출처 "+ks.length+"곳의 기재 방향을 자동으로 골랐습니다."); });
 $("recTable").addEventListener("change",e=>{ const t=e.target; if(!t.dataset.rec) return; S.rec.src[t.dataset.rec]=t.value; save(); recEval(); });
 document.querySelectorAll('input[name=recJ]').forEach(x=>x.addEventListener("change",e=>{ S.rec.j=e.target.value; save(); recEval(); }));
 $("recWhy").addEventListener("input",e=>{ S.rec.why=e.target.value; save(); recEval(); });
@@ -1655,7 +1696,7 @@ function pairJudge(causeRow,effectRow){
   if(/^[ST]/.test(E)&&!/^[STVWXY]/.test(C)) return {lvl:"c",msg:"손상은 질병의 결과로 쓰지 않습니다. 질병 때문에 생긴 골절이면 병적 골절(M 장) 등으로 쓰세요."};
   if(inR(E,"A00","B99")&&!inR(E,"A40","A41")&&!inR(E,"A09","A09")&&!inR(E,"B35","B49")&&!inR(E,"B95","B99")&&!(inR(C,"A00","B99")||inR(C,"C00","D48")||inR(C,"D80","D89")||/^[ST]/.test(C)||inR(C,"U07","U07"))) return {lvl:"c",msg:"감염병은 면역저하 원인(HIV·암·면역결핍 등) 외의 다른 질병 결과로 쓰기 어렵습니다. 순서를 확인하세요."};
   const ek=nodeKeysOf(E), ck=nodeKeysOf(C);
-  const e=EDGES.find(x=>ck.includes(x.f)&&ek.includes(x.t)); if(e) return {lvl:e.cond?"c":"ok",msg:e.cond?"조건부로 인정되는 연결입니다("+e.why+"). 경위가 기록과 맞는지 확인하세요.":"인정되는 연결("+e.why+")"};
+  const e=EDGES.find(x=>ck.includes(x.f)&&ek.includes(x.t)); if(e) return {edge:e,lvl:e.cond?"c":"ok",msg:e.cond?"조건부로 인정되는 연결입니다("+e.why+"). 경위가 기록과 맞는지 확인하세요.":"인정되는 연결("+e.why+")"};
   const rev=EDGES.find(x=>ek.includes(x.f)&&ck.includes(x.t)); if(rev) return {lvl:"x",msg:"원인과 결과가 뒤바뀐 것으로 보입니다("+NODES[rev.f].k+" → "+NODES[rev.t].k+"가 일반적인 순서). 순서를 바꾸세요."};
   return null;
 }
@@ -1676,23 +1717,23 @@ function ucPreview(F){
   const sel=selectUC();
   if(!sel) return '<span class="lab2">통계상 원사인(예상)</span><span class="val">Ⅰ부를 입력하면 표시됩니다</span>';
   const low=sel.row, code=rowCode(low), linked=low.code&&low.name===low.ck;
-  const chainBad=F.some(f=>typeof f.row==="number"&&f.lvl==="x");
+  const chainBad=F.some(f=>typeof f.row==="number"&&f.lvl==="x"); const nImp=F.filter(f=>f.uci).length;
   let val, note;
   if(illDef(low)){ val="불명확한 사망원인"; note="원인 불명으로 집계됩니다. 확인된 질환이나 손상이 있으면 쓰세요."; }
   else if(/^[ST]/.test(code)||INJ_TXT.test(low.name)){ val="손상의 외인: "+esc(S.ext.kind||"사고 종류 미입력"); note="손상이 원사인이면 통계는 손상을 일으킨 외인(사고 종류)을 원사인으로 잡습니다."; }
   else { val=esc(low.name.trim())+(code?' <code>'+esc(code)+(linked?"":" 추정")+'</code>':''); note=sel.rule==="일반원칙"?"Ⅰ부 맨 아래 칸이 원사인이 됩니다. 순서가 바뀌면 다른 병이 원사인이 됩니다.":"Ⅰ부 사슬에 인정되지 않는 연결이 있어 맨 아래 칸이 아닌 병태가 선택됩니다. 순서를 확인하세요."; }
-  return '<span class="lab2">통계상 원사인(예상)</span><span class="val">'+val+'</span><span class="rule">'+esc(sel.rule)+'</span><span class="note">'+note+(chainBad?" 재작성 필요 항목을 고치면 결과가 달라질 수 있습니다.":"")+' 실제 선정은 통계청이 선정준칙 전체로 합니다.</span>';
+  return '<span class="lab2">통계상 원사인(예상)</span><span class="val">'+val+'</span><span class="rule">'+esc(sel.rule)+'</span><span class="note">'+note+(nImp?" 고치면 원사인이 바뀌는 항목 "+nImp+"건(「원사인 영향」 표시)을 먼저 판단하세요.":chainBad?" 재작성 필요 항목을 고치면 결과가 달라질 수 있습니다.":"")+' 실제 선정은 통계청이 선정준칙 전체로 합니다.</span>';
 }
 function ucPreviewOld(F){
   const rows=S.rows, li=rows.map(r=>!!r.name.trim()).lastIndexOf(true);
   if(li<0) return '<span class="lab2">통계상 원사인(예상)</span><span class="val">Ⅰ부를 입력하면 표시됩니다</span>';
   const low=rows[li], linked=low.code&&low.name===low.ck;
-  const chainBad=F.some(f=>typeof f.row==="number"&&f.lvl==="x");
+  const chainBad=F.some(f=>typeof f.row==="number"&&f.lvl==="x"); const nImp=F.filter(f=>f.uci).length;
   let val, note;
   if((linked&&/^R/i.test(low.code))||MECH_X.test(low.name.trim())||UNKNOWN_TXT.test(low.name.trim())){ val="불명확한 사망원인"; note="원인 불명으로 집계됩니다. 확인된 질환이나 손상이 있으면 맨 아래 칸에 쓰세요."; }
   else if((linked&&/^[ST]/i.test(low.code))||INJ_TXT.test(low.name)){ val="손상의 외인: "+(S.ext.kind||"사고 종류 미입력"); note="손상이 맨 아래에 있으면 통계는 손상을 일으킨 외인(사고 종류)을 원사인으로 잡습니다."; }
   else { val=esc(low.name.trim())+(linked?' <code>'+esc(low.code)+'</code>':''); note="Ⅰ부 맨 아래 칸이 원사인이 됩니다(WHO 일반원칙). 순서가 바뀌면 다른 병이 원사인이 됩니다."; }
-  return '<span class="lab2">통계상 원사인(예상)</span><span class="val">'+(val.indexOf("<code>")>=0?val:esc(val).replace(/&lt;code&gt;/g,"<code>").replace(/&lt;\/code&gt;/g,"</code>"))+'</span><span class="note">'+note+(chainBad?" 재작성 필요 항목을 고치면 결과가 달라질 수 있습니다.":"")+' 실제 선정은 통계청이 선정준칙으로 합니다.</span>';
+  return '<span class="lab2">통계상 원사인(예상)</span><span class="val">'+(val.indexOf("<code>")>=0?val:esc(val).replace(/&lt;code&gt;/g,"<code>").replace(/&lt;\/code&gt;/g,"</code>"))+'</span><span class="note">'+note+(nImp?" 고치면 원사인이 바뀌는 항목 "+nImp+"건(「원사인 영향」 표시)을 먼저 판단하세요.":chainBad?" 재작성 필요 항목을 고치면 결과가 달라질 수 있습니다.":"")+' 실제 선정은 통계청이 선정준칙으로 합니다.</span>';
 }
 function goTo(f){
   let el = typeof f.row==="number"? $("name"+f.row) : f.row==="p2"? $("p2") : f.row==="fall"? $("fallPanel") : f.row==="ft"? $("ftypeBox") : $("mannerCard");
@@ -1856,8 +1897,18 @@ $("dispOn").addEventListener("change",e=>{S.disp=e.target.checked; $("dispBox").
 $("dispAut").addEventListener("change",e=>{ S.dispAut=e.target.checked; update(); if(S.dispAut&&S.manner!=="기타 및 불상") toast("부검·검시를 제안했으면 사망의 종류를 기타 및 불상으로 바꾸세요. 안내의 버튼을 누르면 바뀝니다."); });
 document.querySelectorAll('input[name=ftype]').forEach(r=>r.addEventListener("change",e=>{S.ftype=e.target.value;update();}));
 [["corrDate","date"],["corrBy","by"],["corrReason","reason"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{S.corr[k]=e.target.value;save();}));
-$("btnSnap").addEventListener("click",()=>{ S.corr.orig=nuLines().map(lineText).join("\n"); update(); toast("지금 기재를 정정 전 기록으로 저장했습니다. 이제 사인을 고치세요."); });
-$("btnCorrCopy").addEventListener("click",()=>{ const c=S.corr; if(!c.orig){toast("먼저 정정 전 기재를 저장하세요.");return;} flushUpdate(); copyCheck(()=>copy("[사망진단서 정정 기록]\n정정일: "+(c.date||"-")+"\n정정 의사: "+(c.by||"-")+"\n정정 근거: "+(c.reason||"-")+"\n\n■ 정정 전\n"+c.orig+"\n\n■ 정정 후\n"+nuLines().map(lineText).join("\n"),"정정 기록을 복사했습니다.")); });
+async function sha256hex(x){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)); return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+async function corrAppend(kind,content){ const c=S.corr; c.chain=c.chain||[]; const prev=c.chain.length?c.chain[c.chain.length-1].h:"GENESIS"; const at=new Date().toISOString(); const h=await sha256hex(prev+"|"+at+"|"+kind+"|"+content); c.chain.push({at,kind,content,prev,h}); save(); drawChain(); return h; }
+async function corrVerify(){ const ch=(S.corr&&S.corr.chain)||[]; let prev="GENESIS"; for(let i=0;i<ch.length;i++){ const e=ch[i]; if(e.prev!==prev) return {ok:false,at:i+1,n:ch.length}; if(await sha256hex(e.prev+"|"+e.at+"|"+e.kind+"|"+e.content)!==e.h) return {ok:false,at:i+1,n:ch.length}; prev=e.h; } return {ok:true,n:ch.length}; }
+function locT(iso){ const d=new Date(iso); if(isNaN(d)) return iso; const z=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds()); }
+async function drawChain(){ const st=$("corrChainSt"), ul=$("corrChainList"); if(!st) return; const ch=(S.corr&&S.corr.chain)||[];
+  ul.innerHTML=ch.map(e=>'<li>'+esc(locT(e.at))+' · '+esc(e.kind)+' · '+esc(e.h.slice(0,16))+'…</li>').join("");
+  if(!ch.length){ st.className="chainst"; st.textContent="기록 없음 — 정정 전 저장·정정 기록 복사 때마다 해시 사슬에 이어 붙입니다."; return; }
+  let v; try{ v=await corrVerify(); }catch(e){ st.className="chainst"; st.textContent="이 화면에서는 해시를 계산할 수 없습니다."; return; }
+  if(v.ok){ st.className="chainst ok"; st.textContent="무결성 정상 — "+v.n+"건이 끊김 없이 이어져 있습니다(마지막 확인값 "+ch[ch.length-1].h.slice(0,16)+"…)."; }
+  else { st.className="chainst bad"; st.textContent="무결성 깨짐 — "+v.at+"번째 기록이 저장 뒤 바뀌었거나 순서가 바뀌었습니다. 원본 기록을 확인하세요."; } }
+$("btnSnap").addEventListener("click",async()=>{ S.corr.orig=nuLines().map(lineText).join("\n"); update(); try{ await corrAppend("정정 전 저장",S.corr.orig); }catch(e){} toast("지금 기재를 정정 전 기록으로 저장했습니다. 이제 사인을 고치세요."); });
+$("btnCorrCopy").addEventListener("click",()=>{ const c=S.corr; if(!c.orig){toast("먼저 정정 전 기재를 저장하세요.");return;} flushUpdate(); copyCheck(async()=>{ const body="[사망진단서 정정 기록]\n정정일: "+(c.date||"-")+"\n정정 의사: "+(c.by||"-")+"\n정정 근거: "+(c.reason||"-")+"\n\n■ 정정 전\n"+c.orig+"\n\n■ 정정 후\n"+nuLines().map(lineText).join("\n"); let h=""; try{ h=await corrAppend("정정 기록 복사(정정 후 확정)",body); }catch(e){} copy(body+(h?"\n\n■ 무결성 확인값(SHA-256 해시 사슬 "+c.chain.length+"건째)\n"+h:""),"정정 기록을 복사했습니다."); }); });
 ["extKind","extIntent","extDate","extPlace"].forEach(id=>$(id).addEventListener("input",e=>{const k={extKind:"kind",extIntent:"intent",extDate:"date",extPlace:"place"}[id];if(id==="extDate"){ const v=dtVal(e.target); if(v===null) return; S.ext[k]=v; } else S.ext[k]=e.target.value; update(true);}));
 $("unkWhy").addEventListener("input",e=>{S.unkWhy=e.target.value;update(true);});
 document.querySelectorAll("[data-fall]").forEach(c=>c.addEventListener("change",e=>{S.fall=S.fall||{};S.fall[c.dataset.fall]=e.target.checked;update();}));
@@ -2073,17 +2124,17 @@ const NODES = {
 };
 const CANCER=["hcc","lung","gastric","colon","rectal","panc","breast","pros"];
 const EDGES = [];
-const E=(from,to,why,cond)=>[].concat(from).forEach(f=>[].concat(to).forEach(t=>EDGES.push({f,t,why,cond:!!cond})));
+const E=(from,to,why,cond,win)=>[].concat(from).forEach(f=>[].concat(to).forEach(t=>EDGES.push({f,t,why,cond:!!cond,win:win||null})));
 E(["inf","ich","sah","pd","alz","dem"],"asp","연하장애로 흡인");
 E(["inf","ich","sah","tsdh"],"pneu","의식저하·부동으로 폐렴",true);
 E(["alz","dem","pd"],"pneu","와상·흡인 경위 확인 필요",true);
-E("fx","pneu","골절 후 부동으로 폐렴",true);
-E("fx","pe","골절 후 부동으로 정맥혈전");
+E("fx","pneu","골절 후 부동으로 폐렴",true,[0,365]);
+E("fx","pe","골절 후 부동으로 정맥혈전",false,[0,90]);
 E("tsdh",["pneu","sepsis","aki","ards"],"손상 후 장기 입원 중 합병증(경위 확인)",true);
-E(["asp","pneu","uti","uti2","chol","perit","covid"],"sepsis","감염이 전신으로 진행");
-E(["asp","pneu","sepsis","covid"],"ards","폐 손상 진행");
-E("sepsis","aki","패혈증으로 급성 신부전");
-E(["perf","appx"],"perit","천공·충수염으로 복막염");
+E(["asp","pneu","uti","uti2","chol","perit","covid"],"sepsis","감염이 전신으로 진행",false,[0,30]);
+E(["asp","pneu","sepsis","covid"],"ards","폐 손상 진행",false,[0,42]);
+E("sepsis","aki","패혈증으로 급성 신부전",false,[0,14]);
+E(["perf","appx"],"perit","천공·충수염으로 복막염",false,[0,14]);
 E("lc",["varix","hepfail"],"간경화의 합병증");
 E("lc","hcc","간경화에서 간세포암 발생");
 E("hcc","hepfail","간암 진행으로 간부전");
@@ -2109,39 +2160,60 @@ function suggest(text){
   const isCa=k=>CANCER.includes(k);
   let best=[];
   function better(p){ if(!best.length||p.length>best.length) return true; if(p.length<best.length) return false; const a=isCa(p[0]), b=isCa(best[0]); if(a!==b) return a; return found[p[0]].r>found[best[0]].r; }
-  function dfs(path){ const last=path[path.length-1]; const nx=out(last).filter(x=>!path.includes(x.t)); if(!nx.length){ if(better(path)) best=path.slice(); return; } nx.forEach(x=>dfs(path.concat(x.t))); }
+  const ALL=[];
+  function dfs(path){ const last=path[path.length-1]; const nx=out(last).filter(x=>!path.includes(x.t)); if(!nx.length){ ALL.push(path.slice()); if(better(path)) best=path.slice(); return; } nx.forEach(x=>dfs(path.concat(x.t))); }
   keys.forEach(k=>{ if(!EDGES.some(x=>x.t===k&&valid(x))) dfs([k]); });
   if(best.length<=1 && keys.length){ best=[keys.slice().sort((a,b)=>(found[b].inj?1:0)-(found[a].inj?1:0)||found[a].r-found[b].r)[0]]; }
   if(UNSURE.test(t)){
     const cands=keys.map(k=>found[k]);
     return {unsure:true,links:[{node:{c:"R99",k:"기타 불명확하고 상세불명의 사망원인"},why:"",cond:false}],rest:cands,manner:"기타 및 불상",mannerWhy:"경위상 사인을 가릴 수 없습니다. 검시·부검 결과가 나오면 정정합니다.",fall:/낙상|넘어|추락/.test(t),mech:MECH_WORDS.test(t),cond:false,none:false,multiRoot:false};
   }
-  if(best.length>4) best=best.slice(0,4);
-  // 자기 검증: 제안한 사슬의 인접 쌍을 실제 판정기(pairJudge)로 다시 판정하고, 불인정이 남으면 그 아래를 잘라 Ⅱ부 후보로 돌림
-  const selfCheck={ok:0,cond:0,cut:0};
-  for(let i=0;i<best.length-1;i++){ const C=found[best[i]], E=found[best[i+1]]; const j=pairJudge({name:C.k,code:C.c,ck:C.k},{name:E.k,code:E.c,ck:E.k}); if(j&&j.lvl==="x"){ selfCheck.cut=i+1; } }
-  if(selfCheck.cut){ best=best.slice(selfCheck.cut); }
-  for(let i=0;i<best.length-1;i++){ const C=found[best[i]], E=found[best[i+1]]; const j=pairJudge({name:C.k,code:C.c,ck:C.k},{name:E.k,code:E.c,ck:E.k}); if(j&&j.lvl==="c") selfCheck.cond++; else selfCheck.ok++; }
-  if(found.dm && best.includes("dm") && best.includes("ckd")){ found.dm.c="E11.2"; found.dm.k="신장 합병증을 동반한 2형 당뇨병"; }
-  const chainTop = best.slice().reverse(); // 위 칸부터
-  const links = chainTop.map((k,i)=>{ const below=chainTop[i+1]; const e=below? EDGES.find(x=>x.f===below&&x.t===k):null; return {node:found[k],why:e?e.why:"",cond:e?e.cond:false}; });
-  const rest = keys.filter(k=>!best.includes(k)).map(k=>found[k]);
-  const root = found[best[0]];
+  // 근거 문장: 병태 표현이 나온 문장을 찾아 둠
+  const evOf=k=>{ const m=t.match(found[k].re); if(!m) return null; const i0=m.index; const st=Math.max(t.lastIndexOf(".",i0-1),t.lastIndexOf("\n",i0-1),t.lastIndexOf("。",i0-1))+1; let en=t.slice(i0).search(/[.\n。]/); en= en<0? t.length : i0+en+1; return {s:t.slice(st,en).trim().slice(0,120),w:m[0]}; };
+  if(found.dm && keys.includes("ckd")){ /* 아래 build에서 경로에 둘 다 있을 때만 구체화 */ }
+  function build(path0){
+    let path=path0.slice(0,4);
+    const sc={ok:0,cond:0,cut:0};
+    for(let i=0;i<path.length-1;i++){ const C=found[path[i]], Ef=found[path[i+1]]; const j=pairJudge({name:C.k,code:C.c,ck:C.k},{name:Ef.k,code:Ef.c,ck:Ef.k}); if(j&&j.lvl==="x") sc.cut=i+1; }
+    if(sc.cut) path=path.slice(sc.cut);
+    for(let i=0;i<path.length-1;i++){ const C=found[path[i]], Ef=found[path[i+1]]; const j=pairJudge({name:C.k,code:C.c,ck:C.k},{name:Ef.k,code:Ef.c,ck:Ef.k}); if(j&&j.lvl==="c") sc.cond++; else sc.ok++; }
+    const top=path.slice().reverse();
+    const links=top.map((k,i)=>{ const below=top[i+1]; const e=below? EDGES.find(x=>x.f===below&&x.t===k):null; return {node:Object.assign({},found[k]),why:e?e.why:"",cond:e?e.cond:false,ev:evOf(k)}; });
+    if(path.includes("dm")&&path.includes("ckd")) links.forEach(l=>{ if(l.node.key==="dm"){ l.node.c="E11.2"; l.node.k="신장 합병증을 동반한 2형 당뇨병"; } });
+    const rest=keys.filter(k=>!path.includes(k)).map(k=>Object.assign({},found[k],{ev:evOf(k)}));
+    const root=found[path[0]];
+    let manner="병사", mannerWhy="맨 아래 선행사인이 질병입니다.";
+    if(root&&root.inj){ manner="외인사"; mannerWhy="맨 아래 선행사인이 손상입니다."; }
+    if(!root){ manner=""; mannerWhy=""; }
+    const evn=links.filter(l=>l.ev).length;
+    const score=path.length*10 - sc.cond*3 + evn + (isCa(path[0])?2:0) - (sc.cut?5:0);
+    return {path,links,rest,manner,mannerWhy,selfCheck:sc,score,cond:links.some(l=>l.cond)};
+  }
+  // 후보마다 점수를 매겨 가장 높은 후보를 1순위로(같으면 기존 선택 규칙의 사슬을 앞에)
+  const seen=new Set(); const cand=[build(best)].concat(ALL.map(build)).filter((b,i)=>{ const k=b.path.join(">"); if(seen.has(k)||(i>0&&b.path.length<2)) return false; seen.add(k); return true; });
+  const order=cand.map((c,i)=>[c,i]).sort((a,b)=>b[0].score-a[0].score||a[1]-b[1]).map(x=>x[0]);
+  const main=order[0], alts=order.slice(1,3);
+  const links=main.links, rest=main.rest, manner=main.manner, mannerWhy=main.mannerWhy, selfCheck=main.selfCheck;
   const fall = /낙상|넘어|추락/.test(t);
-  let manner="병사", mannerWhy="맨 아래 선행사인이 질병입니다.";
-  if(root&&root.inj){ manner="외인사"; mannerWhy="맨 아래 선행사인이 손상입니다."; }
-  if(!root){ manner=""; mannerWhy=""; }
-  return {links,rest,manner,mannerWhy,fall,mech:MECH_WORDS.test(t),cond:links.some(l=>l.cond),none:!keys.length,multiRoot:keys.length>best.length,selfCheck,ruleDrop:EDGES.some(x=>found[x.f]&&found[x.t]&&ruleX(x.f,x.t))};
+  return {links,rest,manner,mannerWhy,fall,mech:MECH_WORDS.test(t),cond:links.some(l=>l.cond),none:!keys.length,multiRoot:keys.length>main.path.length,selfCheck,score:main.score,alts,rank:1,ruleDrop:EDGES.some(x=>found[x.f]&&found[x.t]&&ruleX(x.f,x.t))};
 }
 let LASTSUG=null;
-function drawSuggest(){
-  const s=suggest($("course").value); LASTSUG=s; const o=$("suggestOut");
+function evHTML(ev){ if(!ev) return ""; const i=ev.s.indexOf(ev.w); const hl= i<0? esc(ev.s) : esc(ev.s.slice(0,i))+"<mark>"+esc(ev.w)+"</mark>"+esc(ev.s.slice(i+ev.w.length)); return '<span class="evq">근거 문장: “'+hl+'”</span>'; }
+function drawSuggest(){ const s=suggest($("course").value); LASTSUG=s; LASTSUG0=s; drawSugObj(s); }
+let LASTSUG0=null;
+function pickAlt(n){ const b=LASTSUG0; if(!b) return; const a=n===0? null : b.alts[n-1]; const s=a? Object.assign({},b,{links:a.links,rest:a.rest,manner:a.manner,mannerWhy:a.mannerWhy,selfCheck:a.selfCheck,score:a.score,cond:a.cond,rank:n+1}) : Object.assign({},b,{rank:1}); LASTSUG=s; drawSugObj(s); }
+function drawSugObj(s){ const o=$("suggestOut");
   if(s.none){ o.innerHTML='<div class="sugbox"><div class="msg c"><span class="t">찾은 병명 없음</span> · 경위에서 아는 병명을 찾지 못했습니다. 진단명을 경위에 그대로 적거나, 아래 Ⅰ부에 직접 입력하세요.</div></div>'; return; }
   let h='<div class="sugbox"><h3>제안된 사인 순서</h3><div class="tblwrap"><table class="chain"><tbody>';
-  s.links.forEach((l,i)=>{ h+='<tr><th scope="row">'+ROWS[i][0]+' '+ROWS[i][1]+'</th><td>'+esc(l.node.k)+(l.why?'<span class="why2">↑ '+esc(l.why)+(l.cond?' (조건부)':'')+'</span>':'')+'</td><td class="c">'+esc(l.node.c)+'</td></tr>'; });
+  s.links.forEach((l,i)=>{ h+='<tr><th scope="row">'+ROWS[i][0]+' '+ROWS[i][1]+'</th><td>'+esc(l.node.k)+(l.why?'<span class="why2">↑ '+esc(l.why)+(l.cond?' (조건부)':'')+'</span>':'')+evHTML(l.ev)+'</td><td class="c">'+esc(l.node.c)+'</td></tr>'; });
   if(s.rest.length) h+='<tr><th scope="row">'+(s.unsure?"감별할 원인":"Ⅱ부 후보")+'</th><td>'+s.rest.map(n=>esc(n.k)).join(", ")+'<span class="why2">'+(s.unsure?"경위에 나온 원인 후보입니다. 검시·부검 결과로 확인해 사인을 정정합니다.":"사슬과 직접 이어지지 않아 Ⅱ부 후보로 둡니다.")+'</span></td><td class="c">'+s.rest.map(n=>esc(n.c)).join("<br>")+'</td></tr>';
   if(s.manner) h+='<tr><th scope="row">사망의 종류</th><td>'+esc(s.manner)+'<span class="why2">'+esc(s.mannerWhy)+'</span></td><td></td></tr>';
-  h+='</tbody></table></div><div class="msgs">';
+  h+='</tbody></table></div>';
+  if(!s.unsure&&s.alts&&s.alts.length){ h+='<div style="margin-top:8px"><b style="font-size:14px">다른 사슬 후보</b> <span class="mini">점수 = 사슬 길이×10 − 조건부 연결×3 + 근거 문장 수 (+ 악성 신생물이 시작이면 2)</span>';
+    const all=[{links:LASTSUG0.links,score:LASTSUG0.score}].concat(LASTSUG0.alts);
+    all.forEach((c,n)=>{ const cur=(s.rank||1)===n+1; h+='<div class="altc'+(cur?' cur':'')+'"><b>'+(n===0?"1순위":"후보 "+(n+1))+'</b><span>'+c.links.map(l=>esc(l.node.k)).join(" ← ")+'</span><span class="sc">점수 '+c.score+'</span>'+(cur?'<button class="btn sm" type="button" disabled>지금 보는 후보</button>':'<button class="btn sm" type="button" data-alt="'+n+'">이 후보로 보기</button>')+'</div>'; });
+    h+='</div>'; }
+  h+='<div class="msgs">';
   if(s.selfCheck&&s.links.length>1) h+='<div class="msg i"><span class="t">자기 검증</span> · 제안한 사슬을 판정 규칙(WHO 관계 규칙 → 인과 그래프)으로 다시 판정했습니다: 인정 '+s.selfCheck.ok+'건'+(s.selfCheck.cond?' · 조건부 '+s.selfCheck.cond+'건':'')+(s.selfCheck.cut?' · 맞지 않는 연결이 있어 그 아래를 Ⅱ부 후보로 돌렸습니다':'')+'.</div>';
   if(s.ruleDrop) h+='<div class="msg i"><span class="t">안내</span> · WHO 관계 규칙상 인정되지 않는 연결(예: 간경화 → 간암)은 사슬에서 쓰지 않았습니다. 악성 신생물은 다른 병의 결과로 쓰지 않습니다.</div>';
   if(s.mech) h+='<div class="msg i"><span class="t">안내</span> · 심정지·심폐소생술 같은 사망 현상은 사인에서 뺐습니다.</div>';
@@ -2151,6 +2223,7 @@ function drawSuggest(){
   h+='</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap"><button class="btn primary" type="button" id="btnApply">이 제안을 Ⅰ부에 넣기</button></div></div>';
   o.innerHTML=h;
   $("btnApply").addEventListener("click",applySuggest);
+  o.querySelectorAll("[data-alt]").forEach(b=>b.addEventListener("click",()=>pickAlt(+b.dataset.alt)));
 }
 function applySuggest(){
   const s=LASTSUG; if(!s||s.none) return;
@@ -2161,6 +2234,7 @@ function applySuggest(){
   if(s.fall) S.fallRec=true;
   if(s.unsure && !S.unkWhy) S.unkWhy="경위상 사인 판단 불가("+s.rest.map(n=>n.k).join(", ")+" 감별 필요). 검시·부검 결과로 정정 예정.";
   S.example=false;
+  S.sugPick={at:new Date().toISOString(),rank:s.rank||1,score:s.score||0,cands:1+((LASTSUG0&&LASTSUG0.alts)||[]).length};
   full();
   if(s.manner && s.manner!==S.manner) setManner(s.manner);
   toast("제안을 넣었습니다. 발병일·기간을 채우고 판정을 확인하세요.");
@@ -2680,14 +2754,21 @@ function copyCheck(onOk){
   if(!S.manner) L.push("사망의 종류를 고르지 않았습니다.");
   const vs=S.manner==="외인사"||S.manner==="기타 및 불상";
   if(vs) L.push("사망의 종류가 "+S.manner+"입니다. 변사가 의심되면 관할 경찰서장에게 신고해야 합니다.");
+  const pii=piiHits(nuLines().map(lineText).join("\n")+"\n"+((S.corr&&S.corr.orig)||""));
+  if(pii.length) L.push("내보낼 글에 개인정보로 보이는 글자가 있습니다: "+pii.slice(0,3).join(", ")+(pii.length>3?" 외":"")+". NU 입력용 글에는 환자 식별정보를 넣지 않습니다.");
   if(!L.length||ACKSIG===snapS()){ const f=PENDCOPY; PENDCOPY=null; f(); return; }
   $("copyList").innerHTML=L.map(t=>"<li>"+esc(t)+"</li>").join("");
   $("copyVsBox").hidden=!vs; $("copyVs").checked=false; $("copyTel").textContent=contactNow().short;
-  $("copyAnyway").disabled=vs; $("copyFix").hidden=!(xs.length||!S.ftype||!S.manner);
+  $("copyPiBox").hidden=!pii.length; $("copyPi").checked=false; COPYNEED={vs,pi:!!pii.length};
+  $("copyAnyway").disabled=vs||!!pii.length; $("copyFix").hidden=!(xs.length||!S.ftype||!S.manner);
   $("copyAnyway").textContent=(xs.length||!S.ftype||!S.manner)?"그래도 복사":"복사";
-  $("copyDlg").hidden=false; setTimeout(()=>($("copyFix").hidden?$("copyVs"):$("copyFix")).focus(),30);
+  $("copyDlg").hidden=false; setTimeout(()=>($("copyFix").hidden?(vs?$("copyVs"):$("copyPi")):$("copyFix")).focus(),30);
 }
-$("copyVs").addEventListener("change",e=>{ $("copyAnyway").disabled=!e.target.checked; });
+let COPYNEED={vs:false,pi:false};
+function piiHits(t){ const H=[]; const add=(re,lab)=>{ const m=String(t).match(re); if(m) m.forEach(x=>{ x=x.replace(/^[^\d가-힣]+/,""); const nd=(x.match(/\d/g)||[]).length; let i=0; H.push(lab+" "+x.replace(/\d/g,d=>(i++<3||i>nd-2)?d:"*")); }); };
+  add(/\d{6}\s*-\s*[1-4]\d{6}/g,"주민번호"); add(/(?:^|[^\d-])(01[016789][-.\s]?\d{3,4}[-.\s]?\d{4})/g,"휴대전화"); add(/(등록번호|환자번호|병록번호|차트번호)\s*[:：]?\s*\d{5,}/g,"등록번호"); add(/(환자명|성명)\s*[:：]\s*[가-힣]{2,5}/g,"이름"); return H; }
+function copyGate(){ $("copyAnyway").disabled=(COPYNEED.vs&&!$("copyVs").checked)||(COPYNEED.pi&&!$("copyPi").checked); }
+$("copyVs").addEventListener("change",copyGate); $("copyPi").addEventListener("change",copyGate);
 $("copyAnyway").addEventListener("click",()=>{ $("copyDlg").hidden=true; ACKSIG=snapS(); const f=PENDCOPY||doCopyAll; PENDCOPY=null; f(); });
 $("copyFix").addEventListener("click",()=>{ $("copyDlg").hidden=true; const F=LASTF||[]; const f=F.find(x=>x.lvl==="x"); if(f) goTo(f); else if(!S.ftype) goTo({row:"ft"}); else goTo({row:"m"}); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("copyDlg").hidden) $("copyDlg").hidden=true; });
@@ -2881,8 +2962,9 @@ $("tabVs").addEventListener("click",()=>showTab("v"));
 $("dlgVs").addEventListener("click",()=>{ closeDlg(); showTab("v"); window.scrollTo(0,0); });
 
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && !inFrame){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
-const APP_VERSION="v1.8.2 (2026-12-17)";
+const APP_VERSION="v1.9 (2026-12-17)";
 const CHANGES=[
+ ["v1.9 (2026-12-17)",["시간 간격 검사 — 인과 연결마다 참고 시간 범위를 두고(예: 골절→폐색전증 90일, 감염→패혈증 30일), 발병일·기간이 범위를 벗어나면 「시간 간격 확인」","원사인 영향 표시 — 고침을 가상으로 적용해 통계상 원사인이 바뀌는 판정에 「원사인 영향」을 붙이고 맨 위로 올림","기록이 엇갈릴 때 — 붙여 넣은 기록을 출처 머리말로 나눠 기재 방향(질병·손상·불명)을 자동 판정","정정 이력 무결성 — 정정 전 저장·정정 기록 복사를 SHA-256 해시 사슬로 이어 저장하고, 바뀌면 「무결성 깨짐」 표시","내보내기 직전 개인정보 재검사 — 주민번호·휴대전화·등록번호·이름으로 보이는 글자가 있으면 확인 체크 전 복사 불가","사슬 후보 여러 개 — 1순위 외 후보 2개까지 점수와 함께 보여 주고 바꿔 볼 수 있음","근거 문장 — 제안한 칸마다 경위 글의 근거 문장을 강조해 보여 줌"]],
  ["v1.8.2 (2026-12-17)",["사인 순서 제안의 자기 검증 — 제안할 때도 판정과 같은 WHO 관계 규칙을 먼저 적용하고(예: 간경화 → 간암 연결은 쓰지 않음), 제안한 사슬을 판정기로 다시 판정해 결과를 표시","NU 입력표의 줄별 [복사]와 정정 기록 복사도 전체 복사와 같은 확인을 거치도록 함 — 외인사·기타 및 불상은 변사 신고 확인 체크 전 복사 불가, 같은 내용으로 한 번 확인하면 다시 묻지 않음"]],
  ["v1.8.1 (2026-11-30)",["웹앱: 첫 화면의 경고 문구 「확인했습니다」 체크는 처음 한 번만 받고, 그다음부터는 문구와 체크 칸을 숨김(화면 아래 안내 문구는 늘 표시)","웹앱: 공휴일 달력을 묻지 않고 자동으로 내려받음(환자 정보는 보내지 않음). PC 파일은 예전처럼 허용할 때만 내려받음"]],
  ["v1.8 (2026-11-30)",["휴대폰 지문(생체 인증)으로 잠금 풀기 — 관리 탭 「앱 잠금」에서 지문 등록, 잠금 화면이 뜨면 지문 확인 창이 바로 열림(PIN·비밀번호도 그대로 사용)","앱을 열 때 로그인 화면 대신 잠금 화면(PIN·비밀번호·지문)으로 바로 열기","웹앱에서 뒤로 가기를 눌러도 바로 닫히지 않음 — 열린 창 닫기 → 작성 탭으로 → 맨 위로 → 「한 번 더 누르면 닫힘」 안내 순서"]],
