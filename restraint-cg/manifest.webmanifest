@@ -1,0 +1,30 @@
+{
+ "id": "./",
+ "name": "보호대 살피기",
+ "short_name": "보호대 살피기",
+ "description": "신체보호대를 한 환자를 살펴보고 간호사에게 알리는 간병인용 도우미",
+ "lang": "ko",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#0f5c63",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

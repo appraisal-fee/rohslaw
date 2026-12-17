@@ -26,4 +26,5 @@
 - 원무팀 커피 주문(이름+비밀번호 로그인, 장소별 회차·열기/마감 예약·취합, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/coffee/ (`coffee/` 폴더, 홈 화면 설치 가능) — 주문 저장은 관리자 구글 시트(앱스스크립트 서버 `coffee/server-Code.gs`), 서버 주소는 `coffee/config.json`의 apiUrl. 화면이 바뀌면 `coffee/index.html`을 교체하고 `coffee/sw.js`의 CACHE 번호를 올림. 설치는 `coffee/설치안내.md`
 - 말로 쓰는 키보드 내려받기(PC용 오프라인 음성 입력 + 안드로이드 천지인·쿼티 음성 키보드): https://appraisal-fee.github.io/rohslaw/voice-typing/ (`voice-typing/` 폴더) — 단추가 Releases의 최신 파일(`voice-typing-pc-v*`, `voice-keyboard-v*`)을 스스로 찾아 가리킴. 소스는 `voice-typing-pc`, `voice-keyboard` 브랜치
 - 신체보호대 관리(적용·관찰·재평가·해제 기록 도우미, 휴대폰용): https://appraisal-fee.github.io/rohslaw/restraint/ (`restraint/` 폴더, 홈 화면 설치 가능) — 기록은 기기 브라우저에만 저장. 앱이 바뀌면 `restraint/index.html`을 교체하고 `restraint/sw.js`의 버전 번호를 올림
+- 보호대 살피기(간병인용, 한국어·중국어): https://appraisal-fee.github.io/rohslaw/restraint-cg/ (`restraint-cg/` 폴더, 홈 화면 설치 가능) — 적용·해제 기능 없음, 살펴보고 간호사에게 알리는 일만 도움. 기록은 기기 브라우저에만 저장. 앱이 바뀌면 `restraint-cg/sw.js`의 버전 번호를 올림
 - 개발자: 노상엽

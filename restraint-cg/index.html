@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>보호대 살피기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0f5c63">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="보호대 살피기">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a1c);--ink:light-dark(#10282b,#eaf4f4);--sub:light-dark(#4c6467,#a6bfc1);--line:light-dark(#cddadb,#2f494c);--soft:light-dark(#e9f2f2,#17292c);--main:light-dark(#0f5c63,#17666d);--link:light-dark(#0f5c63,#8fd6dc);--red:light-dark(#bb2418,#ff9286);--redbg:light-dark(#fdeae7,#43201f);--redfill:#bb2418}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans SC","PingFang SC","Malgun Gothic",sans-serif;overflow-wrap:anywhere;word-break:keep-all;font-variant-numeric:tabular-nums;padding-bottom:104px}
+:lang(zh){word-break:normal}
+button,input{font:inherit;color:inherit}
+button{min-height:52px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;cursor:pointer;line-height:1.35}
+button:focus-visible,input:focus-visible{outline:3px solid #f08c00;outline-offset:2px}
+button.p,button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+button.red,button.bad[aria-pressed=true]{background:var(--redfill);border-color:var(--redfill);color:#fff;font-weight:700}
+input{width:100%;min-height:52px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px}
+.w{max-width:680px;margin:auto;padding-inline:16px}h1,h2,p{margin:0}h2{font-size:22px;line-height:1.35}
+header{background:var(--main);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 0 14px}header .w{display:flex;justify-content:space-between;align-items:center;gap:10px}header h1{font-size:20px}header button{background:transparent;border-color:#ffffff99;color:#fff}
+main{padding-top:18px}.s{color:var(--sub);font-size:15px}.r{color:var(--red)}
+.box{background:var(--soft);border-radius:10px;padding:14px;margin-bottom:16px}.box.bad{background:var(--redbg)}.box button{margin-top:10px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;display:grid;gap:12px}.card.late{border:2px solid var(--red)}
+.top{display:flex;justify-content:space-between;gap:12px}.top b{font-size:26px;line-height:1.2}.top>div:last-child{text-align:right;flex:none}
+.full{width:100%}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.f{margin-bottom:22px}.f>b{display:block;margin-bottom:8px}
+.q{padding:14px 0;border-bottom:1px solid var(--line)}.q p{margin-bottom:8px;font-weight:600}
+ul{list-style:none;margin:0 0 22px;padding:0}li{padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px}
+li svg{width:26px;height:26px;margin-top:2px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}nav div{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;max-width:680px;margin:auto;padding:8px 12px}nav button{padding:6px;min-height:60px}nav button[aria-current=page]{color:var(--link);border:2px solid var(--link);font-weight:800}nav button.red[aria-current=page]{color:#fff;border-color:#ffffff;outline:3px solid var(--redfill)}.q .s{font-weight:400}
+.say{font-size:30px;font-weight:800;line-height:1.35;margin:10px 0}
+#toast{position:fixed;left:16px;right:16px;bottom:112px;max-width:420px;margin:auto;background:#10282b;color:#fff;padding:12px 16px;border-radius:10px;text-align:center}
+[hidden]{display:none!important}
+</style></head><body>
+<header><div class="w"><h1 id="ttl">보호대 살피기</h1><button data-a="lang" id="lang">中文</button></div></header>
+<main class="w" id="app"></main>
+<nav aria-label="메뉴"><div><button data-a="go" data-v="home" id="n1"></button><button data-a="go" data-v="rule" id="n2"></button><button class="red" data-a="go" data-v="call" id="n3"></button></div></nav>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),MIN=6e4,HR=36e5,KEY='restraint-cg-v1',p2=n=>String(n).padStart(2,'0');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 글: [한국어, 중국어] */
+const T={
+ttl:['보호대 살피기','约束带观察'],n1:['살펴보기','观察'],n2:['해도 되나요?','可以做吗？'],n3:['간호사 부르기','呼叫护士'],
+warn:['이 앱은 간호사에게 자동으로 알리지 않습니다. 이상이 있으면 직접 말하세요.','本应用不会自动通知护士。发现异常请亲自告诉护士。'],
+none:['살펴볼 환자가 없습니다','没有需要观察的患者'],noneS:['담당 간호사에게 보호대 사용 여부와 살펴볼 간격을 먼저 물어보세요.','请先问负责护士：是否使用约束带、多久观察一次。'],
+add:['살펴볼 환자 넣기','添加患者'],bed:['병상','床位'],bedP:['예: 401호 2번','例: 401号 2床'],bedS:['환자 이름은 쓰지 마세요.','请不要写患者姓名。'],kind:['보호대를 한 곳','约束部位'],
+every:['살펴볼 간격','观察间隔'],everyS:['간호사가 정해 준 간격을 고르세요.','请选择护士规定的间隔。'],m30:['30분','30分钟'],m60:['1시간','1小时'],m120:['2시간','2小时'],save:['저장','保存'],back:['돌아가기','返回'],
+next:['다음 살펴볼 시각','下次观察时间'],left:['남음','后'],over:['지남','已超时'],check:['지금 살펴보기','现在观察'],end:['그만 보기','结束'],show:['기록 보기','查看记录'],
+endQ:['이 환자를 목록에서 지울까요?','要从列表中删除该患者吗？'],endS:['기록도 함께 지워집니다. 보호대를 풀었거나 근무가 끝났을 때만 누르세요.','记录也会删除。仅在约束带已解除或工作结束时点击。'],yes:['지우기','删除'],
+ok:['괜찮아요','没问题'],ng:['이상해요','有异常'],ngIf:['이상:','异常：'],chkT:['하나씩 직접 보고 누르세요','请逐项亲眼确认后点击'],chkS:['보호대를 풀거나 벗기지 말고 보이는 곳만 확인하세요.','不要解开或脱下约束带，只看能看到的地方。'],
+need:['아직 안 본 것이 있습니다','还有未确认的项目'],pickB:['병상을 쓰세요','请填写床位'],pickK:['보호대를 한 곳을 고르세요','请选择约束部位'],pickE:['간격을 고르세요','请选择间隔'],noNum:['병상만 쓰세요. 등록번호는 쓰지 마세요','只写床位，不要写登记号'],
+good:['이상 없음으로 저장했습니다','已保存：无异常'],callNow:['지금 간호사를 부르세요','现在请呼叫护士'],callS:['호출벨을 누르고, 아래 말을 하거나 화면을 보여 주세요.','请按呼叫铃，说出下面的话或出示屏幕。'],told:['간호사에게 말했어요','已告诉护士'],notTold:['간호사에게 아직 말하지 않았습니다','还没有告诉护士'],see:['보여 줄 화면 열기','打开给护士看的画面'],
+logT:['살펴본 기록','观察记录'],logS:['간호 기록이 아니라 참고용입니다. 이틀 뒤 지워집니다.','仅供参考，不是护理记录。两天后删除。'],l0:['이상 없음','无异常'],toldL:['간호사에게 말함','已告诉护士'],
+bgQ:['화면을 꺼도 알림을 받으려면 켜세요.','如需在关屏时收到提醒，请开启。'],bgB:['알림 켜기','开启提醒'],bgR:['알림이 멈춰 있습니다. 눌러서 시작하세요.','提醒已停止，请点击启动。'],bgS:['시작','启动'],bgOff:['알림 끄기','关闭提醒'],bgN:['앱을 완전히 닫으면 울리지 않습니다. 휴대폰 알람도 함께 맞추세요.','完全关闭应用后不会响。请同时设置手机闹钟。'],bgX:['휴대폰 설정에서 알림을 허용해 주세요','请在手机设置中允许通知'],
+due:['살펴볼 시각입니다','到观察时间了'],dueB:['보호대를 한 환자를 살펴보세요.','请观察使用约束带的患者。'],noSave:['이 휴대폰에는 저장할 수 없습니다. 닫으면 사라집니다.','此手机无法保存，关闭后会消失。'],
+cant:['하면 안 돼요','不可以做'],can:['해도 돼요','可以做'],ask:['간호사가 시킬 때만 해요','只有护士要求时才做'],sos:['숨이 막히거나 불이 났을 때','呼吸困难或发生火灾时'],
+sosT:['호출벨을 누르고 큰 소리로 도움을 부르세요. 도와줄 사람이 바로 없고 생명이 위급하면 보호대를 풀고, 다시 묶지 말고 곁을 지키세요.','按呼叫铃并大声呼救。如果没有人能马上帮忙且有生命危险，请解开约束带，不要重新绑上，并守在旁边。'],
+whyT:['왜 마음대로 묶으면 안 되나요?','为什么不能擅自约束？'],why:['간병인이 마음대로 환자 손목을 침대에 묶은 일이 있었습니다. 국가인권위원회는 간병을 편하게 하려고 환자를 묶는 일이 없도록 하라고 병원에 권고했습니다. 보호대는 의사의 처방이 있어야 쓸 수 있습니다.','曾有护工擅自把患者的手腕绑在床上。韩国国家人权委员会建议医院，不得为了护理方便而约束患者。约束带必须有医生处方才能使用。'],
+offT:['보호대를 푼 뒤에는 더 잘 지켜보세요','解除约束带后要更仔细观察'],off:['튜브를 잡아당기거나 침대에서 내려오려고 하면 바로 간호사를 부르세요.','如果患者拉扯管子或想下床，请立即呼叫护士。'],
+saySel:['무슨 일인가요?','发生了什么？'],inst:['홈 화면에 추가하면 앱처럼 쓸 수 있습니다.','添加到主屏幕后可像应用一样使用。'],instB:['설치하기','安装'],dev:['개발 노상엽 · 시험판 1.0 · 2026-12-17','开发 노상엽 · 试用版 1.0 · 2026-12-17']};
+const KIND=[['손목','手腕'],['발목','脚腕'],['장갑','手套'],['팔','手臂'],['다리','腿'],['가슴','胸部']];
+/* 항목: [질문 한, 질문 중, 간호사에게 할 말(한국어), 뜻(중국어)] */
+const Q={color:['손발의 색과 온도|파랗거나 하얗거나 차가움','手脚的颜色和温度|发青、发白或冰冷','손발 색이 이상하고 차가워요','手脚颜色异常、冰冷'],
+skin:['보호대 주변 피부|붓거나 눌린 자국, 상처가 있음','约束带周围的皮肤|有肿胀、压痕或伤口','붓거나 눌린 상처가 있어요','有肿胀、压痕或伤口'],
+pain:['아픈 곳|아프거나 저리다고 함','疼痛|患者说疼或麻','아프거나 저리다고 해요','患者说疼或麻'],
+breath:['숨쉬기|힘들어 보이거나 목·가슴이 눌림','呼吸|看起来困难，或脖子、胸部被压住','숨쉬기 힘들어 보여요','看起来呼吸困难'],
+loose:['보호대 상태|풀렸거나 너무 조이거나 비뚤어짐','约束带状态|松开、过紧或移位','보호대가 풀리거나 너무 조여요','约束带松开或过紧'],
+tube:['움직임|튜브를 잡아당기거나 침대에서 내려오려고 함','患者的动作|拉扯管子或想下床','튜브를 당기거나 내려오려고 해요','患者拉扯管子或想下床'],
+want:['불편한 점|화장실, 물, 자세 때문에 불편해함','不舒服的地方|想上厕所、喝水或姿势不舒服','화장실·물·자세가 불편하대요','患者想上厕所、喝水或姿势不舒服']};
+const R={cant:[['내 판단으로 환자를 묶는 일','自己决定约束患者'],['보호대를 풀거나, 다시 묶거나, 조이거나, 옮기는 일','解开、重新绑、调紧或移动约束带'],['간병을 편하게 하거나 벌주려고 보호대를 쓰자고 하는 일','为了护理方便或惩罚而要求使用约束带'],['이상한 것을 보고 나중에 말하는 일','发现异常后拖延告知']],
+can:[['색, 부기, 상처, 숨쉬기를 살피는 일','观察颜色、肿胀、伤口和呼吸'],['화장실, 물, 아픈 곳을 간호사에게 전하는 일','把上厕所、喝水、疼痛等告诉护士'],['곁에서 말을 걸고 안심시키는 일','在旁边说话，让患者安心'],['침대난간이 내려가 있거나 위험한 물건이 있으면 알리는 일','床栏放下或有危险物品时告知护士']],
+ask:[['자세를 바꾸는 일','改变体位'],['팔과 다리를 움직여 주는 일','活动手臂和腿'],['보호대를 잠시 푼 동안 곁에서 지켜보는 일','暂时解开约束带时在旁看护']]};
+const ICO={cant:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#bb2418"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.6"/></svg>',can:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1b7a4b"/><path d="M6.5 12.5l4 4 7-8" stroke="#fff" stroke-width="2.6" fill="none"/></svg>',ask:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#a65f00"/><path d="M12 6v8M12 16.5v2" stroke="#fff" stroke-width="2.8"/></svg>'};
+let S={lang:0,bg:false,items:[]},ok=true,V='home',M={},ac,hum=null,quiet=false,lastRing=0,lastNote=0,ask=null;
+const t=k=>T[k][S.lang],L=a=>a[S.lang];
+try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.items)S={...S,...j}}catch(e){ok=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}};
+const hm=v=>{const d=new Date(v);return p2(d.getHours())+':'+p2(d.getMinutes())},day=v=>new Date(v).toDateString()===new Date().toDateString()?hm(v):(new Date(v).getMonth()+1)+'/'+new Date(v).getDate()+' '+hm(v);
+const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN)),h=Math.floor(m/60),r=m%60;return S.lang?(h?h+'小时':'')+(r||!h?r+'分钟':''):[h&&h+'시간',(r||!h)&&r+'분'].filter(Boolean).join(' ')};
+const last=x=>x.log[x.log.length-1],next=x=>(last(x)?.at??x.start)+x.every*MIN,wait=x=>x.log.filter(l=>l.bad.length&&!l.told).pop(),get=id=>S.items.find(x=>x.id===id);
+const say=(x,l)=>`${x?x.bed+' ':''}${l.bad.map(k=>Q[k][2]).join('. ')}.`;
+
+const vHome=()=>{const a=[...S.items].sort((x,y)=>next(x)-next(y));return (ok?'':`<div class="box bad">${t('noSave')}</div>`)+`<div class="box">${t('warn')}</div>`+(a.length?(!S.bg?`<div class="box">${t('bgQ')}<br><button class="p" data-a="bg">${t('bgB')}</button></div>`:playing()?'':`<div class="box bad">${t('bgR')}<br><button class="p" data-a="bgre">${t('bgS')}</button></div>`)+a.map(x=>{const n=next(x),d=Date.now()-n,w=wait(x);return `<article class="card ${d>=0?'late':''}"><div class="top"><div><h2>${esc(x.bed)}</h2><div>${x.kinds.map(i=>L(KIND[i])).join(' · ')}</div></div><div><span class="s">${t('next')}</span><br><b class="${d>=0?'r':''}">${day(n)}</b><br><span class="${d>=0?'r':'s'}">${dur(Math.abs(d))} ${t(d>=0?'over':'left')}</span></div></div>
+${w?`<div class="box bad" style="margin:0"><b>${t('notTold')}</b><br>${w.bad.map(k=>S.lang?Q[k][3]:Q[k][2]).join(', ')}<br><button class="red" data-a="see" data-id="${x.id}">${t('see')}</button></div>`:''}
+<button class="p" data-a="check" data-id="${x.id}">${t('check')}</button><div class="two"><button data-a="log" data-id="${x.id}">${t('show')}</button><button data-a="endq" data-id="${x.id}">${t('end')}</button></div></article>`}).join(''):`<h2>${t('none')}</h2><p style="margin:8px 0 18px">${t('noneS')}</p>`)+`<button class="full ${a.length?'':'p'}" data-a="add">${t('add')}</button>${S.bg&&a.length?`<p class="s" style="margin:18px 0 8px">${t('bgN')}</p><button data-a="bg">${t('bgOff')}</button>`:''}${matchMedia('(display-mode: standalone)').matches||navigator.standalone?'':`<p class="s" style="margin-top:20px">${t('inst')}</p>${ask?`<button data-a="inst">${t('instB')}</button>`:''}`}<p class="s" style="margin-top:20px">${t('dev')}</p>`};
+const vAdd=()=>`<h2 style="margin-bottom:16px">${t('add')}</h2><div class="f"><b>${t('bed')}</b><input id="bed" maxlength="20" autocomplete="off" aria-label="${t('bed')}" placeholder="${t('bedP')}" value="${esc(M.bed)}"><p class="s" style="margin-top:6px">${t('bedS')}</p></div><div class="f"><b>${t('kind')}</b><div class="three">${KIND.map((k,i)=>`<button data-a="kind" data-v="${i}" aria-pressed="${M.kinds.includes(i)}">${L(k)}</button>`).join('')}</div></div><div class="f"><b>${t('every')}</b><div class="three">${[30,60,120].map(m=>`<button data-a="every" data-v="${m}" aria-pressed="${M.every===m}">${t('m'+m)}</button>`).join('')}</div><p class="s" style="margin-top:6px">${t('everyS')}</p></div><button class="p full" data-a="save">${t('save')}</button><button class="full" style="margin-top:8px" data-a="go" data-v="home">${t('back')}</button>`;
+const vCheck=()=>{const x=get(M.id);return `<h2>${esc(x.bed)}</h2><p>${t('chkT')}</p><p class="s">${t('chkS')}</p>${Object.keys(Q).map(k=>`<div class="q"><p>${L(Q[k]).split('|')[0]}<br><span class="s">${t('ngIf')} ${L(Q[k]).split('|')[1]}</span></p><div class="two"><button data-a="ans" data-k="${k}" data-v="0" aria-pressed="${M.r[k]===0}">${t('ok')}</button><button class="bad" data-a="ans" data-k="${k}" data-v="1" aria-pressed="${M.r[k]===1}">${t('ng')}</button></div></div>`).join('')}<button class="p full" style="margin-top:18px" data-a="done">${t('save')}</button><button class="full" style="margin-top:8px" data-a="go" data-v="home">${t('back')}</button>`};
+const vSee=()=>{const x=get(M.id),l=wait(x);return l?`<h2 class="r">${t('callNow')}</h2><p>${t('callS')}</p><div class="box bad" style="margin-top:14px" lang="ko"><p class="say">${esc(say(x,l))}</p><span>${day(l.at)}</span></div>${S.lang?`<p style="margin-bottom:14px">${l.bad.map(k=>Q[k][3]).join('；')}</p>`:''}<button class="p full" data-a="told" data-id="${x.id}">${t('told')}</button><button class="full" style="margin-top:8px" data-a="go" data-v="home">${t('back')}</button>`:(V='home',vHome())};
+const vCall=()=>`<h2 class="r">${t('callNow')}</h2><p>${t('callS')}</p><div class="box bad" style="margin:14px 0" lang="ko"><p class="say">${esc(M.k?say(null,{bad:[M.k]}):'환자를 봐 주세요.')}</p></div><div class="f"><b>${t('saySel')}</b>${Object.keys(Q).map(k=>`<button class="full bad" style="margin-bottom:8px;text-align:start" data-a="say" data-v="${k}" aria-pressed="${M.k===k}">${S.lang?Q[k][3]:Q[k][2]}</button>`).join('')}</div><div class="box"><b>${t('sos')}</b><br>${t('sosT')}</div>`;
+const vRule=()=>['cant','can','ask'].map(k=>`<h2>${t(k)}</h2><ul>${R[k].map(i=>`<li>${ICO[k]}<span>${L(i)}</span></li>`).join('')}</ul>`).join('')+`<div class="box bad"><b>${t('sos')}</b><br>${t('sosT')}</div><div class="box"><b>${t('offT')}</b><br>${t('off')}</div><div class="box"><b>${t('whyT')}</b><br>${t('why')}</div>`;
+const vLog=()=>{const x=get(M.id);return `<h2>${esc(x.bed)} ${t('logT')}</h2><p class="s" style="margin:6px 0 12px">${t('logS')}</p>${[...x.log].reverse().map(l=>`<div class="q"><b>${day(l.at)}</b><br><span class="${l.bad.length?'r':''}">${l.bad.length?l.bad.map(k=>S.lang?Q[k][3]:Q[k][2]).join(', '):t('l0')}</span>${l.bad.length?`<br><span class="s">${l.told?t('toldL')+' '+hm(l.told):t('notTold')}</span>`:''}</div>`).join('')||'-'}<button class="full" style="margin-top:18px" data-a="go" data-v="home">${t('back')}</button>`};
+const vEnd=()=>`<h2>${esc(get(M.id).bed)}: ${t('endQ')}</h2><p style="margin:8px 0 18px">${t('endS')}</p><div class="two"><button data-a="go" data-v="home">${t('back')}</button><button class="red" data-a="end" data-id="${M.id}">${t('yes')}</button></div>`;
+const VW={home:vHome,add:vAdd,check:vCheck,see:vSee,call:vCall,rule:vRule,log:vLog,endq:vEnd};
+const draw=()=>{const f=document.activeElement?.dataset,k=f?.a&&[f.a,f.k,f.v,f.id];document.documentElement.lang=S.lang?'zh-CN':'ko';$('ttl').textContent=document.title=t('ttl');$('lang').textContent=S.lang?'한국어':'中文';for(const n of['n1','n2','n3'])$(n).textContent=t(n);document.querySelectorAll('nav button').forEach(b=>b.dataset.v===V?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('app').innerHTML=VW[V]();if(k&&!document.activeElement?.dataset?.a)[...document.querySelectorAll('#app button')].find(b=>['a','k','v','id'].every((n,i)=>b.dataset[n]===k[i]))?.focus({preventScroll:true})};
+const go=(v,m={})=>{V=v;M=m;draw();scrollTo(0,0)};let tt;const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
+
+/* 알림 */
+const wav=()=>{const sr=8000,n=sr*10,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);for(let i=0;i<n;i++)b.setInt16(44+i*2,60*Math.sin(2*Math.PI*40*i/sr),true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+const playing=()=>!!hum&&!hum.paused;
+const sync=async()=>{if(!S.bg||!S.items.length){if(playing()){quiet=true;hum.pause()}return}if(playing())return;if(!hum){hum=new Audio(wav());hum.loop=true;hum.addEventListener('pause',()=>{if(!quiet&&document.hidden)note(t('bgR'),t('bgN'),'stop');quiet=false})}try{await hum.play();quiet=false;if(V==='home')draw()}catch(e){}};
+const note=async(a,b,g)=>{try{if(Notification.permission==='granted')(await navigator.serviceWorker.ready).showNotification(a,{body:b,tag:g,renotify:true,requireInteraction:true,vibrate:[300,150,300,150,300],icon:'icon-192.png'})}catch(e){}};
+const wake=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.state==='suspended'&&ac.resume()}catch(e){}};
+const beep=()=>{if(ac)[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain(),x=ac.currentTime+d;o.frequency.value=820;g.gain.setValueAtTime(.0001,x);g.gain.exponentialRampToValueAtTime(.4,x+.02);g.gain.exponentialRampToValueAtTime(.0001,x+.25);o.connect(g).connect(ac.destination);o.start(x);o.stop(x+.26)});try{navigator.vibrate?.([250,120,250])}catch(e){}};
+const tick=()=>{const n=Date.now();for(const x of S.items){const k=x.log.length;x.log=x.log.filter((l,i)=>i===k-1||n-l.at<48*HR)}if(S.items.some(x=>next(x)<=n)){if(n-lastRing>=MIN){lastRing=n;beep()}if(S.bg&&document.hidden&&n-lastNote>=5*MIN){lastNote=n;note(t('due'),t('dueB'),'due')}}if(V==='home')draw()};
+const A={
+lang:()=>{S.lang=S.lang?0:1;draw()},go:b=>go(b.dataset.v),add:()=>go('add',{bed:'',kinds:[],every:0}),
+kind:b=>{const v=+b.dataset.v;M.kinds=M.kinds.includes(v)?M.kinds.filter(i=>i!==v):[...M.kinds,v];draw()},every:b=>{M.every=+b.dataset.v;draw()},
+save:()=>{const b=M.bed.trim();if(!b)return toast(t('pickB'));if(/\d{7,}/.test(b.replace(/[\s-]/g,'')))return toast(t('noNum'));if(!M.kinds.length)return toast(t('pickK'));if(!M.every)return toast(t('pickE'));S.items.push({id:'c'+Date.now().toString(36),bed:b,kinds:M.kinds.sort(),every:M.every,start:Date.now(),log:[]});go('home')},
+check:b=>go('check',{id:b.dataset.id,r:{}}),ans:b=>{M.r[b.dataset.k]=+b.dataset.v;draw()},
+done:()=>{if(Object.keys(Q).some(k=>!(k in M.r)))return toast(t('need'));const x=get(M.id),bad=Object.keys(Q).filter(k=>M.r[k]);x.log.push({at:Date.now(),bad,told:0});bad.length?go('see',{id:x.id}):(go('home'),toast(t('good')))},
+see:b=>go('see',{id:b.dataset.id}),told:b=>{get(b.dataset.id).log.forEach(l=>{if(l.bad.length&&!l.told)l.told=Date.now()});go('home')},say:b=>{M.k=b.dataset.v;draw();scrollTo(0,0)},
+log:b=>go('log',{id:b.dataset.id}),endq:b=>go('endq',{id:b.dataset.id}),end:b=>{S.items=S.items.filter(x=>x.id!==b.dataset.id);sync();go('home')},
+bg:async()=>{if(S.bg)S.bg=false;else{let p;try{p=await Notification.requestPermission()}catch(e){}if(p!=='granted')return toast(t('bgX'));S.bg=true}save();await sync();draw()},bgre:()=>sync(),
+inst:async()=>{const e=ask;ask=null;if(e){e.prompt();await e.userChoice;draw()}}};
+document.addEventListener('pointerdown',wake);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){A[b.dataset.a](b);save()}if(S.bg&&!playing())sync()});
+document.addEventListener('input',e=>{if(e.target.id==='bed')M.bed=e.target.value});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastNote=0;navigator.serviceWorker?.ready.then(g=>g.getNotifications()).then(l=>l.forEach(x=>x.close())).catch(()=>{});tick();sync()}});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;if(V==='home')draw()});
+draw();setInterval(tick,15000);navigator.serviceWorker?.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}
+}
+</script></body></html>
