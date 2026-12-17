@@ -645,7 +645,7 @@ def main():
         # 윈도우 '설치된 앱'의 제거 단추나 '지우기.bat'에서 부른다.
         import uninstall
         if "--quiet" in args:
-            uninstall.run("--keep-data" not in args)     # 설치 프로그램이 '지우고 새로 설치'로 부를 때
+            uninstall.run("--keep-data" not in args, quiet=True)     # 설치 프로그램이 '지우고 새로 설치'로 부를 때
             return 0
         go, remove_data = uninstall.ask()
         if go:
