@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>신체보호대 관리</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1d3f9e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="보호대 관리">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1422);--ink:light-dark(#141a2b,#eef1f8);--sub:light-dark(#56607a,#a9b3cb);--line:light-dark(#d5dae6,#323b55);--soft:light-dark(#eff2f9,#1a2136);--blue:light-dark(#1d3f9e,#1a3580);--link:light-dark(#1d3f9e,#a9c0ff);--red:light-dark(#c4281c,#ff8a7d);--redbg:light-dark(#fdeae7,#43201f);--redfill:#c4281c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;padding-bottom:88px}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #f08c00;outline-offset:2px}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+button.w{color:var(--red);border-color:currentColor}
+input,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 12px}
+textarea{min-height:84px;resize:vertical;display:block}
+.wrap{max-width:760px;margin:auto;padding-inline:16px}
+h1,h2,h3,p{margin:0}h2{font-size:21px;line-height:1.3}h3{font-size:17px}
+.s{color:var(--sub);font-size:14px}.r{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--blue);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) 0 20px}
+header.late{background:var(--redfill)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top h1{font-size:18px}.top button,#snz{background:transparent!important;color:#fff!important;border-color:#ffffff99!important}
+#big{font-size:52px;font-weight:800;line-height:1.1;margin-top:10px}
+#bigsub{font-size:17px}
+.strip{position:relative;height:56px;margin-top:16px;border-top:10px solid #ffffff40}
+.strip i{position:absolute;top:0;font-style:normal;font-size:13px;transform:translateX(-50%);padding-top:4px;white-space:nowrap}
+.strip i:first-of-type{transform:none}.strip i:last-of-type{transform:translateX(-100%)}
+.strip b{position:absolute;top:-17px;width:24px;height:24px;margin-left:-12px;border-radius:5px;background:#fff;border:6px solid #ffc94d}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{display:grid;grid-template-columns:repeat(4,1fr);max-width:760px;margin:auto}
+nav button{border:0;border-radius:0;min-height:60px;background:none;color:var(--sub);padding:4px}
+nav button[aria-current=page]{color:var(--link);font-weight:800;box-shadow:inset 0 4px var(--link)}
+</style>
+<header id="hd"><div class="wrap">
+<div class="top"><h1>신체보호대 관리</h1><button data-a="snd" id="snd"></button></div>
+<div id="big"></div><div id="bigsub"></div><div class="strip" id="strip"></div>
+<button id="snz" data-a="snz" hidden>알람 5분 멈춤</button>
+</div></header>
+<style>
+main{padding-top:20px}
+.note{background:var(--soft);padding:12px 14px;border-radius:8px;font-size:15px;margin-bottom:16px}
+.note.bad{background:var(--redbg)}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px;display:grid;gap:12px}
+.card.late{border:2px solid var(--red)}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.ch .t{text-align:right}.ch .t b{font-size:24px;line-height:1.2;display:block}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--link)}.late .bar i{background:var(--red)}
+.f{margin-bottom:22px}.f>b,.f>label{display:block;font-weight:700;margin-bottom:8px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.chips.wide{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.chips.one{grid-template-columns:minmax(0,1fr)}.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chips.one button{text-align:left;padding-inline:14px}.chips button{padding:8px 6px;line-height:1.3}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+button.ab[aria-pressed=true]{background:var(--redfill);border-color:var(--redfill)}
+.f input{margin-top:8px}.f label+input{margin-top:0}
+.dt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.dt input{margin:0}
+.chk{display:flex;gap:10px;align-items:center;text-align:left;width:100%;margin-bottom:8px}
+.chk::before{content:"";width:22px;height:22px;flex:none;border:2px solid currentColor;border-radius:5px}
+.chk[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;line-height:1}
+.oi{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.oi button{padding:6px}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:760px;max-height:92dvh;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+#dlg>div{padding:20px 16px;overflow-y:auto;max-height:92dvh}
+.foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:18px}
+.log{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}.log dt{color:var(--sub)}.log dd{margin:0}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.law{padding-left:20px;margin:8px 0}.law li{margin-bottom:8px}
+#toast{position:fixed;left:16px;right:16px;bottom:100px;max-width:420px;margin:auto;background:#141a2b;color:#fff;padding:12px 16px;border-radius:8px;text-align:center;z-index:9}
+section.b{border-top:1px solid var(--line);padding:20px 0}
+</style>
+<main class="wrap" id="app"></main>
+<nav aria-label="메뉴"><div><button data-a="tab" data-v="home">현황</button><button data-a="tab" data-v="new">새 적용</button><button data-a="tab" data-v="log">기록</button><button data-a="tab" data-v="set">기준·설정</button></div></nav>
+<dialog id="dlg"><div id="dbody"></div></dialog><div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),MIN=6e4,HR=36e5,DAY=864e5,KEY='restraint-care-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const full=t=>ymd(t)+' '+hm(t);
+const smart=t=>(ymd(t)===ymd(Date.now())?'':ymd(t).slice(5).replace('-','/')+' ')+hm(t);
+const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),r=m%60;return [d&&d+'일',h&&h+'시간',(r||!(d||h))&&r+'분'].filter(Boolean).join(' ')};
+/* 숫자만 눌러도 날짜·시각으로 바뀌는 칸 */
+const fmtD=(v,n)=>{const s=v.replace(/\D/g,'').slice(0,n);let o=s.slice(0,4);if(s.length>4)o+='-'+s.slice(4,6);if(s.length>6)o+='-'+s.slice(6,8);if(s.length>8)o+=' '+s.slice(8,10);if(s.length>10)o+=':'+s.slice(10,12);return o};
+const parse=(v,n)=>{const s=(v||'').replace(/\D/g,'');if(s.length!==n)return null;const a=[+s.slice(0,4),+s.slice(4,6),+s.slice(6,8),+(s.slice(8,10)||0),+(s.slice(10,12)||0)],d=new Date(a[0],a[1]-1,a[2],a[3],a[4]);return d.getFullYear()===a[0]&&d.getMonth()===a[1]-1&&d.getDate()===a[2]&&d.getHours()===a[3]&&d.getMinutes()===a[4]?d.getTime():null};
+
+const REASON=['환자 자신 또는 타인에게 위해를 가할 가능성','치료에 필수적인 장치를 제거할 가능성','과도한 움직임으로 손상이 생길 가능성'],ALT=['보호자·간병인 상주','자주 살펴봄','설명·안심시키기','튜브·라인 가리기','침대 낮춤·환경 조정','통증·불편 해결','약물 조정 상의'],
+KIND=['손목','발목','장갑','상지','하지','흉부'],SIDE=['양쪽','왼쪽','오른쪽'],CWHY=['응급상황·의식이 명료하지 않아 이해하지 못함','미성년자로 충분히 이해하지 못함'],REL=['배우자','자녀','부모','형제자매','그 밖의 관계'],
+OT=['처방 완료','응급 구두처방'],WAY=['서면 동의서','구두 동의','의료인 2인'],ACT=['응급처치','담당의·당직의 보고','UM 보고','안전사고 보고','해당과 협진 의뢰','담당의가 보호자에게 설명'],
+STOP=['상태가 안정되어 사유가 없어짐','대신할 효과적인 방법이 있음','부작용이 생김'];
+const sided=a=>a.some(k=>k!=='흉부');
+const checks=k=>['벨트·핀·시계 등 위험한 물건을 치웠습니다','침대를 고정하고 침대난간을 올렸습니다',...(k.includes('손목')||k.includes('발목')?['손가락 하나 정도의 공간을 두었습니다']:[]),'호흡과 혈액순환을 막지 않습니다'];
+const obsItems=x=>[['circ','혈액순환 (색·온기·부종)'],['skin','적용 부위 피부 (눌림·손상)'],['sens','감각·움직임'],...(x.kinds.includes('장갑')?[['fing','장갑 벗겨 손가락 확인 (실 감김·색)']]:[]),...(x.kinds.includes('흉부')?[['resp','호흡수·호흡양상']]:[]),['need','기본 욕구 (배설·수분·식사)']];
+const todo=o=>o.se==null||o.closed?[]:(o.se?ACT:[ACT[1]]).filter(a=>!o.act.includes(a));
+const openFu=x=>x.obs.find(o=>todo(o).length);
+
+const blank=()=>({bed:'',reasons:[],etc:'',alts:[],altEtc:'',kinds:[],side:'',emg:false,ot:'처방 완료',oralAt:'',doctor:'',order:'',orders:[],way:'',noPaper:'',consent:'',rel:'',why:'',med1:'',med2:'',role:'의사',deleBy:'',explainer:'',exp:'',chk:[],knot:false,obsMin:0,start:''});
+const base=()=>({v:1,set:{obs:120,re:24,ab:60,keep:7,snd:true},last:{},items:[],draft:blank(),edit:null,snz:0});
+let S=base(),okStore=true,tab='home',M=null,ac=null,lastRing=0;
+/* 이전 시험판 기록을 내규 항목으로 옮김 */
+const mig=x=>{const o={...blank(),...x};if('paper' in x){o.way=x.paper?WAY[0]:'';o.ot=x.order?OT[0]:'';delete o.paper}o.kinds=o.kinds.map(k=>k==='조끼(가슴)'?'흉부':k);if(o.obsMin>120)o.obsMin=120;if(!('emg' in x)&&(o.ot===OT[1]||o.way===WAY[2]))o.emg=true;if(!o.ot)o.ot=OT[0];if(!o.role&&!o.explainer)o.role='의사';return o};
+const load=()=>{try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.items){S={...base(),...j,set:{...base().set,...j.set},draft:mig(j.draft||{})};S.items=S.items.map(mig);if(S.set.obs>120)S.set.obs=120;if(!S.set.ab)S.set.ab=60}}catch(e){okStore=false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));okStore=true}catch(e){okStore=false}};
+const get=id=>S.items.find(x=>x.id===id),act=()=>S.items.filter(x=>!x.end);
+const lastObs=x=>x.obs.reduce((a,o)=>!a||o.at>=a.at?o:a,null),isAb=o=>!!o&&Object.values(o.res).includes(1);
+const gap=x=>isAb(lastObs(x))&&S.set.ab?Math.min(S.set.ab,x.obsMin):x.obsMin;
+const from=x=>lastObs(x)?.at??x.start,next=x=>from(x)+gap(x)*MIN;
+const nextRe=x=>(x.rev.reduce((a,o)=>Math.max(a,o.at),0)||x.start)+S.set.re*HR;
+const kindS=x=>x.kinds.join('·')+(sided(x.kinds)&&x.side?' ('+x.side+')':'');
+const ordT=(v,x)=>parse(v,12)??(v&&v===ymd(x.start)?x.start:parse(v,8)??x.start);
+const lastOrd=x=>Math.max(ordT(x.order,x),...x.orders.map(o=>ordT(o.d,x))),ordDue=x=>lastOrd(x)+DAY,ordered=x=>ordDue(x)>Date.now(),oralDue=x=>(parse(x.oralAt,12)||x.start)+DAY;
+const miss=f=>[[f.reasons.length||f.etc.trim(),'사용 사유'],[f.alts.length||f.altEtc.trim(),'대신할 방법 검토'],[!sided(f.kinds)||f.side,'적용 부위(좌우)'],[checks(f.kinds).every(c=>f.chk.includes(c)),'안전 점검'],[f.knot,'즉시 풀 수 있음'],[f.ot,'처방 구분'],[f.doctor.trim(),'처방 의사'],[f.ot!==OT[1]||parse(f.oralAt,12),'구두처방 시각'],[f.ot===OT[1]||parse(f.order,12),'처방 시각'],[f.ot!==OT[1],'정식 처방'],[f.way,'동의 방법'],[!f.way||f.way===WAY[0]||f.noPaper.trim(),'동의서를 받지 못한 사유'],[!f.way||f.way===WAY[0],'서면 동의서'],[f.way===WAY[2]||f.consent,'동의한 사람'],[f.consent!=='보호자'||f.rel,'환자와의 관계'],[f.consent!=='보호자'||f.why,'보호자 동의 사유'],[f.way!==WAY[2]||(f.med1.trim()&&f.med2.trim()),'확인한 의료인 2인'],[f.role&&f.explainer.trim(),'설명한 의료인'],[f.role!=='간호사'||f.emg,'응급상황 확인(간호사 설명)'],[f.role!=='간호사'||f.deleBy.trim(),'설명을 위임한 담당의사'],[parse(f.exp,8),'설명일']].filter(a=>!a[0]).map(a=>a[1]);
+const lateTag=o=>o.in-o.at>10*MIN?` (입력 ${full(o.in)})`:'';
+
+/* 기록 문구 */
+const tApply=x=>{const m=miss(x);return `[신체보호대 적용] ${full(x.start)}${x.in-x.start>10*MIN?` (입력 ${full(x.in)})`:''}
+- 종류·부위: ${kindS(x)}
+- 사유: ${[...x.reasons,x.etc].filter(Boolean).join(', ')||'미기재'}
+- 대신할 방법 검토: ${[...x.alts,x.altEtc].filter(Boolean).join(', ')||'미기재'}
+- 안전 점검: ${checks(x.kinds).every(c=>x.chk.includes(c))?'위험 물건 제거, 침대 고정·난간 올림, 호흡·혈액순환 확인함':'미확인 항목 있음'}
+- 처방: ${x.doctor||'미기재'}${x.oralAt?`, 구두처방 ${x.oralAt}`:''}${x.ot===OT[1]?` (정식 처방 기한 ${full(oralDue(x))})`:` (처방 ${x.order||'시각 미기재'})`}
+- 응급상황: ${x.emg?'예':'아니요'}
+- 설명·동의: ${x.way||'방법 미기재'}${x.way===WAY[2]?` (${x.med1||'미기재'}, ${x.med2||'미기재'})`:''}${x.consent?' / '+x.consent:''}${x.consent==='보호자'?` (${x.rel||'관계 미기재'}, 대신 동의한 사유: ${x.why||'미기재'})`:''}${x.noPaper?`, ${x.way===WAY[0]?'처음에 ':''}동의서를 받지 못한 사유: ${x.noPaper}`:''}, 설명 ${x.role} ${x.explainer||'미기재'}${x.role==='간호사'?` (담당의사 ${x.deleBy||'미기재'}의 위임)`:''} (${x.exp||'날짜 미기재'})
+- 응급 시 쉽게 풀거나 즉시 자를 수 있음: ${x.knot?'확인함':'미확인'}
+- 관찰 간격: ${dur(x.obsMin*MIN)}${m.length?`\n- 보완 필요: ${m.join(', ')}`:''}`};
+const tObs=(x,o)=>{const it=[...obsItems(x),['pos','자세·편안함']].filter(i=>i[0] in o.res),ok=it.filter(i=>!o.res[i[0]]).map(i=>i[1]),ab=it.filter(i=>o.res[i[0]]).map(i=>i[1]);return `[신체보호대 관찰] ${full(o.at)}${lateTag(o)} ${kindS(x)}${ok.length?`\n- 이상 없음: ${ok.join(', ')}`:''}${ab.length?`\n- 이상 있음: ${ab.join(', ')}`:''}\n- 관절가동범위 운동: ${o.rom?'시행':'시행하지 않음'}${o.turn==null?'':` / 자세변경: ${o.turn?'시행':'시행하지 않음'}`}${o.memo?`\n- 내용·조치: ${o.memo}`:''}${o.se!=null?`\n- 부작용 여부: ${o.se?'부작용 발생':'부작용 아님'}\n- 시행한 조치: ${o.act.join(', ')||'없음'}${todo(o).length?`\n- 남은 조치: ${todo(o).join(', ')}`:''}${o.na?.length?`\n- 해당 없음: ${o.na.join(', ')}`:''}${o.fmemo?`\n- 추가 내용: ${o.fmemo}`:''}`:''}`};
+const tRev=(x,o)=>`[신체보호대 재평가] ${full(o.at)}${lateTag(o)} ${kindS(x)}\n- 사용 사유: ${o.a?'계속 있음':'없어짐'} / 대신할 방법: ${o.b?'없음':'있음'} / 부작용: ${o.c?'없음':'있음'}\n- 판단: ${o.dec}${o.memo?`\n- 내용: ${o.memo}`:''}`;
+const tEnd=x=>`[신체보호대 해제] ${full(x.end.at)}${lateTag(x.end)} ${kindS(x)}\n- 해제 사유: ${x.end.why}\n- 적용 시간: ${dur(x.end.at-x.start)}\n- 해제 시 피부·순환·신체 불편: ${x.end.skin?'이상 있음':'이상 없음'}${x.end.rep?'\n- 담당의 보고: 시행':''}${x.end.memo?`\n- 내용·조치: ${x.end.memo}`:''}`;
+const tAll=x=>[[x.start,tApply(x)],...x.obs.map(o=>[o.at,tObs(x,o)]),...x.rev.map(o=>[o.at,tRev(x,o)]),...x.orders.map(o=>[o.in,`[신체보호대 처방 확인] 처방 ${o.d}, 처방 의사 ${o.by} (확인 ${full(o.in)})`]),...(x.end?[[x.end.at+1,tEnd(x)]]:[])].sort((a,b)=>a[0]-b[0]).map(a=>a[1]).join('\n\n');
+const tHand=()=>`[신체보호대 인계] ${full(Date.now())} · 사용 중 ${act().length}건\n`+act().sort((a,b)=>next(a)-next(b)).map(x=>{const o=lastObs(x),m=miss(x);return `\n■ ${x.bed} ${kindS(x)}\n- 적용: ${full(x.start)} (${dur(Date.now()-x.start)}째), 사유: ${[...x.reasons,x.etc].filter(Boolean).join(', ')||'미기재'}\n- 마지막 관찰: ${o?full(o.at)+(isAb(o)?' 이상 있음 - '+o.memo:' 이상 없음'):'없음'}\n- 다음 관찰: ${full(next(x))} / 다음 재평가: ${full(nextRe(x))}\n- 처방: ${x.ot===OT[1]?'정식 처방 필요, 기한 '+full(oralDue(x)):(ordered(x)?'다음 처방 기한 ':'처방 기한 지남 ')+full(ordDue(x))}${openFu(x)?'\n- 남은 조치: '+todo(openFu(x)).join(', '):''}${m.length?`\n- 보완 필요: ${m.join(', ')}`:''}`}).join('\n');
+
+/* 화면 조각 */
+const chips=(k,list,val,o={})=>{list=list.concat([].concat(val).filter(v=>typeof v==='string'&&v&&!list.some(i=>[].concat(i)[0]===v)));return `<div class="chips ${o.one?'one':o.two?'two':o.wide?'wide':''}" role="group" aria-label="${esc(o.l||'')}">${list.map(v=>{const [a,b]=Array.isArray(v)?v:[v,v];return `<button type="button" data-a="chip" data-k="${k}" data-v="${esc(a)}" aria-pressed="${Array.isArray(val)?val.includes(a):String(val)===String(a)}">${esc(b)}</button>`}).join('')}</div>`};
+const inp=(k,val,ph='',o='')=>`<input id="f-${k.replace('.','-')}" data-k="${k}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" ${o}>`;
+const dt=(k,val,n,btn)=>`<div class="dt">${inp(k,val,n===8?'예: 20261217':'예: 202612170730',`inputmode="numeric" data-n="${n}"`)}<button type="button" data-a="nowd" data-k="${k}" data-n="${n}">${btn}</button></div>`;
+const fld=(l,h,id)=>`<div class="f">${id?`<label for="f-${id}">${l}</label>`:`<b>${l}</b>`}${h}</div>`;
+
+const vHome=()=>{const a=act().sort((x,y)=>next(x)-next(y));
+if(!a.length)return vInst()+`<h2>사용 중인 보호대가 없습니다</h2><p style="margin:8px 0 18px">새로 적용하면 다음 관찰 시각이 여기에 나옵니다.</p><div class="grid2"><button class="p" data-a="tab" data-v="new">새 적용 기록</button><button data-a="demo">예시로 둘러보기</button></div>`;
+return (a.some(x=>x.demo)?`<div class="note">‘예시’ 병상은 둘러보기용입니다. <button data-a="undemo">예시 지우기</button></div>`:'')+a.map(x=>{const n=next(x),l=Date.now()-n,g=gap(x)*MIN,late=l>=0,re=nextRe(x),m=miss(x),o=lastObs(x);
+return `<article class="card ${late?'late':''}"><div class="ch"><div><h2>${esc(x.bed)}</h2><div>${esc(kindS(x))}</div><div class="s">${dur(Date.now()-x.start)}째 · 관찰 ${x.obs.length}회</div></div><div class="t"><span class="s">다음 관찰</span><b class="${late?'r':''}">${smart(n)}</b><span class="${late?'r':'s'}">${late?dur(l)+' 지남':dur(-l)+' 남음'}</span></div></div>
+<div class="bar"><i style="width:${Math.min(100,Math.max(2,(Date.now()-from(x))/g*100))}%"></i></div>
+${isAb(o)?`<div class="r">지난 관찰에 이상이 있었습니다: ${esc(o.memo)}</div>`:''}
+${re<=Date.now()?`<div class="r">재평가할 시각이 지났습니다 (${smart(re)})</div>`:`<div class="s">다음 재평가 ${smart(re)}</div>`}
+${x.ot===OT[1]?`<div class="${oralDue(x)<=Date.now()?'r':''}"><b>정식 처방 기한 ${smart(oralDue(x))}</b> ${oralDue(x)<=Date.now()?'지남':'('+dur(oralDue(x)-Date.now())+' 남음)'}</div>`:`<div class="${ordered(x)?'s':'r'}">다음 처방 ${smart(ordDue(x))}까지 ${ordered(x)?'('+dur(ordDue(x)-Date.now())+' 남음)':'· 기한이 지났습니다'}</div>`}
+${openFu(x)?`<div class="note bad" style="margin:0">남은 조치: ${todo(openFu(x)).join(', ')}<br><button data-a="fu" data-id="${x.id}" style="margin-top:8px">조치 이어서 기록</button></div>`:''}
+${m.length?`<div class="note bad" style="margin:0">보완 필요: ${m.join(', ')}</div>`:''}
+<button class="p" data-a="obs" data-id="${x.id}">관찰 기록</button>
+<div class="grid2"><button data-a="rev" data-id="${x.id}">재평가</button><button data-a="end" data-id="${x.id}">해제</button>${m.length?`<button data-a="edit" data-id="${x.id}">빠진 내용 채우기</button>`:`<button data-a="edit" data-id="${x.id}">적용 내용 고치기</button>`}<button data-a="txt" data-id="${x.id}">기록 문구</button></div>${x.ot===OT[1]||ordDue(x)-Date.now()<4*HR?`<button data-a="ord" data-id="${x.id}">처방 확인 기록</button>`:''}</article>`}).join('')+`<button data-a="hand" style="width:100%">근무 인계 문구 만들기</button>`};
+
+const missBox=f=>{const m=miss(f);return m.length?`<div class="note bad">아직 빠진 내용: ${m.join(', ')}<br>이미 적용했다면 먼저 저장해 관찰을 시작하고, 빠진 내용은 바로 채우세요.</div>`:`<div class="note">법령과 내규의 기재 항목을 모두 채웠습니다.</div>`};
+const vNew=()=>{const f=S.draft,e=S.edit&&get(S.edit);return `<h2 style="margin-bottom:16px">${e?esc(e.bed)+' 적용 내용 고치기':'새 적용 기록'}</h2>
+<p class="note">검사·시술·수술·이동 때 잠시 고정하는 것은 기록 대상이 아닙니다.</p>
+${fld('병상 (필수)',inp('bed',f.bed,'예: 401호 2번','maxlength="20"')+`<p class="s" style="margin-top:6px">환자 이름·등록번호·진단명은 쓰지 마세요. 환자 상태는 동의서에만 적습니다.</p>`,'bed')}
+${fld('종류와 부위 (필수)',chips('kinds',KIND,f.kinds,{l:'종류와 부위'})+(sided(f.kinds)?`<div style="height:8px"></div>`+chips('side',SIDE,f.side,{l:'좌우'}):''))}
+${fld('사용 사유',chips('reasons',REASON,f.reasons,{one:1,l:'사유'})+inp('etc',f.etc,'그 밖의 사유','aria-label="그 밖의 사유"'))}
+${fld('먼저 검토한 다른 방법',chips('alts',ALT,f.alts,{wide:1,l:'다른 방법'})+inp('altEtc',f.altEtc,'그 밖의 방법','aria-label="그 밖의 방법"'))}
+<div class="f"><b>안전 점검</b>${checks(f.kinds).map(c=>`<button type="button" class="chk" data-a="chip" data-k="chk" data-v="${c}" aria-pressed="${f.chk.includes(c)}">${c}</button>`).join('')}<button type="button" class="chk" data-a="flag" data-k="knot" aria-pressed="${f.knot}">응급 시 바로 풀거나 가위로 자를 수 있습니다</button></div>
+<div class="f"><b>응급 여부</b><button type="button" class="chk" data-a="flag" data-k="emg" aria-pressed="${f.emg}">응급상황입니다</button><p class="s">응급일 때만 구두처방, 의료인 2인, 간호사 설명을 고를 수 있습니다.</p></div>
+${f.emg?fld('의사 처방',chips('ot',OT,f.ot,{two:1,l:'처방 구분'})):''}
+${fld('처방 의사',inp('doctor',f.doctor,'이름'),'doctor')}
+${f.ot===OT[1]?fld('구두처방 시각',dt('oralAt',f.oralAt,12,'지금')+`<p class="s" style="margin-top:6px">이 시각부터 24시간 안에 정식 처방을 받아야 합니다.</p>`,'oralAt'):fld('처방 시각',dt('order',f.order,12,'지금')+`<p class="s" style="margin-top:6px">이 시각부터 24시간마다 정규처방을 확인합니다.</p>`,'order')}
+${fld('동의 방법',chips('way',f.emg?WAY:WAY.slice(0,2),f.way,f.emg?{l:'동의 방법'}:{two:1,l:'동의 방법'})+(f.way===WAY[2]?`<div class="grid2">${inp('med1',f.med1,'의료인 1 이름','aria-label="의료인 1 이름"')}${inp('med2',f.med2,'의료인 2 이름','aria-label="의료인 2 이름"')}</div>`:'')+(f.way&&f.way!==WAY[0]?inp('noPaper',f.noPaper,'동의서를 받지 못한 사유','aria-label="동의서를 받지 못한 사유"')+`<p class="s" style="margin-top:6px">빠른 시일 안에 서면 동의를 받고 ‘서면 동의서’로 바꾸세요.</p>`:''))}
+${fld('동의한 사람',chips('consent',['환자','보호자'],f.consent,{two:1,l:'동의한 사람'})+(f.consent==='보호자'?`<p style="margin:12px 0 8px">환자와의 관계</p>`+chips('rel',REL,f.rel,{l:'관계'})+`<p style="margin:12px 0 8px">보호자가 대신 동의한 사유</p>`+chips('why',CWHY,f.why,{one:1,l:'보호자 동의 사유'}):''))}
+${fld(f.emg||f.role!=='의사'?'설명한 의료인':'설명한 의사',(f.emg||f.role!=='의사'?chips('role',['의사','간호사'],f.role,{two:1,l:'직종'}):'')+inp('explainer',f.explainer,'이름','aria-label="설명한 의료인 이름"'))}
+${f.role==='간호사'?fld('설명을 위임한 담당의사',`<div class="dt">${inp('deleBy',f.deleBy,'이름')}<button type="button" data-a="same">처방 의사와 같음</button></div>`,'deleBy'):''}
+${fld('설명일',dt('exp',f.exp,8,'오늘'),'exp')}
+${fld('관찰 간격',chips('obsMin',[[60,'1시간'],[120,'2시간']],f.obsMin||S.set.obs,{two:1,l:'관찰 간격'})+`<p class="s" style="margin-top:6px">내규에 따라 최소 2시간마다 관찰합니다.</p>`)}
+${fld('적용 시각',dt('start',f.start,12,'지금')+`<p class="s" style="margin-top:6px">비워 두면 저장하는 시각으로 기록합니다.</p>`,'start')}
+<div id="miss">${missBox(f)}</div>
+<div class="foot" style="margin-bottom:20px"><button data-a="clear">${e?'취소':'모두 지우기'}</button><button class="p" data-a="apply">${e?'고친 내용 저장':'저장하고 관찰 시작'}</button></div>`};
+
+const vLog=()=>{const a=[...S.items].sort((x,y)=>(!!x.end-!!y.end)||y.start-x.start);return `<h2 style="margin-bottom:8px">기록</h2><p class="s" style="margin-bottom:16px">해제한 기록은 ${S.set.keep}일 뒤 이 휴대폰에서 자동으로 지워집니다. 그 전에 정식 기록에 옮기세요.</p>`+(a.length?a.map(x=>{const ev=[[x.start,'적용 '+kindS(x)],...x.obs.map(o=>[o.at,isAb(o)?'관찰 · 이상 있음: '+o.memo:'관찰 · 이상 없음',isAb(o)]),...x.rev.map(o=>[o.at,'재평가 · '+o.dec]),...(x.end?[[x.end.at+1,'해제 · '+x.end.why]]:[])].sort((p,q)=>p[0]-q[0]);
+return `<details class="card" style="display:block" ${x.end?'':'open'}><summary>${esc(x.bed)} · ${x.end?'해제함':'사용 중'} · ${dur((x.end?.at??Date.now())-x.start)}</summary><dl class="log" style="margin:8px 0 14px">${ev.map(v=>`<dt>${full(v[0]).slice(5).replace('-','/')}</dt><dd class="${v[2]?'r':''}">${esc(v[1])}</dd>`).join('')}</dl><div class="grid2"><button data-a="txt" data-id="${x.id}">전체 문구</button>${x.end?`<button data-a="reopen" data-id="${x.id}">해제 취소</button>`:x.obs.length?`<button data-a="undo" data-id="${x.id}">마지막 관찰 취소</button>`:''}<button class="w" data-a="del" data-id="${x.id}">이 기록 지우기</button></div></details>`}).join(''):'<p>아직 기록이 없습니다.</p>')};
+
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),inApp=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|Line\//i.test(navigator.userAgent);
+let ask=null,lock=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;if(!M)draw()});
+addEventListener('appinstalled',()=>{ask=null;toast('설치했습니다. 홈 화면 아이콘으로 여세요');if(!M)draw()});
+const vInst=()=>installed()?'':`<div class="note"><b>앱으로 설치하기</b><br>${inApp?'이 창에서는 설치할 수 없습니다. 메뉴에서 ‘다른 브라우저로 열기’를 눌러 주세요.':ask?`<button class="p" data-a="inst" style="margin-top:8px">이 기기에 설치</button>`:ios?'사파리 공유 단추에서 ‘홈 화면에 추가’를 누르세요. 기록은 설치한 앱에서 시작하세요.':'브라우저 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 누르세요.'}</div>`;
+const awake=async on=>{try{if(on&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}else if(!on&&lock){await lock.release();lock=null}return true}catch(e){lock=null;return false}};
+const vSet=()=>`${vInst()}<h2>알람과 간격</h2><p class="s" style="margin:6px 0 18px">관찰 간격은 내규 3.12의 ‘최소 2시간마다’를 따릅니다. 정규처방은 24시간마다 확인합니다. 이상이 있으면 반드시 앞당겨 다시 관찰하며, 그 시간과 재평가 간격은 아래에서 바꿀 수 있습니다.</p>
+${fld('기본 관찰 간격 (새 적용부터)',chips('set.obs',[[60,'1시간'],[120,'2시간']],S.set.obs,{two:1,l:'기본 관찰 간격'}))}
+${fld('이상이 있었을 때 다음 관찰',chips('set.ab',[[30,'30분 뒤'],[60,'1시간 뒤']],S.set.ab,{two:1,l:'이상 시 간격'}))}
+${fld('재평가 간격',chips('set.re',[[8,'8시간'],[12,'12시간'],[24,'24시간']],S.set.re,{l:'재평가 간격'}))}
+${fld('해제한 기록 보관',chips('set.keep',[[1,'1일'],[3,'3일'],[7,'7일']],S.set.keep,{l:'보관 기간'}))}
+<div class="note bad"><b>이 화면이 켜져 있을 때만 알람이 울립니다.</b> 화면이 꺼지거나 다른 앱을 쓰면 울리지 않으니, 휴대폰 기본 알람도 함께 맞추세요.</div>
+<button type="button" class="chk" data-a="keep" aria-pressed="${!!S.set.on}">앱을 켜 둔 동안 화면을 유지합니다</button><p class="s" style="margin-bottom:14px">배터리를 더 씁니다.</p><button data-a="test">알람 소리 들어 보기</button>
+<section class="b" style="margin-top:22px"><h2>사용 기준 요약</h2><p class="s">내규 3.12 신체보호대 사용환자 관리 (2026-12-15 개정), 의료법 시행규칙 별표 7</p><ul class="law"><li>대신할 방법이 없을 때만 최소한의 시간 동안 쓰고, 사유가 없어지면 바로 중단합니다.</li><li>정규처방은 24시간마다 받습니다(1일 1회 원칙). 처방 뒤 24시간 안에 사용 방법만 바뀌면 추가로 처방하지 않습니다.</li><li>응급이면 의사에게 보고하고 구두처방으로 쓸 수 있습니다. 24시간 안에 처방을 받습니다.</li><li>설명은 의사가 합니다. 응급상황에는 담당의사의 위임을 받은 간호사가 설명할 수 있습니다.</li><li>동의서를 받습니다. 받을 수 없으면 보호자의 구두 동의로 먼저 진행하고, 사유를 적은 뒤 빨리 서면 동의를 받습니다. ‘의료인 2인’은 응급상황에만 씁니다.</li><li>2시간마다 피부와 혈액순환을 관찰·기록하고, 관절가동범위 운동과 자세변경을 합니다. 흉부는 호흡도 봅니다.</li><li>이상이 있으면 즉시 담당의 또는 당직의에게 보고하고, 앞당겨 다시 관찰합니다.</li><li>부작용이 생기면 응급처치 후 담당의와 UM에게 보고하고, 안전사고로 보고하며, 해당과에 협진을 의뢰합니다. 담당의가 보호자에게 설명합니다.</li><li>관련 직원은 해마다 1회 교육을 받습니다.</li></ul></section>
+<section class="b"><h2>자료 보관</h2><p style="margin-top:6px">입력한 내용은 이 휴대폰의 브라우저에만 저장되고 다른 곳으로 보내지 않습니다. 브라우저 기록을 지우면 함께 사라지므로 정식 의무기록을 대신할 수 없습니다.</p><button class="w" data-a="wipe" style="margin-top:14px">이 휴대폰의 자료 모두 지우기</button><p class="s" style="margin-top:20px">개발 노상엽 · 시험판 1.2 설치형 · 2026-12-17</p></section>`;
+
+const head=()=>{const a=act().sort((x,y)=>next(x)-next(y)),x=a[0],n=Date.now(),late=a.filter(i=>next(i)<=n);$('hd').className=late.length?'late':'';$('snd').textContent=S.set.snd?'소리 켜짐':'소리 꺼짐';$('snd').setAttribute('aria-pressed',S.set.snd);
+$('big').textContent=x?smart(next(x)):'대기 중';$('bigsub').textContent=x?(late.length?`${x.bed} 관찰이 ${dur(n-next(x))} 지났습니다${late.length>1?` · 지연 ${late.length}건`:''}`:`${x.bed} 관찰까지 ${dur(next(x)-n)} · 사용 중 ${a.length}건`):'사용 중인 보호대 없음';
+const sp=8*HR;$('strip').innerHTML=[0,2,4,6,8].map(h=>`<i style="left:${h/8*100}%">${h?hm(n+h*HR):'지금'}</i>`).join('')+a.filter(i=>next(i)-n<sp).map(i=>`<b style="left:${Math.min(98,Math.max(2,(next(i)-n)/sp*100))}%" title="${esc(i.bed)}"></b>`).join('');$('strip').hidden=!x;$('snz').hidden=!(late.length&&S.set.snd&&S.snz<n)};
+const draw=()=>{const f=document.activeElement,k=f?.dataset?.a?[f.dataset.a,f.dataset.k,f.dataset.v,f.dataset.id]:null,opened=[...document.querySelectorAll('#app details')].map(d=>d.open);
+head();$('app').innerHTML=(okStore?'':`<div class="note bad">이 브라우저에는 저장할 수 없습니다. 화면을 닫으면 기록이 사라집니다.</div>`)+({home:vHome,new:vNew,log:vLog,set:vSet}[tab])();
+if(tab==='log')[...document.querySelectorAll('#app details')].forEach((d,i)=>{if(opened.length&&opened[i]!=null&&opened.length===document.querySelectorAll('#app details').length)d.open=opened[i]});
+document.querySelectorAll('nav button').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));refocus(k,$('app'))};
+const refocus=(k,r)=>{if(k&&!r.contains(document.activeElement))[...r.querySelectorAll('button')].find(b=>b.dataset.a===k[0]&&b.dataset.k===k[1]&&b.dataset.v===k[2]&&b.dataset.id===k[3])?.focus({preventScroll:true})};
+const go=t=>{tab=t;draw();scrollTo(0,0)};
+let tt;const toast=s=>{const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3500)};
+
+/* 아래에서 올라오는 창 */
+const timeF=()=>fld(M.t==='end'?'해제 시각':M.t==='rev'?'평가 시각':'관찰 시각',dt('at',M.at,12,'지금')+`<p class="s" style="margin-top:6px">비워 두면 저장하는 시각으로 기록합니다.</p>`,'at');
+const foot=(l,a)=>`${M.err?`<p class="r" role="alert" style="margin-top:12px">${esc(M.err)}</p>`:''}<div class="foot"><button data-a="x">닫기</button><button class="p" data-a="${a}">${l}</button></div>`;
+const memo=ph=>`<label for="f-memo" style="display:block;font-weight:700;margin:16px 0 8px">내용·조치</label><textarea id="f-memo" data-k="memo" placeholder="${ph}">${esc(M.memo)}</textarea>`;
+const yn=(k,q,a,b)=>`<div class="f"><b>${q}</b><div class="grid2"><button data-a="yn" data-k="${k}" data-v="1" aria-pressed="${M[k]===1}">${a}</button><button class="ab" data-a="yn" data-k="${k}" data-v="0" aria-pressed="${M[k]===0}">${b}</button></div></div>`;
+const acts=l=>l.map(a=>`<button class="chk" data-a="mt" data-v="${a}" aria-pressed="${M.act.includes(a)}">${a}</button>`).join('');
+const dview={
+fu:x=>{const o=x.obs.find(i=>i.in===M.oin);return `<h2>${esc(x.bed)} 조치 기록</h2><p class="s" style="margin:6px 0 14px">${smart(o.at)} 관찰: ${esc(o.memo)}</p>${acts(o.se?ACT:[ACT[1]])}${memo('추가 내용 (선택)')}<button data-a="fuend" style="width:100%;margin-top:14px">남은 조치는 해당 없음으로 마치기</button>${foot('저장','sfu')}`},
+ord:x=>`<h2 style="margin-bottom:14px">${esc(x.bed)} 처방 확인</h2>${fld('처방 의사',inp('by',M.by,'이름'),'by')}${fld('처방 시각',dt('d',M.d,12,'지금'),'d')}${foot('처방 확인 저장','sord')}`,
+obs:x=>{const ab=Object.values(M.res).includes(1);return `<h2>${esc(x.bed)} 관찰</h2><p class="s" style="margin-bottom:12px">${esc(kindS(x))}</p><button data-a="allok" style="width:100%">직접 확인했고 모두 이상 없음</button>${obsItems(x).map(([k,l])=>`<div class="oi"><span>${l}</span><button data-a="res" data-k="${k}" data-v="0" aria-pressed="${M.res[k]===0}">정상</button><button class="ab" data-a="res" data-k="${k}" data-v="1" aria-pressed="${M.res[k]===1}">이상</button></div>`).join('')}<button class="chk" style="margin-top:14px" data-a="rom" data-k="rom" aria-pressed="${M.rom}">관절가동범위 운동을 했습니다</button><button class="chk" data-a="rom" data-k="turn" aria-pressed="${M.turn}">자세를 바꿔 주었습니다</button>${ab?`<div class="note bad">즉시 담당의 또는 당직의에게 보고하세요.</div>${yn('se','부작용이 생겼나요? (피부손상·부종·순환장애·관절경직·신경손상 등)','부작용 발생','부작용 아님')}${M.se!=null?`<div class="f"><b>지금까지 한 조치</b>${acts(M.se?ACT:[ACT[1]])}</div>`:''}`:''}${memo(ab?'이상 내용 (필수)':M.rom&&M.turn?'선택':'운동이나 자세변경을 하지 않았으면 사유')}<div style="height:16px"></div>${timeF()}${foot('관찰 저장','sobs')}`},
+rev:x=>{const done=[M.a,M.b,M.c].every(v=>v!=null),stop=[M.a,M.b,M.c].includes(0);return `<h2 style="margin-bottom:14px">${esc(x.bed)} 재평가</h2>${yn('a','보호대를 쓴 사유가 아직 있나요?','있음','없어짐')}${yn('b','대신할 방법이 있나요?','없음','있음')}${yn('c','부작용이 있나요?','없음','있음')}${done?`<div class="note ${stop?'bad':''}">${stop?'중단 기준에 해당합니다. 담당 의사와 해제를 상의하세요.':'부위나 시간을 줄일 수 있는지도 함께 살펴보세요.'}</div>${fld('판단',chips('dec',stop?['해제하기로 함','의사에게 보고함']:['계속 사용','부위·종류 줄임','의사에게 보고함'],M.dec,{l:'판단'}))}`:''}${memo('선택')}<div style="height:16px"></div>${timeF()}${foot('재평가 저장','srev')}`},
+end:x=>`<h2 style="margin-bottom:14px">${esc(x.bed)} 해제</h2>${fld('해제 사유',chips('why',[...STOP,'그 밖의 사유'],M.why,{wide:1,l:'해제 사유'}))}${yn('skin','피부·혈액순환·신체 불편을 확인했나요?','이상 없음','이상 있음')}${M.skin===0?`<div class="note bad">부작용이면 응급처치 후 담당의와 UM에게 보고하고 안전사고로 보고하세요.</div>`:''}<button class="chk" data-a="rom" data-k="rep" aria-pressed="${!!M.rep}">담당의에게 보고했습니다</button>${memo(M.skin===0||M.why==='그 밖의 사유'?'내용과 조치 (필수)':'선택')}<div style="height:16px"></div>${timeF()}${foot('해제 저장','send')}`,
+txt:()=>`<h2>${esc(M.title)}</h2><p class="s" style="margin:6px 0 12px">복사해 정식 기록에 붙여넣으세요. 필요하면 여기서 고칠 수 있습니다.</p><textarea id="f-txt" data-k="txt" aria-label="기록 문구" style="min-height:46dvh">${esc(M.txt)}</textarea><div class="foot"><button data-a="x">닫기</button><button class="p" data-a="copy">문구 복사</button></div>`,
+ask:()=>`<h2>${esc(M.q)}</h2><p style="margin-top:8px">되돌릴 수 없습니다.</p><div class="foot"><button data-a="x">취소</button><button class="p" style="background:var(--redfill);border-color:var(--redfill)" data-a="yes">지우기</button></div>`};
+const dd=()=>{const f=document.activeElement,k=f?.dataset?.a?[f.dataset.a,f.dataset.k,f.dataset.v,f.dataset.id]:null,s=$('dbody').scrollTop;$('dbody').innerHTML=dview[M.t](get(M.id));if(!$('dlg').open)$('dlg').showModal();$('dbody').scrollTop=s;refocus(k,$('dbody'))};
+const openM=m=>{M={memo:'',at:'',err:'',...m};$('dbody').scrollTop=0;dd()};
+const close=()=>{M=null;if($('dlg').open)$('dlg').close();draw()};
+$('dlg').addEventListener('close',()=>{if(M&&!$('dlg').open){M=null;draw()}});
+const fail=s=>{M.err=s;dd();$('dbody').scrollTop=1e6};
+const when=x=>{if(!M.at)return Date.now();const t=parse(M.at,12);if(!t)return fail('시각을 연월일시분 12자리로 입력하세요.'),0;if(t>Date.now())return fail('앞으로의 시각은 기록할 수 없습니다.'),0;if(t<Math.floor(x.start/MIN)*MIN)return fail('적용 시각보다 앞설 수 없습니다.'),0;return t};
+const showT=(title,txt)=>openM({t:'txt',title,txt});
+
+const demo=()=>{const n=Date.now(),mk=(i,bed,kinds,h,ago,o)=>({...blank(),id:'demo'+i,demo:1,bed,kinds,side:'양쪽',reasons:[REASON[1]],alts:['자주 살펴봄','튜브·라인 가리기'],ot:OT[0],way:WAY[0],rel:'자녀',role:'의사',chk:checks(kinds),doctor:'예시 의사',order:full(n-h*HR),consent:'보호자',why:CWHY[0],explainer:'예시 의사',exp:ymd(n-h*HR),knot:true,obsMin:120,start:n-h*HR,in:n-h*HR,obs:[{at:n-ago*MIN,in:n-ago*MIN,res:{circ:0,skin:0,sens:0,need:0},rom:true,turn:true,memo:''}],rev:[],...o});S.items.push(mk(1,'예시 1번 병상',['손목'],5,128,{}),mk(2,'예시 2번 병상',['장갑'],3,35,{emg:true,role:'간호사',explainer:'예시 간호사',deleBy:'예시 의사',ot:OT[1],order:'',oralAt:full(n-3*HR),way:WAY[1],noPaper:'보호자가 병원에 오는 중'}))};
+
+const A={
+inst:async()=>{const e=ask;ask=null;if(e){e.prompt();await e.userChoice;draw()}},
+keep:async()=>{S.set.on=!S.set.on;if(S.set.on&&!await awake(true)){S.set.on=false;toast('이 기기에서는 화면 유지를 쓸 수 없습니다')}else if(!S.set.on)awake(false);save();draw()},
+tab:b=>go(b.dataset.v),
+snd:()=>{S.set.snd=!S.set.snd;if(S.set.snd)beep();head()},snz:()=>{S.snz=Date.now()+5*MIN;head();toast('5분 뒤 다시 울립니다')},test:()=>beep(),
+demo:()=>{demo();draw()},undemo:()=>{S.items=S.items.filter(x=>!x.demo);draw()},
+chip:b=>{const k=b.dataset.k,v=b.dataset.v;if(M){M[k]=M[k]===v?'':v;return dd()}if(k.startsWith('set.')){S.set[k.slice(4)]=+v;return draw()}const f=S.draft;if(Array.isArray(f[k]))f[k]=f[k].includes(v)?f[k].filter(i=>i!==v):[...f[k],v];else if(k==='ot')f.ot=v;else if(k==='role'){if(f.role!==v){f.role=v;f.explainer=''}}else f[k]=k==='obsMin'?+v:f[k]===v?'':v;draw()},
+flag:b=>{const f=S.draft,k=b.dataset.k;f[k]=!f[k];if(k==='emg'&&!f.emg){f.ot=OT[0];if(f.way===WAY[2])f.way='';if(f.role!=='의사'){f.role='의사';f.explainer=''}}draw()},
+same:()=>{S.draft.deleBy=S.draft.doctor;draw()},
+nowd:b=>{const v=+b.dataset.n===8?ymd(Date.now()):full(Date.now());if(M){M[b.dataset.k]=v;dd()}else{S.draft[b.dataset.k]=v;draw()}},
+clear:()=>{const e=S.edit;S.edit=null;S.draft=fresh();e?go('home'):draw()},
+apply:()=>{const f=S.draft;if(!f.bed.trim())return toast('병상을 입력하세요'),$('f-bed').focus();if(!f.kinds.length)return toast('보호대 종류를 고르세요'),scrollTo(0,0);if(/\d{7,}/.test(f.bed.replace(/[\s-]/g,'')))return toast('등록번호로 보입니다. 병상만 적으세요'),$('f-bed').focus();
+for(const [k,l,n] of [['order','처방 시각',12],['exp','설명일',8],['oralAt','구두처방 시각',12]])if(f[k]&&$('f-'+k)){const t=parse(f[k],n);if(!t)return toast(`${l}: 숫자 ${n}자리로 입력하세요`),$('f-'+k).focus();if(t>Date.now())return toast(l+': 앞으로의 시각은 쓸 수 없습니다'),$('f-'+k).focus()}
+const st=f.start?parse(f.start,12):Date.now();if(!st)return toast('적용 시각을 연월일시분 12자리로 입력하세요'),$('f-start').focus();if(st>Date.now())return toast('앞으로의 시각은 기록할 수 없습니다'),$('f-start').focus();
+const e=S.edit&&get(S.edit),ev=e?[...e.obs,...e.rev].map(o=>o.at):[];if(ev.some(t=>t<st))return toast('첫 관찰·재평가보다 늦은 적용 시각입니다'),$('f-start').focus();
+const c={...structuredClone(f),bed:f.bed.trim(),obsMin:f.obsMin||S.set.obs,side:sided(f.kinds)?f.side:'',deleBy:f.role==='간호사'?f.deleBy:'',med1:f.way===WAY[2]?f.med1:'',med2:f.way===WAY[2]?f.med2:'',why:f.consent==='보호자'?f.why:'',rel:f.consent==='보호자'?f.rel:'',chk:f.chk.filter(i=>checks(f.kinds).includes(i))};let x;
+if(e){const same=f.start===full(e.start);x=Object.assign(e,c,{start:same?e.start:st})}else{x={...c,id:'r'+Date.now().toString(36),start:st,in:Date.now(),obs:[],rev:[]};S.items.push(x)}
+S.last={};S.edit=null;S.draft=fresh();go('home');showT('적용 기록 문구',tApply(x))},
+edit:b=>{const x=get(b.dataset.id);S.edit=x.id;const f=blank();for(const k in f)f[k]=structuredClone(x[k]);f.start=full(x.start);S.draft=f;go('new')},
+obs:b=>openM({t:'obs',id:b.dataset.id,res:{},rom:false,turn:false,se:null,act:[]}),rev:b=>openM({t:'rev',id:b.dataset.id,a:null,b:null,c:null,dec:''}),end:b=>openM({t:'end',id:b.dataset.id,why:'',skin:null}),
+allok:()=>{obsItems(get(M.id)).forEach(i=>M.res[i[0]]=0);M.err='';dd()},res:b=>{M.res[b.dataset.k]=+b.dataset.v;dd()},rom:b=>{M[b.dataset.k]=!M[b.dataset.k];dd()},
+mt:b=>{const v=b.dataset.v;M.act=M.act.includes(v)?M.act.filter(i=>i!==v):[...M.act,v];dd()},
+fu:b=>{const o=openFu(get(b.dataset.id));openM({t:'fu',id:b.dataset.id,oin:o.in,act:[...o.act],memo:o.fmemo||''})},
+sfu:(b,end)=>{const x=get(M.id),o=x.obs.find(i=>i.in===M.oin);o.act=M.act;o.fmemo=M.memo.trim();if(end){o.na=todo(o);o.closed=true}close();showT('조치 기록 문구',tObs(x,o))},fuend:()=>A.sfu(0,1),
+ord:b=>openM({t:'ord',id:b.dataset.id,by:get(b.dataset.id).orders.at(-1)?.by||get(b.dataset.id).doctor,d:''}),
+sord:()=>{const x=get(M.id),t=parse(M.d,12);if(!M.by.trim()||!t)return fail('처방 의사와 처방 시각(연월일시분 12자리)을 입력하세요.');if(t>Date.now())return fail('앞으로의 시각은 기록할 수 없습니다.');const o=x.ot===OT[1],prev=o?parse(x.oralAt,12)||0:lastOrd(x);if(o?t<prev:t<=prev)return fail(`이전 처방(${full(prev)})보다 늦은 시각이어야 합니다.`);if(o){x.ot=OT[0];x.order=full(t)}x.orders.push({d:full(t),by:M.by.trim(),in:Date.now()});close();toast('처방 확인을 저장했습니다')},
+yn:b=>{M[b.dataset.k]=+b.dataset.v;if(b.dataset.k==='se')M.act=[];if(M.t==='rev')M.dec='';dd()},
+sobs:()=>{const x=get(M.id);if(obsItems(x).some(i=>!(i[0] in M.res)))return fail('아직 확인하지 않은 항목이 있습니다.');const ab=Object.values(M.res).includes(1);if(ab&&M.se==null)return fail('부작용이 생겼는지 고르세요.');if(ab&&!M.memo.trim())return fail('이상 내용을 적으세요.');if(!(M.rom&&M.turn)&&!M.memo.trim())return fail('관절운동이나 자세변경을 하지 않은 사유를 적으세요.');const at=when(x);if(!at)return;const o={at,in:Date.now(),res:M.res,rom:M.rom,turn:M.turn,memo:M.memo.trim(),...(ab?{se:M.se,act:M.act}:{})};x.obs.push(o);S.snz=0;close();showT('관찰 기록 문구',tObs(x,o))},
+srev:()=>{const x=get(M.id);if([M.a,M.b,M.c].some(v=>v==null)||!M.dec)return fail('세 가지 질문과 판단을 모두 고르세요.');const at=when(x);if(!at)return;const o={at,in:Date.now(),a:M.a,b:M.b,c:M.c,dec:M.dec,memo:M.memo.trim()};x.rev.push(o);const id=x.id;close();if(o.dec==='해제하기로 함'){openM({t:'end',id,why:!o.a?STOP[0]:!o.b?STOP[1]:STOP[2],skin:null});toast('재평가를 저장했습니다. 해제도 기록하세요')}else showT('재평가 기록 문구',tRev(x,o))},
+send:()=>{const x=get(M.id);if(!M.why||M.skin==null)return fail('해제 사유와 신체 확인을 고르세요.');if(!M.rep)return fail('담당의에게 보고한 뒤 저장하세요.');if((M.skin===0||M.why==='그 밖의 사유')&&!M.memo.trim())return fail('내용과 조치를 적으세요.');const at=when(x);if(!at)return;if([...x.obs,...x.rev].some(o=>o.at>=at+MIN))return fail('마지막 기록보다 앞설 수 없습니다.');x.end={at,in:Date.now(),why:M.why,skin:M.skin===0,rep:true,memo:M.memo.trim()};close();showT('해제 기록 문구',tEnd(x))},
+txt:b=>{const x=get(b.dataset.id);showT(x.bed+' 기록 문구',tAll(x))},hand:()=>showT('근무 인계 문구',tHand()),
+copy:async()=>{let ok=false;try{await navigator.clipboard.writeText(M.txt);ok=true}catch(e){const t=$('f-txt');t.focus();t.select();try{ok=document.execCommand('copy')}catch(e){}}if(ok){close();toast('복사했습니다')}else toast('글자를 길게 눌러 복사하세요')},
+undo:b=>{const x=get(b.dataset.id),o=lastObs(x);openM({t:'ask',q:`${x.bed} ${smart(o.at)} 관찰을 지울까요?`,fn:()=>x.obs.splice(x.obs.indexOf(o),1)})},
+reopen:b=>{delete get(b.dataset.id).end;draw();toast('다시 사용 중으로 바꿨습니다')},
+del:b=>{const x=get(b.dataset.id);openM({t:'ask',q:`${x.bed} 기록을 모두 지울까요?`,fn:()=>{S.items=S.items.filter(i=>i!==x);if(S.edit===x.id){S.edit=null;S.draft=fresh()}}})},
+wipe:()=>openM({t:'ask',q:'이 휴대폰의 자료를 모두 지울까요?',fn:()=>{S=base()}}),
+yes:()=>{M.fn();close()},x:()=>close()};
+const fresh=()=>blank();
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;A[b.dataset.a](b);save()});
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(!k)return;if(t.dataset.n){const end=t.selectionStart===t.value.length;const v=fmtD(t.value,+t.dataset.n);if(v!==t.value&&end)t.value=v}if(M)M[k]=t.value;else{S.draft[k]=t.value;if($('miss'))$('miss').innerHTML=missBox(S.draft);save()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.n){t.value=fmtD(t.value,+t.dataset.n);if(M)M[t.dataset.k]=t.value;else{S.draft[t.dataset.k]=t.value;save()}}});
+
+/* 알람 */
+const wake=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}};
+document.addEventListener('pointerdown',wake);
+const beep=()=>{wake();if(ac)[0,.3,.6].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+d;o.frequency.value=i%2?660:880;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.26)});try{navigator.vibrate?.([250,120,250])}catch(e){}};
+const tick=()=>{const n=Date.now(),k=S.items.length;S.items=S.items.filter(x=>!x.end||n-Math.max(x.end.at,x.end.in)<S.set.keep*DAY);if(S.items.length!==k)save();
+const late=act().some(x=>next(x)<=n);document.title=(late?'(지연) ':'')+'신체보호대 관리';if(late&&S.set.snd&&S.snz<n&&n-lastRing>MIN){lastRing=n;beep()}
+if(!M&&tab==='home')draw();else head()};
+addEventListener('storage',e=>{if(e.key===KEY&&!M){load();draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(S.set.on)awake(true);tick()}});
+const start=d=>{load();if(S.set.on)awake(true);try{navigator.storage?.persist?.()}catch(e){}if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});if(!okStore&&d?.items)S=d;tick();draw();setInterval(tick,15000)};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
