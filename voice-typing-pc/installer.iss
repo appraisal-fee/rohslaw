@@ -113,7 +113,7 @@ begin
   ModePage.Add('고쳐서 설치 — 기존 프로그램에 새 버전을 덮어씁니다. 설정·문구·사전은 그대로 둡니다 (권장)');
   ModePage.Add('지우고 새로 설치 — 기존 프로그램을 지운 뒤 새로 설치합니다. 설정·문구·사전은 남겨 둡니다');
   ModePage.Add('모두 지우고 새로 설치 — 설정·문구·사전·내 목소리까지 지운 뒤 처음 상태로 설치합니다');
-  ModePage.SelectedValueIndex := 0;
+  ModePage.SelectedValueIndex := StrToIntDef(ExpandConstant('{param:MODE|0}'), 0);   { 관리자 배포용: /MODE=0·1·2 }
 end;
 
 function Mode(): Integer;
@@ -131,9 +131,9 @@ begin
     else
       WizardForm.DirEdit.Text := ExpandConstant('{localappdata}\Programs\MalloKeyboardPC');
     if Mode() = 2 then
-      Result := MsgBox('설정·문구·서식·교정 사전·의학용어·내 목소리를 모두 지웁니다. 되돌릴 수 없습니다.' + #13#10 +
+      Result := SuppressibleMsgBox('설정·문구·서식·교정 사전·의학용어·내 목소리를 모두 지웁니다. 되돌릴 수 없습니다.' + #13#10 +
                        '남겨 둘 것이 있으면 먼저 프로그램의 설정 › 옮기기 › 설정 내보내기를 하세요.' + #13#10#13#10 +
-                       '계속할까요?', mbConfirmation, MB_YESNO) = IDYES;
+                       '계속할까요?', mbConfirmation, MB_YESNO, IDYES) = IDYES;
   end;
 end;
 

@@ -76,6 +76,39 @@ jobs:
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: zip과 설치 프로그램 만들기
         run: python build.py --zip-only
+      - name: 설치 프로그램 시험 (설치·고쳐서 설치·모두 지우고 설치·제거·zip에서 옮기기)
+        if: contains(github.event.head_commit.message, '[setuptest]')
+        run: |
+          $ErrorActionPreference = "Stop"
+          Expand-Archive voice-typing-pc-setup.zip -DestinationPath setup_t -Force
+          $setup = (Get-ChildItem setup_t -Filter *.exe)[0].FullName
+          $dir = "$env:LOCALAPPDATA\Programs\MalloKeyboardPC"
+          $exe = Join-Path $dir "말로쓰는키보드PC.exe"
+          $data = "$env:APPDATA\MalloKeyboardPC"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MalloKeyboardPC_is1"
+          function Run($a) { $p = Start-Process $setup -ArgumentList $a -Wait -PassThru; "  setup $a → $($p.ExitCode)" }
+          Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+          "1) 새로 설치: exe $(Test-Path $exe), 목록 $(Test-Path $key), 버전 $((Get-ItemProperty $key).DisplayVersion)"
+          New-Item -ItemType Directory -Force $data | Out-Null; Set-Content "$data\settings.json" "{}"
+          Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=0"
+          "2) 고쳐서 설치: exe $(Test-Path $exe), 설정 남음 $(Test-Path "$data\settings.json")"
+          Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=1"
+          "3) 지우고 새로 설치: exe $(Test-Path $exe), 설정 남음 $(Test-Path "$data\settings.json")"
+          Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=2"
+          "4) 모두 지우고 새로 설치: exe $(Test-Path $exe), 설정 지워짐 $(-not (Test-Path $data))"
+          New-Item -ItemType Directory -Force $data | Out-Null; Set-Content "$data\settings.json" "{}"
+          $p = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DELDATA" -Wait -PassThru
+          Start-Sleep 3
+          "5) 제거: 폴더 지워짐 $(-not (Test-Path $exe)), 목록 지워짐 $(-not (Test-Path $key)), 설정 지워짐 $(-not (Test-Path $data))"
+          # zip으로 쓰던 PC에서 설치 프로그램으로 옮기기
+          Expand-Archive voice-typing-pc-update.zip -DestinationPath zip_t -Force
+          $old = (Get-ChildItem zip_t -Recurse -Filter "말로쓰는키보드PC.exe")[0].FullName
+          $ok = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MalloKeyboardPC"
+          New-Item -Force $ok | Out-Null
+          Set-ItemProperty $ok DisplayIcon $old; Set-ItemProperty $ok InstallLocation (Split-Path $old); Set-ItemProperty $ok DisplayVersion "1.1.50"
+          Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=1"
+          Start-Sleep 5
+          "6) zip에서 옮기기: 새 exe $(Test-Path $exe), 예전 exe 지워짐 $(-not (Test-Path $old)), 예전 목록 지워짐 $(-not (Test-Path $ok))"
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
