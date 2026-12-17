@@ -30,11 +30,21 @@ def _folder_size_kb(path):
     return total // 1024
 
 
+def installed_by_setup():
+    """설치 프로그램으로 깔았으면 그 제거 프로그램 경로 (unins000.exe), 아니면 None."""
+    p = os.path.join(app_dir(), "unins000.exe")
+    return p if os.path.exists(p) else None
+
+
 def register(version):
     """윈도우 설정 › 앱 › 설치된 앱 목록에 올린다 (관리자 권한 없이 이 사용자에게만)."""
     if not getattr(sys, "frozen", False):
         return
     import winreg
+    if installed_by_setup():
+        # 설치 프로그램이 이미 목록에 올렸다: zip 시절 항목이 남아 있으면 지운다.
+        _unregister()
+        return
     exe = sys.executable
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _KEY) as k:
         old = None
