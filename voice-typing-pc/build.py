@@ -153,8 +153,33 @@ def make_zip():
         print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)
 
 
+def make_setup():
+    """Inno Setup으로 설치 프로그램을 만들고 zip으로 묶는다 (exe는 늘 zip으로 배포)."""
+    import glob
+    import shutil
+    iscc = shutil.which("ISCC") or next(iter(glob.glob(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe")), None)
+    if not iscc:
+        print("Inno Setup이 없어 설치 프로그램은 건너뜁니다.", flush=True)
+        return
+    sys.path.insert(0, os.path.join(HERE, "app"))
+    import _build
+    version = "1.1.%d" % getattr(_build, "BUILD", 0)
+    guide = os.path.join(HERE, "사용법.txt")
+    with open(guide, "w", encoding="utf-8-sig") as f:
+        f.write(GUIDE.replace("\n", "\r\n"))
+    out = os.path.join(HERE, "setup_out")
+    shutil.rmtree(out, ignore_errors=True)
+    subprocess.check_call([iscc, "/Qp", "/DAppVersion=" + version, "/DSrcDir=" + DIST, "/DOutDir=" + out,
+                           "/DGuideFile=" + guide, os.path.join(HERE, "installer.iss")])
+    exe = glob.glob(os.path.join(out, "*.exe"))[0]
+    with zipfile.ZipFile(os.path.join(HERE, "voice-typing-pc-setup.zip"), "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+        z.write(exe, os.path.basename(exe))
+    print("설치 프로그램 완료: %.0f MB" % (os.path.getsize(exe) / 1048576), flush=True)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--zip-only":
         make_zip()
+        make_setup()
     else:
         main()

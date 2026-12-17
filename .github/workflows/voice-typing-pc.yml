@@ -71,11 +71,16 @@ jobs:
         with:
           name: selftest
           path: voice-typing-pc/selftest.txt
-      - name: zip으로 묶기
+      - name: Inno Setup 준비
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: zip과 설치 프로그램 만들기
         run: python build.py --zip-only
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "voice-typing-pc-v1.1.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag voice-typing-pc.zip voice-typing-pc-light.zip voice-typing-pc-update.zip --title "말로 쓰는 키보드 PC 1.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 exe를 실행하세요. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false
+          $assets = @("voice-typing-pc.zip", "voice-typing-pc-light.zip", "voice-typing-pc-update.zip")
+          if (Test-Path voice-typing-pc-setup.zip) { $assets = @("voice-typing-pc-setup.zip") + $assets }
+          gh release create $tag @assets --title "말로 쓰는 키보드 PC 1.1.$env:GITHUB_RUN_NUMBER" --notes "설치 프로그램(voice-typing-pc-setup.zip)을 풀어 실행하면 설치됩니다. 이미 설치돼 있으면 고쳐서 설치·지우고 새로 설치를 고를 수 있습니다. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false

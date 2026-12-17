@@ -3878,6 +3878,17 @@ class SettingsWindow(tk.Toplevel):
 
     def _uninstall(self):
         import uninstall
+        unins = uninstall.installed_by_setup()
+        if unins:
+            # 설치 프로그램으로 깐 경우: 그 제거 프로그램을 띄운다 (설정까지 지울지는 거기서 묻는다).
+            if not messagebox.askyesno("프로그램 지우기", "말로 쓰는 키보드 PC를 지울까요?\n프로그램을 끈 뒤 제거 창이 열립니다.", parent=self):
+                return
+            import subprocess
+            app = self.app
+            self.destroy()
+            subprocess.Popen([unins])
+            app.quit()
+            return
         go, remove_data = uninstall.ask(self)
         if not go:
             return
