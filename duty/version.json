@@ -1,10 +1,9 @@
 {
- "version": "2.61",
- "date": "2026-12-04",
+ "version": "2.62",
+ "date": "2026-12-17",
  "notes": [
-  "병원 밖 근무 신청 ‘연결 코드’: 병동 담당자는 받은 코드를 붙여 넣기만 하면 클라우드 연결",
-  "병동마다 전용 클라우드 계정으로 병동 간 자료 분리",
-  "연결 코드 중지·재발급 관리"
+  "자동 생성이 고른 최대 생성 시간 안에 끝나도록 개선 (직원이 많은 병동에서 3초를 골라도 3초 안에)",
+  "시간이 모자라면 1안 다듬기에 먼저 시간을 씀"
  ],
  "download": "https://appraisal-fee.github.io/rohslaw/duty/duty_pc.html",
  "manual": "https://appraisal-fee.github.io/rohslaw/duty/manual.pdf"
