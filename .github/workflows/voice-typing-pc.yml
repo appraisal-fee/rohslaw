@@ -78,6 +78,7 @@ jobs:
         run: python build.py --zip-only
       - name: 설치 프로그램 시험 (설치·고쳐서 설치·모두 지우고 설치·제거·zip에서 옮기기)
         if: contains(github.event.head_commit.message, '[setuptest]')
+        timeout-minutes: 40
         run: |
           $ErrorActionPreference = "Stop"
           Expand-Archive voice-typing-pc-setup.zip -DestinationPath setup_t -Force
@@ -86,7 +87,7 @@ jobs:
           $exe = Join-Path $dir "말로쓰는키보드PC.exe"
           $data = "$env:APPDATA\MalloKeyboardPC"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MalloKeyboardPC_is1"
-          function Run($a) { $p = Start-Process $setup -ArgumentList $a -Wait -PassThru; "  setup $a → $($p.ExitCode)" }
+          function Run($a) { $p = Start-Process $setup -ArgumentList $a -PassThru; if (-not $p.WaitForExit(600000)) { "  setup $a 시간 넘김"; exit 1 }; "  setup $a → $($p.ExitCode)" }
           Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
           "1) 새로 설치: exe $(Test-Path $exe), 목록 $(Test-Path $key), 버전 $((Get-ItemProperty $key).DisplayVersion)"
           New-Item -ItemType Directory -Force $data | Out-Null; Set-Content "$data\settings.json" "{}"
@@ -97,8 +98,8 @@ jobs:
           Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=2"
           "4) 모두 지우고 새로 설치: exe $(Test-Path $exe), 설정 지워짐 $(-not (Test-Path $data))"
           New-Item -ItemType Directory -Force $data | Out-Null; Set-Content "$data\settings.json" "{}"
-          $p = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DELDATA" -Wait -PassThru
-          Start-Sleep 3
+          $p = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DELDATA" -PassThru
+          $p.WaitForExit(300000) | Out-Null; Start-Sleep 8
           "5) 제거: 폴더 지워짐 $(-not (Test-Path $exe)), 목록 지워짐 $(-not (Test-Path $key)), 설정 지워짐 $(-not (Test-Path $data))"
           # zip으로 쓰던 PC에서 설치 프로그램으로 옮기기
           Expand-Archive voice-typing-pc-update.zip -DestinationPath zip_t -Force

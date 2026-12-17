@@ -71,7 +71,7 @@ def _unregister():
         pass
 
 
-def run(remove_data):
+def run(remove_data, quiet=False):
     """자동 시작·앱 목록·임시 파일을 지우고, (고르면) 설정 폴더도 지운 뒤,
     프로그램이 끝나면 프로그램 폴더를 지우는 PowerShell을 띄운다."""
     import winio
@@ -102,12 +102,13 @@ def run(remove_data):
     ]
     for p in items:
         lines.append("Remove-Item -LiteralPath %s -Recurse -Force" % q(p))
-    lines += [
-        "if (-not (Get-ChildItem -LiteralPath %s -Force)) { Remove-Item -LiteralPath %s -Force }" % (q(folder), q(folder)),
-        "Add-Type -AssemblyName PresentationFramework",
-        "[System.Windows.MessageBox]::Show('%s을(를) 지웠습니다.', '%s') | Out-Null" % (APP_NAME, APP_NAME),
-        "Remove-Item -LiteralPath $PSCommandPath -Force",
-    ]
+    lines.append("if (-not (Get-ChildItem -LiteralPath %s -Force)) { Remove-Item -LiteralPath %s -Force }" % (q(folder), q(folder)))
+    if not quiet:      # 설치 프로그램이 부를 때는 알림 창을 띄우지 않는다
+        lines += [
+            "Add-Type -AssemblyName PresentationFramework",
+            "[System.Windows.MessageBox]::Show('%s을(를) 지웠습니다.', '%s') | Out-Null" % (APP_NAME, APP_NAME),
+        ]
+    lines.append("Remove-Item -LiteralPath $PSCommandPath -Force")
     script = os.path.join(tempfile.mkdtemp(prefix="malo_uninstall_"), "uninstall.ps1")
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write("\r\n".join(lines) + "\r\n")
