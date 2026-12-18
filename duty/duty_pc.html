@@ -2929,6 +2929,9 @@ function suHolChanges(U,c){if(!U.hols)return [];const out=[];for(const h of U.ho
 function suTrimSame(P){for(const r of P.rows){if(r.st!=='chg'||!r.ex)continue;if(r.rec?.misLeave&&r.rec.misLeave.remain===r.rec.misLeave.calc&&!r.ex.misLeave){delete r.rec.misLeave}
     r.ch=(r.ch||[]).filter(([l,a,b])=>{a=a??'';b=b??'';if(String(a)===String(b))return false;if(a===''&&['','false','[]','{}'].includes(String(b)))return false;if(/연차잔여/.test(l)&&!r.rec.misLeave)return false;return true});if(!r.ch.length)r.st='same'}}
 
+function suUnknownCodes(U){const cnt={};const extra=new Set((U.codes||[]).map(x=>x.code));
+  U.scheds.forEach(S=>S.rows.forEach(r=>r.codes.forEach(v=>{if(v&&!codeIndex[v]&&!extra.has(v))cnt[v]=(cnt[v]||0)+1})));const L=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  if(L.length)U.warn.push(`근무표에 근무코드 목록에 없는 코드 ${L.length}개: ${L.slice(0,12).map(([c,n])=>`<b>${esc(c)}</b>(${n}칸)`).join(', ')}${L.length>12?' 외':''} → 근무코드 시트 맨 아래에 코드·이름·근무형태를 더해 다시 올리세요. 그대로 두면 이 칸은 근무로 세지 않습니다.`)}
 function suCheckNames(U){const nm=x=>String(x||'').replace(/\s/g,'');const E=new Set(STAFF.map(s=>String(s.empNo))),N=new Set(STAFF.map(s=>nm(s.name)));
   (U.staffPrev?.rows||[]).forEach(r=>{if(r.rec){E.add(String(r.rec.empNo));N.add(nm(r.rec.name))}});U.scheds.forEach(S=>S.rows.forEach(r=>{if(r.empNo)E.add(String(r.empNo));N.add(nm(r.name))}));
   const ok=(e,n)=>(e&&E.has(String(e)))||(n&&N.has(nm(n)));const SK=(cfg().skills||[]).map(k=>k.name);
@@ -2951,7 +2954,11 @@ async function setupRead(file){await loadLib(EXCELJS_URL);const wb=new ExcelJS.W
       if(any)U.staffing=st}}
   const ws=wb.getWorksheet('직원');if(ws){const rows=rowsOf(ws).filter(a=>a.some(x=>String(x).trim()));if(rows.length>=2)U.staffRows=rows}
   wb.worksheets.forEach(w=>{const nm=w.name;let y,m;const mm=/(\d{4})\s*[-.년\/]\s*(\d{1,2})/.exec(nm);
-    if(!/근무표/.test(nm))return;
+    const SYS=['작성방법','부서설정','근무기준','직원','직원 작성방법','근무상태','함께근무','사전일정','근무코드','공휴일'];if(SYS.includes(nm))return;
+    const mOnly=/^(?:(\d{2,4})\s*[.년\-\/]\s*)?(\d{1,2})\s*월?(?:\s*근무표)?$/.exec(nm.trim());if(!/근무표/.test(nm)&&!mOnly)return;
+    if(!mm&&mOnly){const rows0=rowsOf(w);const t=rows0.slice(0,6).flat().map(String).join(' ');const yq=/(20\d{2})\s*년?/.exec(t);const mo=+mOnly[2];if(mo<1||mo>12)return;
+      let yy=mOnly[1]?(+mOnly[1]<100?2000+ +mOnly[1]:+mOnly[1]):yq?+yq[1]:0;if(!yy){yy=+makeMonth.slice(0,4);if(mk(yy,mo)>=makeMonth)yy--}
+      const k0=mk(yy,mo);const pz=parseSchedRows(rows0,dim(k0));if(!pz||!pz.some(r=>r.codes.some(Boolean)))return;U.scheds.push({k:k0,sheet:nm,rows:pz});return}
     const rows=rowsOf(w);if(mm){y=+mm[1];m=+mm[2]}else{const t=rows.slice(0,3).flat().map(String).join(' ');const q=/(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(t);if(!q){U.warn.push(`'${esc(nm)}' 시트의 연·월을 알 수 없어 건너뜀 (시트 이름을 '근무표 2026-11'처럼)`);return}y=+q[1];m=+q[2]}
     if(m<1||m>12)return;const k=mk(y,m);const parsed=parseSchedRows(rows,dim(k));const anyCode=rows.slice(3).some(a=>(a||[]).slice(2).some(x=>String(x||'').trim()));if(!parsed||!parsed.some(r=>r.codes.some(Boolean))){if(!anyCode)return;U.warn.push(`'${esc(nm)}' 시트: 2행에 사번·이름·1·2·3… 날짜 머리글이 있어야 읽습니다 — NU 근무표를 2행부터 붙여 넣으세요`);return;U.warn.push(`'${esc(nm)}' 시트에서 날짜(1~말일) 머리글과 이름 칸을 찾지 못해 건너뜀`);return}
     U.scheds.push({k,sheet:nm,rows:parsed})});
@@ -2964,7 +2971,7 @@ async function setupUpload(file){let U;try{busy('처음 설정 엑셀을 읽는 
   /* 직원 시트에서 근무 제한 칸을 직접 적은 직원은 제안에서 뺌 */
   const given={};if(U.staffRows){const H=U.staffRows[0].map(h=>HMAP[normH(h)]||null);U.staffRows.slice(1).forEach(r=>{const v={};H.forEach((k2,i)=>{if(k2)v[k2]=String(r[i]??'').trim()});const id=v.empNo?'#'+v.empNo.replace(/\.0+$/,''):'@'+(v.name||'').replace(/\s/g,'');given[id]=v;if(v.name)given['@'+v.name.replace(/\s/g,'')]=v})}
   U.sugg=suInfer(U.scheds).filter(x=>{const v=given['#'+x.empNo]||given['@'+x.name.replace(/\s/g,'')];if(!v)return true;if(x.f==='nightOnly'||x.f==='fixedDay')return !v[x.f]&&!v.canD&&!v.canE&&!v.canN;return !v[x.f]&&!v.nightOnly&&!v.fixedDay});
-  suCheckNames(U);
+  suCheckNames(U);suUnknownCodes(U);
   const last=U.scheds.filter(S=>S.k<makeMonth).at(-1);U.stSrc=U.staffing?'sheet':last?last.k:'';
   suState=U;openMdl(suHtml())}
 function suHtml(){const U=suState;if(!U)return '';const c=cfg();const P=U.staffPrev;const cnt=st=>P?P.rows.filter(r=>r.st===st).length:0;
@@ -2990,9 +2997,9 @@ function suHtml(){const U=suState;if(!U)return '';const c=cfg();const P=U.staffP
 function suMoreHtml(U,c){const L=[];const opsN=Object.keys(U.ops||{}).length;
   if(opsN)L.push(['운영·인력 기준',`${opsN}개 값 (${Object.keys(U.ops).map(k=>SU_OPS.find(o=>o[1]===k)[0].replace(/\(.*\)/,'')).join(', ')})`]);
   if(U.rules)L.push(['근무기준',U.rules.length?`바뀜 ${U.rules.length}개: ${U.rules.slice(0,4).map(r=>esc(r.label)).join(', ')}${U.rules.length>4?' 외':''}`:'바뀐 항목 없음']);
-  if(U.statuses)L.push(['근무상태',`${U.statuses.length}건 (시트에 적은 직원의 근무 상태를 이 내용으로 바꿈)`]);
-  if(U.pairs)L.push(['함께근무',`${U.pairs.length}건 (함께 근무 규칙 전체를 이 내용으로 바꿈)`]);
-  if(U.fixed)L.push(['사전일정',`${U.fixed.length}건 (있는 일정에 더함)`]);
+  if(U.statuses)L.push(['근무상태',U.statuses.length?`${U.statuses.length}건 (시트에 적은 직원의 근무 상태를 이 내용으로 바꿈)`:'적은 내용 없음']);
+  if(U.pairs)L.push(['함께근무',U.pairs.length?`${U.pairs.length}건 (함께 근무 규칙 전체를 이 내용으로 바꿈)`:(cfg().pairs||[]).length?'적은 내용 없음 — 지금 있는 함께 근무 규칙을 모두 지웁니다':'적은 내용 없음']);
+  if(U.fixed)L.push(['사전일정',U.fixed.length?`${U.fixed.length}건 (있는 일정에 더함)`:'적은 내용 없음']);
   const cc=suCodeChanges(U,c),hc=suHolChanges(U,c);if(U.codes)L.push(['근무코드',cc.length?`새로 ${cc.filter(x=>x.isNew).length}개 · 바뀜 ${cc.filter(x=>!x.isNew).length}개`:'바뀐 코드 없음']);
   if(U.hols)L.push(['공휴일',hc.length?`새로 ${hc.filter(x=>x.isNew).length}일 · 바뀜 ${hc.filter(x=>!x.isNew).length}일`:'바뀐 날 없음']);
   if(!L.length)return '';
