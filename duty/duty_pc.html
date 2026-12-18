@@ -2762,16 +2762,16 @@ async function setupTemplate(){if(!dl){toast('이 화면에서는 파일 저장�
     const k=makeMonth,p1=addMonth(k,-1),p2=addMonth(k,-2);
     const g=wb.addWorksheet('작성방법');g.columns=[{width:16},{width:96}];
     [['시트','작성 방법'],['부서설정','병원·팀·부서 이름과 부서 유형을 적습니다. 요일별 필요 인원은 비워 두면 지난 근무표에서 실제 인원으로 계산합니다.'],['직원','직원 명단입니다(직원관리 엑셀과 같은 양식). 사번·이름만 적어도 됩니다. 야간전담·상근·D·E·N 가능 칸을 비워 두면 지난 근무표의 근무 모양을 보고 제안합니다.'],[suSchedName(p2)+' · '+suSchedName(p1),`지난 두 달 근무표입니다. NU 스케줄러 등에서 내려받은 근무표의 이름·날짜(1~말일) 칸을 그대로 복사해 붙여 넣어도 됩니다. 한 달만 있어도 되고, 시트를 복사해 이름을 '근무표 2026-09'처럼 바꾸면 더 넣을 수 있습니다.`],['근무코드','쓸 수 있는 근무 코드 목록입니다. "/"·"오프"는 OF, "연차"는 V로 읽습니다.'],['',''],['올리기','근무표 작성 화면의 처음 설정 길잡이(또는 근무표 엑셀 양식 단추)에서 "처음 설정 엑셀 올리기"로 이 파일을 고르면, 무엇이 들어갈지 먼저 보여 주고 [한 번에 적용]을 눌러야 저장됩니다.']].forEach((r,i)=>{const R=g.addRow(r);R.alignment={wrapText:true,vertical:'top'};if(!i)R.font={bold:true}});
-    const d=wb.addWorksheet('부서설정');d.columns=[{width:16},{width:30},{width:8},{width:8},{width:8},{width:8},{width:8},{width:8},{width:8},{width:8}];
+    const d=wb.addWorksheet('부서설정');d.columns=[{width:16},{width:26},{width:26},{width:26}];
     const dt=c.deptType?(DTYPES.find(x=>x[0]===dType(c))||[])[1]||'':'';
     d.addRow(['항목','값','설명']);[1,2,3].forEach(j=>hdF(d.getRow(1).getCell(j)));
     [['병원',c.dept?.hospital||'','병원 이름'],['부',c.dept?.div||'','선택. 예: 간호부'],['팀',c.dept?.team||'','필수. 예: 병동간호2팀'],['부서(병동)',c.dept?.unit||'','필수. 예: 71병동, MICU'],['부서 유형',dt,'목록에서 고름: 사무직군 / 병동 / 중환자실/응급실 / 의료기사직군']].forEach(r=>d.addRow(r));
     d.getCell('B6').dataValidation={type:'list',allowBlank:true,formulae:['"사무직군,병동,중환자실/응급실,의료기사직굴"'.replace('직굴','직군')],showErrorMessage:false};
-    d.addRow([]);d.addRow(['요일별 필요 인원','비워 두면 지난 근무표에서 계산합니다']).font={bold:true};
+    d.addRow([]);const nr=d.addRow(['요일별 필요 인원','비워 두면 지난 근무표에서 계산']);nr.getCell(1).font={bold:true};
     const def=JSON.stringify(c.staffing?.D)===JSON.stringify(DEFAULTS.staffing.D)&&JSON.stringify(c.staffing?.N)===JSON.stringify(DEFAULTS.staffing.N);
-    const hr=d.addRow(['근무',...WK]);hr.eachCell(cl=>hdF(cl));
-    ['D','E','N'].forEach(sh=>d.addRow([sh,...WK.map(w=>def?null:(c.staffing?.[sh]?.[w]??null))]));
-    for(let r=1;r<=12;r++)d.getRow(r).alignment={vertical:'middle',wrapText:true};
+    const hr=d.addRow(['요일','D','E','N']);hr.eachCell(cl=>hdF(cl));
+    WK.forEach(w=>{const R=d.addRow([w,...['D','E','N'].map(sh=>def?null:(c.staffing?.[sh]?.[w]??null))]);for(let j=2;j<=4;j++)R.getCell(j).alignment={horizontal:'center'}});
+    for(let r=1;r<=6;r++)d.getRow(r).alignment={vertical:'middle'};
     addStaffSheets(wb,'직원 작성방법');
     const codes=c.codes.filter(x=>x.code);
     for(const kk of [p2,p1]){const n=dim(kk),[y,m]=pm(kk);const ws=wb.addWorksheet(suSchedName(kk),{views:[{state:'frozen',xSplit:2,ySplit:3}]});
@@ -2804,9 +2804,10 @@ async function setupRead(file){await loadLib(EXCELJS_URL);const wb=new ExcelJS.W
   if(wd){const rows=rowsOf(wd);let hi=-1;rows.forEach((a,i)=>{const key=String(a[0]||'').replace(/\s/g,'');const v=String(a[1]||'').trim();
       if(key==='병원')U.dept.hospital=v;else if(key==='부')U.dept.div=v;else if(key==='팀')U.dept.team=v;else if(/^부서(\(병동\))?$|^병동$|^부서\(Unit\)$/.test(key))U.dept.unit=v;
       else if(key==='부서유형'&&v){const t=SU_DT[v.replace(/\s/g,'')]||(DTYPES.find(x=>x[0]===v)||[])[0];if(t)U.type=t;else U.warn.push(`부서 유형 '${v}'을 알 수 없어 지금 유형을 그대로 둡니다`)}
-      if(key==='근무'&&String(a[1]||'').trim()==='월')hi=i});
-    if(hi>=0){const H=rows[hi].map(x=>String(x||'').trim());const st={};let any=false;
-      for(const sh of ['D','E','N']){const r=rows.slice(hi+1,hi+6).find(a=>String(a[0]||'').trim().toUpperCase()===sh);if(!r)continue;const o={};WK.forEach(w=>{const j=H.indexOf(w);const v=j>=0?String(r[j]??'').trim():'';if(v!==''&&!isNaN(+v)){o[w]=Math.max(0,Math.round(+v));any=true}});st[sh]=o}
+      if(key==='요일'&&String(a[1]||'').trim().toUpperCase()==='D')hi=i});
+    if(hi>=0){const H=rows[hi].map(x=>String(x||'').trim().toUpperCase());const st={D:{},E:{},N:{}};let any=false;
+      for(const r of rows.slice(hi+1,hi+12)){const w=String(r[0]||'').replace(/\s|요일/g,'')||'';const wk=w==='공휴일'?'휴일':w;if(!WK.includes(wk))continue;
+        for(const sh of ['D','E','N']){const j=H.indexOf(sh);const v=j>=0?String(r[j]??'').trim():'';if(v!==''&&!isNaN(+v)){st[sh][wk]=Math.max(0,Math.round(+v));any=true}}}
       if(any)U.staffing=st}}
   const ws=wb.getWorksheet('직원');if(ws){const rows=rowsOf(ws).filter(a=>a.some(x=>String(x).trim()));if(rows.length>=2)U.staffRows=rows}
   wb.worksheets.forEach(w=>{const nm=w.name;let y,m;const mm=/(\d{4})\s*[-.년\/]\s*(\d{1,2})/.exec(nm);
