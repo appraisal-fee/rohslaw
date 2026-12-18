@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- PDF 만능 도구 v3.2 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-17 -->
+<!-- PDF 만능 도구 v3.3 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-18 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF 만능 도구 v3.2 (개발자 노상엽)</title>
+<title>PDF 만능 도구 v3.3 (개발자 노상엽)</title>
 <style>
 /* 레이아웃: 상단 작업대(불러오기·설정·실행) + 아래 쪽 순서 격자 */
 :root{
@@ -411,7 +411,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
 <body>
 <div class="wrap">
   <header>
-    <h1>PDF 만능 도구 <span class="hver">v3.2</span> <span class="hdev">(개발자 노상엽)</span></h1>
+    <h1>PDF 만능 도구 <span class="hver">v3.3</span> <span class="hdev">(개발자 노상엽)</span></h1>
     <span class="sub">이미지를 이 PC 안에서만 처리합니다. 인터넷 연결이 없어도 동작하며 파일이 외부로 전송되지 않습니다.</span>
   </header>
   <div class="updbar" id="updBar" role="status" hidden></div>
@@ -530,6 +530,10 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
             <option value="50">50MB마다</option>
             <option value="100">100MB마다</option>
           </select>
+        </div>
+        <div class="field full">
+          <label class="check"><input type="checkbox" id="byFolder" class="pset"> 폴더마다 따로 PDF 만들기 — 여러 폴더를 넣으면 폴더 하나가 PDF 하나가 되고, PDF 이름은 폴더 이름이 됩니다</label>
+          <span class="note" id="byFolderNote"></span>
         </div>
         <div class="field full">
           <label for="nameIn">저장할 파일 이름</label>
@@ -1264,6 +1268,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
         <div class="label">이미지 → PDF</div>
         <ul>
           <li>사진·스캔 이미지를 수백 장씩 한 번에 PDF로 만듭니다. 폴더째 끌어 놓아도 됩니다.</li>
+          <li><b>폴더마다 따로 PDF</b>: 여러 폴더를 한꺼번에 끌어다 놓거나 상위 폴더를 '폴더 선택'으로 고른 뒤 켜면, 폴더 하나가 PDF 하나가 되고 PDF 이름은 폴더 이름이 됩니다.</li>
           <li><b>예상 PDF 용량</b>: 이미지를 넣거나 화질을 바꾸면 만들어질 PDF의 예상 용량이 바로 나옵니다.</li>
           <li>쪽 순서는 카드를 끌거나, 골라서(Shift·Ctrl) '맨 앞으로'·'○번째로' 단추로 바꿉니다.</li>
           <li><b>스캔 정리</b>: 비뚤어진 장 반듯하게, 검은 테두리 지우기, 옆으로 눕거나 거꾸로 된 장 바로 돌리기, 빈 장 빼기, 흑백 선명하게·순수 흑백(용량 최소).</li>
@@ -1405,7 +1410,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
   <footer>
     <span>개발자: 노상엽</span>
     <span>개발일자: 2026. 10. 16.</span>
-    <span>수정일자: 2026. 12. 17.</span>
+    <span>수정일자: 2026. 12. 18.</span>
     <span>버전 <b id="appVer"></b></span>
     <button type="button" class="linkbtn" id="updCheck">새 버전 확인</button>
     <span>HEIC(아이폰 사진)는 크롬·엣지에서 열리지 않으니 JPG로 저장해 올려 주세요.</span>
@@ -2992,7 +2997,7 @@ function setupSortSel(id, onChange){
 function addFiles(files){
   const add = [...files].filter(isImage);
   if(!add.length) return;
-  addSorted(items, add.map(f => ({id:nextId++, seq:++seqNo, file:f, name:f.webkitRelativePath || f.name, size:f.size, mtime:f.lastModified, rot:0, el:null, thumbState:0, err:""})), $("sortSel").value);
+  addSorted(items, add.map(f => { const nm = f.webkitRelativePath || f._rel || f.name, k = nm.lastIndexOf("/"); return {id:nextId++, seq:++seqNo, file:f, name:nm, dir:k > 0 ? nm.slice(0, k) : "", size:f.size, mtime:f.lastModified, rot:0, el:null, thumbState:0, err:""}; }), $("sortSel").value);
   if(!$("nameIn").value) $("nameIn").value = defaultName();
   render();
 }
@@ -3001,8 +3006,23 @@ function defaultName(){
   return `이미지변환_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
+/* 폴더마다 따로 PDF: 넣은 이미지가 들어 있던 폴더 묶음과 파일 이름 */
+function folderGroups(){ return [...new Set(items.filter(it => !(window.SCAN && SCAN.skip(it))).map(it => it.dir || ""))]; }
+function folderLabel(dir, all){
+  if(!dir) return "";
+  const parts = dir.split("/"), heads = new Set(all.filter(Boolean).map(d => d.split("/")[0]));
+  const cut = heads.size === 1 && all.every(d => d && d.split("/").length > 1) ? 1 : 0;   // 모두 한 상위 폴더 아래면 그 이름은 뺀다
+  return parts.slice(cut).join("_");
+}
+function folderFileName(files, k, base){
+  const all = [...new Set(files.map(f => f.dir || ""))], dir = files[k].dir || "";
+  const nm = safeName(folderLabel(dir, all)) || base;
+  const same = files.filter(f => (f.dir || "") === dir), idx = same.indexOf(files[k]);
+  return same.length > 1 ? `${nm}_${String(idx + 1).padStart(2, "0")}.pdf` : `${nm}.pdf`;
+}
+
 async function readEntry(entry, out){
-  if(entry.isFile){ out.push(await new Promise((res,rej)=>entry.file(res,rej))); return; }
+  if(entry.isFile){ const f = await new Promise((res,rej)=>entry.file(res,rej)); try{ f._rel = String(entry.fullPath || "").replace(/^\/+/, ""); }catch(_){} out.push(f); return; }
   if(entry.isDirectory){
     const reader = entry.createReader();
     while(true){
@@ -3422,7 +3442,10 @@ async function run(){
   const opt = QUAL[$("qualSel").value];
   const limit = +$("splitSel").value * 1048576;
   const base = safeName($("nameIn").value);
-  const list = items.filter(it => !(window.SCAN && SCAN.skip(it))), N = list.length, t0 = performance.now();
+  const byDir = $("byFolder").checked && folderGroups().length > 1;
+  let list = items.filter(it => !(window.SCAN && SCAN.skip(it)));
+  if(byDir){ const order = [...new Set(list.map(it => it.dir))]; list = order.flatMap(d => list.filter(it => it.dir === d)); }   // 폴더끼리 모으되 폴더 안 순서는 그대로
+  const N = list.length, t0 = performance.now();
   const errors = [];
 
   // 4개씩 동시에 처리하되, 쪽 순서는 그대로 유지
@@ -3440,9 +3463,9 @@ async function run(){
       done(i);
     }
   });
-  let cur = [], curSize = 0;
+  let cur = [], curSize = 0, curDir = null;
   const files = [];
-  const flush = () => { if(!cur.length) return; files.push({pages:cur}); cur = []; curSize = 0; };
+  const flush = () => { if(!cur.length) return; files.push({pages:cur, dir:curDir}); cur = []; curSize = 0; };
   const tick = () => {
     const el = (performance.now() - t0)/1000, rate = doneCount/el, left = rate > 0 ? (N - doneCount)/rate : 0;
     $("barI").style.width = (doneCount/N*100).toFixed(1) + "%";
@@ -3454,6 +3477,8 @@ async function run(){
     const s = slots[i]; slots[i] = null;
     if(s.error){ list[i].err = errText(list[i], s.error); showErr(list[i]); errors.push(`${i+1}번 ${list[i].name}: ${list[i].err}`); }
     else for(const p of s.pages){
+      if(byDir && cur.length && list[i].dir !== curDir) flush();
+      curDir = list[i].dir;
       if(limit && cur.length && curSize + p.blob.size + 1024 > limit) flush();
       cur.push(p); curSize += p.blob.size + 1024;
     }
@@ -3474,7 +3499,7 @@ async function run(){
     let stamped = 0;
     for(let k = 0; k < files.length; k++){
       const f = files[k];
-      const name = files.length > 1 ? `${base}_${String(k+1).padStart(2,"0")}.pdf` : `${base}.pdf`;
+      const name = byDir ? folderFileName(files, k, base) : files.length > 1 ? `${base}_${String(k+1).padStart(2,"0")}.pdf` : `${base}.pdf`;
       let blob = buildPdf(f.pages, set, name.replace(/\.pdf$/, ""));
       if(window.SCAN && SCAN.ocrOn()){
         $("pText").textContent = `글자층을 넣는 중… (${k + 1}/${files.length})`; await new Promise(r => setTimeout(r, 0));
@@ -4313,7 +4338,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
    (보내는 정보 없음, 인터넷이 안 되거나 막혀 있으면 조용히 넘어감)
    version.json 예: {"version":"1.1","date":"2026-11-02","notes":["…"],"download":"https://…/index.html"}
    ========================================================= */
-const APP_VERSION = "3.2", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
+const APP_VERSION = "3.3", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
 const UPDATE_URL = "https://appraisal-fee.github.io/rohslaw/pdf-converter-version.json";
 $("appVer").textContent = "v" + APP_VERSION;
 const updUrl = () => { try{ return localStorage.getItem("i2p.updUrl") || UPDATE_URL; }catch(_){ return UPDATE_URL; } };
@@ -9329,7 +9354,13 @@ window.pgPost = async (out, list, pg) => {
    ========================================================= */
 const EST = {t:null, gen:0, cache:new Map()};
 function imgEstSoon(){ clearTimeout(EST.t); EST.t = setTimeout(imgEstimate, 700); }
+function folderNote(){
+  const n = items.length ? folderGroups().length : 0, on = $("byFolder").checked;
+  $("byFolderNote").textContent = !items.length ? "" : n > 1 ? `넣은 이미지가 폴더 ${n}개에 나뉘어 있습니다` + (on ? ` → PDF ${n}개 (4개 이상이면 ZIP 하나로 내려받음)` : " · 켜면 폴더마다 PDF를 하나씩 만듭니다")
+    : on ? "넣은 이미지가 한 폴더에만 있어 PDF 하나로 만듭니다. 폴더 여러 개를 한꺼번에 끌어다 놓거나, 그 폴더들이 든 상위 폴더를 '폴더 선택'으로 고르세요." : "";
+}
 async function imgEstimate(){
+  folderNote();
   const gen = ++EST.gen, box = $("imgEstBox");
   const list = items.filter(it => !it.err && !(window.SCAN && SCAN.skip(it)));
   if(!list.length){ box.hidden = true; return; }
@@ -9353,6 +9384,7 @@ async function imgEstimate(){
   const per = bytes/picks.length, total = per*list.length + 3000, lim = +$("splitSel").value*1048576, mx = window.SaveOpt ? SaveOpt.maxBytes() : 0;
   $("imgEst").textContent = `약 ${fmtMB(total)}`;
   const notes = [list.length > picks.length ? `${list.length.toLocaleString("ko-KR")}장 중 ${picks.length}장을 미리 만들어 본 값 · 장당 약 ${fmtMB(per)}` : `장당 약 ${fmtMB(per)}`];
+  if($("byFolder").checked && folderGroups().length > 1) notes.push(`폴더 ${folderGroups().length}개 → PDF ${folderGroups().length}개 (합계)`);
   if(lim && total > lim) notes.push(`${$("splitSel").value}MB마다 나누면 약 ${Math.ceil(total/lim)}개 파일`);
   if(mx && total > mx) notes.push(`저장 옵션의 최대 ${fmtMB(mx)}를 넘어 _1, _2로 나뉩니다`);
   if(window.SCAN && SCAN.ocrOn()) notes.push("글자층은 빼고 셈");
