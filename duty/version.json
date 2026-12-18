@@ -1,9 +1,9 @@
 {
- "version": "2.62",
- "date": "2026-12-17",
+ "version": "2.64",
+ "date": "2026-12-18",
  "notes": [
-  "자동 생성이 고른 최대 생성 시간 안에 끝나도록 개선 (직원이 많은 병동에서 3초를 골라도 3초 안에)",
-  "시간이 모자라면 1안 다듬기에 먼저 시간을 씀"
+  "처음 설정 엑셀: 부서설정·직원·지난 근무표(여러 달)를 한 엑셀 파일에 적어 올리면 처음 설정이 한 번에 끝남",
+  "지난 근무표의 근무 모양으로 야간전담·상근·N 불가 같은 직원 설정을 제안"
  ],
  "download": "https://appraisal-fee.github.io/rohslaw/duty/duty_pc.html",
  "manual": "https://appraisal-fee.github.io/rohslaw/duty/manual.pdf"
