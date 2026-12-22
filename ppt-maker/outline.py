@@ -9,6 +9,7 @@ import zlib
 
 from engine import CHART, DASH, PIC
 
+KEEP = re.compile(r"^\s*[-•*·▪○●□■▶◆‣–—◦∙❍◇▷▸]")
 HEAD = re.compile(r"^\s*#{1,3}\s+")
 NUMHEAD = re.compile(r"^\s*(?:\d{1,2}\.|[IVXⅠ-Ⅹ]{1,4}\.|제\s*\d+\s*[장절]|[가-하]\.)\s+\S")
 CLOSE = re.compile(r"^(감사합니다|고맙습니다|끝|질의\s*응답|Q\s*&\s*A)", re.I)
@@ -96,6 +97,7 @@ def read_txt(path):
 
 def read_docx(path):
     import docx
+    from docx.oxml.ns import qn
     from docx.table import Table
     from docx.text.paragraph import Paragraph
     d = docx.Document(path)
@@ -104,6 +106,11 @@ def read_docx(path):
         tag = el.tag.rsplit("}", 1)[-1]
         if tag == "p":
             p = Paragraph(el, d)
+            for blip in el.iter(qn("a:blip")):
+                rid = blip.get(qn("r:embed"))
+                part = d.part.related_parts.get(rid) if rid else None
+                if part is not None and part.partname.ext.lower() in ("png", "jpg", "jpeg", "gif", "bmp"):
+                    out.append("[그림] " + _keep(part.blob, part.partname.ext))
             t = p.text.strip()
             if not t:
                 continue
@@ -111,7 +118,8 @@ def read_docx(path):
             if style.lower().startswith(("heading", "title")) or style.startswith(("제목", "표제")):
                 out += ["", t]
             else:
-                out.append("- " + t)
+                lv = re.search(r"(\d)\s*$", style) if "list" in style.lower() or "목록" in style else None
+                out.append("  " * (int(lv.group(1)) - 1 if lv else 0) + (t if KEEP.match(t) else "- " + t))
         elif tag == "tbl":
             for row in Table(el, d).rows:
                 seen, cells = set(), []
@@ -119,6 +127,45 @@ def read_docx(path):
                     if id(c._tc) not in seen:
                         seen.add(id(c._tc)); cells.append(c.text.strip().replace("\n", " "))
                 out.append("\t".join(cells))
+    return _tidy(out)
+
+
+_PICDIR = []
+
+
+def _keep(blob, ext):
+    """문서 속 그림을 임시 폴더에 꺼내 두고 경로를 돌려준다."""
+    if not _PICDIR:
+        _PICDIR.append(tempfile.mkdtemp(prefix="pptmaker_pic_"))
+    path = os.path.join(_PICDIR[0], f"문서그림_{len(os.listdir(_PICDIR[0])) + 1}.{ext.lower()}")
+    open(path, "wb").write(blob)
+    return path
+
+
+def _pic_blocks(paths):
+    return "".join(f"\n\n문서 속 그림 {i}\n[그림] {p}" for i, p in enumerate(paths[:12], 1))
+
+
+def read_xlsx(path):
+    """엑셀: 시트마다 표 슬라이드 하나 (40줄, 8칸까지)"""
+    import openpyxl
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    out = [os.path.splitext(os.path.basename(path))[0]]
+    for ws in wb.worksheets:
+        rows = []
+        for row in ws.iter_rows(max_row=200, max_col=12, values_only=True):
+            cells = ["" if v is None else (f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) and abs(v) >= 1000
+                                             else f"{v:,.2f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v)).strip()
+                     for v in row]
+            while cells and not cells[-1]:
+                cells.pop()
+            if any(cells):
+                rows.append(cells[:8])
+            if len(rows) >= 40:
+                break
+        if rows:
+            out += ["", ws.title] + ["\t".join(r) for r in rows]
+    wb.close()
     return _tidy(out)
 
 
@@ -189,7 +236,9 @@ def read_hwpx(path):
     with zipfile.ZipFile(path) as z:
         for n in sorted(n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n)):
             walk(ET.fromstring(z.read(n)))
-    return _plain(out)
+        pics = [_keep(z.read(n), n.rsplit(".", 1)[-1]) for n in sorted(z.namelist())
+                if n.startswith("BinData/") and n.lower().endswith(IMAGES)][:12]
+    return _plain(out) + _pic_blocks(pics)
 
 
 def read_hwp(path):
@@ -208,18 +257,50 @@ def read_hwp(path):
             data = ole.openstream(e).read()
             if packed:
                 data = zlib.decompress(data, -15)
+            table = None            # 표를 읽는 중이면 dict(level, cells={(줄, 칸): 글}, cur)
             i = 0
+            def flush():
+                nonlocal table
+                if table and table["cells"]:
+                    nr = max(r for r, _ in table["cells"]) + 1; nc = max(c for _, c in table["cells"]) + 1
+                    if nr * nc <= 400:
+                        for r in range(nr):
+                            row = [table["cells"].get((r, c), "").strip() for c in range(nc)]
+                            if any(row):
+                                out.append("\t".join(row))
+                table = None
             while i + 4 <= len(data):
                 h = struct.unpack_from("<I", data, i)[0]; i += 4
-                tag, size = h & 0x3FF, (h >> 20) & 0xFFF
+                tag, level, size = h & 0x3FF, (h >> 10) & 0x3FF, (h >> 20) & 0xFFF
                 if size == 0xFFF:
                     size = struct.unpack_from("<I", data, i)[0]; i += 4
-                if tag == 67:       # 문단 글자
-                    out.append(_hwp_text(data[i:i + size]))
-                i += size
+                rec = data[i:i + size]; i += size
+                if table and level < table["level"]:
+                    flush()
+                if tag == 77 and table is None:                 # 표
+                    table = dict(level=level, cells={}, cur=None)
+                elif tag == 72 and table and level == table["level"] and len(rec) >= 12:      # 표의 칸
+                    col, row = struct.unpack_from("<HH", rec, 8)
+                    table["cur"] = (row, col); table["cells"].setdefault((row, col), "")
+                elif tag == 67:                                 # 문단 글자
+                    txt = _hwp_text(rec)
+                    if table and table["cur"] is not None:
+                        table["cells"][table["cur"]] = (table["cells"][table["cur"]] + " " + txt.strip()).strip()
+                    else:
+                        out.append(txt)
+            flush()
+        pics = []
+        for e in ole.listdir():
+            if e[0] == "BinData" and len(e) == 2 and e[1].lower().endswith(IMAGES) and len(pics) < 12:
+                blob = ole.openstream(e).read()
+                try:
+                    blob = zlib.decompress(blob, -15)
+                except zlib.error:
+                    pass
+                pics.append(_keep(blob, e[1].rsplit(".", 1)[-1]))
     finally:
         ole.close()
-    return _plain([t for t in (x.strip() for x in out) if t])
+    return _plain([t for t in (x.strip() for x in out) if t]) + _pic_blocks(pics)
 
 
 def _hwp_text(raw):
@@ -314,8 +395,10 @@ def _plain(paras, short_heads=False):
             out += ["", t]
         elif "\t" in t:
             out.append(t)
+        elif KEEP.match(t):
+            out.append(t)                       # □ ○ - 같은 기호는 그대로 둔다 (단계 인식에 씀)
         else:
-            out.append(t if (i == 1 and not out[-1].startswith("-")) and len(t) < 30 else "- " + t.lstrip("-•·▪ "))
+            out.append(t if (i == 1 and not KEEP.match(out[-1])) and len(t) < 30 else "- " + t)
     return _tidy(out)
 
 
@@ -323,7 +406,7 @@ def engine_mark(t):
     return bool(DASH.match(t))
 
 
-READERS = {".txt": read_txt, ".md": read_txt, ".docx": read_docx, ".pdf": read_pdf,
+READERS = {".txt": read_txt, ".md": read_txt, ".docx": read_docx, ".pdf": read_pdf, ".xlsx": read_xlsx, ".xlsm": read_xlsx,
            ".hwpx": read_hwpx, ".hwp": read_hwp, ".pptx": read_pptx}
 
 

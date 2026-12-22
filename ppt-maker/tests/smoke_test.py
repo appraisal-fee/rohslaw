@@ -70,7 +70,8 @@ more = outline.parse_outline("""시험
 메모: 발표자 메모
 """)
 assert [s["kind"] for s in more] == ["표지", "차트", "목록"], [s["kind"] for s in more]
-assert engine.parse_chart(["[원]", "진료 | 45", "수납 | 1,250건"]) == ("원", ["진료", "수납"], [("값", [45.0, 1250.0])])
+c = engine.parse_chart(["[원]", "[단위] 건", "[강조] 수납", "진료 | 45", "수납 | 1,250건"])
+assert (c["ctype"], c["cats"], c["series"], c["unit"], c["hi"]) == ("원", ["진료", "수납"], [("값", [45.0, 1250.0])], "건", 1)
 assert engine.suggest(more[2]) == "일정"
 more += [dict(kind="절차", title="절차", body="접수: 창구\n확인: 부서\n회신: 7일"), dict(kind="숫자", title="성과", body="42% | 단축\n7일 | 회신"),
          dict(kind="일정", title="일정", body=more[2]["body"]), dict(kind="그림", title="그림", body="[그림] 없는파일.png")]
@@ -89,7 +90,7 @@ assert engine.save_with_template(more, tpl, out) >= len(more)
 
 # 2.1판: 직접 그린 그림 모음, 자동 채우기
 import art
-assert len(art.ICONS) == 25
+assert len(art.ICONS) == 33
 for name in art.ICONS:
     assert os.path.getsize(art.icon(name, "1E2761", "AEB9E6", 96)) > 0
 assert art.pick("추진 일정") == "달력" and art.pick("예산 현황") == "돈" and art.pick("가나다") == ""
@@ -108,6 +109,35 @@ for i, t in enumerate(engine.THEMES):
 assert "그림 모음에" in str(engine.check([dict(kind="목록", title="가", body="- 가\n[삽화] 없는그림")]))
 assert "[삽화]" not in outline.read_file(os.path.join(tmp, "a0.pptx"))
 assert engine.save_with_template(deck, tpl, out) == len(deck)
+
+# 3.0판: 단계, 강조, 목차, 모양, 혼합, 차트 확장, 4:3, 진짜 제목 칸, 작업 내용 내장
+assert engine.parse_items(["□ 가", "○ 나", "- 다", "□ 라"]) == [(0, "가"), (1, "나"), (2, "다"), (0, "라")]
+assert engine.parse_items(["- 가", "  - 나"]) == [(0, "가"), (1, "나")]
+big = [dict(kind="표지", title="보고", body="부서"), dict(kind="간지", title="첫째 장", body=""),
+       dict(kind="목록", title="단계", body="□ 큰 항목은 **강조**함\n○ 가운데 항목\n- 작은 항목\n□ 둘째"),
+       dict(kind="목록", title="가", body="- 하나\n- 둘\n- 셋"), dict(kind="목록", title="나", body="- 하나: 설명\n- 둘\n- 셋"),
+       dict(kind="목록", title="다", body="[모양] 2열\n- 하나\n- 둘\n- 셋\n- 넷"),
+       dict(kind="간지", title="둘째 장", body=""),
+       dict(kind="표", title="표와 글", body="- 옆 설명\n구분 | 건수\n가 | 1,200\n나 | 30\n합계 | 1,230"),
+       dict(kind="차트", title="두 차트", body="[가로막대]\n[단위] 건\n[강조] 나\n가 | 3\n나 | 5\n[도넛]\n가 | 3\n나 | 5\n- 옆 설명"),
+       dict(kind="차트", title="누적", body="[누적]\n분기 | 가 | 나\n1 | 2 | 3\n2 | 4 | 1")]
+engine.set_opt()
+pages = engine.build_pages(big, engine.THEMES[0])
+assert len(pages) == len(big) + 1 and any("목차" in l for o in pages[1][1].ops if o["op"] == "text" for l in o["lines"])   # 목차 자동
+tb = [o for o in pages[8][1].ops if o["op"] == "table"][0]
+assert tb["aligns"] == ["l", "r"] and tb["bold_rows"] == [3] and abs(sum(tb["widths"]) - tb["w"]) < 0.01
+assert sum(1 for o in pages[9][1].ops if o["op"] == "chart") == 2
+engine.set_opt(dict(ratio="4:3", show_sec=True, emph_num=True, transition="fade", logo=art.icon("병원", "1E2761", "AEB9E6", 96)))
+for i, th in enumerate(engine.THEMES):
+    p43 = os.path.join(tmp, f"r{i}.pptx")
+    engine.save_pptx(big, th, p43, state=dict(slides=big, 확인="작업 내용"))
+    for _, pg in engine.build_pages(big, th):
+        assert all(o["x"] + o["w"] <= 10.0 + 0.01 or o["op"] == "box" for o in pg.ops), th["name"]
+prs = Presentation(p43)
+assert abs(prs.slide_width / 914400 - 10.0) < 0.01
+assert all(s.shapes.title is not None and s.shapes.title.text_frame.text.strip() for s in prs.slides), "제목 칸이 비어 있음"
+assert engine.read_work(p43)["확인"] == "작업 내용" and engine.read_work(out) is None
+engine.set_opt()
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
               for f in ("outline.py", "app.py", "engine.py", "art.py"))
