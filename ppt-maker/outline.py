@@ -324,14 +324,26 @@ def _hwp_text(raw):
 
 
 def read_pptx(path):
+    """기존 PPT를 장 순서대로 읽는다. 목록의 단계·굵은 글씨·표·차트·그림(4장까지)·그림 위치·발표자 메모를 살린다."""
     from pptx import Presentation
-    from pptx.util import Emu
     prs = Presentation(path)
     tmp = tempfile.mkdtemp(prefix="pptmaker_")
+    W_, H_ = prs.slide_width, prs.slide_height
     out = []
     for si, s in enumerate(prs.slides, 1):
-        title = s.shapes.title.text_frame.text.strip() if s.shapes.title is not None and s.shapes.title.has_text_frame else ""
+        if s._element.get("show") == "0":           # 숨긴 슬라이드는 건너뜀
+            continue
+        tsh = s.shapes.title
+        title = tsh.text_frame.text.strip().replace("\n", " ").replace("\x0b", " ") if tsh is not None and tsh.has_text_frame else ""
         body, pics = [], []
+        def para_text(p):
+            runs = [r for r in p.runs if r.text]
+            if not runs:
+                return ""
+            bold = [bool(r.font.bold) for r in runs]
+            if any(bold) and not all(bold):          # 일부만 굵으면 강조로 옮김
+                return "".join(f"**{r.text.strip()}**" + (" " if r.text.endswith(" ") else "") if b and r.text.strip() else r.text for r, b in zip(runs, bold)).strip()
+            return "".join(r.text for r in runs).strip()
         def walk(shapes):
             for sh in shapes:
                 if sh.shape_type == 6:      # 묶음
@@ -339,9 +351,9 @@ def read_pptx(path):
                 if sh.shape_type == 13:     # 그림
                     try:
                         img = sh.image
-                        if img.ext in ("png", "jpg", "jpeg", "gif", "bmp") and sh.width * sh.height > Emu(prs.slide_width) * Emu(prs.slide_height) * 0.04:
+                        if img.ext in ("png", "jpg", "jpeg", "gif", "bmp") and sh.width * sh.height > W_ * H_ * 0.04:
                             f = os.path.join(tmp, f"slide{si}_{len(pics) + 1}.{img.ext}")
-                            open(f, "wb").write(img.blob); pics.append(f)
+                            open(f, "wb").write(img.blob); pics.append((f, sh.left + sh.width / 2))
                     except Exception:
                         pass
                     continue
@@ -351,7 +363,7 @@ def read_pptx(path):
                         cats = [str(c) for c in plot.categories]
                         sers = [(s2.name or "값", list(s2.values)) for s2 in plot.series]
                         name = type(plot).__name__
-                        body.append("[원]" if "Pie" in name or "Doughnut" in name else "[꺾은선]" if "Line" in name else "[막대]")
+                        body.append("[도넛]" if "Doughnut" in name else "[원]" if "Pie" in name else "[꺾은선]" if "Line" in name else "[막대]")
                         body.append("\t".join(["항목"] + [n for n, _ in sers]))
                         for i, c in enumerate(cats):
                             body.append("\t".join([c] + [f"{v[i]:g}" if i < len(v) and v[i] is not None else "" for _, v in sers]))
@@ -362,19 +374,30 @@ def read_pptx(path):
                     for r in sh.table.rows:
                         body.append("\t".join(c.text.strip().replace("\n", " ") for c in r.cells))
                     continue
-                if sh.has_text_frame and sh != s.shapes.title:
+                if sh.has_text_frame and sh != tsh:
                     for p in sh.text_frame.paragraphs:
-                        t = "".join(r.text for r in p.runs).strip()
+                        t = para_text(p)
                         if t and not re.fullmatch(r"\d{1,3}", t):
-                            body.append("- " + t)
+                            body.append("  " * min(2, p.level or 0) + (t if KEEP.match(t) else "- " + t))
         walk(s.shapes)
         if not title and body:
-            title = body.pop(0).lstrip("- ")
-        for f in reversed(pics[:4]):
+            title = engine_plain(body.pop(0).strip().lstrip("- "))
+        text_lines = [l for l in body if not l.startswith("[")]
+        if len(pics) == 1 and text_lines and pics[0][1] < W_ / 2:
+            body.insert(0, "[그림위치] 왼쪽")
+        for f, _ in reversed(pics[:4]):
             body.insert(0, "[그림] " + f)
+        if s.has_notes_slide:
+            for l in s.notes_slide.notes_text_frame.text.splitlines():
+                if l.strip():
+                    body.append("메모: " + l.strip())
         if title or body:
             out += ["", title or f"슬라이드 {si}"] + body
     return _tidy(out)
+
+
+def engine_plain(s):
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", s)
 
 
 def _tidy(lines):

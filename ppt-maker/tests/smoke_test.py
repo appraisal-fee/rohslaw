@@ -139,8 +139,37 @@ assert all(s.shapes.title is not None and s.shapes.title.text_frame.text.strip()
 assert engine.read_work(p43)["확인"] == "작업 내용" and engine.read_work(out) is None
 engine.set_opt()
 
+# 3.1판: 제목·소제목·본문별 글자 설정, 맞춤법 점검, 기존 PPT 손질, 기존 PPT 정교하게 읽기
+import spell, retouch
+assert spell.fix("검토가 됬습니다. 몇일 뒤 드릴께요. 성공율과 비율, 법률") == "검토가 됐습니다. 며칠 뒤 드릴게요. 성공률과 비율, 법률"
+assert spell.find("처리 시간이 줄어듦. 연간 1,230건을 3년간 처리함") == []
+assert spell.fix("안됩니다") == "안됩니다" and spell.fix("안됩니다", only_sure=False) == "안 됩니다"       # 문맥 확인 항목은 자동으로 고치지 않음
+engine.set_opt(dict(title_font="바탕", sub_font="돋움", title_scale=1.25, sub_scale=0.9, title_spacing=1.2))
+pg = engine.build_pages([dict(kind="2단 카드", title="제목", body="가\n- 하나\n나\n- 둘")], engine.THEMES[0])[0][1]
+ops = {o["role"]: o for o in pg.ops if o["op"] == "text" and o["role"]}
+assert ops["title"]["font"] == "바탕" and ops["sub"]["font"] == "돋움" and ops["title"]["size"] == round(30 * 1.25) and ops["sub"]["size"] == round(22 * 0.9)
+assert all(o["font"] == engine.OPT["font"] for o in pg.ops if o["op"] == "text" and not o["role"])
+engine.set_opt()
+old = os.path.join(tmp, "old.pptx"); p0 = Presentation()
+s0 = p0.slides.add_slide(p0.slide_layouts[1]); s0.shapes.title.text = "추진 현황"; tf = s0.placeholders[1].text_frame; tf.text = "검토가 됬습니다 2026-12-22"
+pp = tf.add_paragraph(); pp.level = 1; rr = pp.add_run(); rr.text = "성공율 95%"; rr.font.name = "굴림"
+s0.notes_slide.notes_text_frame.text = "발표 메모"; p0.save(old)
+txt = outline.read_file(old); assert "  - 성공율 95%" in txt and "메모: 발표 메모" in txt, txt        # 단계와 메모를 살려 읽음
+new = os.path.join(tmp, "old 손질.pptx")
+r = retouch.retouch(old, new, dict(font=dict(title="맑은 고딕", body="맑은 고딕"), size=dict(title=36, body=18), spacing=dict(body=1.2), spell=True, dates=True, page_no=True))
+assert r["changed"]["표기 고치기"] == 2 and r["changed"]["날짜 형식"] == 1
+after = Presentation(new).slides[0]
+assert after.shapes.title.text_frame.paragraphs[0].runs[0].font.size.pt == 36
+body_runs = [(rn.text, rn.font.size.pt) for p_ in after.placeholders[1].text_frame.paragraphs for rn in p_.runs]
+assert body_runs == [("검토가 됐습니다 2026. 12. 22.", 18.0), ("성공률 95%", 16.0)], body_runs
+assert retouch.analyze(new)["spelling"] == [] and [f for f, _ in retouch.analyze(new)["fonts"]] == ["맑은 고딕"]
+try:
+    retouch.retouch(old, old, {}); raise SystemExit("원본을 덮어쓰면 안 됨")
+except ValueError:
+    pass
+
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py"))
 for word in ("urllib", "http://", "https://", "socket", "requests"):
     assert word not in src, f"인터넷 관련 코드가 있습니다: {word}"
 print("기능 확인 통과")

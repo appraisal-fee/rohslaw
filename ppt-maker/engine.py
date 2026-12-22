@@ -18,7 +18,9 @@ KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "절차",
 DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l", body_align="l", marker="",
                    primary="", accent="", footer="", show_no=True, pdf=False,
                    deco_art=True, auto_art=True, toc=True, show_sec=False, logo="", ratio="16:9", emph_num=False,
-                   vary=True, transition="")
+                   vary=True, transition="",
+                   # 글자: 제목 · 소제목 따로 (비워 두면 본문 글꼴을 따름)
+                   title_font="", sub_font="", title_scale=1.0, sub_scale=1.0, title_spacing=1.0, sub_spacing=1.0)
 OPT = dict(DEFAULT_OPT)
 
 
@@ -109,8 +111,14 @@ def box(s, x, y, w, h, fill, kind="rect", radius=0.05, flip="", role=""):
 
 
 def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", spacing=1.1, role="", em=""):
+    """role: 'title'(제목) · 'sub'(소제목) · ''(본문) — 일괄 설정의 글꼴·크기·줄 간격을 역할별로 입힌다."""
     lines = value if isinstance(value, list) else [value]
-    s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size,
+    font = OPT["font"]
+    if role == "title":
+        size = max(10, round(size * OPT["title_scale"])); spacing *= OPT["title_spacing"]; font = OPT["title_font"] or font
+    elif role == "sub":
+        size = max(9, round(size * OPT["sub_scale"])); spacing *= OPT["sub_spacing"]; font = OPT["sub_font"] or font
+    s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size, font=font,
                       color=color, bold=bold, align=align, anchor=anchor, spacing=spacing, role=role, em=em))
 
 
@@ -179,27 +187,29 @@ def wlen(s):
     return sum(0.93 if ord(c) > 0x2E80 else (0.3 if c == " " else 0.56) for c in plain(s))
 
 
-def text_w(s, size):
+def text_w(s, size, font=None):
     """글의 폭(인치)"""
     s = plain(s)
     if MEASURE:
-        key = (OPT["font"], s)
+        key = (font or OPT["font"], s)
         v = _wcache.get(key)
         if v is None:
             if len(_wcache) > 30000:
                 _wcache.clear()
-            v = _wcache[key] = MEASURE(s, OPT["font"])
+            v = _wcache[key] = MEASURE(s, key[0])
         return v * size / 100 / 72
     return wlen(s) * size * 0.97 / 72
 
 
-def nlines(s, size, w):
-    return max(1, math.ceil(text_w(s, size) / max(0.3, w * XF * 0.96)))
+def nlines(s, size, w, font=None):
+    return max(1, math.ceil(text_w(s, size, font) / max(0.3, w * XF * 0.96)))
 
 
 def fit_title(title, w, sizes):
+    """한 줄에 들어가는 가장 큰 제목 크기 (제목 글꼴·크기 설정을 반영해 잰다)"""
+    ts, f = OPT["title_scale"], OPT["title_font"] or OPT["font"]
     for sz in sizes:
-        if nlines(title, sz, w) <= 1:
+        if nlines(title, sz * ts, w, f) <= 1:
             return sz
     return sizes[-1]
 
@@ -561,7 +571,7 @@ def grid_pages(t, title, items, n):
             box(s, cx + 0.3, cy + 0.32, 0.5, 0.5, t["primary"], "oval")
             text(s, cx + 0.3, cy + 0.32, 0.5, 0.5, str(i + 1), 15, t["on_primary"], True, "c", "m")
         if desc:
-            text(s, cx + 0.3, cy + 1.0, cw - 0.6, 0.45, hd, S(18), ink, True, anchor="m", em=emc(t))
+            text(s, cx + 0.3, cy + 1.0, cw - 0.6, 0.45, hd, 18, ink, True, anchor="m", em=emc(t), role="sub")
             text(s, cx + 0.3, cy + 1.5, cw - 0.6, ch - 1.65, desc, S(15), t["text"], spacing=1.2 * OPT["spacing"], em=emc(t))
         else:
             text(s, cx + 0.3, cy + 1.0, cw - 0.6, ch - 1.15, hd, S(17), t["text"], spacing=1.2 * OPT["spacing"], em=emc(t))
@@ -592,7 +602,7 @@ def cards_pages(t, title, cards, n):
     for i, (hd, ls) in enumerate(cards):
         cx = x + (cw + gap) * i
         box(s, cx, y, cw, h, inner, "round", 0.05)
-        text(s, cx + 0.4, y + 0.35, cw - 0.8, 0.5, hd, S(22 if k <= 2 else 20), head, True, align=al, anchor="m")
+        text(s, cx + 0.4, y + 0.35, cw - 0.8, 0.5, hd, 22 if k <= 2 else 20, head, True, align=al, anchor="m", role="sub")
         text(s, cx + 0.4, y + 1.1, cw - 0.8, h - 1.4, ls or [""], size, t["text"], align=al, spacing=sp, em=emc(t))
     return [s]
 
@@ -648,7 +658,10 @@ def fit_picture(s, t, inner, x, y, w, h, path):
     picture(s, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph, path)
 
 
-def image_pages(t, title, paths, items, n):
+PICLEFT = re.compile(r"^\s*\[그림위치\]\s*왼쪽\s*$")
+
+
+def image_pages(t, title, paths, items, n, left=False):
     s, area, inner = content_frame(t, title, n)
     x, y, w, h = area
     paths = paths[:4]
@@ -656,8 +669,12 @@ def image_pages(t, title, paths, items, n):
         if items:
             lw = w * 0.44
             size, pages = layout_bullets(items, lw, h)
-            draw_bullets(s, t, pages[0], size, (x, y, lw, h))
-            x, w = x + lw + 0.4, w - lw - 0.4
+            if left:                    # 원래 PPT에서 그림이 왼쪽에 있었으면 그대로 왼쪽에
+                draw_bullets(s, t, pages[0], size, (x + w - lw, y, lw, h))
+                w = w - lw - 0.4
+            else:
+                draw_bullets(s, t, pages[0], size, (x, y, lw, h))
+                x, w = x + lw + 0.4, w - lw - 0.4
         fit_picture(s, t, inner, x, y, w, h, paths[0] if paths else "")
         return [s]
     cap = 0.5 if items else 0
@@ -770,7 +787,7 @@ def steps_pages(t, title, items, n):
         box(s, cx + 0.3, cy + 0.28, 0.5, 0.5, t["primary"], "oval")
         text(s, cx + 0.3, cy + 0.28, 0.5, 0.5, str(i + 1), 15, t["on_primary"], True, "c", "m")
         if desc:
-            text(s, cx + 0.3, cy + 0.95, cw - 0.6, 0.5, hd, S(18), head, True, anchor="m")
+            text(s, cx + 0.3, cy + 0.95, cw - 0.6, 0.5, hd, 18, head, True, anchor="m", role="sub")
             text(s, cx + 0.3, cy + 1.5, cw - 0.6, ch - 1.7, desc, S(15), t["text"], spacing=1.2 * OPT["spacing"])
         else:
             text(s, cx + 0.3, cy + 0.95, cw - 0.6, ch - 1.15, hd, S(18), t["text"], True, spacing=1.2)
@@ -791,7 +808,7 @@ def timeline_pages(t, title, items, n, per=6):
             box(s, x + lw + 0.37, y + rh / 2, 0.04, rh * (len(ch) - 1), mix(t["muted"], t["bg"], 0.5))
             for i, (when, what) in enumerate(ch):
                 cy = y + rh * i
-                text(s, x, cy, lw, rh, when, S(18), head, True, align="r", anchor="m")
+                text(s, x, cy, lw, rh, when, 18, head, True, align="r", anchor="m", role="sub")
                 box(s, x + lw + 0.28, cy + rh / 2 - 0.11, 0.22, 0.22, t["accent"], "oval")
                 text(s, x + lw + 0.85, cy, w - lw - 0.85, rh, what, S(18), t["text"], anchor="m", spacing=1.15)
         out.append(s)
@@ -870,6 +887,7 @@ def body_lines(body, with_notes=False):
 
 
 def picture_paths(ls):
+    ls = [l for l in ls if not PICLEFT.match(l)]
     paths = [PIC.match(l).group(1).strip().strip('"') for l in ls if PIC.match(l)]
     return paths, [strip_mark(l) for l in ls if not PIC.match(l)]
 
@@ -981,8 +999,9 @@ def build_pages(slides, t):
         elif kind == "숫자":
             pages = numbers_pages(t, title, [split_pair(l) for l in ls], n)
         elif kind == "그림":
+            left = any(PICLEFT.match(l) for l in ls)
             paths, items = picture_paths(ls)
-            pages = image_pages(t, title, paths, items, n)
+            pages = image_pages(t, title, paths, items, n, left)
         else:
             items = parse_items(ls)
             flat = all(l == 0 for l, _ in items)
@@ -1101,16 +1120,17 @@ def suggest(sl):
 
 
 # ───────────────────────── PPT 파일로 쓰기 ─────────────────────────
-def _font(run, size, color, bold):
+def _font(run, size, color, bold, font=None):
     from pptx.util import Pt
     from pptx.dml.color import RGBColor
     from pptx.oxml.ns import qn
-    f = run.font; f.size = Pt(size); f.bold = bold; f.color.rgb = RGBColor.from_string(color); f.name = OPT["font"]
+    font = font or OPT["font"]
+    f = run.font; f.size = Pt(size); f.bold = bold; f.color.rgb = RGBColor.from_string(color); f.name = font
     rPr = run._r.get_or_add_rPr()
     ea = rPr.find(qn("a:ea"))
     if ea is None:
         ea = rPr.makeelement(qn("a:ea"), {}); rPr.append(ea)
-    ea.set("typeface", OPT["font"])
+    ea.set("typeface", font)
 
 
 def _chart(s, o, g):
@@ -1175,9 +1195,9 @@ def _runs(p, line, o, color=None, bold=None):
             continue
         r = p.add_run(); r.text = part
         em = k % 2 == 1
-        _font(r, o["size"], (o.get("em") or color or o["color"]) if em else (color or o["color"]), True if em else (o["bold"] if bold is None else bold))
+        _font(r, o["size"], (o.get("em") or color or o["color"]) if em else (color or o["color"]), True if em else (o["bold"] if bold is None else bold), o.get("font"))
     if not p.runs:
-        _font(p.add_run(), o["size"], color or o["color"], False)
+        _font(p.add_run(), o["size"], color or o["color"], False, o.get("font"))
 
 
 def render_pptx(prs, page):

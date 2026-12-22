@@ -23,9 +23,11 @@ import art
 import engine
 import export
 import outline
+import retouch
+import spell
 
 APP = "PPT 자동 만들기"
-VERSION = "3.0"
+VERSION = "3.1"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -51,6 +53,8 @@ TIPS = {
     "작업 열기": "전에 저장해 둔 작업 파일(.pptwork)을 열어 이어서 다듬습니다.",
     "작업 저장": "지금 다듬는 내용과 설정을 작업 파일(.pptwork)로 저장합니다. (Ctrl+S)\nPPT 파일은 오른쪽 아래 [PPT로 저장]으로 만듭니다.",
     "최근 작업 ▾": "최근에 저장한 작업 파일을 바로 엽니다.",
+    "맞춤법 점검": "자주 틀리는 표기(됬→됐, 몇일→며칠, 성공율→성공률, 띄어쓰기 등)를 찾아 보여 주고, 고른 것만 고칩니다.\n모든 맞춤법을 잡아내지는 못합니다.",
+    "기존 PPT 손질": "이미 만들어진 PPT를 원래 모양 그대로 둔 채, 글꼴·글자 크기·줄 간격·정렬을 제목/소제목/본문별로 한꺼번에 맞춥니다.\n원본은 그대로 두고 새 파일로 저장합니다.",
     "찾아 바꾸기": "모든 슬라이드의 제목과 내용에서 낱말을 찾아 한꺼번에 바꿉니다. (Ctrl+H)",
     "내보내기 ▾": "유인물 PDF(한 장에 여러 슬라이드), 미리보기 그대로 PDF, 발표 원고(메모 모음), 요약 문서(워드)를 만듭니다.",
     "자주 쓰는 문구 ▾": "자주 쓰는 문구를 내용 칸에 바로 넣습니다. 고른 글을 문구로 등록할 수도 있습니다.",
@@ -262,6 +266,14 @@ HELP = """[쓰는 순서]
 [어디서나]
 · Ctrl+V  캡처 그림 붙여넣기    · Ctrl+S  작업 저장    · Ctrl+H  찾아 바꾸기    · F1  도움말
 · 미리보기를 누르면 크게 볼 수 있습니다. (← → 로 넘기기)
+
+[맞춤법 점검]  맨 위
+· 자주 틀리는 표기(됬→됐, 몇일→며칠, 성공율→성공률, 띄어쓰기 등)를 찾아 고른 것만 고칩니다.
+· 모든 맞춤법을 잡아내지는 못합니다. 중요한 문서는 한글이나 워드의 맞춤법 검사도 함께 쓰세요.
+
+[기존 PPT 손질]  맨 위
+· 이미 만들어진 PPT를 원래 모양 그대로 둔 채 글꼴·크기·줄 간격·정렬을 제목/소제목/본문별로 맞춥니다.
+· 원본은 그대로 두고 새 파일로 저장합니다.
 · 단추나 칸에 마우스를 올리면 설명이 나옵니다.
 
 [알아 둘 점]
@@ -347,8 +359,8 @@ def big_style(on):
     return re.sub(r"font-size: (\d+)pt", lambda m: f"font-size: {round(int(m.group(1)) * 1.2)}pt", STYLE) if on else STYLE
 
 
-def draw_text(p, r, value, size, color, bold, align, anchor, k, em=""):
-    f = QFont(engine.OPT["font"]); f.setPixelSize(max(1, round(size / 72 * k))); f.setBold(bold)
+def draw_text(p, r, value, size, color, bold, align, anchor, k, em="", font=""):
+    f = QFont(font or engine.OPT["font"]); f.setPixelSize(max(1, round(size / 72 * k))); f.setBold(bold)
     if "**" in value:                       # 글 안 강조
         doc = QTextDocument(); doc.setDefaultFont(f); doc.setDocumentMargin(0)
         body = "<br>".join(engine.EM.sub(lambda m: f"<b style='color:#{em or color}'>{m.group(1)}</b>", html.escape(l)) for l in value.split("\n"))
@@ -475,7 +487,7 @@ def paint_page(p, frame, page):
             else:
                 p.drawRect(r)
         elif o["op"] == "text":
-            draw_text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k, o.get("em", ""))
+            draw_text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k, o.get("em", ""), o.get("font", ""))
         elif o["op"] == "pic":
             pm = PIX.get(o["path"])
             if pm is None:
@@ -758,13 +770,26 @@ class Settings(QDialog):
 
         self.font = FontCombo(); self.font.setWritingSystem(QFontDatabase.Korean); self.font.setCurrentFont(QFont(opt["font"]))
         self.size = self.combo(self.SIZES, opt["scale"]); self.space = self.combo(self.SPACES, opt["spacing"])
+        self.t_font = FontCombo(); self.t_font.setWritingSystem(QFontDatabase.Korean); self.t_font.setCurrentFont(QFont(opt["title_font"] or opt["font"]))
+        self.s_font = FontCombo(); self.s_font.setWritingSystem(QFontDatabase.Korean); self.s_font.setCurrentFont(QFont(opt["sub_font"] or opt["font"]))
+        self.t_size = self.combo(self.SIZES, opt["title_scale"]); self.t_space = self.combo(self.SPACES, opt["title_spacing"])
+        self.s_size = self.combo(self.SIZES, opt["sub_scale"]); self.s_space = self.combo(self.SPACES, opt["sub_spacing"])
+        self.same = QCheckBox("제목 · 소제목 글꼴을 본문과 같게"); self.same.setChecked(not (opt["title_font"] or opt["sub_font"]))
+        self.t_font.setEnabled(not self.same.isChecked()); self.s_font.setEnabled(not self.same.isChecked())
+        roles = QWidget(); rg = QGridLayout(roles); rg.setContentsMargins(0, 0, 0, 0); rg.setHorizontalSpacing(6); rg.setVerticalSpacing(6)
+        for c, name in enumerate(("글꼴", "크기", "줄 간격"), 1):
+            rg.addWidget(QLabel(name, objectName="hint"), 0, c)
+        for r_, (name, f_, z_, p_) in enumerate((("제목", self.t_font, self.t_size, self.t_space), ("소제목", self.s_font, self.s_size, self.s_space),
+                                                 ("본문", self.font, self.size, self.space)), 1):
+            rg.addWidget(QLabel(name, objectName="field"), r_, 0); rg.addWidget(f_, r_, 1); rg.addWidget(z_, r_, 2); rg.addWidget(p_, r_, 3)
+        rg.addWidget(self.same, 4, 1, 1, 3); rg.setColumnStretch(1, 3); rg.setColumnStretch(2, 2); rg.setColumnStretch(3, 2)
         self.t_al = self.combo(self.ALIGNS, opt["title_align"]); self.b_al = self.combo(self.ALIGNS, opt["body_align"])
         self.mark = self.combo(self.MARKS, opt["marker"])
         self.c1 = QPushButton(); self.c2 = QPushButton()
         self.c1.clicked.connect(lambda: self.pick("primary")); self.c2.clicked.connect(lambda: self.pick("accent"))
         reset = QPushButton("디자인 원래 색으로"); reset.clicked.connect(self.reset_colors)
         self.emph = QCheckBox("숫자를 자동으로 강조하기"); self.emph.setChecked(opt["emph_num"])
-        left = [("글꼴", self.font), ("글자 크기", self.size), ("줄 간격", self.space), ("제목 정렬", self.t_al), ("내용 정렬", self.b_al),
+        left = [("ROLES", roles), ("제목 정렬", self.t_al), ("내용 정렬", self.b_al),
                 ("글머리표", self.mark), ("주색", self.c1), ("강조색", self.c2), ("", reset), ("강조", self.emph)]
 
         self.ratio = self.combo(self.RATIOS, opt["ratio"]); self.move_ = self.combo(self.MOVES, opt["transition"])
@@ -785,6 +810,8 @@ class Settings(QDialog):
             box = QGroupBox(title); g = QGridLayout(box); g.setHorizontalSpacing(10); g.setVerticalSpacing(8)
             g.setColumnMinimumWidth(1, 250)
             for r, (name, w) in enumerate(rows):
+                if name == "ROLES":
+                    g.addWidget(w, r, 0, 1, 2); continue
                 if name:
                     g.addWidget(QLabel(name, objectName="field"), r, 0)
                 g.addWidget(w, r, 1)
@@ -810,9 +837,14 @@ class Settings(QDialog):
             b.setFixedHeight(38); h.addWidget(b, 1)
         root.addLayout(h)
 
-        tips = {self.font: "모든 슬라이드의 글꼴을 바꿉니다. 이 PC에 설치된 한글 글꼴이 나옵니다.\n다른 PC에서 열 때는 그 PC에도 같은 글꼴이 있어야 합니다.",
-                self.size: "내용 글자 크기를 한꺼번에 키우거나 줄입니다. (제목은 길이에 맞춰 자동으로 정해집니다)",
-                self.space: "줄과 줄 사이 간격을 조절합니다.",
+        tips = {self.font: "본문 글꼴입니다. 이 PC에 설치된 한글 글꼴이 나옵니다.\n다른 PC에서 열 때는 그 PC에도 같은 글꼴이 있어야 합니다.",
+                self.size: "본문 글자 크기를 한꺼번에 키우거나 줄입니다.",
+                self.space: "본문의 줄과 줄 사이 간격입니다.",
+                self.t_font: "슬라이드 제목(표지·간지 제목 포함)의 글꼴입니다.", self.t_size: "제목 글자 크기입니다. 길면 한 줄에 들어가도록 자동으로 줄어듭니다.",
+                self.t_space: "제목이 두 줄 이상일 때의 줄 간격입니다.",
+                self.s_font: "소제목(카드 제목, 절차 이름, 일정의 시기 등)의 글꼴입니다.", self.s_size: "소제목 글자 크기입니다.",
+                self.s_space: "소제목의 줄 간격입니다.",
+                self.same: "켜 두면 제목과 소제목도 본문 글꼴을 따릅니다. 끄면 따로 고를 수 있습니다.",
                 self.t_al: "슬라이드 제목을 왼쪽 또는 가운데에 맞춥니다.",
                 self.b_al: "내용 글을 왼쪽 또는 가운데에 맞춥니다. 가운데로 하면 글머리표가 빠집니다.",
                 self.mark: "목록 앞에 붙는 표시를 고릅니다. '디자인 기본'은 디자인마다 정해진 모양입니다.",
@@ -839,9 +871,11 @@ class Settings(QDialog):
         for w, tip in tips.items():
             w.setToolTip(tip)
         self.paint_colors(); self.paint_misc()
-        self.font.currentFontChanged.connect(self.apply)
-        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_):
+        for w in (self.font, self.t_font, self.s_font):
+            w.currentFontChanged.connect(self.apply)
+        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_, self.t_size, self.t_space, self.s_size, self.s_space):
             w.currentIndexChanged.connect(self.apply)
+        self.same.toggled.connect(self.same_toggled)
         self.footer.textEdited.connect(self.apply)
         for w in (self.no, self.pdf, self.deco, self.auto, self.emph, self.toc, self.sec, self.vary):
             w.toggled.connect(self.apply)
@@ -921,7 +955,14 @@ class Settings(QDialog):
         except Exception as e:
             QMessageBox.warning(self, APP, f"공용 폴더에 올리지 못했습니다.\n\n{e}")
 
+    def same_toggled(self, on):
+        self.t_font.setEnabled(not on); self.s_font.setEnabled(not on); self.apply()
+
     def apply(self, *_):
+        same = self.same.isChecked()
+        self.opt.update(title_font="" if same else self.t_font.currentFont().family(), sub_font="" if same else self.s_font.currentFont().family(),
+                        title_scale=self.t_size.currentData(), sub_scale=self.s_size.currentData(),
+                        title_spacing=self.t_space.currentData(), sub_spacing=self.s_space.currentData())
         self.opt.update(font=self.font.currentFont().family(), scale=self.size.currentData(), spacing=self.space.currentData(),
                         title_align=self.t_al.currentData(), body_align=self.b_al.currentData(), marker=self.mark.currentData(),
                         footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked(),
@@ -937,6 +978,163 @@ class Settings(QDialog):
     def reset_all(self):
         self.opt.clear(); self.opt.update(engine.DEFAULT_OPT)
         self.changed.emit(); self.done(2)
+
+
+# ───────────────────────── 맞춤법 점검 창 ─────────────────────────
+class SpellDialog(QDialog):
+    def __init__(self, parent, slides):
+        super().__init__(parent)
+        self.setWindowTitle("맞춤법 점검 - 자주 틀리는 표기"); self.resize(760, 520)
+        self.chosen = {}
+        v = QVBoxLayout(self); v.setContentsMargins(14, 14, 14, 14); v.setSpacing(8)
+        self.tree = QTreeWidget(); self.tree.setRootIsDecorated(False); self.tree.setColumnCount(5)
+        self.tree.setHeaderLabels(["고침", "장", "지금 표기", "고칠 표기", "설명"])
+        hd = self.tree.header()
+        for c, w in ((0, 50), (1, 44), (2, 150), (3, 150)):
+            hd.setSectionResizeMode(c, QHeaderView.Fixed); self.tree.setColumnWidth(c, w)
+        hd.setStretchLastSection(True)
+        self.rows = []
+        for i, sl in enumerate(slides):
+            for bad, good, why, sure in spell.find(sl.get("title", "") + "\n" + sl.get("body", "")):
+                it = QTreeWidgetItem(["", f"{i + 1:02d}", bad, good, why + ("" if sure else "  (문맥 확인)")])
+                it.setCheckState(0, Qt.Checked if sure else Qt.Unchecked)
+                it.setToolTip(4, why); self.tree.addTopLevelItem(it); self.rows.append((it, i, bad, good))
+        v.addWidget(self.tree, 1)
+        n = len(self.rows)
+        msg = (f"고칠 만한 곳 {n}곳을 찾았습니다. 표시한 것만 고칩니다. '문맥 확인'은 맞는 표기일 수도 있어 표시를 꺼 두었습니다."
+               if n else "자주 틀리는 표기를 찾지 못했습니다.")
+        note = QLabel(msg + "\n이 점검은 자주 틀리는 표기만 찾습니다. 모든 맞춤법과 띄어쓰기를 잡아내지는 못합니다.", objectName="hint")
+        note.setWordWrap(True); v.addWidget(note)
+        h = QHBoxLayout(); h.setSpacing(6)
+        ok = QPushButton("표시한 것 고치기", objectName="primary"); ok.setEnabled(bool(n)); ok.clicked.connect(self.done_ok)
+        ok.setToolTip("표시가 켜진 줄만 고칩니다. [되돌리기]로 되돌릴 수 있습니다.")
+        no = QPushButton("닫기"); no.clicked.connect(self.reject)
+        for b in (ok, no):
+            b.setFixedHeight(38); h.addWidget(b, 1)
+        v.addLayout(h)
+
+    def done_ok(self):
+        for it, i, bad, good in self.rows:
+            if it.checkState(0) == Qt.Checked:
+                self.chosen.setdefault(i, set()).add((bad, good))
+        self.accept()
+
+
+# ───────────────────────── 기존 PPT 손질 창 ─────────────────────────
+class RetouchDialog(QDialog):
+    SIZES = {"title": [0, 28, 32, 36, 40, 44], "sub": [0, 18, 20, 22, 24, 28], "body": [0, 14, 16, 18, 20, 22, 24]}
+    SPACES = [("그대로", 0), ("좁게 (1.0)", 1.0), ("보통 (1.2)", 1.2), ("넓게 (1.5)", 1.5)]
+    ALIGNS = [("그대로", ""), ("왼쪽", "l"), ("가운데", "c")]
+
+    def __init__(self, parent, cfg, logo=""):
+        super().__init__(parent)
+        self.setWindowTitle("기존 PPT 손질 - 원래 모양은 그대로, 글자만 한꺼번에 맞춤"); self.resize(820, 700)
+        self.cfg, self.path = cfg, ""
+        v = QVBoxLayout(self); v.setContentsMargins(14, 14, 14, 14); v.setSpacing(8)
+        h = QHBoxLayout(); h.setSpacing(6)
+        self.b_file = QPushButton("손질할 PPT 고르기"); self.b_file.clicked.connect(self.pick)
+        self.b_file.setToolTip("손질할 PPT 파일(.pptx)을 고릅니다. 원본은 바뀌지 않습니다.")
+        self.name = QLabel("고른 파일 없음", objectName="hint")
+        h.addWidget(self.b_file); h.addWidget(self.name, 1); v.addLayout(h)
+
+        box = QGroupBox("글자  (제목 / 소제목 / 본문별로)"); g = QGridLayout(box); g.setHorizontalSpacing(8); g.setVerticalSpacing(6)
+        for c, name in enumerate(("글꼴", "크기", "줄 간격", "정렬"), 1):
+            g.addWidget(QLabel(name, objectName="hint"), 0, c)
+        fams = ["그대로"] + QFontDatabase.families(QFontDatabase.Korean)
+        self.w = {}
+        for r, (key, name) in enumerate((("title", "제목"), ("sub", "소제목"), ("body", "본문")), 1):
+            f = Combo(); f.addItems(fams)
+            z = Combo()
+            for pt in self.SIZES[key]:
+                z.addItem(f"{pt}pt" if pt else "그대로", pt)
+            sp = Combo()
+            for nm, val in self.SPACES:
+                sp.addItem(nm, val)
+            g.addWidget(QLabel(name, objectName="field"), r, 0); g.addWidget(f, r, 1); g.addWidget(z, r, 2); g.addWidget(sp, r, 3)
+            al = None
+            if key != "sub":
+                al = Combo()
+                for nm, val in self.ALIGNS:
+                    al.addItem(nm, val)
+                g.addWidget(al, r, 4)
+            self.w[key] = (f, z, sp, al)
+            f.setToolTip(f"{name} 글꼴을 하나로 맞춥니다. '그대로'면 바꾸지 않습니다.")
+            z.setToolTip(f"{name} 글자 크기를 맞춥니다." + (" 본문은 단계가 깊을수록 2pt씩 작아집니다." if key == "body" else ""))
+            sp.setToolTip(f"{name}의 줄 간격을 맞춥니다.")
+        g.setColumnStretch(1, 3)
+        tip = QLabel("제목: 제목 칸(없으면 맨 위의 짧은 글)  ·  소제목: 부제 칸과 굵게 쓴 짧은 줄  ·  본문: 그 밖의 글과 표 안의 글", objectName="hint")
+        g.addWidget(tip, 4, 0, 1, 5)
+        v.addWidget(box)
+
+        box2 = QGroupBox("내용 · 덧붙이기"); g2 = QGridLayout(box2); g2.setHorizontalSpacing(8); g2.setVerticalSpacing(6)
+        self.spell = QCheckBox("자주 틀리는 표기 고치기 (됬→됐, 몇일→며칠, 성공율→성공률 등 확실한 것만)")
+        self.dates = QCheckBox("날짜 형식 맞추기 (2026-12-22, 2026.12.22 → 2026. 12. 22.)")
+        self.page = QCheckBox("쪽 번호 넣기 (이미 있는 장은 건너뜀)")
+        self.use_logo = QCheckBox("일괄 설정의 기관 로고 넣기" + ("" if logo else "  (일괄 설정에서 로고를 먼저 골라야 합니다)"))
+        self.use_logo.setEnabled(bool(logo)); self.logo = logo
+        self.footer = QLineEdit(); self.footer.setPlaceholderText("바닥글 (비우면 넣지 않음)")
+        self.find = QLineEdit(); self.find.setPlaceholderText("찾을 말"); self.to = QLineEdit(); self.to.setPlaceholderText("바꿀 말")
+        for r, w_ in enumerate((self.spell, self.dates, self.page, self.use_logo)):
+            g2.addWidget(w_, r, 0, 1, 3)
+        g2.addWidget(QLabel("바닥글", objectName="field"), 4, 0); g2.addWidget(self.footer, 4, 1, 1, 2)
+        g2.addWidget(QLabel("낱말 바꾸기", objectName="field"), 5, 0); g2.addWidget(self.find, 5, 1); g2.addWidget(self.to, 5, 2)
+        v.addWidget(box2)
+
+        self.out = QPlainTextEdit(); self.out.setReadOnly(True)
+        self.out.setPlaceholderText("PPT를 고르면 점검 결과가 여기에 나옵니다.\n(글꼴이 섞인 장, 작은 글자, 제목 없는 장, 넘칠 수 있는 글, 자주 틀리는 표기)")
+        v.addWidget(self.out, 1)
+        h = QHBoxLayout(); h.setSpacing(6)
+        self.go = QPushButton("손질해서 새 파일로 저장", objectName="primary"); self.go.setEnabled(False); self.go.clicked.connect(self.run)
+        self.go.setToolTip("위에서 정한 대로 손질해 새 파일로 저장합니다. 원본 파일은 그대로 남습니다.")
+        cl = QPushButton("닫기"); cl.clicked.connect(self.reject)
+        for b in (self.go, cl):
+            b.setFixedHeight(38); h.addWidget(b, 1)
+        v.addLayout(h)
+
+    def pick(self):
+        path, _ = QFileDialog.getOpenFileName(self, "손질할 PPT 고르기", self.cfg.get("dir", ""), "파워포인트 (*.pptx)")
+        if path:
+            self.load(path)
+
+    def load(self, path):
+        try:
+            a = retouch.analyze(path)
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"PPT를 읽지 못했습니다.\n\n{e}"); return
+        self.path = path; self.name.setText(path); self.go.setEnabled(True)
+        lines = [f"슬라이드 {a['slides']}장", "쓰인 글꼴: " + (", ".join(f for f, _ in a["fonts"][:8]) or "(틀에 정해진 글꼴만 씀)"), ""]
+        lines += ["[확인할 곳]"] + ([f"  {n:02d}장  {m}" for n, m in a["issues"]] or ["  없음"]) + [""]
+        lines += ["[자주 틀리는 표기]"] + ([f"  {n:02d}장  {b} → {g}" + ("" if s else "  (문맥 확인)") for n, b, g, _, s in a["spelling"]] or ["  없음"])
+        self.out.setPlainText("\n".join(lines))
+
+    def options(self):
+        o = dict(font={}, size={}, spacing={}, align={})
+        for key, (f, z, sp, al) in self.w.items():
+            o["font"][key] = "" if f.currentIndex() == 0 else f.currentText()
+            o["size"][key] = z.currentData(); o["spacing"][key] = sp.currentData()
+            if al is not None:
+                o["align"][key] = al.currentData()
+        o.update(spell=self.spell.isChecked(), dates=self.dates.isChecked(), page_no=self.page.isChecked(), footer=self.footer.text().strip(),
+                 logo=self.logo if self.use_logo.isChecked() else "", replace=[(self.find.text(), self.to.text())] if self.find.text() else [])
+        return o
+
+    def run(self):
+        base, ext = os.path.splitext(self.path)
+        out, _ = QFileDialog.getSaveFileName(self, "손질한 PPT 저장", base + " 손질" + ext, "파워포인트 (*.pptx)")
+        if not out:
+            return
+        if not out.lower().endswith(".pptx"):
+            out += ".pptx"
+        try:
+            r = retouch.retouch(self.path, out, self.options())
+        except PermissionError:
+            QMessageBox.warning(self, APP, "저장하지 못했습니다.\n같은 이름의 파일이 파워포인트에 열려 있으면 닫고 다시 해 주세요."); return
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"손질하지 못했습니다.\n\n{e}"); return
+        done = "\n".join(f"  {k}: {n}곳" for k, n in r["changed"].items()) or "  바꾼 것이 없습니다. (모두 '그대로'로 두셨습니다)"
+        self.out.setPlainText(f"저장했습니다: {out}\n\n[손질한 내용]\n{done}\n\n원본 파일은 그대로 있습니다.")
+        if QMessageBox.question(self, APP, "손질한 PPT를 저장했습니다.\n지금 열어 볼까요?") == QMessageBox.Yes and hasattr(os, "startfile"):
+            os.startfile(out)
 
 
 # ───────────────────────── 본 창 ─────────────────────────
@@ -1003,9 +1201,9 @@ class Main(QMainWindow):
         self.recent_menu = QMenu(self); self.b_recent.setMenu(self.recent_menu); self.recent_menu.aboutToShow.connect(self.fill_recent)
         h.addWidget(self.b_recent)
         h.addStretch(1)
-        for name, fn in (("찾아 바꾸기", self.find_replace), ("도움말", self.show_help)):
+        for name, fn in (("맞춤법 점검", self.spell_check), ("기존 PPT 손질", self.retouch_ppt), ("찾아 바꾸기", self.find_replace), ("도움말", self.show_help)):
             b = QPushButton(name); b.setFixedWidth(104); b.clicked.connect(fn); h.addWidget(b)
-        b = QPushButton("일괄 설정  (글꼴 · 크기 · 정렬 · 색)"); b.setFixedWidth(250); b.clicked.connect(self.settings); h.addWidget(b)
+        b = QPushButton("일괄 설정  (글꼴 · 크기 · 정렬 · 색)"); b.setFixedWidth(236); b.clicked.connect(self.settings); h.addWidget(b)
         return h
 
     # ── 왼쪽: 내용 넣기
@@ -1095,6 +1293,28 @@ class Main(QMainWindow):
         save = QPushButton("PPT로 저장", objectName="primary"); save.clicked.connect(self.save)
         v.addWidget(save)
         return g
+
+    # ── 맞춤법 점검 · 기존 PPT 손질
+    def spell_check(self):
+        if not self.slides:
+            QMessageBox.information(self, APP, "먼저 슬라이드를 만들어 주세요.")
+            return
+        d = SpellDialog(self, self.slides)
+        if d.exec() != QDialog.Accepted or not d.chosen:
+            return
+        self.snap()
+        n = 0
+        for i, pairs in d.chosen.items():
+            s = self.slides[i]
+            s["title"] = spell.fix(s["title"], chosen=pairs); s["body"] = spell.fix(s["body"], chosen=pairs); n += len(pairs)
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        self.statusBar().showMessage(f"표기 {n}가지를 고쳤습니다. [되돌리기]로 되돌릴 수 있습니다.")
+
+    def retouch_ppt(self, path=""):
+        d = RetouchDialog(self, self.cfg, self.opt["logo"] if os.path.exists(self.opt["logo"] or "") else "")
+        if path:
+            d.load(path)
+        d.exec()
 
     # ── 모양 · 문구 · 틀 · 내보내기
     def shape_changed(self, i):
@@ -1831,6 +2051,9 @@ def main():
             assert engine.read_work(out) is not None, "작업 내용을 PPT에 넣지 못함"
             write_pdf(os.path.join(os.path.dirname(out), "selftest.pdf"), [p for _, p in engine.build_pages(w.slides, engine.THEMES[0])], 6)
             export.summary_docx(w.slides, os.path.join(os.path.dirname(out), "selftest.docx"))
+            fixed = os.path.join(os.path.dirname(out), "selftest 손질.pptx")
+            retouch.retouch(out, fixed, dict(font=dict(title="맑은 고딕", sub="", body="맑은 고딕"), size=dict(title=36, sub=0, body=18), spell=True, page_no=True))
+            assert retouch.analyze(fixed)["slides"] and spell.fix("검토가 됬습니다") == "검토가 됐습니다", "손질·맞춤법 점검 실패"
             w.opt.update(engine.DEFAULT_OPT); engine.set_opt(w.opt)
             assert outline.read_file(out).strip(), "만든 PPT를 다시 읽지 못함"
             w.show(); app.processEvents(); ok = not w.grab().isNull()
