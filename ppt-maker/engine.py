@@ -20,6 +20,7 @@ DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l"
                    deco_art=True, auto_art=True, toc=True, show_sec=False, logo="", ratio="16:9", emph_num=False,
                    vary=True, transition="",
                    # 글자: 제목 · 소제목 따로 (비워 두면 본문 글꼴을 따름)
+                   detail=2,           # 상세도: 2 모두 보임 · 1 큰·가운데 항목만 · 0 큰 항목만 (접은 내용은 발표자 메모로)
                    title_font="", sub_font="", title_scale=1.0, sub_scale=1.0, title_spacing=1.0, sub_spacing=1.0)
 OPT = dict(DEFAULT_OPT)
 
@@ -1004,6 +1005,11 @@ def build_pages(slides, t):
             pages = image_pages(t, title, paths, items, n, left)
         else:
             items = parse_items(ls)
+            if OPT["detail"] < 2:               # 상세도 다이얼: 깊은 단계는 접어서 발표자 메모로 옮긴다 (지우지 않음)
+                folded = [x for l, x in items if l > OPT["detail"]]
+                items = [(l, x) for l, x in items if l <= OPT["detail"]]
+                if folded:
+                    notes = "\n".join(v for v in (notes, "[접어 둔 내용]", *("· " + plain(x) for x in folded)) if v)
             flat = all(l == 0 for l, _ in items)
             shape = slide_shape(sl.get("body", ""))
             if shape not in SHAPES:        # 자동: 같은 모양이 이어지면 카드 모양으로 바꿔 준다

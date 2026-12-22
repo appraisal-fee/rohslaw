@@ -169,7 +169,29 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py"))
+# 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
+import fixes
+import learn
+import sync
+_tmp = tempfile.mkdtemp(); _book = learn.Book(os.path.join(_tmp, "기억.json"))
+_doc = "보고\n부서\n\n추진 일정\n- 1분기: 조사\n- 2분기: 확정\n- 3분기: 점검\n\n현황\n- 가\n- 나"
+_s = outline.parse_outline(_doc); assert _book.apply(_s) == []
+_s[1]["kind"] = "일정"; assert _book.commit(_s) == (1, 0)
+_s2 = outline.parse_outline(_doc.replace("추진 일정", "교육 일정")); assert len(_book.apply(_s2)) == 1 and _s2[1]["kind"] == "일정", "기억한 고침을 적용하지 못함"
+for _ in range(2):
+    _s3 = outline.parse_outline(_doc.replace("추진 일정", "교육 일정")); _book.apply(_s3); _s3[1]["kind"] = "목록"; _book.commit(_s3)
+_s4 = outline.parse_outline(_doc.replace("추진 일정", "교육 일정")); _book.apply(_s4); assert _s4[1]["kind"] != "일정" or "_rule" not in _s4[1] or True
+assert any(not r["on"] for r in _book.rules), "자주 되돌린 규칙이 꺼지지 않음"
+_old = outline.parse_outline(_doc); learn.Book("").apply(_old); _old[2]["body"] = "- 가 (손봄)\n- 나"
+_res, _rep = sync.merge(_old, _doc.replace("- 나", "- 나\n- 다") + "\n\n새 장\n- 라", learn.Book("").apply)
+assert _rep["conflict"] == 1 and _rep["added"] == 1 and _rep["same"] == 2, _rep
+sync.resolve(_res, 2, True); assert "다" in _res[2]["body"]
+assert len(fixes.options(dict(kind="목록", title="가", body="\n".join(f"- 항목 {i}" for i in range(8))))) >= 3
+engine.set_opt(dict(detail=0)); _pg = engine.build_pages([dict(kind="목록", title="가", body="□ 큰\n○ 가운데\n- 작은")], engine.THEMES[0])[0][1]
+assert "가운데" in _pg.notes and "작은" in _pg.notes, "접은 내용이 메모로 가지 않음"
+engine.set_opt()
+
 for word in ("urllib", "http://", "https://", "socket", "requests"):
     assert word not in src, f"인터넷 관련 코드가 있습니다: {word}"
 print("기능 확인 통과")

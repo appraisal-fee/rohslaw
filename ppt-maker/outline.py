@@ -80,7 +80,7 @@ def parse_outline(text):
             kind = "맺음"
         else:
             kind = guess_kind(body)
-        slides.append(dict(kind=kind, title=title, body="\n".join(body)))
+        slides.append(dict(kind=kind, title=title, body="\n".join(body), _src="\n".join(b)))
     return slides
 
 
