@@ -163,3 +163,35 @@ def apply(slides, facts=True, speech=False, on_slide=True):
                 lines.append(TALK_TAG + t); ns += 1
         sl["body"] = "\n".join(lines)
     return nf, ns
+
+
+def headline(sl):
+    """표·차트·숫자 장의 주제어 제목을 '핵심이 담긴 제목'으로 바꾼 것. 만들 수 없으면 ''"""
+    title = sl.get("title", "").strip()
+    if not title or ":" in title or "→" in title or len(title) > 22:
+        return ""
+    if sl.get("kind") == "숫자":
+        pairs = [engine.split_pair(engine.strip_mark(l)) for l in engine.body_lines(sl.get("body", ""))]
+        pairs = [(a, b) for a, b in pairs if a and b]
+        return f"{title}: {pairs[0][1]} {pairs[0][0]}" if pairs and len(pairs[0][0]) + len(pairs[0][1]) <= 24 else ""
+    cats, ser, timed = series_of(sl)
+    if len(cats) < 2 or not ser:
+        return ""
+    if any(u not in ("%", "퍼센트") for _, _, u in ser):
+        ser = [x for x in ser if x[2] not in ("%", "퍼센트")]
+    name, vals, unit = ser[0]
+    who = f"{name} " if len(ser) > 1 else ""
+    if timed:
+        a, b = vals[0], vals[-1]; p = pct(a, b)
+        if a == b:
+            return f"{title}: {who}{cats[0]}부터 {cats[-1]}까지 변동 없음"
+        word = "증가" if b > a else "감소"
+        size = f"{p:.0f}%" if p is not None and unit not in ("%", "퍼센트") else fmt(abs(b - a), "%p" if unit in ("%", "퍼센트") else unit)
+        return f"{title}: {who}{cats[0]} 대비 {cats[-1]} {size} {word}"
+    hi = max(range(len(vals)), key=lambda i: vals[i])
+    if len(set(vals)) == 1:
+        return ""
+    total = sum(vals)
+    if unit not in ("%", "퍼센트") and total > 0 and all(v >= 0 for v in vals) and len(vals) >= 3:
+        return f"{title}: {who}{cats[hi]}{josa(cats[hi], '이', '가')} {vals[hi] / total * 100:.0f}%로 가장 많음"
+    return f"{title}: {who}{cats[hi]}{josa(cats[hi], '이', '가')} {fmt(vals[hi], unit)}로 가장 높음"
