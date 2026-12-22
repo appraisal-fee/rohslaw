@@ -24,6 +24,7 @@ import bank
 import engine
 import export
 import fixes
+import insight
 import learn
 import numcheck
 import outline
@@ -35,7 +36,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.3"
+VERSION = "4.4"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -317,6 +318,11 @@ HELP = """[쓰는 순서]
 · [내보내기] → 한꺼번에 모두 만들기: 발표용 PPT · 요약판 PPT · 유인물 PDF · 발표 원고 · 요약 문서를 한 폴더에 만듭니다.
 · [디자인 견주기] (오른쪽): 지금 장을 14종 디자인으로 한꺼번에 보고 고릅니다.
 · [도구] → 용어 통일 · 한 장 요약 만들기 · 진행 막대 넣기. 목차의 장 이름은 슬라이드 쇼에서 누르면 그 장으로 건너갑니다.
+
+[설명 자동 넣기]  맨 위 [도구]
+· 표·차트 해석: 숫자를 읽어 '1월 120건 → 4월 150건, 25% 증가', '가장 높은 항목은 …' 같은 문장을 슬라이드 옆과 발표자 메모에 넣습니다.
+· 발표 말: 모든 장에 그 장에서 할 말을 발표자 메모로 넣습니다. [한 번에 만들기]를 쓰면 함께 들어갑니다.
+· 숫자에서 바로 확인되는 사실만 적습니다. 좋다·나쁘다 같은 판단과 원인은 직접 덧붙여 주세요.
 
 [표 · 차트 넣기]  가운데
 · 표처럼 생긴 칸에 바로 쓰거나, 엑셀에서 복사한 칸을 Ctrl+V로 붙여넣습니다. 엑셀·CSV 파일에서 바로 가져올 수도 있습니다.
@@ -791,11 +797,13 @@ class GridDialog(QDialog):
         end = QHBoxLayout(); end.setSpacing(6); v.addLayout(end)
         self.ok = QPushButton("슬라이드에 넣기", objectName="primary"); self.ok.setToolTip("지금 보이는 모습으로 슬라이드를 만듭니다."); self.ok.clicked.connect(self.accept)
         no = QPushButton("닫기"); no.setToolTip("넣지 않고 닫습니다."); no.clicked.connect(self.reject)
-        end.addStretch(3); end.addWidget(no, 1); end.addWidget(self.ok, 2)
+        self.ins = QCheckBox("해석 문장 함께 넣기"); self.ins.setChecked(main.cfg.get("grid_ins", True))
+        self.ins.setToolTip("숫자를 읽어 해석 문장(가장 큰 값, 늘고 줄어든 정도, 합계, 비중)을 표·차트 옆에 넣습니다.\n넣은 뒤에 내용 칸에서 고치거나 지울 수 있습니다.")
+        end.addWidget(self.ins, 3); end.addWidget(no, 1); end.addWidget(self.ok, 2)
         self.edit = bool(sl) and sl.get("kind") in ("표", "차트")
         if self.edit:
             self.load(sl); self.ok.setText("이 슬라이드 고치기")
-        for sig in (self.grid.changed, self.look.currentIndexChanged, self.unit.textChanged, self.title.textChanged, self.hi.currentIndexChanged):
+        for sig in (self.grid.changed, self.look.currentIndexChanged, self.unit.textChanged, self.title.textChanged, self.hi.currentIndexChanged, self.ins.toggled):
             sig.connect(self.refresh)
         self.refresh()
 
@@ -865,11 +873,19 @@ class GridDialog(QDialog):
         chart = dict(kind="차트", title=title, body="\n".join(head + [text] + extra))
         return [table, dict(chart, body="\n".join(head + [text]))] if look.startswith("표와") else [chart]
 
+    def result(self):
+        """넣을 슬라이드 (해석 문장 포함)"""
+        out = self.slides()
+        self.main.cfg["grid_ins"] = self.ins.isChecked()
+        if self.ins.isChecked() and out:
+            insight.apply(out[-1:], facts=True)
+        return out
+
     def refresh(self, *_):
         self.fill_hi()
         chart = self.look.currentText() != "표"
         self.unit.setEnabled(chart); self.hi.setEnabled(chart)
-        sl = self.slides(); rows = self.grid.rows(); warn = ""
+        sl = self.result(); rows = self.grid.rows(); warn = ""
         if not sl:
             self.view.show_page(None, "왼쪽 표에 내용을 쓰거나 엑셀에서 붙여넣으세요.\n\n첫 줄은 머리글(구분 · 건수 …),\n첫 칸은 항목 이름입니다."); self.msg.setText(""); self.ok.setEnabled(False)
             return
@@ -1814,6 +1830,7 @@ class Main(QMainWindow):
                               ("예행연습  (내 말 빠르기 익히기)", self.rehearse, "장을 넘기며 말해 보면 걸린 시간을 재어, 다음부터 발표 시간 어림에 씁니다."),
                               ("슬라이드 은행", self.open_bank, "전에 만든 장을 찾아 지금 작업에 넣습니다."),
                               ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."),
+                              ("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장(가장 큰 값, 늘고 줄어든 정도, 합계, 비중)을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
                               ("한 장 요약 만들기", self.make_summary, "모든 장의 제목과 첫 항목을 모아 '핵심 요약' 한 장을 표지 다음에 만듭니다.")):
             a = tm.addAction(name, fn); a.setToolTip(tip)
         tm.addSeparator()
@@ -2040,6 +2057,7 @@ class Main(QMainWindow):
         self.split(force=True)
         if self.slides:
             self.auto_fix_all(quiet=True)
+            self.add_insight("all")                    # 표·차트 해석과 발표 말까지 넣는다
             self.save()
 
     def save_bundle(self):
@@ -2095,6 +2113,28 @@ class Main(QMainWindow):
             g.addWidget(b, (i // 5) * 2, i % 5); g.addWidget(lab, (i // 5) * 2 + 1, i % 5)
         d.exec()
 
+    def add_insight(self, mode=None):
+        if not self.need_slides():
+            return
+        if mode is None:
+            n = sum(1 for s in self.slides if insight.describe(s))
+            box = QMessageBox(QMessageBox.Question, APP, f"설명을 자동으로 넣습니다.  (해석할 수 있는 표·차트: {n}장)\n\n"
+                              "· 표·차트 해석: 숫자에서 바로 확인되는 사실(가장 큰 값, 늘고 줄어든 정도, 합계, 비중)을 슬라이드 옆과 발표자 메모에 넣습니다.\n"
+                              "· 발표 말: 모든 장에 그 장에서 할 말을 발표자 메모로 넣습니다.\n\n전에 자동으로 넣은 설명은 새것으로 바뀌고, 직접 쓴 내용은 그대로 둡니다.", parent=self)
+            b1 = box.addButton("표·차트 해석만", QMessageBox.AcceptRole); b2 = box.addButton("해석 + 모든 장 발표 말", QMessageBox.AcceptRole)
+            b3 = box.addButton("자동 설명 지우기", QMessageBox.DestructiveRole); box.addButton("취소", QMessageBox.RejectRole); box.exec()
+            mode = {b1: "facts", b2: "all", b3: "clear"}.get(box.clickedButton())
+            if not mode:
+                return
+        self.snap()
+        nf, ns = insight.apply(self.slides, facts=mode != "clear", speech=mode == "all")
+        for s in self.slides:                         # 프로그램이 넣은 설명은 '내가 고친 것'으로 보지 않는다
+            if "_auto" in s and s["_auto"][0] == s["kind"]:
+                s["_auto"] = [s["kind"], s["title"], s["body"]]
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        self.statusBar().showMessage("자동 설명을 지웠습니다." if mode == "clear" else f"표·차트 해석 {nf}장" + (f", 발표 말 {ns}장" if ns else "") + "을 넣었습니다. [되돌리기]로 되돌릴 수 있습니다.")
+        return nf, ns
+
     def unify_terms(self):
         if not self.need_slides():
             return
@@ -2147,7 +2187,7 @@ class Main(QMainWindow):
             d.grid.set_rows(rows); d.title.setText(title)
         if d.exec() != QDialog.Accepted:
             return
-        new = d.slides()
+        new = d.result(); save_json("config.json", self.cfg)
         if not new:
             return
         self.snap()
@@ -3308,6 +3348,7 @@ def main():
             gd = GridDialog(w); gd.grid.paste("구분\t건수\n가\t10\n나\t20"); gd.look.setCurrentText("막대 차트")
             assert gd.slides()[0]["kind"] == "차트" and engine.parse_chart(engine.body_lines(gd.slides()[0]["body"]))["series"], "표·차트 넣기 실패"
             assert questions.find([dict(kind="목록", title="가", body="- KPI 대폭 개선")]), "예상 질문 실패"
+            assert insight.describe(dict(kind="차트", title="가", body="1월|10\n2월|14\n3월|9")) and insight.talk(w.slides[1]), "설명 자동 넣기 실패"
             assert terms.find([dict(kind="목록", title="가", body="- 환자 안전 강화\n- 환자안전 교육")]), "용어 통일 실패"
             keep_ = copy.deepcopy(w.slides); w.auto_fix(); w.slides = keep_
             w.bank = bank.Bank(os.path.join(os.path.dirname(out), "은행.json")); assert w.bank.add_deck("시험", w.slides) and w.bank.search(w.slides[1]["title"]), "슬라이드 은행 실패"

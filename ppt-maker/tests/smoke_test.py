@@ -169,7 +169,7 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py"))
 # 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
 import fixes
 import learn
