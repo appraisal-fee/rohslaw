@@ -34,6 +34,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -81,6 +82,15 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private HorizontalScrollView middleScroll;
     private LinearLayout middleRow;
     private View micKey;
+    // 마이크만 화면: 삼성 키보드 등을 기본으로 두고 말할 때만 이 키보드로 넘어오는 방식
+    private boolean micOnly;
+    private boolean micOnlyKeys;          // 마이크만 화면에서 잠깐 자판을 펼침
+    private boolean returnArmed;          // 이번 말하기가 끝나면 이전 키보드로 돌아감
+    private View bodyView;
+    private View micPanel;
+    private ImageView bigMic;
+    private View bigMicBox;
+    private TextView bigHint;
     private ImageView micIcon;
     private KeyboardView.Key spaceKey;
     private String spaceText = "";
@@ -224,6 +234,21 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
     };
 
+    private final Runnable autoListen = new Runnable() {
+        @Override
+        public void run() {
+            if (micOnly && !micOnlyKeys && !wantListening) toggleMic();
+        }
+    };
+
+    private final Runnable goBack = new Runnable() {
+        @Override
+        public void run() {
+            if (!micOnly || wantListening || micOnlyKeys) return;
+            if (!backToPrevious()) setBigHint("이전 키보드가 없습니다. 아래 ⌨ 자판을 쓰세요.");
+        }
+    };
+
     private final Runnable clearStatus = new Runnable() {
         @Override
         public void run() {
@@ -360,6 +385,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
         root.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
+        bodyView = body;
+        micPanel = buildMicPanel();
+        root.addView(micPanel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rowsHeight));
+        applyMicOnly();
         buildKeys();
         showIdle(null);
         return root;
@@ -423,10 +452,176 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             if (!wantListening) showIdle(null);
             scheduleAfterInput();
         }
+        micOnlyKeys = false;
+        returnArmed = false;
+        handler.removeCallbacks(goBack);
+        micOnly = wantMicOnly();
+        applyMicOnly();
+        if (micOnly && !wantListening) {
+            handler.removeCallbacks(autoListen);
+            handler.postDelayed(autoListen, 250);
+        }
+    }
+
+    @Override
+    protected void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {
+        super.onCurrentInputMethodSubtypeChanged(subtype);
+        boolean want = wantMicOnly();
+        if (want == micOnly) return;
+        micOnly = want;
+        micOnlyKeys = false;
+        applyMicOnly();
+        if (micOnly && !wantListening) {
+            handler.removeCallbacks(autoListen);
+            handler.postDelayed(autoListen, 250);
+        }
+    }
+
+    /** 다른 키보드의 마이크 단추로 불려 왔거나(음성 입력), 설정에서 '마이크만'을 골랐으면 마이크 화면을 띄운다. */
+    private boolean wantMicOnly() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            InputMethodSubtype st = imm == null ? null : imm.getCurrentInputMethodSubtype();
+            if (st != null && "voice".equals(st.getMode())) return true;
+        } catch (RuntimeException ignored) {
+        }
+        return Store.flagOn(this, "mic_only", false);
+    }
+
+    private void applyMicOnly() {
+        if (bodyView == null || micPanel == null) return;
+        boolean panel = micOnly && !micOnlyKeys;
+        bodyView.setVisibility(panel ? View.GONE : View.VISIBLE);
+        micPanel.setVisibility(panel ? View.VISIBLE : View.GONE);
+        if (micKey != null) micKey.setVisibility(panel ? View.GONE : View.VISIBLE);
+        if (panel) setBigHint(null);
+    }
+
+    /** 이전에 쓰던 키보드(삼성 키보드 등)로 돌아간다. */
+    private boolean backToPrevious() {
+        commitAll();
+        try {
+            if (Build.VERSION.SDK_INT >= 28) return switchToPreviousInputMethod();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm == null || getWindow() == null || getWindow().getWindow() == null) return false;
+            return imm.switchToLastInputMethod(getWindow().getWindow().getAttributes().token);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void setBigHint(String text) {
+        if (bigHint == null) return;
+        if (text == null) {
+            text = wantListening ? "듣고 있습니다. 말이 끝나면 이전 키보드로 돌아갑니다."
+                    : "가운데 마이크를 누르고 말하세요.";
+        }
+        bigHint.setText(text);
+    }
+
+    /** 마이크만 화면: 큰 마이크와 ⌨ 자판 · ⌫ · ↵ · 돌아가기. */
+    private View buildMicPanel() {
+        LinearLayout panel = new LinearLayout(ui);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        bigHint = new TextView(ui);
+        bigHint.setTextColor(ui.getColor(R.color.kb_text));
+        bigHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        bigHint.setGravity(Gravity.CENTER);
+        bigHint.setSingleLine(true);
+        bigHint.setEllipsize(TextUtils.TruncateAt.END);
+        panel.addView(bigHint, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)));
+
+        FrameLayout center = new FrameLayout(ui);
+        LinearLayout box = new LinearLayout(ui);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundResource(R.drawable.key_mic);
+        bigMic = new ImageView(ui);
+        bigMic.setImageResource(R.drawable.ic_mic);
+        bigMic.setColorFilter(ui.getColor(R.color.kb_on_accent));
+        box.addView(bigMic, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        box.setContentDescription("말하기");
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buzz();
+                handler.removeCallbacks(goBack);
+                handler.removeCallbacks(autoListen);
+                toggleMic();
+            }
+        });
+        bigMicBox = box;
+        center.addView(box, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        panel.addView(center, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout row = new LinearLayout(ui);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels = {"⌨ 자판", "⌫", "↵", "↩ 돌아가기"};
+        String[] descs = {"자판 펼치기", "지우기", "줄 바꾸기", "이전 키보드로 돌아가기"};
+        for (int i = 0; i < labels.length; i++) {
+            final int which = i;
+            TextView b = new TextView(ui);
+            b.setText(labels[i]);
+            b.setContentDescription(descs[i]);
+            b.setGravity(Gravity.CENTER);
+            b.setSingleLine(true);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            b.setTextColor(ui.getColor(R.color.kb_text));
+            b.setBackgroundResource(R.drawable.key_func_bg);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    handler.removeCallbacks(goBack);
+                    handler.removeCallbacks(autoListen);
+                    micPanelButton(which);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(b, lp);
+        }
+        panel.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        return panel;
+    }
+
+    private void micPanelButton(int which) {
+        InputConnection ic = getCurrentInputConnection();
+        switch (which) {
+            case 0: // 자판 펼치기: 이번에는 이 키보드로 계속 쓴다
+                if (wantListening) userStop();
+                returnArmed = false;
+                micOnlyKeys = true;
+                applyMicOnly();
+                break;
+            case 1:
+                returnArmed = false;
+                commitAll();
+                if (ic != null) {
+                    CharSequence sel = ic.getSelectedText(0);
+                    if (sel != null && sel.length() > 0) ic.commitText("", 1);
+                    else ic.deleteSurroundingText(1, 0);
+                }
+                break;
+            case 2:
+                returnArmed = false;
+                commitAll();
+                if (ic != null) ic.commitText("\n", 1);
+                break;
+            default:
+                if (wantListening) hardStop();
+                returnArmed = false;
+                if (!backToPrevious()) setBigHint("이전 키보드가 없습니다. ⌨ 자판을 쓰세요.");
+        }
     }
 
     @Override
     public void onFinishInputView(boolean finishingInput) {
+        handler.removeCallbacks(autoListen);
+        handler.removeCallbacks(goBack);
+        returnArmed = false;
         hardStop();
         if (kiwi != null) {
             kiwi.release();
@@ -878,6 +1073,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void showIdle(String message) {
         updateMic();
+        if (micOnly && !micOnlyKeys) setBigHint(message);
+        if (returnArmed && !wantListening && !sessionActive) {
+            returnArmed = false;
+            if (heardAny) {
+                setBigHint("이전 키보드로 돌아갑니다… (마이크를 누르면 계속 말하기)");
+                handler.postDelayed(goBack, 900);
+            }
+        }
         if (message != null) {
             setStatus(message);
             handler.postDelayed(clearStatus, 3000);
@@ -892,6 +1095,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             micKeyOnBoard.accent = wantListening;
             micKeyOnBoard.label = wantListening ? "■" : "🎤";
             keysArea.invalidate();
+        }
+        if (bigMicBox != null) {
+            bigMicBox.setBackgroundResource(wantListening ? R.drawable.key_mic_on : R.drawable.key_mic);
+            if (!wantListening && bigMic != null) {
+                bigMic.setScaleX(1f);
+                bigMic.setScaleY(1f);
+            }
+            if (micOnly && !micOnlyKeys && wantListening) setBigHint(null);
         }
         if (micKey == null) return;
         micKey.setBackgroundResource(wantListening ? R.drawable.key_mic_on : R.drawable.key_mic);
@@ -3347,6 +3558,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         punct = Store.isPunct(this);
         continuous = Store.isContinuous(this);
         silenceMs = Store.getSilenceMs(this);
+        handler.removeCallbacks(goBack);
+        returnArmed = micOnly && !micOnlyKeys && Store.flagOn(this, "mic_only_return", true);
+        if (returnArmed) continuous = false;   // 한 번 말하고 돌아간다
         wantListening = true;
         errorStreak = 0;
         heardAny = false;
@@ -3501,6 +3715,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onRmsChanged(float rmsdB) {
         if (micIcon == null || !wantListening) return;
         float scale = 1f + Math.max(0f, Math.min(rmsdB, 10f)) / 25f;
+        if (bigMic != null && micPanel != null && micPanel.getVisibility() == View.VISIBLE) {
+            bigMic.setScaleX(scale);
+            bigMic.setScaleY(scale);
+        }
         micIcon.setScaleX(scale);
         micIcon.setScaleY(scale);
     }

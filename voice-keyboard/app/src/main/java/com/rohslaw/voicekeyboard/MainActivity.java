@@ -119,6 +119,29 @@ public class MainActivity extends Activity {
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
                 + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
 
+        section("삼성 키보드와 함께 쓰기");
+        toggle("마이크만 보이기", Store.flagOn(this, "mic_only", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "mic_only", checked);
+            }
+        });
+        toggle("말이 끝나면 이전 키보드로 돌아가기", Store.flagOn(this, "mic_only_return", true),
+                new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "mic_only_return", checked);
+            }
+        });
+        hint("글자는 삼성 키보드로 치고, 말할 때만 이 키보드로 넘어오는 방식입니다. "
+                + "① 삼성 키보드를 기본 키보드로 두고 ② 휴대폰 설정에서 '내비게이션 바에 키보드 버튼 표시'를 켭니다. "
+                + "③ 말하고 싶을 때 화면 맨 아래 오른쪽의 키보드 단추로 '말로 쓰는 키보드'를 고르면 "
+                + "자판 없이 큰 마이크가 뜨고 바로 듣기 시작하며, 말이 끝나면 삼성 키보드로 저절로 돌아갑니다. "
+                + "마이크 화면의 ⌨ 자판을 누르면 이번에는 천지인·쿼티 자판으로 계속 쓸 수 있습니다.");
+        hint("이 키보드는 안드로이드 표준 '음성 입력'으로도 등록되어 있어, 표준 방식을 따르는 키보드(일부 구형 휴대폰 키보드 등)에서는 "
+                + "그 키보드의 마이크 단추로 바로 이 마이크 화면이 뜰 수 있습니다. 최신 삼성 키보드의 마이크 단추는 "
+                + "삼성·구글 음성 입력만 부르므로 위 ③의 방법을 쓰세요.");
+
         section("시험 입력");
         EditText test = new EditText(this);
         test.setHint("여기를 눌러 자판과 말하기를 시험해 보세요");

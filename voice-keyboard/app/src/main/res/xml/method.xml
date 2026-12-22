@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="com.rohslaw.voicekeyboard.MainActivity"
-    android:supportsSwitchingToNextInputMethod="true" />
+    android:supportsSwitchingToNextInputMethod="true">
+
+    <!-- 보통 쓰는 자판 -->
+    <subtype
+        android:label="말로 쓰는 키보드"
+        android:subtypeId="0x4b4f4b42"
+        android:imeSubtypeLocale="ko_KR"
+        android:languageTag="ko-KR"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeExtraValue="AsciiCapable" />
+
+    <!-- 음성 입력: 다른 키보드의 마이크 단추가 이 항목을 찾아 부를 수 있다 (안드로이드 표준 방식).
+         불려 오면 마이크만 화면을 띄우고, 말이 끝나면 원래 키보드로 돌아간다. -->
+    <subtype
+        android:label="말로 쓰는 키보드 음성 입력"
+        android:subtypeId="0x4b4f5643"
+        android:imeSubtypeLocale="ko_KR"
+        android:languageTag="ko-KR"
+        android:imeSubtypeMode="voice"
+        android:isAuxiliary="true" />
+</input-method>
