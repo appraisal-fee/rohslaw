@@ -20,6 +20,7 @@ DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l"
                    deco_art=True, auto_art=True, toc=True, show_sec=False, logo="", ratio="16:9", emph_num=False,
                    vary=True, transition="",
                    # 글자: 제목 · 소제목 따로 (비워 두면 본문 글꼴을 따름)
+                   progress=False,     # 쪽마다 맨 아래에 '지금 어디쯤인지' 보여 주는 진행 막대
                    appendix=True,      # 상세도로 접은 내용을 부록 장으로 만들고, 본문↔부록을 오가는 단추를 단다
                    detail=2,           # 상세도: 2 모두 보임 · 1 큰·가운데 항목만 · 0 큰 항목만 (접은 내용은 발표자 메모로)
                    title_font="", sub_font="", title_scale=1.0, sub_scale=1.0, title_spacing=1.0, sub_spacing=1.0)
@@ -598,7 +599,9 @@ def toc_page(t, sections, n):
     rh = min(0.85, h / len(sections)); y0 = y + (h - rh * len(sections)) / 2 if t["layout"] == "side" else y
     for i, sec in enumerate(sections):
         text(s, x, y0 + rh * i, 1.0, rh, f"{i + 1:02d}", S(26), emc(t) if t["layout"] != "minimal" else t["accent"], True, anchor="m")
+        s.ops[-1]["toc"] = i
         text(s, x + 1.2, y0 + rh * i, w - 1.2, rh, sec, S(22), t["text"], anchor="m")
+        s.ops[-1]["toc"] = i
     return s
 
 
@@ -977,7 +980,7 @@ def build_pages(slides, t):
     global XF
     XF = 0.75 if OPT["ratio"] == "4:3" else 1.0
     t = themed(t)
-    out = []; sec = 0; last_shape = ""; hidden = []
+    out = []; sec = 0; last_shape = ""; hidden = []; sec_at = []
     CUR["sec"] = ""
     sections = [sl.get("title", "").strip() for sl in slides if sl.get("kind") == "간지" and sl.get("title", "").strip()]
     toc_done = not (OPT["toc"] and len(sections) >= 2)
@@ -994,6 +997,8 @@ def build_pages(slides, t):
                 pages.append(toc_page(t, sections, n + 1)); toc_done = True
         elif kind == "간지":
             sec += 1; CUR["sec"] = title
+            if title:
+                sec_at.append(len(out))
             pages = [section_page(t, title, f"{sec:02d}", ls[0] if ls else "", choose_art(sl, OPT["deco_art"]))]
         elif kind == "맺음":
             pages = [section_page(t, title or "감사합니다", "", ls[0] if ls else "", choose_art(sl, False))]
@@ -1050,6 +1055,14 @@ def build_pages(slides, t):
         for p in pages:
             jump_button(p, t, "◂ 본문으로", at)
         out += [(idx, p) for p in pages]
+    for _, p in out:                            # 목차의 장 이름을 누르면 그 장으로 건너간다
+        for o in p.ops:
+            if "toc" in o and o["toc"] < len(sec_at):
+                o["link"] = sec_at[o["toc"]]
+    if OPT["progress"] and len(out) > 2:        # 진행 막대
+        for i, (idx, p) in enumerate(out):
+            if slides[idx].get("kind") not in ("표지", "맺음"):
+                p.ops.append(dict(op="box", x=0, y=H - 0.07, w=W * (i + 1) / len(out), h=0.07, fill=t["accent"], kind="rect", radius=0, flip="", role="deco"))
     if XF != 1.0:
         for _, p in out:
             fit_ratio(p, XF)
@@ -1132,7 +1145,8 @@ def suggest(sl):
     pairs = [split_pair(l) for l in ls]
     both = [p for p in pairs if p[1]]
     if len(both) >= len(ls) * 0.8:
-        if all(to_num(p[1]) is not None and len(p[1]) <= 12 for p in both) and len(both) >= 3:
+        vals = both[1:] if to_num(both[0][1]) is None and to_num(both[0][0]) is None else both      # 첫 줄이 머리글(구분 | 건수)이어도 차트로 본다
+        if all(to_num(p[1]) is not None and len(p[1]) <= 12 for p in vals) and len(vals) >= 3:
             return "차트"
         if sum(1 for p in both if WHEN.match(p[0])) >= len(both) * 0.6:
             return "일정"

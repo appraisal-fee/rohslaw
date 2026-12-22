@@ -32,9 +32,10 @@ import questions
 import retouch
 import spell
 import sync
+import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.2"
+VERSION = "4.3"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -87,6 +88,9 @@ TIPS = {
     "시간 맞추기": "발표 시간(분)을 넣으면 그 시간에 맞는 상세도를 골라 줍니다.\n접은 내용은 지우지 않고 발표자 메모로 옮깁니다.",
     "도구 ▾": "숫자 어긋남 살피기, 맨 뒷자리 검사, 예상 질문 만들기, 환자 정보 검사, 예행연습(내 말 빠르기 익히기),\n슬라이드 은행, 접은 내용을 부록 장으로 만들기를 모아 둔 곳입니다.",
     "표 · 차트 넣기": "표처럼 생긴 칸에 바로 쓰거나 엑셀에서 복사한 칸을 붙여넣어 표나 차트를 만듭니다.\n엑셀 파일에서 바로 가져올 수도 있고, 표와 차트를 한 번에 바꿔 볼 수 있습니다.\n표·차트 슬라이드를 고른 채 누르면 그 슬라이드를 고칩니다.",
+    "한 번에 만들기": "왼쪽 글을 슬라이드로 나누고, 알아서 고칠 수 있는 곳을 모두 고친 뒤, 바로 PPT로 저장합니다.\n글이 비어 있으면 파일부터 고릅니다. 한 번 누르면 끝까지 갑니다.",
+    "모두 알아서 고치기": "'확인' 표시가 있는 곳 가운데 알아서 고칠 수 있는 것을 한꺼번에 고칩니다.\n(어울리는 종류로 바꾸기 · 넘치는 목록 2열로 놓기 · 긴 문장 다듬기 · 확실한 맞춤법 · 띄어쓰기 다른 같은 말 맞추기)\n[되돌리기] 한 번으로 모두 되돌릴 수 있습니다.",
+    "디자인 견주기": "지금 고른 장을 디자인 14종으로 한꺼번에 보여 줍니다. 마음에 드는 것을 누르면 바뀝니다.",
     "PPT로 저장": "지금 고른 디자인과 설정으로 PPT 파일을 만듭니다.\n저장 전에 고칠 곳이 있으면 먼저 알려 줍니다.",
 }
 
@@ -305,6 +309,14 @@ HELP = """[쓰는 순서]
 
 [고칠 방법 보기]  가운데
 · 이 장을 고치는 방법을 실제 모습으로 나란히 보여 줍니다. 누르면 바뀝니다.
+
+[가장 빠른 길]
+· [한 번에 만들기] (왼쪽 아래): 나누기 → 알아서 고치기 → PPT 저장까지 한 번에 갑니다. 글이 비어 있으면 파일부터 고릅니다.
+· 파일을 프로그램 아이콘(PPT자동만들기.exe) 위에 끌어다 놓으면 바로 읽어 옵니다.
+· [모두 알아서 고치기] (가운데): '확인' 가운데 알아서 고칠 수 있는 것을 한꺼번에 고칩니다. [되돌리기] 한 번으로 되돌립니다.
+· [내보내기] → 한꺼번에 모두 만들기: 발표용 PPT · 요약판 PPT · 유인물 PDF · 발표 원고 · 요약 문서를 한 폴더에 만듭니다.
+· [디자인 견주기] (오른쪽): 지금 장을 14종 디자인으로 한꺼번에 보고 고릅니다.
+· [도구] → 용어 통일 · 한 장 요약 만들기 · 진행 막대 넣기. 목차의 장 이름은 슬라이드 쇼에서 누르면 그 장으로 건너갑니다.
 
 [표 · 차트 넣기]  가운데
 · 표처럼 생긴 칸에 바로 쓰거나, 엑셀에서 복사한 칸을 Ctrl+V로 붙여넣습니다. 엑셀·CSV 파일에서 바로 가져올 수도 있습니다.
@@ -1800,12 +1812,17 @@ class Main(QMainWindow):
                               ("예상 질문 만들기", self.make_questions, "나올 만한 질문을 찾아 발표자 메모와 답변 준비 장에 넣습니다."),
                               ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                               ("예행연습  (내 말 빠르기 익히기)", self.rehearse, "장을 넘기며 말해 보면 걸린 시간을 재어, 다음부터 발표 시간 어림에 씁니다."),
-                              ("슬라이드 은행", self.open_bank, "전에 만든 장을 찾아 지금 작업에 넣습니다.")):
+                              ("슬라이드 은행", self.open_bank, "전에 만든 장을 찾아 지금 작업에 넣습니다."),
+                              ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."),
+                              ("한 장 요약 만들기", self.make_summary, "모든 장의 제목과 첫 항목을 모아 '핵심 요약' 한 장을 표지 다음에 만듭니다.")):
             a = tm.addAction(name, fn); a.setToolTip(tip)
         tm.addSeparator()
         self.a_apx = tm.addAction("접은 내용을 부록 장으로  (오가는 단추 달기)"); self.a_apx.setCheckable(True); self.a_apx.setChecked(self.opt.get("appendix", True))
         self.a_apx.setToolTip("상세도로 접은 내용을 뒤쪽 부록 장으로 만들고, 본문과 부록을 오가는 단추를 답니다.")
         self.a_apx.toggled.connect(self.appendix_toggled)
+        self.a_prog = tm.addAction("진행 막대 넣기  (지금 어디쯤인지)"); self.a_prog.setCheckable(True); self.a_prog.setChecked(self.opt.get("progress", False))
+        self.a_prog.setToolTip("쪽마다 맨 아래에 발표가 어디쯤 왔는지 보여 주는 가는 막대를 넣습니다.")
+        self.a_prog.toggled.connect(lambda on: None if self.loading else (self.opt.__setitem__("progress", on), self.opt_changed()))
         b = QPushButton("일괄 설정  (글꼴 · 크기 · 정렬 · 색)"); b.setFixedWidth(236); b.clicked.connect(self.settings); h.addWidget(b)
         return h
 
@@ -1833,6 +1850,8 @@ class Main(QMainWindow):
         v.addWidget(QLabel("빈 줄마다 새 슬라이드 · 첫 줄이 제목 · '-'로 시작하면 내용", objectName="hint"))
         go = QPushButton("슬라이드로 나누기  ▶", objectName="primary"); go.clicked.connect(self.split)
         v.addWidget(go)
+        one = QPushButton("한 번에 만들기"); one.clicked.connect(self.one_shot)
+        v.addWidget(one)
         return g
 
     # ── 가운데: 슬라이드 다듬기
@@ -1845,6 +1864,7 @@ class Main(QMainWindow):
                          ("복제", self.clone), ("삭제", self.delete), ("되돌리기", self.undo_last)):
             b = QPushButton(name); b.clicked.connect(fn); h.addWidget(b, 1)
         v.addLayout(h)
+        b_all = QPushButton("모두 알아서 고치기"); b_all.clicked.connect(self.auto_fix_all); v.addWidget(b_all)
         form = QGridLayout(); form.setHorizontalSpacing(8); form.setVerticalSpacing(6); form.setColumnStretch(1, 1)
         self.kind = Combo(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
         self.shape = Combo(); self.shape.addItems(["모양: 자동", "모양: 기본", "모양: 2열", "모양: 카드"]); self.shape.currentIndexChanged.connect(self.shape_changed)
@@ -1910,12 +1930,213 @@ class Main(QMainWindow):
         m.addAction("미리보기 그대로 PDF  (한 장에 한 슬라이드)", lambda: self.export_handout(1))
         m.addAction("발표 원고  (제목과 메모 모음, 글 파일)", self.export_notes)
         m.addAction("요약 문서  (워드 파일)", self.export_summary)
+        m.addSeparator()
+        m.addAction("한꺼번에 모두 만들기  (발표용 · 요약판 · 유인물 · 원고 · 요약 문서)", self.save_bundle)
         b_exp.setMenu(m)
-        h2 = QHBoxLayout(); h2.setSpacing(6); h2.addWidget(self.b_tpl, 3); h2.addWidget(b_exp, 2)
+        b_cmp = QPushButton("디자인 견주기"); b_cmp.clicked.connect(self.compare_designs)
+        h2 = QHBoxLayout(); h2.setSpacing(6); h2.addWidget(self.b_tpl, 3); h2.addWidget(b_cmp, 2); h2.addWidget(b_exp, 2)
         v.addLayout(h2)
         save = QPushButton("PPT로 저장", objectName="primary"); save.clicked.connect(self.save)
         v.addWidget(save)
         return g
+
+    # ── 최소 동작: 한 번에 만들기 · 모두 알아서 고치기 · 한꺼번에 모두 만들기
+    def privacy_gate(self):
+        """저장 전에 개인정보로 보이는 내용을 묻는다. → 계속해도 되면 True"""
+        hits = privacy.scan(self.slides)
+        if not hits:
+            return True
+        k = sum(len(v) for v in hits.values())
+        box = QMessageBox(QMessageBox.Warning, APP, f"개인정보로 보이는 내용이 {k}곳 있습니다.\n(" + ", ".join(sorted({n for v in hits.values() for n, _ in v})) + ")\n\n가리고 저장할까요?", parent=self)
+        b_mask = box.addButton("가리고 저장", QMessageBox.AcceptRole); b_keep = box.addButton("그대로 저장", QMessageBox.DestructiveRole)
+        box.addButton("돌아가서 보기", QMessageBox.RejectRole); box.exec()
+        if box.clickedButton() is b_mask:
+            self.mask_all(); return True
+        if box.clickedButton() is b_keep:
+            return True
+        self.lst.setCurrentRow(min(hits)); return False
+
+    def auto_fix(self):
+        """알아서 고칠 수 있는 곳을 모두 고친다. → 고친 내용 {이름: 횟수}"""
+        done = {}
+        def mark(name, k=1):
+            if k:
+                done[name] = done.get(name, 0) + k
+        out = []
+        for sl in self.slides:
+            before = (sl["kind"], sl["title"], sl["body"])
+            t2, b2 = spell.fix(sl["title"]), spell.fix(sl["body"])
+            if (t2, b2) != (sl["title"], sl["body"]):
+                sl["title"], sl["body"] = t2, b2; mark("맞춤법")
+            sug = engine.suggest(sl)
+            if sug:
+                sl["kind"] = sug; mark("어울리는 종류로 바꿈")
+            new = [sl]
+            issues = engine.check([sl]).get(0, [])
+            if sl["kind"] == "목록" and issues:
+                opts = {n: x for n, _, x in fixes.options(sl)}
+                def count(x):
+                    try:
+                        return len(engine.build_pages([strip_meta(y) for y in x], self.theme()))
+                    except Exception:
+                        return 99
+                now = count([sl])
+                if any("길어" in m for m in issues) and "문장 다듬기" in opts and count(opts["문장 다듬기"]) <= now + 1:
+                    sl.update(body=opts["문장 다듬기"][0]["body"]); mark("긴 문장 다듬음")
+                    opts = {n: x for n, _, x in fixes.options(sl)}; now = count([sl])
+                if now > 1:
+                    best = min((n for n in ("두 줄(2열)로 놓기", "카드로 놓기") if n in opts), key=lambda n: count(opts[n]), default=None)
+                    if best and count(opts[best]) < now:
+                        sl.update(body=opts[best][0]["body"]); mark("넘치는 목록을 한 장에 담음")
+            elif sl["kind"] == "2단 카드" and any("4개까지" in m for m in issues):
+                opts = {n: x for n, _, x in fixes.options(sl)}
+                if "두 장으로 나누기" in opts:
+                    new = [dict(sl, **{k: v for k, v in opts["두 장으로 나누기"][0].items() if not k.startswith("_")}), strip_meta(opts["두 장으로 나누기"][1])]
+                    mark("카드를 두 장으로 나눔")
+            if "_auto" in new[0] and (new[0]["kind"], new[0]["title"], new[0]["body"]) != before:      # 프로그램이 고친 것은 '내가 고친 것'으로 기억하지 않는다
+                new[0]["_auto"] = [new[0]["kind"], new[0]["title"], new[0]["body"]]; new[0]["_auto_shape"] = learn.shape_of(new[0])
+            out += new
+        self.slides = out
+        pairs = terms.find(self.slides)
+        if pairs:
+            mark("띄어쓰기 다른 같은 말 맞춤", terms.unify(self.slides, pairs))
+        return done
+
+    def auto_fix_all(self, quiet=False):
+        if not self.need_slides():
+            return {}
+        self.snap()
+        try:
+            done = self.auto_fix()
+        except Exception as e:
+            self.slides = self.undo.pop()
+            QMessageBox.warning(self, APP, f"고치는 중에 문제가 생겨 그대로 두었습니다.\n\n{e}"); return {}
+        if not done:
+            self.undo.pop()
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        left = sum(len(m) for m in self.check().values())
+        msg = ("  ·  ".join(f"{k} {v}곳" for k, v in done.items()) if done else "알아서 고칠 곳이 없습니다.") + (f"\n\n직접 봐야 할 곳이 {left}건 남았습니다. (목록의 '확인')" if left else "")
+        self.statusBar().showMessage("모두 알아서 고치기: " + msg.replace("\n\n", "  "))
+        if not quiet:
+            QMessageBox.information(self, APP, msg + ("\n\n[되돌리기] 한 번으로 모두 되돌릴 수 있습니다." if done else ""))
+        return done
+
+    def one_shot(self):
+        if not self.src.toPlainText().strip():
+            paths, _ = QFileDialog.getOpenFileNames(self, "PPT로 만들 파일 고르기", self.cfg.get("dir", ""), FILTER)
+            if not paths:
+                return
+            self.busy(True)
+            try:
+                text, errors = outline.read_files(paths)
+            finally:
+                self.busy(False)
+            if errors:
+                QMessageBox.warning(self, APP, "읽지 못한 파일이 있습니다.\n\n" + "\n".join(errors))
+            if not text.strip():
+                return
+            self.cfg["dir"] = os.path.dirname(paths[0]); save_json("config.json", self.cfg)
+            self.set_source(text)
+        self.split(force=True)
+        if self.slides:
+            self.auto_fix_all(quiet=True)
+            self.save()
+
+    def save_bundle(self):
+        if not self.need_slides() or not self.privacy_gate():
+            return
+        folder = QFileDialog.getExistingDirectory(self, "모두 만들어 넣을 폴더 고르기", self.cfg.get("out", os.path.expanduser("~")))
+        if not folder:
+            return
+        name = self.safe_name(); out = os.path.join(folder, name)
+        self.busy(True); made, failed = [], []
+        keep = dict(self.opt)
+        try:
+            os.makedirs(out, exist_ok=True)
+            def run(label, fn):
+                try:
+                    fn(); made.append(label)
+                except Exception as e:
+                    failed.append(f"{label}: {e}")
+            engine.set_opt(self.opt)
+            run("발표용 PPT", lambda: engine.save_pptx(self.slides, self.theme(), os.path.join(out, f"{name} 발표용.pptx"), state=self.state()))
+            def brief():
+                engine.set_opt(dict(self.opt, detail=0, appendix=True))
+                engine.save_pptx(self.slides, self.theme(), os.path.join(out, f"{name} 요약판.pptx"))
+            run("요약판 PPT  (큰 항목만 · 접은 내용은 부록과 메모)", brief)
+            engine.set_opt(self.opt)
+            run("유인물 PDF", lambda: write_pdf(os.path.join(out, f"{name} 유인물.pdf"), [p for _, p in engine.build_pages(self.slides, self.theme())], 6))
+            run("발표 원고", lambda: open(os.path.join(out, f"{name} 발표 원고.txt"), "w", encoding="utf-8-sig").write(export.notes_text(self.slides)))
+            run("요약 문서", lambda: export.summary_docx(self.slides, os.path.join(out, f"{name} 요약.docx")))
+        finally:
+            self.opt.clear(); self.opt.update(keep); engine.set_opt(self.opt); self.busy(False)
+        self.cfg["out"] = folder; save_json("config.json", self.cfg)
+        self.bank.add_deck(f"{name} 발표용.pptx", self.slides)
+        learned = self.learn_commit()
+        self.statusBar().showMessage(f"모두 만들었습니다: {out}" + learned)
+        QMessageBox.information(self, APP, f"'{name}' 폴더에 {len(made)}가지를 만들었습니다.\n\n" + "\n".join("· " + m for m in made) + ("\n\n만들지 못한 것\n" + "\n".join(failed) if failed else ""))
+        if hasattr(os, "startfile"):
+            os.startfile(out)
+        return out
+
+    def compare_designs(self):
+        r = self.cur()
+        sl = [strip_meta(self.slides[r])] if r >= 0 else DEMO[:1]
+        d = QDialog(self); d.setWindowTitle("디자인 견주기 - 지금 고른 장을 14종으로"); v = QVBoxLayout(d); v.setContentsMargins(14, 12, 14, 12)
+        g = QGridLayout(); g.setSpacing(8); v.addLayout(g)
+        for i, t in enumerate(engine.THEMES):
+            try:
+                pm, _ = pages_pixmap(sl, t, w=224, limit=1)
+            except Exception:
+                continue
+            b = QPushButton(); b.setIcon(QIcon(pm)); b.setIconSize(pm.size()); b.setFixedSize(pm.width() + 12, pm.height() + 12); b.setFlat(True)
+            b.setToolTip(f"'{t['name']}' 디자인으로 바꿉니다."); b.clicked.connect(lambda _=False, i=i: (self.designs.setCurrentRow(i), d.accept()))
+            lab = QLabel(f"{i + 1:02d} {t['name']}" + ("  (지금)" if i == self.designs.currentRow() else ""), alignment=Qt.AlignHCenter)
+            g.addWidget(b, (i // 5) * 2, i % 5); g.addWidget(lab, (i // 5) * 2 + 1, i % 5)
+        d.exec()
+
+    def unify_terms(self):
+        if not self.need_slides():
+            return
+        pairs = terms.find(self.slides)
+        if not pairs:
+            QMessageBox.information(self, APP, "띄어쓰기가 서로 다른 같은 말을 찾지 못했습니다.")
+            return
+        lines = [f"· {j} ({nj}번)  /  {s} ({ns}번)   →   {j if nj >= ns else s}" for j, s, nj, ns in pairs]
+        box = QMessageBox(QMessageBox.Question, APP, "같은 말인데 띄어쓰기가 다른 곳이 있습니다. 많이 쓴 쪽으로 맞출까요?\n\n" + "\n".join(lines[:14]), QMessageBox.Yes | QMessageBox.No, self)
+        box.button(QMessageBox.Yes).setText("모두 맞추기"); box.button(QMessageBox.No).setText("그대로 두기")
+        if box.exec() == QMessageBox.Yes:
+            self.snap(); n = terms.unify(self.slides, pairs)
+            self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+            self.statusBar().showMessage(f"{n}곳을 맞췄습니다. [되돌리기]로 되돌릴 수 있습니다.")
+
+    def make_summary(self):
+        if not self.need_slides():
+            return
+        body = [s for s in self.slides if s.get("kind") not in ("표지", "간지", "맺음") and not s.get("_qa") and not s.get("_sum") and s.get("title", "").strip()]
+        if len(body) < 2:
+            QMessageBox.information(self, APP, "요약할 장이 2장 이상 있어야 합니다."); return
+        lines = []
+        secs = [s for s in self.slides if s.get("kind") == "간지" and s.get("title", "").strip()]
+        if len(body) > 7 and len(secs) >= 2:                 # 장이 많으면 간지(큰 장)별로 묶는다
+            cur = None
+            for s in self.slides:
+                if s.get("kind") == "간지" and s.get("title", "").strip():
+                    cur = s["title"].strip(); lines.append("□ " + cur)
+                elif s in body and cur and sum(1 for l in lines if l.startswith("  ○")) < 14:
+                    lines.append("  ○ " + s["title"].strip())
+        else:
+            for s in body[:7]:
+                lines.append("□ " + s["title"].strip())
+                items = [engine.plain(x) for l, x in engine.parse_items(engine.body_lines(s.get("body", ""))) if l == 0] if s["kind"] == "목록" else []
+                if items:
+                    lines.append("  ○ " + (items[0] if len(items[0]) <= 44 else items[0][:43] + "…"))
+        self.snap()
+        self.slides = [s for s in self.slides if not s.get("_sum")]
+        at = 1 if self.slides and self.slides[0].get("kind") == "표지" else 0
+        self.slides.insert(at, dict(kind="목록", title="핵심 요약", body="\n".join(lines), _sum=True))
+        self.refresh_list(at); self.rebuild(); self.touch()
+        self.statusBar().showMessage("'핵심 요약' 장을 만들었습니다. 다시 누르면 새로 만듭니다.")
 
     # ── 표 · 차트 넣기
     def grid_dialog(self, rows=None, title=""):
@@ -2546,7 +2767,7 @@ class Main(QMainWindow):
         self.b_tpl.setText(f"내 양식: {os.path.basename(self.template)}  (끄려면 디자인을 고르세요)" if self.template else "내 양식 불러오기 (.pptx)")
         d = st.get("design", 0)
         self.designs.setCurrentRow(d if 0 <= d < len(engine.THEMES) else 0)
-        self.detail.setCurrentIndex(2 - self.opt.get("detail", 2)); self.a_apx.setChecked(self.opt.get("appendix", True))
+        self.detail.setCurrentIndex(2 - self.opt.get("detail", 2)); self.a_apx.setChecked(self.opt.get("appendix", True)); self.a_prog.setChecked(self.opt.get("progress", False))
         self.loading = False
         self.undo = []
         self.refresh_list(0); self.rebuild()
@@ -2907,6 +3128,8 @@ class Main(QMainWindow):
 
     def opt_changed(self):
         engine.set_opt(self.opt)
+        if self.a_prog.isChecked() != self.opt.get("progress", False):
+            self.loading = True; self.a_prog.setChecked(self.opt.get("progress", False)); self.loading = False
         if self.a_apx.isChecked() != self.opt.get("appendix", True):
             self.loading = True; self.a_apx.setChecked(self.opt.get("appendix", True)); self.loading = False
         if self.detail.currentIndex() != 2 - self.opt.get("detail", 2):
@@ -2947,16 +3170,8 @@ class Main(QMainWindow):
         if not self.slides:
             QMessageBox.information(self, APP, "저장할 슬라이드가 없습니다.\n먼저 내용을 넣고 [슬라이드로 나누기]를 눌러 주세요.")
             return
-        hits = privacy.scan(self.slides)
-        if hits:
-            k = sum(len(v) for v in hits.values())
-            box = QMessageBox(QMessageBox.Warning, APP, f"개인정보로 보이는 내용이 {k}곳 있습니다.\n(" + ", ".join(sorted({n for v in hits.values() for n, _ in v})) + ")\n\n가리고 저장할까요?", parent=self)
-            b_mask = box.addButton("가리고 저장", QMessageBox.AcceptRole); b_keep = box.addButton("그대로 저장", QMessageBox.DestructiveRole)
-            box.addButton("돌아가서 보기", QMessageBox.RejectRole); box.exec()
-            if box.clickedButton() is b_mask:
-                self.mask_all()
-            elif box.clickedButton() is not b_keep:
-                self.lst.setCurrentRow(min(hits)); return
+        if not self.privacy_gate():
+            return
         issues = {i: [m for m in ms if not m.startswith("개인정보")] for i, ms in self.check().items()}
         issues = {i: ms for i, ms in issues.items() if ms}
         if issues:
@@ -3093,6 +3308,8 @@ def main():
             gd = GridDialog(w); gd.grid.paste("구분\t건수\n가\t10\n나\t20"); gd.look.setCurrentText("막대 차트")
             assert gd.slides()[0]["kind"] == "차트" and engine.parse_chart(engine.body_lines(gd.slides()[0]["body"]))["series"], "표·차트 넣기 실패"
             assert questions.find([dict(kind="목록", title="가", body="- KPI 대폭 개선")]), "예상 질문 실패"
+            assert terms.find([dict(kind="목록", title="가", body="- 환자 안전 강화\n- 환자안전 교육")]), "용어 통일 실패"
+            keep_ = copy.deepcopy(w.slides); w.auto_fix(); w.slides = keep_
             w.bank = bank.Bank(os.path.join(os.path.dirname(out), "은행.json")); assert w.bank.add_deck("시험", w.slides) and w.bank.search(w.slides[1]["title"]), "슬라이드 은행 실패"
             w.cfg["room"] = dict(on=True, dist=30, screen=1.0); assert w.check() is not None and w.need_pt() > 20, "맨 뒷자리 검사 실패"; w.cfg.pop("room")
             w.opt.update(detail=0); engine.set_opt(w.opt); engine.save_pptx([dict(kind="목록", title="가", body="□ 큰\n○ 작은")], engine.THEMES[0], out)
@@ -3120,7 +3337,8 @@ def main():
             g = Gallery(w, "1E2761"); g.show(); app.processEvents(); g.grab().save(sys.argv[6])
         return
     w.show()
-    QTimer.singleShot(200, w.offer_resume)
+    given = [a for a in sys.argv[1:] if os.path.isfile(a)]        # 파일을 실행 파일 위에 끌어다 놓으면 바로 읽어 온다
+    QTimer.singleShot(200, (lambda: w.load_files(given)) if given else w.offer_resume)
     sys.exit(app.exec())
 
 
