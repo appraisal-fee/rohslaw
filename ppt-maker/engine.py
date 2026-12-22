@@ -20,6 +20,7 @@ DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l"
                    deco_art=True, auto_art=True, toc=True, show_sec=False, logo="", ratio="16:9", emph_num=False,
                    vary=True, transition="",
                    # 글자: 제목 · 소제목 따로 (비워 두면 본문 글꼴을 따름)
+                   appendix=True,      # 상세도로 접은 내용을 부록 장으로 만들고, 본문↔부록을 오가는 단추를 단다
                    detail=2,           # 상세도: 2 모두 보임 · 1 큰·가운데 항목만 · 0 큰 항목만 (접은 내용은 발표자 메모로)
                    title_font="", sub_font="", title_scale=1.0, sub_scale=1.0, title_spacing=1.0, sub_spacing=1.0)
 OPT = dict(DEFAULT_OPT)
@@ -121,6 +122,18 @@ def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", s
         size = max(9, round(size * OPT["sub_scale"])); spacing *= OPT["sub_spacing"]; font = OPT["sub_font"] or font
     s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size, font=font,
                       color=color, bold=bold, align=align, anchor=anchor, spacing=spacing, role=role, em=em))
+
+
+def jump_button(s, t, label, target, x=None):
+    """누르면 다른 쪽으로 건너가는 작은 단추 (target: 건너갈 쪽의 순번)"""
+    w = 1.9
+    if x is None:
+        x = (4.9 + (W - 0.9 - 4.9 - w) / 2) if t["layout"] == "side" else (W - w) / 2
+    y = H - 0.7
+    fill = t["accent"] if t["layout"] == "dark" else t["primary"]
+    s.ops.append(dict(op="box", x=x, y=y, w=w, h=0.4, fill=fill, kind="round", radius=0.3, flip="", role="jump", link=target))
+    s.ops.append(dict(op="text", x=x, y=y, w=w, h=0.4, lines=[label], size=11, font=OPT["font"], color=t["bg"] if t["layout"] == "dark" else t["on_primary"],
+                      bold=True, align="c", anchor="m", spacing=1.0, role="jump", em="", link=target))
 
 
 def emc(t):
@@ -964,7 +977,7 @@ def build_pages(slides, t):
     global XF
     XF = 0.75 if OPT["ratio"] == "4:3" else 1.0
     t = themed(t)
-    out = []; sec = 0; last_shape = ""
+    out = []; sec = 0; last_shape = ""; hidden = []
     CUR["sec"] = ""
     sections = [sl.get("title", "").strip() for sl in slides if sl.get("kind") == "간지" and sl.get("title", "").strip()]
     toc_done = not (OPT["toc"] and len(sections) >= 2)
@@ -1010,6 +1023,8 @@ def build_pages(slides, t):
                 items = [(l, x) for l, x in items if l <= OPT["detail"]]
                 if folded:
                     notes = "\n".join(v for v in (notes, "[접어 둔 내용]", *("· " + plain(x) for x in folded)) if v)
+                    if OPT["appendix"]:
+                        hidden.append((idx, len(out), title, parse_items(ls)))
             flat = all(l == 0 for l, _ in items)
             shape = slide_shape(sl.get("body", ""))
             if shape not in SHAPES:        # 자동: 같은 모양이 이어지면 카드 모양으로 바꿔 준다
@@ -1026,6 +1041,14 @@ def build_pages(slides, t):
         last_shape = shape
         if pages and notes:
             pages[0].notes = notes
+        out += [(idx, p) for p in pages]
+    for idx, at, title, items in hidden:        # 숨은 부록: 접은 내용을 뒤쪽 부록 장으로 만들고, 서로 오가는 단추를 단다
+        keep = CUR["sec"]; CUR["sec"] = "부록"
+        pages = bullets_pages(t, f"부록 · {title}", items, len(out) + 1)
+        CUR["sec"] = keep
+        jump_button(out[at][1], t, "자세히 보기 ▸", len(out))
+        for p in pages:
+            jump_button(p, t, "◂ 본문으로", at)
         out += [(idx, p) for p in pages]
     if XF != 1.0:
         for _, p in out:
@@ -1206,7 +1229,7 @@ def _runs(p, line, o, color=None, bold=None):
         _font(p.add_run(), o["size"], color or o["color"], False, o.get("font"))
 
 
-def render_pptx(prs, page):
+def render_pptx(prs, page, links=None):
     from pptx.util import Inches, Pt
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
@@ -1230,6 +1253,8 @@ def render_pptx(prs, page):
                 sh.adjustments[0] = o["radius"]
             if o["flip"]:
                 sh._element.spPr.find(qn("a:xfrm")).set("flipH" if o["flip"] == "h" else "flipV", "1")
+            if links is not None and "link" in o:
+                links.append((sh, o["link"]))
         elif o["op"] == "text":
             if not any(l.strip() for l in o["lines"]):
                 continue
@@ -1247,6 +1272,8 @@ def render_pptx(prs, page):
                 p.alignment = AL[o["align"]]; p.line_spacing = o["spacing"]
                 p.space_before = Pt(o["size"] * 0.45 if i else 0)
                 _runs(p, line, o)
+            if links is not None and "link" in o:
+                links.append((tb, o["link"]))
         elif o["op"] == "pic":
             s.shapes.add_picture(o["path"], *g)
         elif o["op"] == "chart":
@@ -1292,8 +1319,11 @@ def save_pptx(slides, theme, path, state=None):
     from pptx import Presentation
     from pptx.util import Inches
     prs = Presentation(); prs.slide_width = Inches(canvas_w()); prs.slide_height = Inches(H)
-    for _, page in build_pages(slides, theme):
-        render_pptx(prs, page)
+    links = []
+    made = [render_pptx(prs, page, links) for _, page in build_pages(slides, theme)]
+    for shape, target in links:                 # 본문 ↔ 부록을 오가는 단추
+        if 0 <= target < len(made):
+            shape.click_action.target_slide = made[target]
     if state is not None:
         import base64
         import json
