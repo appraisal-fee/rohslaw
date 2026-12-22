@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -16,11 +17,12 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
                                QAbstractItemView)
 
+import art
 import engine
 import outline
 
 APP = "PPT 자동 만들기"
-VERSION = "2.0"
+VERSION = "2.1"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -34,10 +36,35 @@ HINTS = {
     "절차": "한 줄이 한 단계입니다. '단계 이름: 설명'처럼 쓰면 이름과 설명이 나뉩니다. (8단계까지)",
     "일정": "한 줄에 '시기 | 할 일'을 씁니다. 예) 1분기 | 서식 조사",
     "숫자": "한 줄에 '숫자 | 설명'을 씁니다. 예) 42% | 처리 시간 단축 (4개까지)",
-    "그림": "[그림 고르기]나 캡처 붙여넣기(Ctrl+V)로 넣습니다. 4장까지 놓이며, 글을 쓰면 설명이 됩니다.",
+    "그림": "[그림 고르기], [그림 모음], 캡처 붙여넣기(Ctrl+V)로 넣습니다. 4장까지 놓이며, 글을 쓰면 설명이 됩니다.",
     "맺음": "제목 칸: 맺음말 (비우면 '감사합니다') · 내용 1째 줄: 덧붙이는 말",
 }
 MEMO_HINT = "  ※ '메모: '로 시작하는 줄은 발표자 메모로 들어갑니다."
+ART_KINDS = ("표지", "간지", "목록", "맺음", "그림")
+
+# 마우스를 올리면 나오는 설명 (단추 이름 → 설명)
+TIPS = {
+    "새로 만들기": "지금 작업을 비우고 처음부터 새로 시작합니다.",
+    "작업 열기": "전에 저장해 둔 작업 파일(.pptwork)을 열어 이어서 다듬습니다.",
+    "작업 저장": "지금 다듬는 내용과 설정을 작업 파일(.pptwork)로 저장합니다. (Ctrl+S)\nPPT 파일은 오른쪽 아래 [PPT로 저장]으로 만듭니다.",
+    "최근 작업 ▾": "최근에 저장한 작업 파일을 바로 엽니다.",
+    "일괄 설정  (글꼴 · 크기 · 정렬 · 색)": "글꼴, 글자 크기, 줄 간격, 정렬, 글머리표, 색, 바닥글, 그림 넣기를\n모든 슬라이드에 한꺼번에 적용합니다.",
+    "파일 불러오기": "한글(hwp·hwpx), 워드, PDF, 기존 PPT, 그림, 글 파일을 읽어 옵니다.\n여러 개를 한꺼번에 골라도 됩니다. 창에 끌어다 놓아도 됩니다.",
+    "캡처 붙여넣기": "Win+Shift+S로 화면을 캡처한 뒤 누르면 그림 슬라이드로 들어갑니다. (Ctrl+V도 됩니다)",
+    "자동 정리": "긴 문장을 문장마다 항목으로 나누고 '~합니다'를 '~함'으로 바꿉니다.\n되돌리려면 왼쪽 글 칸에서 Ctrl+Z를 누르세요.",
+    "예시 · 틀 ▾": "예시 글이나 자주 쓰는 틀(업무 보고·교육·회의·사례 보고)을 불러옵니다.",
+    "비우기": "왼쪽 글 칸을 비웁니다. (다듬던 슬라이드는 그대로 남습니다)",
+    "슬라이드로 나누기  ▶": "왼쪽 글을 빈 줄 기준으로 나눠 슬라이드 목록을 만듭니다.\n종류(목록·표·차트 등)는 내용을 보고 알아서 정합니다.",
+    "위로": "고른 슬라이드를 한 칸 위로 옮깁니다.", "아래로": "고른 슬라이드를 한 칸 아래로 옮깁니다.",
+    "추가": "고른 슬라이드 다음에 빈 슬라이드를 넣습니다.", "복제": "고른 슬라이드를 똑같이 하나 더 만듭니다.",
+    "삭제": "고른 슬라이드를 지웁니다. ([되돌리기]로 되살릴 수 있습니다)",
+    "되돌리기": "슬라이드를 옮기거나 지우거나 나누기 바로 전 상태로 되돌립니다.",
+    "그림 고르기": "이 PC에 있는 그림 파일을 골라 넣습니다. (종류가 '그림'일 때, 4장까지)",
+    "그림 모음": "직접 그려 저작권 걱정이 없는 그림 25종과 내 사진 모음에서 골라 넣습니다.",
+    "◀ 앞 장": "미리보기를 앞 장으로 넘깁니다.", "뒷 장 ▶": "미리보기를 뒷 장으로 넘깁니다.",
+    "내 양식 불러오기 (.pptx)": "병원 양식 같은 내 PPT 파일의 틀에 내용을 채워 저장합니다.\n끄려면 위에서 디자인을 다시 고르세요.",
+    "PPT로 저장": "지금 고른 디자인과 설정으로 PPT 파일을 만듭니다.\n저장 전에 고칠 곳이 있으면 먼저 알려 줍니다.",
+}
 
 GUIDE = """여기에 발표 내용을 붙여넣으세요.
 
@@ -236,6 +263,7 @@ def data_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     d = os.path.join(base, "PPT자동만들기")
     os.makedirs(os.path.join(d, "그림"), exist_ok=True)
+    os.makedirs(os.path.join(d, "사진모음"), exist_ok=True)
     return d
 
 
@@ -470,6 +498,84 @@ class SlideList(QTreeWidget):
             self.reordered.emit(order)
 
 
+# ───────────────────────── 그림 모음 창 ─────────────────────────
+class Gallery(QDialog):
+    artChosen = Signal(str)
+    photoChosen = Signal(str)
+
+    def __init__(self, parent, color):
+        super().__init__(parent)
+        self.setWindowTitle("그림 모음 - 저작권 걱정 없는 그림")
+        self.resize(640, 600)
+        v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(8)
+        v.addWidget(QLabel("직접 그린 그림  (누르면 지금 고른 슬라이드에 들어갑니다)", objectName="field"))
+        self.icons = QListWidget(objectName="designs")
+        self.icons.setViewMode(QListView.IconMode); self.icons.setIconSize(QSize(56, 56)); self.icons.setGridSize(QSize(84, 88))
+        self.icons.setResizeMode(QListView.Adjust); self.icons.setMovement(QListView.Static)
+        for name, tip in (("자동", "제목의 낱말을 보고 어울리는 그림을 알아서 넣습니다."), ("없음", "이 슬라이드에는 그림을 넣지 않습니다.")):
+            it = QListWidgetItem(QIcon(self.word(name)), name); it.setToolTip(tip); it.setTextAlignment(Qt.AlignHCenter); self.icons.addItem(it)
+        for name in art.ICONS:
+            pm = QPixmap(art.icon(name, color, engine.mix("FFFFFF", color, 0.35), 192))
+            ic = QIcon(); ic.addPixmap(pm, QIcon.Normal); ic.addPixmap(pm, QIcon.Selected)
+            it = QListWidgetItem(ic, name); it.setToolTip(f"'{name}' 그림을 넣습니다. 색은 고른 디자인에 맞춰 바뀝니다.")
+            it.setTextAlignment(Qt.AlignHCenter); self.icons.addItem(it)
+        self.icons.itemClicked.connect(lambda it: (self.artChosen.emit(it.text()), self.accept()))
+        v.addWidget(self.icons, 3)
+        v.addWidget(QLabel("내 사진 모음  (누르면 그림 슬라이드로 들어갑니다)", objectName="field"))
+        self.photos = QListWidget(objectName="designs")
+        self.photos.setViewMode(QListView.IconMode); self.photos.setIconSize(QSize(120, 80)); self.photos.setGridSize(QSize(136, 112))
+        self.photos.setResizeMode(QListView.Adjust); self.photos.setMovement(QListView.Static); self.photos.setWordWrap(True)
+        self.photos.itemClicked.connect(lambda it: (self.photoChosen.emit(it.data(Qt.UserRole)), self.accept()))
+        v.addWidget(self.photos, 2)
+        note = QLabel("사진은 프로그램에 들어 있지 않습니다. 병원에서 직접 찍었거나 써도 된다고 확인한 사진을 [사진 추가]로 담아 두면 "
+                      "언제든 골라 쓸 수 있습니다.", objectName="hint")
+        note.setWordWrap(True); v.addWidget(note)
+        h = QHBoxLayout(); h.setSpacing(6)
+        b1 = QPushButton("사진 추가"); b1.setToolTip("이 PC의 사진을 골라 내 사진 모음에 담습니다. (여러 장 가능)"); b1.clicked.connect(self.add_photos)
+        b2 = QPushButton("사진 폴더 열기"); b2.setToolTip("내 사진 모음 폴더를 엽니다. 사진을 넣거나 지울 수 있습니다."); b2.clicked.connect(self.open_folder)
+        b3 = QPushButton("닫기"); b3.clicked.connect(self.reject)
+        for b in (b1, b2, b3):
+            b.setFixedHeight(34); h.addWidget(b, 1)
+        v.addLayout(h)
+        self.load_photos()
+
+    @staticmethod
+    def word(text):
+        pm = QPixmap(96, 96); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor("#9AA3B5"), 3, Qt.DashLine)); p.setBrush(Qt.NoBrush); p.drawRoundedRect(8, 8, 80, 80, 14, 14)
+        f = QFont(); f.setPixelSize(24); f.setBold(True); p.setFont(f); p.setPen(QColor("#4B5563"))
+        p.drawText(pm.rect(), Qt.AlignCenter, text); p.end()
+        return pm
+
+    def folder(self):
+        return os.path.join(data_dir(), "사진모음")
+
+    def load_photos(self):
+        self.photos.clear()
+        for f in sorted(os.listdir(self.folder())):
+            if f.lower().endswith(outline.IMAGES):
+                path = os.path.join(self.folder(), f)
+                pm = QPixmap(path)
+                if pm.isNull():
+                    continue
+                it = QListWidgetItem(QIcon(pm.scaled(240, 160, Qt.KeepAspectRatio, Qt.SmoothTransformation)), os.path.splitext(f)[0])
+                it.setData(Qt.UserRole, path); it.setToolTip(f); it.setTextAlignment(Qt.AlignHCenter); self.photos.addItem(it)
+
+    def add_photos(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "사진 추가", "", "그림 (*.png *.jpg *.jpeg *.bmp *.gif)")
+        for p in paths:
+            try:
+                shutil.copy2(p, os.path.join(self.folder(), os.path.basename(p)))
+            except Exception:
+                pass
+        self.load_photos()
+
+    def open_folder(self):
+        if hasattr(os, "startfile"):
+            os.startfile(self.folder())
+
+
 # ───────────────────────── 일괄 설정 창 ─────────────────────────
 class Settings(QDialog):
     changed = Signal()
@@ -495,19 +601,37 @@ class Settings(QDialog):
         self.footer = QLineEdit(opt["footer"]); self.footer.setPlaceholderText("예) 가톨릭대학교 부천성모병원 원무팀")
         self.no = QCheckBox("쪽 번호 표시"); self.no.setChecked(opt["show_no"])
         self.pdf = QCheckBox("저장할 때 PDF도 함께 만들기 (이 PC에 파워포인트가 있어야 합니다)"); self.pdf.setChecked(opt["pdf"])
+        self.deco = QCheckBox("표지·간지에 장식 그림 넣기"); self.deco.setChecked(opt["deco_art"])
+        self.auto = QCheckBox("목록 슬라이드에 내용에 맞는 그림 자동으로 채우기"); self.auto.setChecked(opt["auto_art"])
         rows = [("글꼴", self.font), ("글자 크기", self.size), ("줄 간격", self.space), ("제목 정렬", self.t_al),
                 ("내용 정렬", self.b_al), ("글머리표", self.mark), ("주색", self.c1), ("강조색", self.c2), ("", reset),
-                ("바닥글", self.footer), ("", self.no), ("", self.pdf)]
+                ("바닥글", self.footer), ("그림", self.deco), ("", self.auto), ("기타", self.no), ("", self.pdf)]
+        tips = {self.font: "모든 슬라이드의 글꼴을 바꿉니다. 이 PC에 설치된 글꼴이 나옵니다.\n다른 PC에서 열 때는 그 PC에도 같은 글꼴이 있어야 합니다.",
+                self.size: "내용 글자 크기를 한꺼번에 키우거나 줄입니다. (제목은 길이에 맞춰 자동으로 정해집니다)",
+                self.space: "줄과 줄 사이 간격을 조절합니다.",
+                self.t_al: "슬라이드 제목을 왼쪽 또는 가운데에 맞춥니다.",
+                self.b_al: "내용 글을 왼쪽 또는 가운데에 맞춥니다. 가운데로 하면 글머리표가 빠집니다.",
+                self.mark: "목록 앞에 붙는 표시를 고릅니다. '디자인 기본'은 디자인마다 정해진 모양입니다.",
+                self.c1: "제목·띠·표 머리줄에 쓰이는 주색을 바꿉니다. 병원 상징색을 넣어 보세요.",
+                self.c2: "글머리표·숫자·차트에 쓰이는 강조색을 바꿉니다.",
+                reset: "주색과 강조색을 디자인에 원래 정해진 색으로 되돌립니다.",
+                self.footer: "모든 내용 슬라이드 아래에 작게 들어가는 글입니다. 비우면 나오지 않습니다.",
+                self.deco: "표지와 간지에 제목과 어울리는 그림을 넣습니다. 직접 그린 그림이라 저작권 걱정이 없습니다.",
+                self.auto: "제목에 '일정', '예산', '교육' 같은 낱말이 있으면 어울리는 그림을 목록 옆에 넣습니다.\n슬라이드마다 [그림 모음]에서 바꾸거나 뺄 수 있습니다.",
+                self.no: "슬라이드 쪽 번호를 보이거나 숨깁니다.",
+                self.pdf: "PPT를 저장할 때 같은 이름의 PDF도 함께 만듭니다. 이 PC에 파워포인트가 설치되어 있어야 합니다."}
+        for w, tip in tips.items():
+            w.setToolTip(tip)
         for r, (name, w) in enumerate(rows):
             if name:
                 g.addWidget(QLabel(name, objectName="field"), r, 0)
             g.addWidget(w, r, 1)
         tip = QLabel("주색·강조색을 병원 상징색으로 바꾸면 고른 디자인의 색만 바뀝니다. (어두운 디자인은 강조색만 바뀝니다)", objectName="hint")
         tip.setWordWrap(True); g.addWidget(tip, len(rows), 0, 1, 2)
-        h = QHBoxLayout()
+        h = QHBoxLayout(); h.setSpacing(6)
         b1 = QPushButton("기본값으로 저장"); b1.setToolTip("다음에 새로 만들 때도 이 설정으로 시작합니다."); b1.clicked.connect(self.keep)
-        b2 = QPushButton("처음 설정으로"); b2.clicked.connect(self.reset_all)
-        b3 = QPushButton("닫기", objectName="primary"); b3.clicked.connect(self.accept)
+        b2 = QPushButton("처음 설정으로"); b2.setToolTip("모든 설정을 프로그램을 처음 켰을 때의 값으로 되돌립니다."); b2.clicked.connect(self.reset_all)
+        b3 = QPushButton("닫기", objectName="primary"); b3.setToolTip("설정은 바꾸는 즉시 적용됩니다. 창만 닫습니다."); b3.clicked.connect(self.accept)
         for b in (b1, b2, b3):
             b.setFixedHeight(38); h.addWidget(b, 1)
         g.addLayout(h, len(rows) + 1, 0, 1, 2)
@@ -516,6 +640,7 @@ class Settings(QDialog):
         for w in (self.size, self.space, self.t_al, self.b_al, self.mark):
             w.currentIndexChanged.connect(self.apply)
         self.footer.textEdited.connect(self.apply); self.no.toggled.connect(self.apply); self.pdf.toggled.connect(self.apply)
+        self.deco.toggled.connect(self.apply); self.auto.toggled.connect(self.apply)
 
     @staticmethod
     def combo(pairs, value):
@@ -542,7 +667,8 @@ class Settings(QDialog):
     def apply(self, *_):
         self.opt.update(font=self.font.currentFont().family(), scale=self.size.currentData(), spacing=self.space.currentData(),
                         title_align=self.t_al.currentData(), body_align=self.b_al.currentData(), marker=self.mark.currentData(),
-                        footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked())
+                        footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked(),
+                        deco_art=self.deco.isChecked(), auto_art=self.auto.isChecked())
         self.changed.emit()
 
     def keep(self):
@@ -579,9 +705,25 @@ class Main(QMainWindow):
         col.addLayout(row, 1)
         self.statusBar().addPermanentWidget(QLabel("인터넷 없이 동작  ·  개발: 노상엽  "))
         self.statusBar().showMessage("내용을 붙여넣거나 파일을 끌어다 놓으세요.")
+        self.apply_tips()
         QShortcut(QKeySequence.Paste, self, activated=self.paste_capture)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_work)
         self.refresh_list(); self.rebuild()
+
+    def apply_tips(self):
+        for b in self.findChildren(QPushButton):
+            if b.text() in TIPS:
+                b.setToolTip(TIPS[b.text()])
+        self.src.setToolTip("발표 내용을 붙여넣는 곳입니다. 빈 줄마다 새 슬라이드가 되고, 묶음의 첫 줄이 제목입니다.")
+        self.lst.setToolTip("슬라이드 목록입니다. 눌러서 고르고, 끌어서 순서를 바꿉니다.\n'확인' 표시가 있으면 마우스를 올려 고칠 곳을 보세요.")
+        self.kind.setToolTip("이 슬라이드를 어떤 모양으로 보여 줄지 고릅니다.\n목록 · 2단 카드 · 표 · 차트 · 절차 · 일정 · 숫자 · 그림 등")
+        self.title.setToolTip("슬라이드 제목입니다. 길면 글자 크기가 자동으로 줄어듭니다.")
+        self.body.setToolTip("슬라이드 내용입니다. 종류마다 쓰는 법은 아래 안내를 보세요.")
+        self.prev.setToolTip("지금 고른 슬라이드가 실제로 어떻게 나올지 보여 줍니다.")
+        self.designs.setToolTip("디자인 14종입니다. 눌러서 고르면 미리보기에 바로 반영됩니다.")
+        self.b_sug.setToolTip("내용 모양을 보고 더 잘 어울리는 슬라이드 종류를 추천합니다. 누르면 바뀝니다.")
+        for i in range(self.designs.count()):
+            self.designs.item(i).setToolTip(f"'{engine.THEMES[i]['name']}' 디자인으로 바꿉니다.")
 
     # ── 맨 위 줄
     def _top(self):
@@ -633,11 +775,12 @@ class Main(QMainWindow):
         form = QGridLayout(); form.setHorizontalSpacing(8); form.setVerticalSpacing(6); form.setColumnStretch(1, 1)
         self.kind = QComboBox(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
         self.b_pic = QPushButton("그림 고르기"); self.b_pic.clicked.connect(self.pick_picture)
+        self.b_gal = QPushButton("그림 모음"); self.b_gal.clicked.connect(self.gallery)
         self.title = QLineEdit(); self.title.textEdited.connect(self.edited)
         self.body = PasteEdit(); self.body.textChanged.connect(self.edited); self.body.imagePasted.connect(self.add_capture)
-        form.addWidget(QLabel("종류", objectName="field"), 0, 0); form.addWidget(self.kind, 0, 1); form.addWidget(self.b_pic, 0, 2)
-        form.addWidget(QLabel("제목", objectName="field"), 1, 0); form.addWidget(self.title, 1, 1, 1, 2)
-        form.addWidget(QLabel("내용", objectName="field"), 2, 0, Qt.AlignTop); form.addWidget(self.body, 2, 1, 1, 2)
+        form.addWidget(QLabel("종류", objectName="field"), 0, 0); form.addWidget(self.kind, 0, 1); form.addWidget(self.b_pic, 0, 2); form.addWidget(self.b_gal, 0, 3)
+        form.addWidget(QLabel("제목", objectName="field"), 1, 0); form.addWidget(self.title, 1, 1, 1, 3)
+        form.addWidget(QLabel("내용", objectName="field"), 2, 0, Qt.AlignTop); form.addWidget(self.body, 2, 1, 1, 3)
         v.addLayout(form, 5)
         self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(48)
         self.hint.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -855,6 +998,44 @@ class Main(QMainWindow):
         self.slides.insert(r, dict(kind="그림", title="", body="[그림] " + path))
         self.refresh_list(r); self.rebuild(); self.touch()
 
+    def gallery(self):
+        if self.cur() < 0:
+            QMessageBox.information(self, APP, "먼저 그림을 넣을 슬라이드를 골라 주세요.")
+            return
+        t = engine.themed(self.theme())
+        d = Gallery(self, t["accent"] if t["layout"] == "dark" else t["primary"])
+        d.artChosen.connect(self.apply_art); d.photoChosen.connect(self.apply_photo)
+        d.exec()
+
+    def apply_art(self, name):
+        r = self.cur()
+        if r < 0:
+            return
+        s = self.slides[r]
+        if s["kind"] not in ART_KINDS:
+            QMessageBox.information(self, APP, f"'{s['kind']}' 종류에는 그림 모음의 그림이 들어가지 않습니다.\n표지 · 간지 · 목록 · 맺음 · 그림 종류에서 쓸 수 있습니다.")
+            return
+        self.snap()
+        lines = [l for l in self.body.toPlainText().splitlines() if not engine.ART.match(l)]
+        if s["kind"] == "그림":
+            if name in art.ICONS:
+                t = engine.themed(self.theme()); c = t["accent"] if t["layout"] == "dark" else t["primary"]
+                src = art.icon(name, c, engine.mix("FFFFFF", c, 0.35), 512)
+                dst = os.path.join(data_dir(), "그림", f"그림모음_{name}_{c}.png")
+                shutil.copyfile(src, dst)
+                lines.insert(0, "[그림] " + dst)
+        elif name != "자동":
+            lines.insert(0, "[삽화] " + name)
+        self.body.setPlainText("\n".join(lines))
+        self.statusBar().showMessage(f"그림 모음: '{name}'을(를) 적용했습니다.")
+
+    def apply_photo(self, path):
+        r = self.cur()
+        if r >= 0 and self.slides[r]["kind"] == "그림":
+            self.snap(); self.body.setPlainText(("[그림] " + path + "\n" + self.body.toPlainText()).strip())
+        else:
+            self.add_picture_slide(path)
+
     def pick_picture(self):
         paths, _ = QFileDialog.getOpenFileNames(self, "그림 고르기 (4장까지)", self.cfg.get("dir", ""), "그림 (*.png *.jpg *.jpeg *.bmp *.gif)")
         if paths:
@@ -873,7 +1054,7 @@ class Main(QMainWindow):
         else:
             self.loading = True; self.title.clear(); self.body.clear(); self.loading = False
             self.hint.setText("왼쪽에서 [슬라이드로 나누기]를 누르거나 [추가]로 한 장씩 만들 수 있습니다.")
-            self.b_pic.setEnabled(False); self.b_sug.hide()
+            self.b_pic.setEnabled(False); self.b_gal.setEnabled(False); self.b_sug.hide()
 
     def cur(self):
         r = self.lst.currentRow()
@@ -890,7 +1071,7 @@ class Main(QMainWindow):
 
     def show_hint(self, s):
         self.hint.setText(HINTS[s["kind"]] + ("" if s["kind"] in ("표지", "간지", "맺음") else MEMO_HINT))
-        self.b_pic.setEnabled(s["kind"] == "그림")
+        self.b_pic.setEnabled(s["kind"] == "그림"); self.b_gal.setEnabled(s["kind"] in ART_KINDS)
         sug = engine.suggest(s)
         self.b_sug.setVisible(bool(sug)); self.b_sug.setProperty("kind", sug)
         if sug:
@@ -1089,6 +1270,8 @@ def main():
         w.show(); app.processEvents(); w.grab().save(sys.argv[2])
         if len(sys.argv) > 5:
             d = Settings(w, w.opt); d.show(); app.processEvents(); d.grab().save(sys.argv[5])
+        if len(sys.argv) > 6:
+            g = Gallery(w, "1E2761"); g.show(); app.processEvents(); g.grab().save(sys.argv[6])
         return
     w.show()
     QTimer.singleShot(200, w.offer_resume)

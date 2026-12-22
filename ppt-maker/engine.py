@@ -8,13 +8,16 @@ import math
 import os
 import re
 
+import art
+
 W, H = 13.333, 7.5
 FONT = "맑은 고딕"
 KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "절차", "일정", "숫자", "그림", "맺음"]
 
 # 일괄 설정 (모든 슬라이드에 한꺼번에 적용)
 DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l", body_align="l", marker="",
-                   primary="", accent="", footer="", show_no=True, pdf=False)
+                   primary="", accent="", footer="", show_no=True, pdf=False,
+                   deco_art=True, auto_art=True)
 OPT = dict(DEFAULT_OPT)
 
 
@@ -157,7 +160,28 @@ def page_no(s, t, n, color=None, x=W - 1.6, y=H - 0.62):
 
 
 # ───────────────────────── 표지 ─────────────────────────
-def title_page(t, title, sub="", meta=""):
+TITLE_ART = {   # 틀 모양 → (x, y, 크기, 바탕색 열쇠)
+    "panel": (1.0, 2.3, 2.6, "primary"), "dark": (W - 2.75, 0.15, 2.1, "surface"), "band": (W - 4.0, 1.0, 2.7, "primary"),
+    "circle": (W - 4.3, 0.5, 3.4, "primary"), "card": (W - 4.6, 2.2, 2.4, "surface"), "side": (1.85, 2.3, 2.9, "bg"),
+    "minimal": (W - 3.9, 1.5, 2.6, "bg"), "corner": (W - 4.7, 0.7, 2.2, "bg"),
+}
+
+
+def title_art(s, t, name):
+    x, y, size, key = TITLE_ART[t["layout"]]
+    back = t[key]
+    fore = t["on_primary"] if key == "primary" else (t["accent"] if t["layout"] == "dark" else t["primary"])
+    art_pic(s, name, x, y, size, mix(back, fore, 0.55 if key == "primary" else 0.8), mix(back, fore, 0.22 if key == "primary" else 0.3))
+
+
+def title_page(t, title, sub="", meta="", pic=""):
+    s = _title_page(t, title, sub, meta, bool(pic))
+    if pic:
+        title_art(s, t, pic)
+    return s
+
+
+def _title_page(t, title, sub, meta, pic):
     s = Page(t["bg"]); lay = t["layout"]
     P, A = t["primary"], t["accent"]
     if lay == "panel":
@@ -174,7 +198,7 @@ def title_page(t, title, sub="", meta=""):
         text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["primary"])
     elif lay == "band":
         box(s, 0, 0, W, 4.7, P)
-        text(s, 0.9, 1.2, 11.5, 3.0, title, 44, t["on_primary"], True, anchor="b")
+        text(s, 0.9, 1.2, 8.0 if pic else 11.5, 3.0, title, 44, t["on_primary"], True, anchor="b")
         box(s, 0.9, 5.25, 0.32, 0.32, A, "oval")
         text(s, 1.45, 5.15, 8.5, 0.5, sub, 18, t["text"], anchor="m")
         text(s, 1.45, 5.85, 8.5, 0.4, meta, 13, t["muted"])
@@ -188,7 +212,7 @@ def title_page(t, title, sub="", meta=""):
         s.bg = P
         box(s, 1.4, 1.5, W - 2.8, H - 3.0, t["surface"], "round", 0.07)
         box(s, 2.1, 2.05, 0.42, 0.42, A, "oval")
-        text(s, 2.1, 2.6, W - 4.2, 1.6, title, 38, t["title"], True, anchor="b")
+        text(s, 2.1, 2.6, W - (7.2 if pic else 4.2), 1.6, title, 38, t["title"], True, anchor="b")
         text(s, 2.1, 4.4, W - 4.2, 0.5, sub, 18, t["muted"])
         text(s, 2.1, 5.15, W - 4.2, 0.4, meta, 13, t["muted"])
     elif lay == "side":
@@ -196,24 +220,25 @@ def title_page(t, title, sub="", meta=""):
         box(s, W / 2 + 0.9, 0.9, 0.5, 0.5, A, "oval")
         text(s, W / 2 + 0.9, 1.6, W / 2 - 1.8, 2.8, title, 38, t["on_primary"], True, anchor="b")
         text(s, W / 2 + 0.9, 4.7, W / 2 - 1.8, 0.8, sub, 17, t["on_primary"])
-        box(s, 0.9, 0.9, 2.2, 2.2, t["surface"], "oval")
+        if not pic:
+            box(s, 0.9, 0.9, 2.2, 2.2, t["surface"], "oval")
         text(s, 0.9, H - 1.3, 5.0, 0.4, meta, 13, t["muted"], anchor="b")
     elif lay == "minimal":
         box(s, 0.9, 1.0, 0.55, 0.55, A, "oval")
-        text(s, 0.9, 1.9, 11.5, 2.6, title, 54, t["title"], True, anchor="b")
+        text(s, 0.9, 1.9, 8.0 if pic else 11.5, 2.6, title, 54, t["title"], True, anchor="b")
         text(s, 0.9, 4.8, 9.0, 0.6, sub, 20, t["muted"])
         text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["text"], True)
     elif lay == "corner":
         box(s, W - 6.0, H - 6.0, 6.0, 6.0, P, "tri", flip="h")
         box(s, W - 2.6, H - 2.6, 2.6, 2.6, A, "tri", flip="h")
-        text(s, 0.9, 1.5, 8.0, 2.6, title, 42, t["title"], True, anchor="b")
+        text(s, 0.9, 1.5, 7.6 if pic else 8.0, 2.6, title, 42, t["title"], True, anchor="b")
         text(s, 0.9, 4.4, 7.0, 0.8, sub, 18, t["muted"])
         text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["muted"])
     return s
 
 
 # ───────────────────────── 간지 · 맺음 ─────────────────────────
-def section_page(t, title, label="", sub=""):
+def section_page(t, title, label="", sub="", pic=""):
     lay = t["layout"]
     if lay in ("dark", "minimal"):
         bg, fg, soft, deco = t["bg"], t["title"], t["muted"], t["surface"]
@@ -229,10 +254,16 @@ def section_page(t, title, label="", sub=""):
         box(s, W - 2.6, 0.9, 1.7, 1.7, deco or t["accent"], "oval")
     else:
         box(s, W - 1.7, 0.9, 0.8, 0.8, A, "rect" if t["marker"] == "square" else "oval")
+    if pic:
+        if lay in ("circle", "dark"):
+            ring = deco or t["accent"]; ink = contrast(ring) if lay == "circle" else fg
+            art_pic(s, pic, W - 3.45, H - 3.35, 2.5, mix(ring, ink, 0.75), mix(ring, ink, 0.3))
+        else:
+            art_pic(s, pic, W - 4.6, 2.5, 3.0, mix(bg, fg, 0.6), mix(bg, fg, 0.25))
     if label:
         text(s, 0.9, 1.9, 4.0, 1.0, label, 54, A, True, anchor="b")
-    two = nlines(title, 40, 10.0) > 1
-    text(s, 0.9, 3.1, 10.0, 1.8, title, 40, fg, True)
+    two = nlines(title, 40, 7.6 if pic else 10.0) > 1
+    text(s, 0.9, 3.1, 7.6 if pic else 10.0, 1.8, title, 40, fg, True)
     if sub:
         text(s, 0.9, 5.0 if two else 4.2, 10.0, 0.6, sub, 18, soft)
     return s
@@ -344,17 +375,26 @@ def draw_bullets(s, t, rows, size, area, start=1, center=False):
         cy += hh
 
 
-def bullets_pages(t, title, items, n):
+def bullets_pages(t, title, items, n, pic=""):
     out = []
     if not items:
         s, _, _ = content_frame(t, title, n)
         return [s]
     _, area, _ = content_frame(t, title, n)
-    size, pages = layout_bullets(items, area[2], area[3])
+    aw = 2.9 if pic and OPT["body_align"] != "c" else 0          # 오른쪽에 그림 자리
+    size, pages = layout_bullets(items, area[2] - (aw + 0.4 if aw else 0), area[3])
     start = 1
     for i, rows in enumerate(pages):
         tt = title if i == 0 else f"{title} (계속)"
-        s, area, _ = content_frame(t, tt, n + i)
+        s, area, inner = content_frame(t, tt, n + i)
+        if aw:
+            x, y, w, h = area
+            cx, cy = x + w - aw, y + (h - aw) / 2
+            back = inner
+            ink = t["accent"] if t["layout"] == "dark" else t["primary"]
+            box(s, cx, cy, aw, aw, back, "oval")
+            art_pic(s, pic, cx + aw * 0.21, cy + aw * 0.21, aw * 0.58, ink, mix(back, ink, 0.4))
+            area = (x, y, w - aw - 0.4, h)
         draw_bullets(s, t, rows, size, area, start, center=t["layout"] == "side")
         start += len(rows)
         out.append(s)
@@ -574,8 +614,34 @@ PIC = re.compile(r"^\s*\[그림\]\s*(.+)$")
 MEMO = re.compile(r"^\s*(?:\[메모\]|메모\s*[:：])\s*(.*)$")
 
 
+ART = re.compile(r"^\s*\[삽화\]\s*(.*)$")
+
+
+def slide_art(body):
+    """'[삽화] 이름' 줄이 있으면 이름을, 없으면 None을 돌려준다. ('없음'이면 그림을 넣지 않음)"""
+    for l in (body or "").splitlines():
+        m = ART.match(l)
+        if m:
+            return m.group(1).strip() or "없음"
+    return None
+
+
+def choose_art(sl, auto):
+    """슬라이드에 넣을 그림 이름. 직접 고른 것이 먼저, 없으면 제목 낱말로 자동 선택."""
+    name = slide_art(sl.get("body", ""))
+    if name is not None:
+        return name if name in art.ICONS else ""
+    return art.pick(sl.get("title", "")) if auto else ""
+
+
+def art_pic(s, name, x, y, size, color, tint):
+    path = art.icon(name, color, tint)
+    if path:
+        picture(s, x, y, size, size, path)
+
+
 def body_lines(body, with_notes=False):
-    ls = [l.rstrip() for l in (body or "").splitlines() if l.strip()]
+    ls = [l.rstrip() for l in (body or "").splitlines() if l.strip() and not ART.match(l)]
     notes = [MEMO.match(l).group(1) for l in ls if MEMO.match(l)]
     ls = [l for l in ls if not MEMO.match(l)]
     return (ls, "\n".join(notes)) if with_notes else ls
@@ -631,12 +697,13 @@ def build_pages(slides, t):
         n = len(out) + 1
         if kind == "표지":
             ls = [fmt_date(strip_mark(l)) for l in ls]
-            pages = [title_page(t, title, ls[0] if ls else "", " · ".join(ls[1:3]))]
+            pic = choose_art(sl, OPT["deco_art"]) or ("발표" if OPT["deco_art"] and slide_art(sl.get("body", "")) is None else "")
+            pages = [title_page(t, title, ls[0] if ls else "", " · ".join(ls[1:3]), pic)]
         elif kind == "간지":
             sec += 1
-            pages = [section_page(t, title, f"{sec:02d}", ls[0] if ls else "")]
+            pages = [section_page(t, title, f"{sec:02d}", ls[0] if ls else "", choose_art(sl, OPT["deco_art"]))]
         elif kind == "맺음":
-            pages = [section_page(t, title or "감사합니다", "", ls[0] if ls else "")]
+            pages = [section_page(t, title or "감사합니다", "", ls[0] if ls else "", choose_art(sl, False))]
         elif kind == "2단 카드":
             cards = parse_cards(ls)
             pages = cards_pages(t, title, cards, n) if cards else bullets_pages(t, title, [], n)
@@ -654,7 +721,7 @@ def build_pages(slides, t):
             paths, items = picture_paths(ls)
             pages = image_pages(t, title, paths, items, n)
         else:
-            pages = bullets_pages(t, title, [strip_mark(l) for l in ls], n)
+            pages = bullets_pages(t, title, [strip_mark(l) for l in ls], n, choose_art(sl, OPT["auto_art"]))
         if pages and notes:
             pages[0].notes = notes
         out += [(idx, p) for p in pages]
@@ -670,6 +737,9 @@ def check(slides):
         m = []
         if not title and kind != "맺음":
             m.append("제목이 비어 있습니다")
+        chosen = slide_art(sl.get("body", ""))
+        if chosen not in (None, "없음") and chosen not in art.ICONS:
+            m.append(f"그림 모음에 '{chosen}' 그림이 없습니다")
         if kind == "목록":
             items = [strip_mark(l) for l in ls]
             if not items:

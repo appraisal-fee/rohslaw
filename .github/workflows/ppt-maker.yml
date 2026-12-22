@@ -60,5 +60,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "ppt-maker-v2.0.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag ppt-maker.zip --title "PPT 자동 만들기 2.0.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 PPT자동만들기.exe를 실행하세요. 인터넷을 쓰지 않으며 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false
+          $tag = "ppt-maker-v2.1.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag ppt-maker.zip --title "PPT 자동 만들기 2.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 PPT자동만들기.exe를 실행하세요. 인터넷을 쓰지 않으며 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false

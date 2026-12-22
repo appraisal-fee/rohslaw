@@ -87,8 +87,30 @@ assert "[원]" in outline.read_file(os.path.join(tmp, "o0.pptx"))      # 만든 
 engine.set_opt()
 assert engine.save_with_template(more, tpl, out) >= len(more)
 
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "outline.py"), encoding="utf-8").read() \
-    + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app.py"), encoding="utf-8").read()
+# 2.1판: 직접 그린 그림 모음, 자동 채우기
+import art
+assert len(art.ICONS) == 25
+for name in art.ICONS:
+    assert os.path.getsize(art.icon(name, "1E2761", "AEB9E6", 96)) > 0
+assert art.pick("추진 일정") == "달력" and art.pick("예산 현황") == "돈" and art.pick("가나다") == ""
+deck = [dict(kind="표지", title="보고", body="부서"), dict(kind="간지", title="추진 배경", body=""),
+        dict(kind="목록", title="추진 일정", body="- 가\n- 나"), dict(kind="목록", title="가나다", body="- 가\n[삽화] 방패"),
+        dict(kind="목록", title="교육 계획", body="- 가\n[삽화] 없음")]
+def pics(page):
+    return sum(1 for o in page.ops if o["op"] == "pic")
+engine.set_opt()
+assert [pics(p) for _, p in engine.build_pages(deck, engine.THEMES[0])] == [1, 1, 1, 1, 0]
+engine.set_opt(dict(deco_art=False, auto_art=False))
+assert [pics(p) for _, p in engine.build_pages(deck, engine.THEMES[0])] == [0, 0, 0, 1, 0]
+engine.set_opt()
+for i, t in enumerate(engine.THEMES):
+    engine.save_pptx(deck, t, os.path.join(tmp, f"a{i}.pptx"))
+assert "그림 모음에" in str(engine.check([dict(kind="목록", title="가", body="- 가\n[삽화] 없는그림")]))
+assert "[삽화]" not in outline.read_file(os.path.join(tmp, "a0.pptx"))
+assert engine.save_with_template(deck, tpl, out) == len(deck)
+
+src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
+              for f in ("outline.py", "app.py", "engine.py", "art.py"))
 for word in ("urllib", "http://", "https://", "socket", "requests"):
     assert word not in src, f"인터넷 관련 코드가 있습니다: {word}"
 print("기능 확인 통과")
