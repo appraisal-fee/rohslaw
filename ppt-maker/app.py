@@ -38,7 +38,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.6"
+VERSION = "4.7"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -335,6 +335,8 @@ HELP = """[쓰는 순서]
 · 점검 → 논리 흐름 점검: 배경 · 현황 · 문제 · 대책 · 일정 · 효과 가운데 빠진 고리를 찾고, 빠진 장의 틀을 넣어 줍니다.
 · 점검 → 원문 대조 보기: 슬라이드의 글이 원문 어디에서 왔는지 나란히 보여 주고, 빠지거나 바뀐 줄에 색을 칠합니다.
 · 자동으로 만들기 → 결론형 제목 제안 · 줄임말 풀이 장 만들기 · 지난 보고와 달라진 점
+· 순서 · 판 바꾸기 → 순서 제안 보기: 지금 순서와, 차근차근 설명하는 순서 · 결론부터 말하는 순서를 나란히 보고 고릅니다.
+  슬라이드로 나눈 뒤 흐름이 어긋나 보이면 [다음 할 일]에 저절로 뜹니다.
 · 순서 · 판 바꾸기 → 결론부터 말하는 순서로 바꾸기 · 윗분용 3장 판 저장
 · 발표 → 발표 화면(시간 따라잡기): 늦으면 건너뛰어도 되는 쪽을 권하고, 질문 · 결정 사항을 적습니다. → 후속 조치 문서 만들기
 · 자료 → 엑셀 숫자 새로 고침: 엑셀 파일에서 가져온 표 · 차트를 엑셀이 바뀐 대로 다시 읽습니다.
@@ -1823,6 +1825,36 @@ def describe_steps(steps):
     return " → ".join(out)
 
 
+class OrderDialog(QDialog):
+    """순서 제안: 지금 순서와 제안하는 순서를 나란히 보여 주고 고르게 한다."""
+    def __init__(self, main, options):
+        super().__init__(main)
+        self.setWindowTitle("순서 제안 - 장 제목으로 짐작한 흐름입니다"); self.resize(360 + 330 * len(options), 560); self.choice = -1
+        v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(8)
+        v.addWidget(QLabel("장 제목의 낱말(배경 · 현황 · 문제 · 방안 · 일정 · 효과 · 결론 등)로 역할을 짐작해 순서를 제안합니다. 자리가 바뀌는 장은 굵게 보입니다.", objectName="hint"))
+        h = QHBoxLayout(); h.setSpacing(12); v.addLayout(h, 1)
+        now = main.slides
+        cols = [("지금 순서", "지금 그대로 둡니다.", now)] + list(options)
+        for k, (name, why, order) in enumerate(cols):
+            box = QGroupBox(name); bv = QVBoxLayout(box); bv.setSpacing(6)
+            lst = QListWidget(); lst.setToolTip(why)
+            for i, sl in enumerate(order):
+                r = flow.role(sl); tag = f"   [{r}]" if r else ("   [간지]" if sl.get("kind") == "간지" else "")
+                it = QListWidgetItem(f"{i + 1:02d}  {sl.get('title') or '(제목 없음)'}{tag}")
+                was = next((j for j, x in enumerate(now) if x is sl), -1)
+                if k and was != i:
+                    f = it.font(); f.setBold(True); it.setFont(f); it.setToolTip(f"지금은 {was + 1}번째 장입니다.")
+                lst.addItem(it)
+            bv.addWidget(lst, 1)
+            info = QLabel(why + (f"\n모두 {len(order)}장" if k else ""), objectName="hint"); info.setWordWrap(True); info.setFixedHeight(62); info.setAlignment(Qt.AlignTop | Qt.AlignLeft); bv.addWidget(info)
+            b = QPushButton("그대로 두기" if k == 0 else "이 순서로 바꾸기", objectName="" if k == 0 else "primary")
+            b.setToolTip(why); b.clicked.connect(lambda _=False, k=k: self.take(k)); bv.addWidget(b)
+            h.addWidget(box, 1)
+
+    def take(self, k):
+        self.choice = k; self.accept()
+
+
 class CommandDialog(QDialog):
     """명령 칸: 하고 싶은 일을 치면 그 기능을 바로 실행한다."""
     def __init__(self, main):
@@ -2290,7 +2322,8 @@ class Main(QMainWindow):
                           ("예상 질문 만들기", self.make_questions, "나올 만한 질문을 찾아 발표자 메모와 답변 준비 장에 넣습니다."),
                           ("줄임말 풀이 장 만들기", self.make_glossary, "문서에 나온 줄임말을 모아 풀이 장을 만듭니다. 한 번 적은 풀이는 다음 문서에도 씁니다."),
                           ("지난 보고와 달라진 점", self.compare_prev, "지난 PPT나 작업 파일을 고르면 같은 항목의 숫자를 견줘 '지난 보고와 달라진 점' 장을 만듭니다."))),
-            ("순서 · 판 바꾸기", (("결론부터 말하는 순서로 바꾸기", self.front_load, "결론 · 대책 · 효과 · 일정을 앞에, 현황 · 배경을 뒤에 놓습니다. 간지는 뺍니다. [되돌리기]로 되돌립니다."),
+            ("순서 · 판 바꾸기", (("순서 제안 보기", self.suggest_order, "장 제목으로 흐름을 짐작해, 차근차근 설명하는 순서와 결론부터 말하는 순서를 지금 순서와 나란히 보여 줍니다. 고르면 바뀝니다."),
+                           ("결론부터 말하는 순서로 바꾸기", self.front_load, "결론 · 대책 · 효과 · 일정을 앞에, 현황 · 배경을 뒤에 놓습니다. 간지는 뺍니다. [되돌리기]로 되돌립니다."),
                            ("윗분용 3장 판 저장", self.save_brief, "표지와 결론 · 대책 · 효과 순으로 고른 3장만 담은 짧은 PPT를 따로 저장합니다. 지금 작업은 바뀌지 않습니다."))),
             ("발표", (("예행연습  (내 말 빠르기 익히기)", self.rehearse, "장을 넘기며 말해 보면 걸린 시간을 재어, 다음부터 발표 시간 어림에 씁니다."),
                     ("발표 화면  (시간 따라잡기)", self.present, "발표 시간을 넣고 시작하면 늦는지 알려 주고, 늦으면 건너뛰어도 되는 쪽을 권합니다. 질문 · 결정 사항도 적을 수 있습니다."),
@@ -2724,6 +2757,10 @@ class Main(QMainWindow):
             return f"개인정보로 보이는 내용 {sum(len(v) for v in hits.values())}곳 → 살펴보고 가리기", lambda: (setattr(self, "ack_priv", repr(hits)), self.privacy_check())
         if self.fixable():
             return "알아서 고칠 수 있는 곳이 있습니다 → 모두 알아서 고치기", self.auto_fix_all
+        if getattr(self, "ack_order", None) != [id(x) for x in self.slides]:
+            opts = flow.suggestions(self.slides)
+            if any("차근차근" in o[0] for o in opts):          # 흐름이 어긋나 보일 때만 먼저 권한다
+                return "장 순서를 바꾸면 흐름이 더 자연스럽습니다 → 순서 제안 보기", self.suggest_order
         nums = numcheck.find(self.slides)
         if nums and getattr(self, "ack_nums", None) != repr(sorted(nums.items())):
             return f"숫자가 어긋난 곳 {len(nums)}장 → 살펴보기", lambda: (setattr(self, "ack_nums", repr(sorted(nums.items()))), self.show_numbers())
@@ -3086,6 +3123,24 @@ class Main(QMainWindow):
             self.refresh_list(found[0][0]); self.rebuild(); self.touch()
             self.statusBar().showMessage(f"제목 {len(found)}개를 바꿨습니다. [되돌리기]로 되돌릴 수 있습니다.")
         return found
+
+    def suggest_order(self):
+        if not self.need_slides():
+            return
+        opts = flow.suggestions(self.slides)
+        self.ack_order = [id(x) for x in self.slides]
+        if not opts:
+            QMessageBox.information(self, APP, "바꿔 제안할 순서가 없습니다.\n\n지금 순서가 이미 자연스럽거나, 장 제목에서 역할(배경 · 현황 · 문제 · 방안 · 일정 · 효과 · 결론)을 짐작하지 못했습니다.")
+            return
+        d = OrderDialog(self, opts)
+        if d.exec() == QDialog.Accepted and d.choice > 0:
+            name, _, order = opts[d.choice - 1]
+            self.snap(); self.slides = list(order)
+            if "결론부터" in name:
+                self.note_step("front")
+            self.ack_order = [id(x) for x in self.slides]
+            self.refresh_list(0); self.rebuild(); self.touch()
+            self.statusBar().showMessage(f"'{name}'(으)로 바꿨습니다. [되돌리기]로 되돌릴 수 있습니다.")
 
     def front_load(self):
         if not self.need_slides():
@@ -4002,7 +4057,8 @@ class Main(QMainWindow):
         self.slides = outline.parse_outline(text)
         done = self.finalize(self.slides)
         self.refresh_list(0); self.rebuild(); self.touch()
-        self.statusBar().showMessage(f"슬라이드 {len(self.slides)}장으로 나눴습니다." + (f"  전에 고친 것 {len(done)}곳을 먼저 적용했습니다. (목록의 '기억' 표시)" if done else ""))
+        tip = "  ·  순서 제안이 있습니다. (둘째 줄 [다음 할 일])" if any("차근차근" in o[0] for o in flow.suggestions(self.slides)) else ""
+        self.statusBar().showMessage(f"슬라이드 {len(self.slides)}장으로 나눴습니다." + (f"  전에 고친 것 {len(done)}곳을 먼저 적용했습니다. (목록의 '기억' 표시)" if done else "") + tip)
 
     def auto_tidy(self):
         text = self.src.toPlainText()
@@ -4405,6 +4461,7 @@ def main():
             assert gd.slides()[0]["kind"] == "차트" and engine.parse_chart(engine.body_lines(gd.slides()[0]["body"]))["series"], "표·차트 넣기 실패"
             assert questions.find([dict(kind="목록", title="가", body="- KPI 대폭 개선")]), "예상 질문 실패"
             assert insight.describe(dict(kind="차트", title="가", body="1월|10\n2월|14\n3월|9")) and insight.talk(w.slides[1]), "설명 자동 넣기 실패"
+            assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
             assert tint_page(w.pages[0][1], "gray").bg and prev.compare([dict(kind="목록", title="가", body="- 접수 건수: 1건")], [dict(kind="목록", title="가", body="- 접수 건수: 2건")])[0], "색 바꿔 보기·지난 보고 견주기 실패"
             pd_ = PresentDialog(w, 5); pd_.next(); pd_.line.setText("질문"); pd_.add_note(); followup_docx(os.path.join(os.path.dirname(out), "후속.docx"), "시험", pd_.notes); pd_.tick.stop()

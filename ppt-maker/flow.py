@@ -71,8 +71,12 @@ def front_loaded(slides):
     tail = [s for s in slides if s.get("kind") == "맺음"][-1:]
     body = [s for s in slides if s.get("kind") not in SKIP]
     rank = {r: i for i, r in enumerate(FRONT)}
-    keyed = sorted(enumerate(body), key=lambda p: (rank.get(role(p[1]), len(FRONT) - 2.5), p[0]))     # 역할을 모르는 장은 문제 앞쯤에
-    return head + [s for _, s in keyed] + tail
+    keyed, cur = [], len(FRONT) - 2.5                 # 역할을 모르는 장은 바로 앞 장을 따라간다 (맨 앞이면 문제 앞쯤에)
+    for i, s in enumerate(body):
+        if role(s) in rank:
+            cur = rank[role(s)]
+        keyed.append((cur, i, s))
+    return head + [s for _, _, s in sorted(keyed, key=lambda k: (k[0], k[1]))] + tail
 
 
 def brief(slides, n=3):
@@ -80,3 +84,53 @@ def brief(slides, n=3):
     head = [s for s in slides[:1] if s.get("kind") == "표지"]
     body = [s for s in front_loaded(slides) if s.get("kind") not in SKIP and s.get("body", "").strip()]
     return head + body[:n]
+
+
+STORY = ["배경", "현황", "문제", "대책", "일정", "예산", "효과", "결론"]      # 차근차근 설명하는 순서
+TAIL = ("_qa", "_gl")
+
+
+def story(slides):
+    """배경부터 차근차근 설명하는 순서로 다시 놓는다. 간지가 있으면 간지로 나뉜 묶음 안에서만 옮긴다.
+
+    역할을 짐작하지 못한 장은 바로 앞 장을 따라간다(앞 장의 딸린 장으로 본다). → 새 슬라이드 목록
+    """
+    rank = {r: i for i, r in enumerate(STORY)}
+    head = [s for s in slides[:1] if s.get("kind") == "표지"]
+    rest = slides[len(head):]
+    pinned = [s for s in rest if s.get("_sum") or s.get("_prev")]                 # 요약 · 지난 보고와 달라진 점은 앞에 둔다
+    tail = [s for s in rest if s.get("kind") == "맺음" or any(s.get(k) for k in TAIL)]
+    body = [s for s in rest if not any(s is x for x in pinned + tail)]
+    blocks = [[]]
+    for s in body:
+        if s.get("kind") == "간지":
+            blocks.append([s])
+        else:
+            blocks[-1].append(s)
+    out = []
+    for b in blocks:
+        lead = [s for s in b[:1] if s.get("kind") == "간지"]
+        items = b[len(lead):]
+        keyed, cur = [], -1
+        for i, s in enumerate(items):
+            r = role(s)
+            if r in rank:
+                cur = rank[r]
+            keyed.append((cur, i, s))
+        out += lead + [s for _, _, s in sorted(keyed, key=lambda k: (k[0], k[1]))]
+    return head + pinned + out + tail
+
+
+def suggestions(slides):
+    """→ [(이름, 설명, 새 순서)] 지금과 다른 것만"""
+    same = lambda a, b: len(a) == len(b) and all(x is y for x, y in zip(a, b))
+    out = []
+    if sum(1 for s in slides if role(s)) < 2:
+        return out
+    a = story(slides)
+    if not same(a, slides):
+        out.append(("차근차근 설명하는 순서", "배경 → 현황 → 문제 → 대책 → 일정 → 예산 → 효과 → 결론. 교육이나 처음 듣는 사람에게 맞습니다.", a))
+    b = front_loaded(slides)
+    if not same(b, slides) and not same(b, a):
+        out.append(("결론부터 말하는 순서", "결론 → 대책 → 효과 → 일정 → 예산 → 문제 → 현황 → 배경. 윗분 보고에 맞습니다. 간지는 뺍니다.", b))
+    return out
