@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTextEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
                                QAbstractItemView)
 
+import ai
 import art
 import bank
 import engine
@@ -34,11 +35,12 @@ import privacy
 import questions
 import retouch
 import spell
+import summarize
 import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.7"
+VERSION = "4.8"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -330,6 +332,11 @@ HELP = """[쓰는 순서]
 · 자주 쓰는 도구 5개가 둘째 줄에 저절로 올라옵니다.
 · [도구] → 더 적게 누르기 → 오른쪽 단추 '보내기'에 넣기: 탐색기에서 문서를 오른쪽 단추 → 보내기 → PPT 자동 만들기.
 · [도구] → 더 적게 누르기 → 지켜보는 폴더: 폴더에 문서를 넣으면 옆에 PPT가 만들어집니다. (프로그램이 켜져 있는 동안)
+
+[내용 줄이기 (요약)]  [도구] → 자동으로 만들기
+· 규칙으로 줄이기: 장마다 중요한 줄(숫자가 있는 줄, 제목 낱말이 든 줄, 맨 앞 줄, 결론을 나타내는 말이 든 줄)만 남깁니다. 뜻을 이해하지는 못합니다.
+· AI 엔진으로 간추리기: 이 PC 안에서 도는 AI가 뜻을 보고 간추립니다. 엔진은 프로그램에 들어 있지 않아 따로 넣어야 합니다. (창의 [AI 엔진 폴더 열기 · 정하기])
+· 줄인 줄은 발표자 메모로 옮겨지고, [줄이기 전으로 되돌리기]로 언제든 원래대로 돌아갑니다.
 
 [4.5 도구 묶음]  맨 위 [도구]
 · 점검 → 논리 흐름 점검: 배경 · 현황 · 문제 · 대책 · 일정 · 효과 가운데 빠진 고리를 찾고, 빠진 장의 틀을 넣어 줍니다.
@@ -1800,14 +1807,14 @@ class GlossaryDialog(QDialog):
 
 MAKE_EXT = (".hwp", ".hwpx", ".docx", ".pdf", ".txt", ".md")
 RECIPES = {   # 목적 고르기: 이름 → (설명, 순서)
-    "윗분 보고  (결론부터 · 5분)": ("결론부터 말하는 순서로 바꾸고, 핵심 요약 · 예상 질문 · 표·차트 해석을 넣고, 5분에 맞춰 저장합니다.",
-                             [("fix",), ("front",), ("summary",), ("insight", "all"), ("questions",), ("fit", 5), ("save",)]),
+    "윗분 보고  (결론부터 · 5분)": ("장마다 4줄로 줄이고, 결론부터 말하는 순서로 바꾸고, 핵심 요약 · 예상 질문 · 표·차트 해석을 넣고, 5분에 맞춰 저장합니다.",
+                             [("fix",), ("cut", 4), ("front",), ("summary",), ("insight", "all"), ("questions",), ("fit", 5), ("save",)]),
     "부서 교육  (자세히 · 20분)": ("핵심 요약과 발표 말을 넣고, 진행 막대를 달고, 발표용 · 유인물 · 원고를 한꺼번에 만듭니다.",
                             [("fix",), ("summary",), ("insight", "all"), ("progress", True), ("fit", 20), ("bundle",)]),
     "회의 자료  (10분)": ("표·차트 해석과 예상 질문을 넣고, 10분에 맞춰 저장합니다.",
                        [("fix",), ("insight", "facts"), ("questions",), ("fit", 10), ("save",)]),
 }
-STEP_NAMES = {"fix": "모두 알아서 고치기", "front": "결론부터 말하는 순서", "summary": "한 장 요약", "insight": "설명 자동 넣기", "questions": "예상 질문",
+STEP_NAMES = {"fix": "모두 알아서 고치기", "front": "결론부터 말하는 순서", "cut": "내용 줄이기", "summary": "한 장 요약", "insight": "설명 자동 넣기", "questions": "예상 질문",
               "fit": "시간 맞추기", "progress": "진행 막대", "design": "디자인", "detail": "상세도", "save": "PPT 저장", "bundle": "한꺼번에 모두 만들기"}
 
 
@@ -1853,6 +1860,46 @@ class OrderDialog(QDialog):
 
     def take(self, k):
         self.choice = k; self.accept()
+
+
+class ShortenDialog(QDialog):
+    """내용 줄이기(요약): 방식과 줄 수를 고른다."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main; self.mode = ""
+        self.setWindowTitle("내용 줄이기 (요약)")
+        g = QGridLayout(self); g.setContentsMargins(16, 14, 16, 14); g.setHorizontalSpacing(10); g.setVerticalSpacing(8)
+        self.how = Combo(); self.how.addItems(["규칙으로 줄이기  (바로 됩니다)", "AI 엔진으로 간추리기  (엔진을 따로 넣어야 합니다)"])
+        self.how.setToolTip("규칙: 숫자가 있는 줄, 제목 낱말이 든 줄, 맨 앞 줄, 결론을 나타내는 말이 든 줄을 남깁니다. 뜻을 이해하지는 못합니다.\nAI 엔진: 이 PC 안에서 도는 AI가 뜻을 보고 새 문장으로 간추립니다. 느리고, 엔진을 따로 넣어야 합니다.")
+        self.keep = Combo(); self.keep.addItems(["장마다 3줄", "장마다 4줄", "장마다 5줄"]); self.keep.setCurrentIndex(main.cfg.get("cut_keep", 4) - 3)
+        self.keep.setToolTip("한 장에 남길 큰 항목 수입니다. 이보다 적은 장은 그대로 둡니다.")
+        self.state = QLabel("", objectName="hint"); self.state.setWordWrap(True); self.state.setMinimumWidth(520)
+        g.addWidget(QLabel("방식", objectName="field"), 0, 0); g.addWidget(self.how, 0, 1)
+        g.addWidget(QLabel("분량", objectName="field"), 1, 0); g.addWidget(self.keep, 1, 1)
+        g.addWidget(self.state, 2, 0, 1, 2)
+        h = QHBoxLayout(); h.setSpacing(6)
+        for name, mode, tip, obj in (("줄이기", "run", "고른 방식으로 줄입니다. 줄인 줄은 발표자 메모로 옮깁니다.", "primary"),
+                                     ("줄이기 전으로 되돌리기", "restore", "줄였던 장을 모두 원래 내용으로 되돌립니다.", ""),
+                                     ("AI 엔진 폴더 열기 · 정하기", "engine", "AI 엔진을 넣을 폴더를 열거나 다른 폴더로 정합니다.", ""),
+                                     ("닫기", "", "바꾸지 않고 닫습니다.", "")):
+            b = QPushButton(name, objectName=obj); b.setToolTip(tip); b.clicked.connect(lambda _=False, m=mode: self.done_with(m)); h.addWidget(b, 1)
+        g.addLayout(h, 3, 0, 1, 2)
+        self.how.currentIndexChanged.connect(self.paint); self.keep.currentIndexChanged.connect(self.paint); self.paint()
+
+    def paint(self, *_):
+        keep = self.keep.currentIndex() + 3
+        n = sum(1 for x in self.main.slides if summarize.can_cut(x, keep)); cut = sum(1 for x in self.main.slides if "_full" in x)
+        txt = f"줄일 수 있는 장: {n}장" + (f"  ·  이미 줄인 장: {cut}장" if cut else "")
+        if self.how.currentIndex() == 1:
+            eng = self.main.ai_engine()
+            txt += ("\nAI 엔진: " + os.path.basename(eng["exe"]) + " · " + os.path.basename(eng["model"]) + "  (한 장에 수십 초가 걸릴 수 있습니다)") if eng else \
+                   "\nAI 엔진이 아직 없습니다. [AI 엔진 폴더 열기 · 정하기]를 눌러 안내를 보세요. 지금은 규칙으로만 줄일 수 있습니다."
+        else:
+            txt += "\n뜻을 이해해서 고르는 것은 아니니, 줄인 뒤 한 번 읽어 보세요. 빠진 줄은 발표자 메모에 있습니다."
+        self.state.setText(txt)
+
+    def done_with(self, mode):
+        self.mode = mode; self.accept() if mode else self.reject()
 
 
 class CommandDialog(QDialog):
@@ -2317,6 +2364,7 @@ class Main(QMainWindow):
                     ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                     ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."))),
             ("자동으로 만들기", (("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
+                          ("내용 줄이기  (요약)", self.shorten, "장마다 중요한 줄만 남기고, 줄인 줄은 발표자 메모로 옮깁니다. 규칙으로 바로 줄이거나, 따로 넣은 AI 엔진으로 간추립니다.\n언제든 줄이기 전으로 되돌릴 수 있습니다."),
                           ("결론형 제목 제안", self.suggest_titles, "'민원 현황' 같은 제목을 '민원 현황: 1월 대비 4월 25% 증가'처럼 핵심이 담긴 제목으로 바꿔 제안합니다. (표 · 차트 · 숫자 장)"),
                           ("한 장 요약 만들기", self.make_summary, "모든 장의 제목과 첫 항목을 모아 '핵심 요약' 한 장을 표지 다음에 만듭니다."),
                           ("예상 질문 만들기", self.make_questions, "나올 만한 질문을 찾아 발표자 메모와 답변 준비 장에 넣습니다."),
@@ -2885,6 +2933,8 @@ class Main(QMainWindow):
                 self.slides = questions.apply(self.slides, found)
         elif name == "front":
             self.slides = flow.front_loaded(self.slides)
+        elif name == "cut":
+            self.shorten("run", st[1] if len(st) > 1 else 4, False)
         elif name == "fit":
             self.refresh_list(0); self.rebuild(); self.fit_to(st[1])
         elif name == "progress":
@@ -3123,6 +3173,92 @@ class Main(QMainWindow):
             self.refresh_list(found[0][0]); self.rebuild(); self.touch()
             self.statusBar().showMessage(f"제목 {len(found)}개를 바꿨습니다. [되돌리기]로 되돌릴 수 있습니다.")
         return found
+
+    # ── 4.8: 내용 줄이기 (규칙 · AI 엔진)
+    def ai_folders(self):
+        exe_dir = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+        return [self.cfg.get("ai_dir", ""), os.path.join(exe_dir, "AI 엔진"), os.path.join(data_dir(), "AI 엔진")]
+
+    def ai_engine(self):
+        try:
+            return ai.find(self.ai_folders())
+        except Exception:
+            return None
+
+    def ai_setup(self):
+        folder = next((f for f in self.ai_folders() if f and os.path.isdir(f)), "") or self.ai_folders()[1]
+        box = QMessageBox(QMessageBox.Information, APP, ai.GUIDE + f"\n\n지금 찾는 폴더:\n{folder}", parent=self)
+        b_open = box.addButton("이 폴더 열기", QMessageBox.AcceptRole); b_pick = box.addButton("다른 폴더로 정하기", QMessageBox.ActionRole)
+        box.addButton("닫기", QMessageBox.RejectRole); box.exec()
+        if box.clickedButton() is b_open:
+            try:
+                os.makedirs(folder, exist_ok=True)
+            except OSError:
+                folder = self.ai_folders()[2]; os.makedirs(folder, exist_ok=True)
+            if hasattr(os, "startfile"):
+                os.startfile(folder)
+        elif box.clickedButton() is b_pick:
+            got = QFileDialog.getExistingDirectory(self, "AI 엔진이 든 폴더 고르기", folder if os.path.isdir(folder) else "")
+            if got:
+                self.cfg["ai_dir"] = got; save_json("config.json", self.cfg)
+                eng = self.ai_engine()
+                QMessageBox.information(self, APP, f"AI 엔진을 찾았습니다.\n{os.path.basename(eng['exe'])} · {os.path.basename(eng['model'])}" if eng else "이 폴더에서 실행 파일(llama-completion 또는 llama-cli)과 모델 파일(.gguf)을 함께 찾지 못했습니다.")
+
+    def shorten(self, mode=None, keep=None, use_ai=None):
+        if not self.need_slides():
+            return
+        if mode is None:
+            d = ShortenDialog(self)
+            if d.exec() != QDialog.Accepted:
+                return
+            mode, keep, use_ai = d.mode, d.keep.currentIndex() + 3, d.how.currentIndex() == 1
+            self.cfg["cut_keep"] = keep; save_json("config.json", self.cfg)
+        if mode == "engine":
+            self.ai_setup(); return
+        self.snap()
+        def rebase(x):                       # 프로그램이 줄인 것은 '내가 고친 것'으로 보지 않는다
+            if "_auto" in x and x["_auto"][0] == x["kind"]:
+                x["_auto"] = [x["kind"], x["title"], x["body"]]
+        if mode == "restore":
+            n = sum(1 for x in self.slides if summarize.restore(x) and (rebase(x) or True))
+            self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+            self.statusBar().showMessage(f"{n}장을 줄이기 전으로 되돌렸습니다." if n else "줄였던 장이 없습니다.")
+            return n
+        eng = self.ai_engine() if use_ai else None
+        if use_ai and not eng:
+            self.undo.pop(); self.ai_setup(); return
+        done = by_ai = failed = 0
+        self.busy(True)
+        try:
+            for i, x in enumerate(self.slides):
+                if not summarize.can_cut(x, keep):
+                    continue
+                got = []
+                if eng:
+                    self.statusBar().showMessage(f"AI 엔진으로 간추리는 중…  {i + 1} / {len(self.slides)}장  (오래 걸릴 수 있습니다)"); QApplication.processEvents()
+                    try:
+                        items, _ = summarize.split_body(x.get("_full", x["body"]))
+                        got = ai.summarize(eng, x.get("title", ""), [engine.plain(engine.strip_mark(l)) for l in items], keep)
+                    except Exception:
+                        got = []
+                    if len(got) >= 2:
+                        summarize.apply_ai(x, got); by_ai += 1
+                    else:
+                        failed += 1
+                if len(got) < 2:
+                    summarize.cut_rule(x, keep)
+                rebase(x); done += 1
+        finally:
+            self.busy(False)
+        if not done:
+            self.undo.pop()
+        self.note_step("cut", keep)
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        msg = (f"{done}장을 장마다 {keep}줄로 줄였습니다." if done else "줄일 장이 없습니다. (모든 장이 이미 그보다 짧습니다)")
+        if eng:
+            msg += f"  AI 엔진 {by_ai}장" + (f", AI가 답을 못 내 규칙으로 줄인 장 {failed}장" if failed else "")
+        self.statusBar().showMessage(msg + ("  줄인 줄은 발표자 메모에 있습니다. [되돌리기]나 [줄이기 전으로 되돌리기]로 돌아갑니다." if done else ""))
+        return done
 
     def suggest_order(self):
         if not self.need_slides():
@@ -4461,6 +4597,8 @@ def main():
             assert gd.slides()[0]["kind"] == "차트" and engine.parse_chart(engine.body_lines(gd.slides()[0]["body"]))["series"], "표·차트 넣기 실패"
             assert questions.find([dict(kind="목록", title="가", body="- KPI 대폭 개선")]), "예상 질문 실패"
             assert insight.describe(dict(kind="차트", title="가", body="1월|10\n2월|14\n3월|9")) and insight.talk(w.slides[1]), "설명 자동 넣기 실패"
+            big_ = dict(kind="목록", title="추진 과제", body="\n".join(f"- 과제 {k}번 내용" for k in range(8)) + "\n- 처리 시간 30% 단축 목표")
+            assert summarize.cut_rule(big_, 4) == 5 and "30%" in big_["body"].split("메모:")[0] and summarize.restore(big_) and ai.find([os.path.dirname(out)]) is None, "내용 줄이기 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
             assert tint_page(w.pages[0][1], "gray").bg and prev.compare([dict(kind="목록", title="가", body="- 접수 건수: 1건")], [dict(kind="목록", title="가", body="- 접수 건수: 2건")])[0], "색 바꿔 보기·지난 보고 견주기 실패"
