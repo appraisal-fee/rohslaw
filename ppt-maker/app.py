@@ -16,7 +16,7 @@ from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QFontMetricsF,
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDoubleSpinBox, QFileDialog,
                                QFontComboBox, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
                                QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-                               QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+                               QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
                                QAbstractItemView)
 
 import art
@@ -34,7 +34,7 @@ import spell
 import sync
 
 APP = "PPT 자동 만들기"
-VERSION = "4.1"
+VERSION = "4.2"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -86,6 +86,7 @@ TIPS = {
     "고칠 방법 보기": "이 장을 고치는 방법 몇 가지(2열로 놓기·두 장으로 나누기·문장 다듬기 등)를\n실제 모습으로 나란히 보여 줍니다. 마음에 드는 것을 누르면 바뀝니다.",
     "시간 맞추기": "발표 시간(분)을 넣으면 그 시간에 맞는 상세도를 골라 줍니다.\n접은 내용은 지우지 않고 발표자 메모로 옮깁니다.",
     "도구 ▾": "숫자 어긋남 살피기, 맨 뒷자리 검사, 예상 질문 만들기, 환자 정보 검사, 예행연습(내 말 빠르기 익히기),\n슬라이드 은행, 접은 내용을 부록 장으로 만들기를 모아 둔 곳입니다.",
+    "표 · 차트 넣기": "표처럼 생긴 칸에 바로 쓰거나 엑셀에서 복사한 칸을 붙여넣어 표나 차트를 만듭니다.\n엑셀 파일에서 바로 가져올 수도 있고, 표와 차트를 한 번에 바꿔 볼 수 있습니다.\n표·차트 슬라이드를 고른 채 누르면 그 슬라이드를 고칩니다.",
     "PPT로 저장": "지금 고른 디자인과 설정으로 PPT 파일을 만듭니다.\n저장 전에 고칠 곳이 있으면 먼저 알려 줍니다.",
 }
 
@@ -304,6 +305,12 @@ HELP = """[쓰는 순서]
 
 [고칠 방법 보기]  가운데
 · 이 장을 고치는 방법을 실제 모습으로 나란히 보여 줍니다. 누르면 바뀝니다.
+
+[표 · 차트 넣기]  가운데
+· 표처럼 생긴 칸에 바로 쓰거나, 엑셀에서 복사한 칸을 Ctrl+V로 붙여넣습니다. 엑셀·CSV 파일에서 바로 가져올 수도 있습니다.
+· '모양'에서 표 · 막대 · 가로 막대 · 누적 · 꺾은선 · 원 · 도넛을 고르면 오른쪽에 바로 보입니다. '표와 차트 둘 다'는 두 장을 만듭니다.
+· 표나 차트 슬라이드를 고른 채 누르면 그 슬라이드를 고칩니다.
+· 내용 칸에 엑셀 칸을 그냥 붙여넣어도 알아서 표가 됩니다.
 
 [도구]  맨 위
 · 숫자 어긋남 살피기: 같은 항목의 숫자가 장마다 다르거나, 합계가 틀리거나, 비율 합이 100%가 아니면 알려 줍니다. (목록의 '확인'에도 나옵니다)
@@ -641,6 +648,7 @@ class BigPreview(QDialog):
 class PasteEdit(QPlainTextEdit):
     """그림(캡처)을 붙여넣으면 그림 슬라이드로 넘겨 주는 글 칸"""
     imagePasted = Signal(object)
+    textPasted = Signal(str)
 
     def canInsertFromMimeData(self, src):
         return src.hasImage() or super().canInsertFromMimeData(src)
@@ -650,6 +658,231 @@ class PasteEdit(QPlainTextEdit):
             self.imagePasted.emit(src.imageData())
         else:
             super().insertFromMimeData(src)
+            if src.hasText():
+                self.textPasted.emit(src.text())
+
+
+def grid_from_file(path):
+    """엑셀(.xlsx·.xlsm)이나 CSV 파일의 첫 시트를 줄·칸으로 읽는다. (30줄 × 8칸까지)"""
+    rows = []
+    if path.lower().endswith(".csv"):
+        import csv
+        for enc in ("utf-8-sig", "cp949"):
+            try:
+                rows = [r for r in csv.reader(open(path, encoding=enc, newline=""))]; break
+            except UnicodeDecodeError:
+                continue
+    else:
+        import openpyxl
+        ws = openpyxl.load_workbook(path, data_only=True, read_only=True).active
+        for r in ws.iter_rows(values_only=True):
+            rows.append(["" if v is None else (f"{v:,.2f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v)) for v in r])
+    rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)][:30]
+    keep = [j for j in range(max((len(r) for r in rows), default=0)) if any(j < len(r) and r[j] for r in rows)][:8]
+    return [[r[j] if j < len(r) else "" for j in keep] for r in rows]
+
+
+class GridEdit(QTableWidget):
+    """엑셀에서 복사한 칸을 그대로 붙여넣을 수 있는 표"""
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__(5, 3)
+        self.horizontalHeader().setDefaultSectionSize(110); self.verticalHeader().setDefaultSectionSize(28)
+        self.itemChanged.connect(lambda *_: self.changed.emit())
+        self.setToolTip("칸을 눌러 바로 씁니다. 첫 줄은 머리글, 첫 칸은 항목 이름입니다.\n엑셀에서 복사한 칸은 Ctrl+V로 한꺼번에 붙여넣을 수 있습니다. Delete로 고른 칸을 지웁니다.")
+        self.label()
+
+    def label(self):
+        self.setVerticalHeaderLabels(["머리글"] + [str(i) for i in range(1, self.rowCount())])
+        self.setHorizontalHeaderLabels(["항목"] + [f"값 {j}" for j in range(1, self.columnCount())])
+
+    def rows(self):
+        out = [[(self.item(r, c).text().strip() if self.item(r, c) else "") for c in range(self.columnCount())] for r in range(self.rowCount())]
+        out = [r for r in out if any(r)]
+        keep = [j for j in range(self.columnCount()) if any(r[j] for r in out)]
+        return [[r[j].replace("|", "/").replace("\n", " ") for j in keep] for r in out]
+
+    def set_rows(self, rows):
+        self.blockSignals(True)
+        self.setRowCount(max(5, len(rows) + 1)); self.setColumnCount(max(3, max((len(r) for r in rows), default=0)))
+        self.clearContents()
+        for r, row in enumerate(rows):
+            for c, v in enumerate(row):
+                self.setItem(r, c, QTableWidgetItem(str(v)))
+        self.label(); self.blockSignals(False); self.changed.emit()
+
+    def paste(self, text=None):
+        text = QApplication.clipboard().text() if text is None else text
+        lines = [l for l in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if not lines:
+            return
+        cells = [l.split("\t") if "\t" in l else ([c.strip() for c in l.strip().strip("|").split("|")] if "|" in l else [l]) for l in lines]
+        r0, c0 = max(self.currentRow(), 0), max(self.currentColumn(), 0)
+        self.blockSignals(True)
+        self.setRowCount(min(31, max(self.rowCount(), r0 + len(cells)))); self.setColumnCount(min(8, max(self.columnCount(), c0 + max(len(r) for r in cells))))
+        for i, row in enumerate(cells):
+            for j, v in enumerate(row):
+                if r0 + i < self.rowCount() and c0 + j < self.columnCount():
+                    self.setItem(r0 + i, c0 + j, QTableWidgetItem(v.strip()))
+        self.label(); self.blockSignals(False); self.changed.emit()
+
+    def keyPressEvent(self, e):
+        if e.matches(QKeySequence.Paste):
+            self.paste()
+        elif e.key() == Qt.Key_Delete:
+            for it in self.selectedItems():
+                it.setText("")
+        else:
+            super().keyPressEvent(e)
+
+
+class GridDialog(QDialog):
+    """표·차트 넣기: 칸에 쓰거나 엑셀에서 붙여넣고, 표나 차트로 바로 본다."""
+    LOOKS = ["표", "막대 차트", "가로 막대 차트", "누적 막대 차트", "꺾은선 차트", "원 차트", "도넛 차트", "표와 차트 둘 다 (두 장)"]
+    TAGS = {"막대 차트": "막대", "가로 막대 차트": "가로막대", "누적 막대 차트": "누적", "꺾은선 차트": "꺾은선", "원 차트": "원", "도넛 차트": "도넛"}
+
+    def __init__(self, main, sl=None):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("표 · 차트 넣기"); self.resize(1120, 600)
+        v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(8)
+        top = QGridLayout(); top.setHorizontalSpacing(8); v.addLayout(top)
+        self.title = QLineEdit(); self.title.setToolTip("슬라이드 제목입니다.")
+        self.look = Combo(); self.look.addItems(self.LOOKS); self.look.setToolTip("같은 숫자를 표로 볼지 차트로 볼지 고릅니다. 고르면 오른쪽에 바로 보입니다.")
+        self.unit = QLineEdit(); self.unit.setPlaceholderText("예) 건, 명, %"); self.unit.setFixedWidth(110); self.unit.setToolTip("차트 숫자 뒤에 붙는 단위입니다. (차트일 때)")
+        self.hi = Combo(); self.hi.setToolTip("막대 하나만 눈에 띄게 색을 달리합니다. (값이 한 종류인 막대 차트일 때)")
+        top.addWidget(QLabel("제목", objectName="field"), 0, 0); top.addWidget(self.title, 0, 1)
+        top.addWidget(QLabel("모양", objectName="field"), 0, 2); top.addWidget(self.look, 0, 3)
+        top.addWidget(QLabel("단위", objectName="field"), 0, 4); top.addWidget(self.unit, 0, 5)
+        top.addWidget(QLabel("강조", objectName="field"), 0, 6); top.addWidget(self.hi, 0, 7)
+        top.setColumnStretch(1, 1)
+        mid = QHBoxLayout(); mid.setSpacing(12); v.addLayout(mid, 1)
+        left = QVBoxLayout(); left.setSpacing(6); mid.addLayout(left, 5)
+        self.grid = GridEdit(); left.addWidget(self.grid, 1)
+        bar = QGridLayout(); bar.setSpacing(6); left.addLayout(bar)
+        for k, (name, fn, tip) in enumerate((
+                ("엑셀에서 붙여넣기", lambda: self.grid.paste(), "엑셀이나 한글 표에서 칸을 복사(Ctrl+C)한 뒤 누르세요. 고른 칸부터 채웁니다. (Ctrl+V도 됩니다)"),
+                ("엑셀 파일에서 가져오기", self.from_file, "엑셀(.xlsx)이나 CSV 파일의 첫 시트를 읽어 옵니다. (30줄 × 8칸까지)"),
+                ("가로세로 바꾸기", self.flip, "줄과 칸을 서로 바꿉니다."),
+                ("모두 지우기", lambda: self.grid.set_rows([]), "표를 비웁니다."),
+                ("줄 추가", lambda: self.resize_grid(1, 0), "맨 아래에 줄을 하나 더합니다."),
+                ("줄 삭제", lambda: self.resize_grid(-1, 0), "고른 줄(없으면 맨 아래 줄)을 지웁니다."),
+                ("칸 추가", lambda: self.resize_grid(0, 1), "맨 오른쪽에 칸을 하나 더합니다. (8칸까지)"),
+                ("칸 삭제", lambda: self.resize_grid(0, -1), "고른 칸(없으면 맨 오른쪽 칸)을 지웁니다."))):
+            b = QPushButton(name); b.setToolTip(tip); b.clicked.connect(fn); bar.addWidget(b, k // 4, k % 4)
+        right = QVBoxLayout(); right.setSpacing(6); mid.addLayout(right, 5)
+        self.view = Preview(); self.view.setCursor(Qt.ArrowCursor); right.addWidget(self.view, 1)
+        self.msg = QLabel("", objectName="hint"); self.msg.setWordWrap(True); self.msg.setMinimumHeight(40); right.addWidget(self.msg)
+        end = QHBoxLayout(); end.setSpacing(6); v.addLayout(end)
+        self.ok = QPushButton("슬라이드에 넣기", objectName="primary"); self.ok.setToolTip("지금 보이는 모습으로 슬라이드를 만듭니다."); self.ok.clicked.connect(self.accept)
+        no = QPushButton("닫기"); no.setToolTip("넣지 않고 닫습니다."); no.clicked.connect(self.reject)
+        end.addStretch(3); end.addWidget(no, 1); end.addWidget(self.ok, 2)
+        self.edit = bool(sl) and sl.get("kind") in ("표", "차트")
+        if self.edit:
+            self.load(sl); self.ok.setText("이 슬라이드 고치기")
+        for sig in (self.grid.changed, self.look.currentIndexChanged, self.unit.textChanged, self.title.textChanged, self.hi.currentIndexChanged):
+            sig.connect(self.refresh)
+        self.refresh()
+
+    def load(self, sl):
+        ls = engine.body_lines(sl.get("body", "")); self.title.setText(sl.get("title", ""))
+        self.extra = [l for l in sl.get("body", "").splitlines() if engine.MEMO.match(l) or (engine.DASH.match(l) and "|" not in l and "\t" not in l)]
+        if sl["kind"] == "차트":
+            groups, _ = engine.chart_groups(ls); g = groups[0] if groups else []
+            c = engine.parse_chart(g)
+            self.look.setCurrentText(next((k for k, t in self.TAGS.items() if t == c["ctype"]), "막대 차트")); self.unit.setText(c["unit"])
+            rows = engine.parse_rows([l for l in g if not l.strip().startswith("[")])
+            self.grid.set_rows(rows if rows and all(engine.to_num(x) is None for x in rows[0][1:]) else [["항목", "값"]] + rows)
+            self.fill_hi(); self.hi.setCurrentIndex(c["hi"] + 1)
+        else:
+            self.grid.set_rows(engine.parse_rows([l for l in ls if not (engine.DASH.match(l) and "|" not in l and "\t" not in l)]))
+
+    def fill_hi(self):
+        cur = self.hi.currentText(); cats = [r[0] for r in self.grid.rows()[1:] if r and r[0]]
+        if [self.hi.itemText(i) for i in range(1, self.hi.count())] != cats:
+            self.hi.blockSignals(True); self.hi.clear(); self.hi.addItems(["없음"] + cats)
+            self.hi.setCurrentIndex(max(0, self.hi.findText(cur))); self.hi.blockSignals(False)
+
+    def resize_grid(self, dr, dc):
+        g = self.grid; g.blockSignals(True)
+        if dr > 0 and g.rowCount() < 31:
+            g.insertRow(g.rowCount())
+        elif dr < 0 and g.rowCount() > 2:
+            g.removeRow(g.currentRow() if g.currentRow() > 0 else g.rowCount() - 1)
+        if dc > 0 and g.columnCount() < 8:
+            g.insertColumn(g.columnCount())
+        elif dc < 0 and g.columnCount() > 2:
+            g.removeColumn(g.currentColumn() if g.currentColumn() > 0 else g.columnCount() - 1)
+        g.label(); g.blockSignals(False); g.changed.emit()
+
+    def flip(self):
+        rows = self.grid.rows()
+        if rows:
+            n = max(len(r) for r in rows)
+            self.grid.set_rows([[r[j] if j < len(r) else "" for r in rows] for j in range(min(n, 31))][:31])
+
+    def from_file(self):
+        path, _ = QFileDialog.getOpenFileName(self, "엑셀 파일에서 가져오기", self.main.cfg.get("dir", ""), "엑셀 · CSV (*.xlsx *.xlsm *.csv)")
+        if not path:
+            return
+        try:
+            rows = grid_from_file(path)
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"파일을 읽지 못했습니다.\n\n{e}"); return
+        if not rows:
+            QMessageBox.information(self, APP, "파일에 내용이 없습니다."); return
+        self.grid.set_rows(rows)
+        if not self.title.text().strip():
+            self.title.setText(os.path.splitext(os.path.basename(path))[0])
+
+    def slides(self):
+        """지금 표의 내용으로 만들 슬라이드 목록"""
+        rows = self.grid.rows(); look = self.look.currentText(); title = self.title.text().strip()
+        if not rows:
+            return []
+        text = "\n".join(" | ".join(r) for r in rows)
+        extra = getattr(self, "extra", [])
+        table = dict(kind="표", title=title, body="\n".join([text] + extra))
+        if look == "표":
+            return [table]
+        tag = self.TAGS.get(look, "막대")
+        head = [f"[{tag}]"] + ([f"[단위] {self.unit.text().strip()}"] if self.unit.text().strip() else []) + ([f"[강조] {self.hi.currentText()}"] if self.hi.currentIndex() > 0 else [])
+        chart = dict(kind="차트", title=title, body="\n".join(head + [text] + extra))
+        return [table, dict(chart, body="\n".join(head + [text]))] if look.startswith("표와") else [chart]
+
+    def refresh(self, *_):
+        self.fill_hi()
+        chart = self.look.currentText() != "표"
+        self.unit.setEnabled(chart); self.hi.setEnabled(chart)
+        sl = self.slides(); rows = self.grid.rows(); warn = ""
+        if not sl:
+            self.view.show_page(None, "왼쪽 표에 내용을 쓰거나 엑셀에서 붙여넣으세요.\n\n첫 줄은 머리글(구분 · 건수 …),\n첫 칸은 항목 이름입니다."); self.msg.setText(""); self.ok.setEnabled(False)
+            return
+        self.ok.setEnabled(True)
+        try:
+            pages = engine.build_pages(sl, self.main.theme()); self.view.show_page(pages[-1][1])
+            if chart:
+                c = engine.parse_chart(engine.body_lines(sl[-1]["body"]))
+                if not c["series"]:
+                    warn = "차트로 그릴 숫자가 없습니다. 둘째 칸부터 숫자를 넣어 주세요."
+                elif self.look.currentText() in ("원 차트", "도넛 차트") and len(rows[0]) > 2:
+                    warn = "원·도넛 차트는 첫 번째 값 칸만 그립니다."
+                elif len(c["cats"]) > 10:
+                    warn = "항목이 10개를 넘어 차트가 빽빽합니다. 표로 보여 주는 편이 낫습니다."
+            else:
+                if len(rows) > 8:
+                    warn = f"줄이 많아 {len(pages)}장으로 나뉩니다."
+                if max(len(r) for r in rows) > 6:
+                    warn = "칸이 6개를 넘어 글자가 빽빽합니다."
+            bad = numcheck.find(sl)
+            if bad:
+                warn = (warn + "  " if warn else "") + next(iter(bad.values()))[0]
+        except Exception as e:
+            self.view.show_page(None, f"미리보기를 그리지 못했습니다.\n{e}")
+        self.msg.setText(f"<span style='color:#C2410C; font-weight:bold'>{html.escape(warn)}</span>" if warn else "줄 {}개 · 칸 {}개".format(len(rows) - 1, max(len(r) for r in rows)))
 
 
 class SlideList(QTreeWidget):
@@ -1624,8 +1857,12 @@ class Main(QMainWindow):
         form.addWidget(QLabel("제목", objectName="field"), 1, 0); form.addWidget(self.title, 1, 1, 1, 4)
         form.addWidget(QLabel("내용", objectName="field"), 2, 0, Qt.AlignTop); form.addWidget(self.body, 2, 1, 1, 4)
         self.b_snip = QPushButton("자주 쓰는 문구 ▾"); self.snip_menu = QMenu(self); self.snip_menu.aboutToShow.connect(self.fill_snips)
-        self.b_snip.setMenu(self.snip_menu); form.addWidget(self.b_snip, 3, 1, 1, 2)
-        self.b_fix = QPushButton("고칠 방법 보기"); self.b_fix.clicked.connect(self.fix_options); form.addWidget(self.b_fix, 3, 3, 1, 2)
+        self.b_snip.setMenu(self.snip_menu)
+        self.b_grid = QPushButton("표 · 차트 넣기"); self.b_grid.clicked.connect(self.grid_dialog)
+        self.b_fix = QPushButton("고칠 방법 보기"); self.b_fix.clicked.connect(self.fix_options)
+        tools = QHBoxLayout(); tools.setSpacing(6); tools.addWidget(self.b_snip, 1); tools.addWidget(self.b_grid, 1); tools.addWidget(self.b_fix, 1)
+        form.addLayout(tools, 3, 1, 1, 4)
+        self.body.textPasted.connect(self.body_pasted)
         v.addLayout(form, 5)
         self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(64)
         self.hint.setTextFormat(Qt.RichText)
@@ -1679,6 +1916,45 @@ class Main(QMainWindow):
         save = QPushButton("PPT로 저장", objectName="primary"); save.clicked.connect(self.save)
         v.addWidget(save)
         return g
+
+    # ── 표 · 차트 넣기
+    def grid_dialog(self, rows=None, title=""):
+        r = self.cur()
+        cur = self.slides[r] if r >= 0 else None
+        d = GridDialog(self, cur if rows is None else None)
+        if rows:
+            d.grid.set_rows(rows); d.title.setText(title)
+        if d.exec() != QDialog.Accepted:
+            return
+        new = d.slides()
+        if not new:
+            return
+        self.snap()
+        if d.edit and cur is not None:               # 표·차트 슬라이드를 고른 채 열었으면 그 슬라이드를 고친다
+            new[0] = dict({k: v for k, v in cur.items() if k.startswith("_")}, **new[0])
+            self.slides[r:r + 1] = new; at = r
+        elif cur is not None and not cur.get("body", "").strip() and cur.get("kind") not in ("표지", "간지", "맺음"):
+            if not new[0]["title"]:
+                for x in new:
+                    x["title"] = cur.get("title", "")
+            self.slides[r:r + 1] = new; at = r           # 빈 장이면 그 자리에
+        else:
+            at = r + 1 if r >= 0 else len(self.slides)
+            self.slides[at:at] = new
+        self.refresh_list(at); self.rebuild(); self.touch()
+        self.statusBar().showMessage("표·차트를 넣었습니다. 고치려면 그 장을 고른 채 [표 · 차트 넣기]를 다시 누르세요.")
+
+    def body_pasted(self, text):
+        """엑셀에서 복사한 칸을 내용 칸에 붙여넣으면 알아서 표로 바꾼다."""
+        r = self.cur()
+        if r < 0 or self.loading:
+            return
+        lines = [l for l in text.splitlines() if l.strip()]
+        if len(lines) >= 2 and sum(1 for l in lines if "\t" in l) >= len(lines) * 0.8 and self.kind.currentText() == "목록":
+            body = [l for l in self.body.toPlainText().splitlines() if l.strip()]
+            if len(body) == len(lines):                  # 붙여넣은 것 말고는 내용이 없을 때만
+                self.kind.setCurrentText("표")
+                self.statusBar().showMessage("엑셀에서 붙여넣은 칸을 표로 바꿨습니다. 차트로 보려면 [표 · 차트 넣기]를 누르세요.")
 
     # ── 점검 모음
     def check(self):
@@ -2814,6 +3090,8 @@ def main():
             assert rep_["added"] == 1, "개정본 반영 실패"
             assert len(fixes.options(dict(kind="목록", title="가", body="- 하나\n- 둘\n- 셋\n- 넷"))) >= 2 and w.minutes_at(0) <= w.minutes_at(2), "고칠 방법·상세도 실패"
             assert numcheck.find([dict(kind="표", title="가", body="구분|건수\n가|1\n나|2\n합계|4")]) and privacy.mask("010-1234-5678") != "010-1234-5678", "숫자·개인정보 검사 실패"
+            gd = GridDialog(w); gd.grid.paste("구분\t건수\n가\t10\n나\t20"); gd.look.setCurrentText("막대 차트")
+            assert gd.slides()[0]["kind"] == "차트" and engine.parse_chart(engine.body_lines(gd.slides()[0]["body"]))["series"], "표·차트 넣기 실패"
             assert questions.find([dict(kind="목록", title="가", body="- KPI 대폭 개선")]), "예상 질문 실패"
             w.bank = bank.Bank(os.path.join(os.path.dirname(out), "은행.json")); assert w.bank.add_deck("시험", w.slides) and w.bank.search(w.slides[1]["title"]), "슬라이드 은행 실패"
             w.cfg["room"] = dict(on=True, dist=30, screen=1.0); assert w.check() is not None and w.need_pt() > 20, "맨 뒷자리 검사 실패"; w.cfg.pop("room")
