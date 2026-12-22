@@ -9,7 +9,7 @@ import sys
 import time
 
 from PySide6.QtCore import Qt, QRectF, QPointF, QSize, QTimer, Signal
-from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF,
+from PySide6.QtGui import (QAction, QColor, QFont, QFontDatabase, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF,
                            QShortcut, QTextCursor)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog,
                                QFontComboBox, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -22,7 +22,7 @@ import engine
 import outline
 
 APP = "PPT 자동 만들기"
-VERSION = "2.1"
+VERSION = "2.2"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -48,6 +48,8 @@ TIPS = {
     "작업 열기": "전에 저장해 둔 작업 파일(.pptwork)을 열어 이어서 다듬습니다.",
     "작업 저장": "지금 다듬는 내용과 설정을 작업 파일(.pptwork)로 저장합니다. (Ctrl+S)\nPPT 파일은 오른쪽 아래 [PPT로 저장]으로 만듭니다.",
     "최근 작업 ▾": "최근에 저장한 작업 파일을 바로 엽니다.",
+    "찾아 바꾸기": "모든 슬라이드의 제목과 내용에서 낱말을 찾아 한꺼번에 바꿉니다. (Ctrl+H)",
+    "도움말": "쓰는 순서와 슬라이드 종류별 쓰는 법, 빠른 글쇠를 보여 줍니다. (F1)",
     "일괄 설정  (글꼴 · 크기 · 정렬 · 색)": "글꼴, 글자 크기, 줄 간격, 정렬, 글머리표, 색, 바닥글, 그림 넣기를\n모든 슬라이드에 한꺼번에 적용합니다.",
     "파일 불러오기": "한글(hwp·hwpx), 워드, PDF, 기존 PPT, 그림, 글 파일을 읽어 옵니다.\n여러 개를 한꺼번에 골라도 됩니다. 창에 끌어다 놓아도 됩니다.",
     "캡처 붙여넣기": "Win+Shift+S로 화면을 캡처한 뒤 누르면 그림 슬라이드로 들어갑니다. (Ctrl+V도 됩니다)",
@@ -225,6 +227,31 @@ SAMPLES = {
 """,
 }
 
+HELP = """[쓰는 순서]
+① 왼쪽에 글을 붙여넣거나 파일을 끌어다 놓습니다. (빈 줄마다 새 슬라이드, 묶음의 첫 줄이 제목)
+② [슬라이드로 나누기]를 누르고 가운데에서 순서와 내용을 다듬습니다.
+③ 오른쪽에서 디자인을 고르고 [PPT로 저장]을 누릅니다.
+
+[슬라이드 종류별 쓰는 법]
+""" + "\n".join(f"· {k:　<6}{v}" for k, v in HINTS.items()) + """
+
+· '메모: '로 시작하는 줄은 발표자 메모로 들어갑니다.
+· 그림은 [그림 모음]에서 고르거나, 제목 낱말에 맞춰 자동으로 들어갑니다.
+
+[빠른 글쇠]  슬라이드 목록을 고른 상태에서
+· Delete  삭제          · Insert  추가          · Ctrl+D  복제
+· Alt+↑ / Alt+↓  순서 옮기기        · Ctrl+Z  되돌리기
+· 마우스 오른쪽 단추  종류 바꾸기 등 메뉴
+
+[어디서나]
+· Ctrl+V  캡처 그림 붙여넣기    · Ctrl+S  작업 저장    · Ctrl+H  찾아 바꾸기    · F1  도움말
+· 미리보기를 누르면 크게 볼 수 있습니다. (← → 로 넘기기)
+· 단추나 칸에 마우스를 올리면 설명이 나옵니다.
+
+[알아 둘 점]
+· 창을 닫아도 하던 작업은 자동으로 저장되어 다음에 이어서 할 수 있습니다.
+· 이 프로그램은 인터넷을 쓰지 않으며, 모든 처리는 이 PC 안에서만 이루어집니다."""
+
 DEMO = [
     dict(kind="표지", title="발표 제목이 들어갑니다", body="부제 또는 소속\n20270101"),
     dict(kind="목록", title="슬라이드 제목", body="- 첫째 내용이 들어갑니다\n- 둘째 내용이 들어갑니다\n- 셋째 내용이 들어갑니다"),
@@ -260,11 +287,16 @@ QLabel#field { color: #374151; font-weight: bold; }
 
 
 def data_dir():
-    base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    d = os.path.join(base, "PPT자동만들기")
-    os.makedirs(os.path.join(d, "그림"), exist_ok=True)
-    os.makedirs(os.path.join(d, "사진모음"), exist_ok=True)
-    return d
+    import tempfile
+    for base in (os.environ.get("APPDATA") or os.path.expanduser("~"), tempfile.gettempdir()):
+        d = os.path.join(base, "PPT자동만들기")
+        try:
+            os.makedirs(os.path.join(d, "그림"), exist_ok=True)
+            os.makedirs(os.path.join(d, "사진모음"), exist_ok=True)
+            return d
+        except OSError:
+            continue
+    return tempfile.gettempdir()
 
 
 def load_json(name, default):
@@ -407,7 +439,26 @@ def thumbnail(theme, w=148):
     return pm
 
 
+class Combo(QComboBox):
+    """마우스 휠로 값이 저절로 바뀌지 않는 고르기 칸"""
+    def __init__(self):
+        super().__init__(); self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
+class FontCombo(QFontComboBox):
+    def __init__(self):
+        super().__init__(); self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
 class Preview(QWidget):
+    clicked = Signal()
+
     def __init__(self):
         super().__init__()
         self.page = None
@@ -417,6 +468,9 @@ class Preview(QWidget):
     def show_page(self, page, note=""):
         self.page, self.note = page, note
         self.update()
+
+    def mouseReleaseEvent(self, e):
+        self.clicked.emit()
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -428,6 +482,36 @@ class Preview(QWidget):
         else:
             paint_page(p, frame, self.page)
         p.setPen(QPen(QColor("#C5CCDA"), 1)); p.setBrush(Qt.NoBrush); p.drawRect(frame.adjusted(0, 0, -1, -1))
+
+
+class BigPreview(QDialog):
+    """미리보기를 크게 보는 창 (← → 로 넘기기)"""
+    def __init__(self, parent, pages, i):
+        super().__init__(parent)
+        self.setWindowTitle("크게 보기"); self.resize(1040, 660)
+        self.pages, self.i = pages, i
+        v = QVBoxLayout(self); v.setContentsMargins(12, 12, 12, 12)
+        self.view = Preview(); self.view.setCursor(Qt.ArrowCursor); v.addWidget(self.view, 1)
+        h = QHBoxLayout(); h.setSpacing(6)
+        b1 = QPushButton("◀ 앞 장"); b2 = QPushButton("뒷 장 ▶"); b3 = QPushButton("닫기")
+        self.pos = QLabel("", alignment=Qt.AlignCenter)
+        b1.clicked.connect(lambda: self.go(-1)); b2.clicked.connect(lambda: self.go(1)); b3.clicked.connect(self.accept)
+        for w in (b1, self.pos, b2, b3):
+            h.addWidget(w, 1)
+        v.addLayout(h)
+        self.go(0)
+
+    def go(self, d):
+        self.i = max(0, min(len(self.pages) - 1, self.i + d))
+        self.view.show_page(self.pages[self.i][1]); self.pos.setText(f"{self.i + 1} / {len(self.pages)} 장")
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp):
+            self.go(-1)
+        elif e.key() in (Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space):
+            self.go(1)
+        else:
+            super().keyPressEvent(e)
 
 
 class PasteEdit(QPlainTextEdit):
@@ -591,7 +675,7 @@ class Settings(QDialog):
         self.opt = opt
         g = QGridLayout(self); g.setContentsMargins(18, 16, 18, 16); g.setHorizontalSpacing(12); g.setVerticalSpacing(9)
         g.setColumnMinimumWidth(1, 250)
-        self.font = QFontComboBox(); self.font.setCurrentFont(QFont(opt["font"]))
+        self.font = FontCombo(); self.font.setWritingSystem(QFontDatabase.Korean); self.font.setCurrentFont(QFont(opt["font"]))
         self.size = self.combo(self.SIZES, opt["scale"]); self.space = self.combo(self.SPACES, opt["spacing"])
         self.t_al = self.combo(self.ALIGNS, opt["title_align"]); self.b_al = self.combo(self.ALIGNS, opt["body_align"])
         self.mark = self.combo(self.MARKS, opt["marker"])
@@ -644,7 +728,7 @@ class Settings(QDialog):
 
     @staticmethod
     def combo(pairs, value):
-        c = QComboBox()
+        c = Combo()
         for name, v in pairs:
             c.addItem(name, v)
         c.setCurrentIndex(max(0, [v for _, v in pairs].index(value) if value in [v for _, v in pairs] else 0))
@@ -692,6 +776,8 @@ class Main(QMainWindow):
         self.template = ""
         self.work_path = ""
         self.loading = False
+        self.edit_snapped = False
+        self.last_ppt = ""
         self.cfg = load_json("config.json", {})
         self.opt = dict(engine.DEFAULT_OPT); self.opt.update(load_json("기본설정.json", {}))
         engine.set_opt(self.opt)
@@ -708,6 +794,13 @@ class Main(QMainWindow):
         self.apply_tips()
         QShortcut(QKeySequence.Paste, self, activated=self.paste_capture)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_work)
+        QShortcut(QKeySequence("Ctrl+H"), self, activated=self.find_replace)
+        QShortcut(QKeySequence("F1"), self, activated=self.show_help)
+        for key, fn in (("Delete", self.delete), ("Insert", self.add), ("Ctrl+D", self.clone), ("Ctrl+Z", self.undo_last),
+                        ("Alt+Up", lambda: self.move(-1)), ("Alt+Down", lambda: self.move(1))):
+            QShortcut(QKeySequence(key), self.lst, activated=fn, context=Qt.WidgetShortcut)
+        self.lst.setContextMenuPolicy(Qt.CustomContextMenu); self.lst.customContextMenuRequested.connect(self.list_menu)
+        self.restore_window(); self.retitle()
         self.refresh_list(); self.rebuild()
 
     def apply_tips(self):
@@ -715,11 +808,11 @@ class Main(QMainWindow):
             if b.text() in TIPS:
                 b.setToolTip(TIPS[b.text()])
         self.src.setToolTip("발표 내용을 붙여넣는 곳입니다. 빈 줄마다 새 슬라이드가 되고, 묶음의 첫 줄이 제목입니다.")
-        self.lst.setToolTip("슬라이드 목록입니다. 눌러서 고르고, 끌어서 순서를 바꿉니다.\n'확인' 표시가 있으면 마우스를 올려 고칠 곳을 보세요.")
+        self.lst.setToolTip("슬라이드 목록입니다. 눌러서 고르고, 끌어서 순서를 바꿉니다. 마우스 오른쪽 단추로 메뉴가 나옵니다.\n'확인' 표시가 있으면 그 장을 눌러 아래 안내에서 고칠 곳을 보세요.")
         self.kind.setToolTip("이 슬라이드를 어떤 모양으로 보여 줄지 고릅니다.\n목록 · 2단 카드 · 표 · 차트 · 절차 · 일정 · 숫자 · 그림 등")
-        self.title.setToolTip("슬라이드 제목입니다. 길면 글자 크기가 자동으로 줄어듭니다.")
+        self.title.setToolTip("슬라이드 제목입니다. 길면 글자 크기가 자동으로 줄어듭니다. Enter를 누르면 내용 칸으로 넘어갑니다.")
         self.body.setToolTip("슬라이드 내용입니다. 종류마다 쓰는 법은 아래 안내를 보세요.")
-        self.prev.setToolTip("지금 고른 슬라이드가 실제로 어떻게 나올지 보여 줍니다.")
+        self.prev.setToolTip("지금 고른 슬라이드가 실제로 어떻게 나올지 보여 줍니다. 누르면 크게 볼 수 있습니다.")
         self.designs.setToolTip("디자인 14종입니다. 눌러서 고르면 미리보기에 바로 반영됩니다.")
         self.b_sug.setToolTip("내용 모양을 보고 더 잘 어울리는 슬라이드 종류를 추천합니다. 누르면 바뀝니다.")
         for i in range(self.designs.count()):
@@ -734,6 +827,8 @@ class Main(QMainWindow):
         self.recent_menu = QMenu(self); self.b_recent.setMenu(self.recent_menu); self.recent_menu.aboutToShow.connect(self.fill_recent)
         h.addWidget(self.b_recent)
         h.addStretch(1)
+        for name, fn in (("찾아 바꾸기", self.find_replace), ("도움말", self.show_help)):
+            b = QPushButton(name); b.setFixedWidth(104); b.clicked.connect(fn); h.addWidget(b)
         b = QPushButton("일괄 설정  (글꼴 · 크기 · 정렬 · 색)"); b.setFixedWidth(250); b.clicked.connect(self.settings); h.addWidget(b)
         return h
 
@@ -750,7 +845,7 @@ class Main(QMainWindow):
         for name in SAMPLES:
             m.addAction(name, lambda n=name: self.load_sample(n))
         b4.setMenu(m)
-        b5 = QPushButton("비우기"); b5.clicked.connect(lambda: self.src.clear())
+        b5 = QPushButton("비우기"); b5.clicked.connect(lambda: self.set_source(""))
         grid.addWidget(b1, 0, 0); grid.addWidget(b2, 0, 1); grid.addWidget(b3, 0, 2)
         grid.addWidget(b4, 1, 0, 1, 2); grid.addWidget(b5, 1, 2)
         v.addLayout(grid)
@@ -773,16 +868,18 @@ class Main(QMainWindow):
             b = QPushButton(name); b.clicked.connect(fn); h.addWidget(b, 1)
         v.addLayout(h)
         form = QGridLayout(); form.setHorizontalSpacing(8); form.setVerticalSpacing(6); form.setColumnStretch(1, 1)
-        self.kind = QComboBox(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
+        self.kind = Combo(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
         self.b_pic = QPushButton("그림 고르기"); self.b_pic.clicked.connect(self.pick_picture)
         self.b_gal = QPushButton("그림 모음"); self.b_gal.clicked.connect(self.gallery)
         self.title = QLineEdit(); self.title.textEdited.connect(self.edited)
         self.body = PasteEdit(); self.body.textChanged.connect(self.edited); self.body.imagePasted.connect(self.add_capture)
+        self.body.setAcceptDrops(False); self.title.returnPressed.connect(self.body.setFocus)
         form.addWidget(QLabel("종류", objectName="field"), 0, 0); form.addWidget(self.kind, 0, 1); form.addWidget(self.b_pic, 0, 2); form.addWidget(self.b_gal, 0, 3)
         form.addWidget(QLabel("제목", objectName="field"), 1, 0); form.addWidget(self.title, 1, 1, 1, 3)
         form.addWidget(QLabel("내용", objectName="field"), 2, 0, Qt.AlignTop); form.addWidget(self.body, 2, 1, 1, 3)
         v.addLayout(form, 5)
-        self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(48)
+        self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(64)
+        self.hint.setTextFormat(Qt.RichText)
         self.hint.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         v.addWidget(self.hint)
         self.b_sug = QPushButton("", objectName="suggest"); self.b_sug.clicked.connect(self.take_suggestion); self.b_sug.hide()
@@ -793,6 +890,7 @@ class Main(QMainWindow):
     def _right(self):
         g = QGroupBox("③ 디자인 고르기 · 저장"); v = QVBoxLayout(g); v.setSpacing(8)
         self.prev = Preview(); v.addWidget(self.prev, 6)
+        self.prev.setCursor(Qt.PointingHandCursor); self.prev.clicked.connect(self.big_preview)
         h = QHBoxLayout(); h.setSpacing(6)
         b1 = QPushButton("◀ 앞 장"); b1.clicked.connect(lambda: self.flip(-1))
         b2 = QPushButton("뒷 장 ▶"); b2.clicked.connect(lambda: self.flip(1))
@@ -800,7 +898,7 @@ class Main(QMainWindow):
         h.addWidget(b1, 1); h.addWidget(self.pos, 1); h.addWidget(b2, 1)
         v.addLayout(h)
         self.designs = QListWidget(objectName="designs")
-        self.designs.setViewMode(QListView.IconMode); self.designs.setIconSize(QSize(108, 61)); self.designs.setGridSize(QSize(122, 92))
+        self.designs.setViewMode(QListView.IconMode); self.designs.setIconSize(QSize(100, 56)); self.designs.setGridSize(QSize(113, 88))
         self.designs.setResizeMode(QListView.Adjust); self.designs.setMovement(QListView.Static); self.designs.setWordWrap(True)
         self.designs.setSpacing(2)
         for i, t in enumerate(engine.THEMES, 1):
@@ -813,6 +911,104 @@ class Main(QMainWindow):
         save = QPushButton("PPT로 저장", objectName="primary"); save.clicked.connect(self.save)
         v.addWidget(save)
         return g
+
+    # ── 편의 기능
+    def restore_window(self):
+        g = self.cfg.get("geo")
+        scr = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
+        if g and scr and len(g) == 4 and g[2] <= scr.width() and g[3] <= scr.height() and scr.contains(g[0] + 40, g[1] + 40):
+            self.setGeometry(*g)
+        elif scr:
+            self.resize(min(1270, scr.width() - 20), min(730, scr.height() - 60))
+        if self.cfg.get("max"):
+            self.setWindowState(self.windowState() | Qt.WindowMaximized)
+
+    def retitle(self):
+        name = os.path.splitext(os.path.basename(self.work_path))[0] if self.work_path else "새 작업"
+        self.setWindowTitle(f"{APP} {VERSION}  -  {name}")
+
+    def show_help(self):
+        d = QDialog(self); d.setWindowTitle("도움말"); d.resize(760, 620)
+        v = QVBoxLayout(d); v.setContentsMargins(14, 14, 14, 14)
+        t = QPlainTextEdit(HELP); t.setReadOnly(True); v.addWidget(t)
+        b = QPushButton("닫기", objectName="primary"); b.clicked.connect(d.accept); v.addWidget(b)
+        d.exec()
+
+    def big_preview(self):
+        if self.pages:
+            d = BigPreview(self, self.pages, self.page_i); d.exec()
+            self.page_i = d.i; self.show_page()
+
+    def list_menu(self, pos):
+        if self.cur() < 0:
+            return
+        m = QMenu(self)
+        for name, fn in (("위로  (Alt+↑)", lambda: self.move(-1)), ("아래로  (Alt+↓)", lambda: self.move(1)), ("추가  (Insert)", self.add),
+                         ("복제  (Ctrl+D)", self.clone), ("삭제  (Delete)", self.delete)):
+            m.addAction(name, fn)
+        m.addSeparator()
+        sub = m.addMenu("종류 바꾸기")
+        for k in engine.KINDS:
+            sub.addAction(k, lambda k=k: self.kind.setCurrentText(k))
+        m.exec(self.lst.viewport().mapToGlobal(pos))
+
+    def find_replace(self):
+        if not self.slides:
+            QMessageBox.information(self, APP, "먼저 슬라이드를 만들어 주세요.")
+            return
+        d = QDialog(self); d.setWindowTitle("찾아 바꾸기 - 모든 슬라이드")
+        g = QGridLayout(d); g.setContentsMargins(16, 14, 16, 14); g.setHorizontalSpacing(10); g.setVerticalSpacing(8)
+        a, b = QLineEdit(), QLineEdit(); a.setMinimumWidth(300)
+        a.setToolTip("찾을 낱말을 넣습니다."); b.setToolTip("바꿀 낱말을 넣습니다. 비우면 찾은 낱말을 지웁니다.")
+        g.addWidget(QLabel("찾을 말", objectName="field"), 0, 0); g.addWidget(a, 0, 1)
+        g.addWidget(QLabel("바꿀 말", objectName="field"), 1, 0); g.addWidget(b, 1, 1)
+        ok = QPushButton("모두 바꾸기", objectName="primary"); ok.clicked.connect(d.accept); g.addWidget(ok, 2, 0, 1, 2)
+        if d.exec() != QDialog.Accepted or not a.text():
+            return
+        old, new = a.text(), b.text()
+        n = sum(s["title"].count(old) + s["body"].count(old) for s in self.slides)
+        if not n:
+            QMessageBox.information(self, APP, f"'{old}'을(를) 찾지 못했습니다.")
+            return
+        self.snap()
+        for s in self.slides:
+            s["title"] = s["title"].replace(old, new); s["body"] = s["body"].replace(old, new)
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        self.statusBar().showMessage(f"{n}곳을 바꿨습니다. [되돌리기]로 되돌릴 수 있습니다.")
+
+    def busy(self, on):
+        if on:
+            QApplication.setOverrideCursor(Qt.WaitCursor); QApplication.processEvents()
+        else:
+            QApplication.restoreOverrideCursor()
+
+    def ask_mode(self):
+        """왼쪽에 이미 글이 있을 때: 바꿀지, 덧붙일지 묻는다. → 'replace' / 'append' / ''"""
+        if not self.src.toPlainText().strip() and not self.slides:
+            return "replace"
+        box = QMessageBox(QMessageBox.Question, APP, "이미 넣어 둔 내용이 있습니다. 어떻게 할까요?", QMessageBox.NoButton, self)
+        b1 = box.addButton("뒤에 덧붙이기", QMessageBox.AcceptRole); b2 = box.addButton("새 내용으로 바꾸기", QMessageBox.DestructiveRole)
+        box.addButton("취소", QMessageBox.RejectRole); box.setDefaultButton(b1)
+        box.exec()
+        return "append" if box.clickedButton() is b1 else "replace" if box.clickedButton() is b2 else ""
+
+    def ingest(self, text, label):
+        """읽어 온 글을 넣는다. 덧붙일 때는 다듬어 둔 슬라이드를 그대로 두고 뒤에 잇는다."""
+        mode = self.ask_mode()
+        if not mode:
+            return
+        if mode == "replace":
+            self.set_source(text); self.split(force=True)
+        else:
+            self.snap()
+            new = outline.parse_outline(text)
+            if new and self.slides and new[0]["kind"] == "표지":
+                new[0]["kind"] = "간지"
+            first = len(self.slides)
+            self.slides += new
+            self.set_source((self.src.toPlainText().rstrip() + "\n\n" + text.strip()).strip())
+            self.refresh_list(first); self.rebuild(); self.touch()
+        self.statusBar().showMessage(f"{label}  →  슬라이드 {len(self.slides)}장")
 
     # ── 작업 상태 · 자동 저장
     def state(self):
@@ -844,15 +1040,17 @@ class Main(QMainWindow):
     def offer_resume(self):
         st = load_json("이어하기.json", {})
         if st.get("slides") or st.get("source", "").strip():
-            if QMessageBox.question(self, APP, "지난번에 하던 작업이 남아 있습니다.\n이어서 할까요?") == QMessageBox.Yes:
+            if QMessageBox.question(self, APP, "지난번에 하던 작업이 남아 있습니다.\n이어서 할까요?\n\n('아니요'를 누르면 남은 작업을 지우고 새로 시작합니다)") == QMessageBox.Yes:
                 self.set_state(st)
+            else:
+                save_json("이어하기.json", {})
 
     def new_work(self):
         if (self.slides or self.src.toPlainText().strip()) and QMessageBox.question(self, APP, "지금 작업을 비우고 새로 시작할까요?") != QMessageBox.Yes:
             return
-        self.work_path = ""
+        self.work_path = ""; self.last_ppt = ""
         self.set_state(dict(opt=dict(engine.DEFAULT_OPT, **load_json("기본설정.json", {}))))
-        self.autosave()
+        self.autosave(); self.retitle()
 
     def save_work(self):
         path = self.work_path
@@ -868,7 +1066,7 @@ class Main(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, APP, f"작업을 저장하지 못했습니다.\n\n{e}")
             return
-        self.work_path = path; self.remember(path)
+        self.work_path = path; self.remember(path); self.retitle()
         self.statusBar().showMessage(f"작업을 저장했습니다: {path}")
 
     def open_work(self, path=""):
@@ -881,7 +1079,7 @@ class Main(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, APP, f"작업 파일을 열지 못했습니다.\n\n{e}")
             return
-        self.set_state(st); self.work_path = path; self.remember(path)
+        self.set_state(st); self.work_path = path; self.last_ppt = ""; self.remember(path); self.retitle()
         self.statusBar().showMessage(f"작업을 열었습니다: {path}")
 
     def remember(self, path):
@@ -933,28 +1131,30 @@ class Main(QMainWindow):
             for p in pics:
                 self.add_picture_slide(p)
             return
-        text, errors = outline.read_files(paths)
+        self.busy(True)
+        try:
+            text, errors = outline.read_files(paths)
+        finally:
+            self.busy(False)
         if errors:
             QMessageBox.warning(self, APP, "읽지 못한 파일이 있습니다.\n\n" + "\n".join(errors))
         if not text.strip():
             return
         self.cfg["dir"] = os.path.dirname(paths[0]); save_json("config.json", self.cfg)
-        self.set_source(text)
-        self.split()
-        self.statusBar().showMessage(f"파일 {len(paths)}개를 불러왔습니다  →  슬라이드 {len(self.slides)}장")
+        self.ingest(text, f"파일 {len(paths)}개를 불러왔습니다")
 
     def load_sample(self, name):
-        self.set_source(SAMPLES[name]); self.split()
+        self.ingest(SAMPLES[name], f"'{name}'을(를) 불러왔습니다")
 
     def set_source(self, text):
         c = self.src.textCursor(); c.select(QTextCursor.Document); c.insertText(text)   # Ctrl+Z로 되돌릴 수 있게
 
-    def split(self):
+    def split(self, force=False):
         text = self.src.toPlainText()
         if not text.strip():
             QMessageBox.information(self, APP, "먼저 왼쪽 칸에 내용을 넣어 주세요.")
             return
-        if self.slides and QMessageBox.question(self, APP, "지금 다듬고 있는 슬라이드를 지우고 왼쪽 글로 다시 나눌까요?\n([되돌리기]로 되돌릴 수 있습니다)") != QMessageBox.Yes:
+        if self.slides and not force and QMessageBox.question(self, APP, "지금 다듬고 있는 슬라이드를 지우고 왼쪽 글로 다시 나눌까요?\n([되돌리기]로 되돌릴 수 있습니다)") != QMessageBox.Yes:
             return
         self.snap()
         self.slides = outline.parse_outline(text)
@@ -1067,10 +1267,15 @@ class Main(QMainWindow):
         self.loading = True
         self.kind.setCurrentText(s["kind"]); self.title.setText(s["title"]); self.body.setPlainText(s["body"])
         self.loading = False
+        self.edit_snapped = False
         self.show_hint(s); self.goto_slide(r)
 
     def show_hint(self, s):
-        self.hint.setText(HINTS[s["kind"]] + ("" if s["kind"] in ("표지", "간지", "맺음") else MEMO_HINT))
+        text = HINTS[s["kind"]] + ("" if s["kind"] in ("표지", "간지", "맺음") else MEMO_HINT)
+        issues = engine.check(self.slides).get(self.cur(), [])
+        if issues:
+            text += "<br><span style='color:#C2410C; font-weight:bold'>확인: " + " · ".join(issues) + "</span>"
+        self.hint.setText(text)
         self.b_pic.setEnabled(s["kind"] == "그림"); self.b_gal.setEnabled(s["kind"] in ART_KINDS)
         sug = engine.suggest(s)
         self.b_sug.setVisible(bool(sug)); self.b_sug.setProperty("kind", sug)
@@ -1083,14 +1288,14 @@ class Main(QMainWindow):
             self.kind.setCurrentText(k)
 
     def kind_changed(self, *_):
-        if not self.loading and self.cur() >= 0:
-            self.snap()
         self.edited()
 
     def edited(self, *_):
         r = self.cur()
         if self.loading or r < 0:
             return
+        if not self.edit_snapped:             # 이 장을 고치기 전 상태를 한 번 담아 둔다 ([되돌리기]용)
+            self.snap(); self.edit_snapped = True
         s = self.slides[r]
         s["kind"], s["title"], s["body"] = self.kind.currentText(), self.title.text(), self.body.toPlainText()
         self.lst.set_row(r, s); self.show_hint(s)
@@ -1199,31 +1404,40 @@ class Main(QMainWindow):
             box.button(QMessageBox.Yes).setText("그대로 저장"); box.button(QMessageBox.No).setText("돌아가서 고치기")
             if box.exec() != QMessageBox.Yes:
                 self.lst.setCurrentRow(min(issues)); return
-        start = os.path.join(self.cfg.get("out", os.path.expanduser("~")), self.safe_name() + ".pptx")
+        start = self.last_ppt or os.path.join(self.cfg.get("out", os.path.expanduser("~")), self.safe_name() + ".pptx")
         path, _ = QFileDialog.getSaveFileName(self, "PPT로 저장", start, "파워포인트 (*.pptx)")
         if not path:
             return
         if not path.lower().endswith(".pptx"):
             path += ".pptx"
         engine.set_opt(self.opt)
+        self.busy(True)
         try:
             n = engine.save_with_template(self.slides, self.template, path) if self.template else engine.save_pptx(self.slides, self.theme(), path)
         except PermissionError:
+            self.busy(False)
             QMessageBox.warning(self, APP, "저장하지 못했습니다.\n같은 이름의 파일이 파워포인트에 열려 있으면 닫고 다시 저장해 주세요.")
             return
         except Exception as e:
+            self.busy(False)
             QMessageBox.warning(self, APP, f"저장하지 못했습니다.\n\n{e}")
             return
-        self.cfg["out"] = os.path.dirname(path); save_json("config.json", self.cfg)
+        self.cfg["out"] = os.path.dirname(path); save_json("config.json", self.cfg); self.last_ppt = path
         msg = f"{n}장으로 저장했습니다."
         if self.opt["pdf"]:
             msg += "\nPDF도 함께 만들었습니다." if export_pdf(path) else "\nPDF는 만들지 못했습니다. (이 PC에 파워포인트가 있어야 합니다)"
+        self.busy(False)
         self.statusBar().showMessage(f"저장했습니다: {path}  ({n}장)")
         if QMessageBox.question(self, APP, msg + "\n지금 열어 볼까요?") == QMessageBox.Yes and hasattr(os, "startfile"):
             os.startfile(path)
 
     def closeEvent(self, e):
-        self.autosave(); e.accept()
+        self.autosave()
+        self.cfg["max"] = self.isMaximized()
+        if not self.isMaximized():
+            g = self.geometry(); self.cfg["geo"] = [g.x(), g.y(), g.width(), g.height()]
+        save_json("config.json", self.cfg)
+        e.accept()
 
 
 def export_pdf(pptx):
@@ -1254,6 +1468,8 @@ def main():
             w.slides = outline.parse_outline(outline.tidy_text(SELFTEST)); w.refresh_list(0); w.rebuild()
             out = os.path.join(tempfile.mkdtemp(), "selftest.pptx")
             n = sum(engine.save_pptx(w.slides, t, out) for t in engine.THEMES)
+            import docx, olefile, pypdf                       # 파일 읽기 도구가 함께 묶였는지 확인
+            assert outline.read_file(out).strip(), "만든 PPT를 다시 읽지 못함"
             w.show(); app.processEvents(); ok = not w.grab().isNull()
             msg = f"OK 슬라이드 {len(w.slides)}장, 디자인 {len(engine.THEMES)}종 저장 {n}쪽, 화면 {'정상' if ok else '실패'}"
             code = 0 if ok else 1

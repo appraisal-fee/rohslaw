@@ -200,6 +200,8 @@ def read_hwp(path):
         packed = bool(header[36] & 1)
         if header[36] & 2:
             raise ValueError("암호가 걸린 한글 파일은 읽을 수 없습니다.")
+        if header[36] & 4:
+            raise ValueError("배포용(읽기 전용)으로 저장된 한글 파일은 읽을 수 없습니다. 한글에서 일반 문서로 다시 저장해 주세요.")
         secs = sorted((e for e in ole.listdir() if e[0] == "BodyText"), key=lambda e: int(re.sub(r"\D", "", e[1]) or 0))
         out = []
         for e in secs:
@@ -226,7 +228,9 @@ def _hwp_text(raw):
     while i < n:
         c = u[i]
         if c >= 32:
-            chars.append(chr(c)); i += 1
+            if not 0xE000 <= c <= 0xF8FF:       # 한글 전용 기호(다른 프로그램에서 깨지는 글자)는 뺌
+                chars.append(chr(c))
+            i += 1
         elif c in (9,):
             chars.append("\t"); i += 8
         elif c in (0, 10, 13, 24, 25, 26, 27, 28, 29, 30, 31):

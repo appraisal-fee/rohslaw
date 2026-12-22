@@ -806,6 +806,9 @@ def suggest(sl):
             return "일정"
         if len(both) <= 4 and all(to_num(p[0]) is not None and len(p[0]) <= 10 for p in both):
             return "숫자"
+    raw = body_lines(sl.get("body", ""))
+    if sum(1 for l in raw if "\t" in l or l.count("|") >= 2) >= max(2, len(raw) * 0.7):
+        return "표"
     if 3 <= len(ls) <= 8 and re.search(r"절차|단계|순서|흐름|과정", sl.get("title", "")):
         return "절차"
     if 3 <= len(ls) <= 8 and sum(1 for l in ls if re.match(r"^\s*\d+\s*단계", l) or "→" in l) >= len(ls) * 0.6:
