@@ -10,7 +10,63 @@ import re
 
 W, H = 13.333, 7.5
 FONT = "맑은 고딕"
-KINDS = ["표지", "간지", "목록", "2단 카드", "표", "그림", "맺음"]
+KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "절차", "일정", "숫자", "그림", "맺음"]
+
+# 일괄 설정 (모든 슬라이드에 한꺼번에 적용)
+DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l", body_align="l", marker="",
+                   primary="", accent="", footer="", show_no=True, pdf=False)
+OPT = dict(DEFAULT_OPT)
+
+
+def set_opt(opt=None):
+    OPT.clear(); OPT.update(DEFAULT_OPT); OPT.update(opt or {})
+
+
+def S(size):
+    """내용 글자 크기에 '글자 크기' 설정을 곱한다."""
+    return max(9, round(size * OPT["scale"]))
+
+
+def _rgb(h):
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def mix(a, b, r):
+    """색 a에 색 b를 r만큼 섞는다."""
+    return "".join(f"{round(x + (y - x) * r):02X}" for x, y in zip(_rgb(a), _rgb(b)))
+
+
+def contrast(h):
+    r, g, b = _rgb(h)
+    return "FFFFFF" if (r * 299 + g * 587 + b * 114) / 1000 < 150 else "1F2326"
+
+
+def themed(t):
+    """디자인에 일괄 설정(글머리표·색)을 입힌다."""
+    t = dict(t)
+    if OPT["marker"]:
+        t["marker"] = OPT["marker"]
+    if OPT["accent"]:
+        t["accent"] = OPT["accent"]
+    p = OPT["primary"]
+    if p and t["layout"] != "dark":
+        old = t["primary"]; t["primary"] = p; t["on_primary"] = contrast(p)
+        if t["title"] == old:
+            t["title"] = p
+        elif t["title"] != "FFFFFF":
+            t["title"] = mix(p, "000000", 0.35)
+        if t["surface"] != "FFFFFF":
+            t["surface"] = mix(p, "FFFFFF", 0.92)
+        if t["bg"] != "FFFFFF":
+            t["bg"] = mix(p, "FFFFFF", 0.93)
+    return t
+
+
+def palette(t, k):
+    dark = t["layout"] == "dark"
+    base = [t["accent"], t["primary"]] if dark else [t["primary"], t["accent"]]
+    base += [t["muted"], mix(base[0], t["bg"], 0.45), mix(base[1], t["bg"], 0.45), mix(t["muted"], t["bg"], 0.5)]
+    return [base[i % len(base)] for i in range(k)]
 
 
 def T(name, layout, bg, surface, primary, accent, title, text, muted, on_primary="FFFFFF", marker="square"):
@@ -41,16 +97,28 @@ class Page:
     def __init__(self, bg):
         self.bg = bg
         self.ops = []
+        self.notes = ""
 
 
-def box(s, x, y, w, h, fill, kind="rect", radius=0.05, flip=""):
-    s.ops.append(dict(op="box", x=x, y=y, w=w, h=h, fill=fill, kind=kind, radius=radius, flip=flip))
+def box(s, x, y, w, h, fill, kind="rect", radius=0.05, flip="", role=""):
+    s.ops.append(dict(op="box", x=x, y=y, w=w, h=h, fill=fill, kind=kind, radius=radius, flip=flip, role=role))
 
 
-def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", spacing=1.1):
+def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", spacing=1.1, role=""):
     lines = value if isinstance(value, list) else [value]
     s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size,
-                      color=color, bold=bold, align=align, anchor=anchor, spacing=spacing))
+                      color=color, bold=bold, align=align, anchor=anchor, spacing=spacing, role=role))
+
+
+def num_text(s, *a, **k):
+    if OPT["show_no"]:
+        text(s, *a, **k)
+
+
+def chart(s, x, y, w, h, ctype, cats, series, t):
+    k = len(cats) if ctype == "원" else len(series)
+    s.ops.append(dict(op="chart", x=x, y=y, w=w, h=h, ctype=ctype, cats=cats, series=series,
+                      colors=palette(t, max(1, k)), color=t["text"], grid=mix(t["muted"], t["bg"], 0.6), size=S(14)))
 
 
 def picture(s, x, y, w, h, path):
@@ -85,7 +153,7 @@ def fit_title(title, w, sizes):
 
 
 def page_no(s, t, n, color=None, x=W - 1.6, y=H - 0.62):
-    text(s, x, y, 0.7, 0.3, f"{n:02d}", 11, color or t["muted"], align="r")
+    num_text(s, x, y, 0.7, 0.3, f"{n:02d}", 11, color or t["muted"], align="r")
 
 
 # ───────────────────────── 표지 ─────────────────────────
@@ -177,45 +245,53 @@ def content_frame(t, title, n):
     P, A = t["primary"], t["accent"]; inner = t["surface"]
     area = (0.9, 1.9, W - 1.8, 4.7)
     if lay == "panel":
-        box(s, 0.9, 0.78, 0.3, 0.3, A)
-        text(s, 1.4, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m")
+        box(s, 0.9, 0.78, 0.3, 0.3, A, role="deco")
+        text(s, 1.4, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         page_no(s, t, n)
     elif lay == "dark":
-        text(s, 0.9, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m")
+        text(s, 0.9, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         box(s, 0.9, 1.7, W - 1.8, 5.0, t["surface"], "round", 0.04)
         area = (1.4, 2.0, W - 2.8, 4.4); inner = t["bg"]
         page_no(s, t, n, y=0.8)
     elif lay == "band":
         box(s, 0, 0, W, 1.45, P)
-        text(s, 0.9, 0.35, 10.3, 0.75, title, fit_title(title, 10.3, (30, 26, 22)), t["on_primary"], True, anchor="m")
-        text(s, W - 1.6, 0.55, 0.7, 0.35, f"{n:02d}", 13, t["on_primary"], align="r", anchor="m")
+        text(s, 0.9, 0.35, 10.3, 0.75, title, fit_title(title, 10.3, (30, 26, 22)), t["on_primary"], True, anchor="m", role="title")
+        num_text(s, W - 1.6, 0.55, 0.7, 0.35, f"{n:02d}", 13, t["on_primary"], align="r", anchor="m")
         area = (0.9, 2.0, W - 1.8, 4.7)
     elif lay == "circle":
         box(s, W - 1.9, -1.3, 3.2, 3.2, P, "oval")
         box(s, W - 2.7, 1.2, 0.5, 0.5, A, "oval")
-        text(s, 0.9, 0.6, 9.3, 0.7, title, fit_title(title, 9.3, (30, 26, 22)), t["title"], True, anchor="m")
+        text(s, 0.9, 0.6, 9.3, 0.7, title, fit_title(title, 9.3, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         page_no(s, t, n)
     elif lay == "card":
-        box(s, 0.9, 0.74, 0.38, 0.38, A, "oval")
-        text(s, 1.5, 0.58, 9.8, 0.7, title, fit_title(title, 9.8, (30, 26, 22)), t["title"], True, anchor="m")
+        box(s, 0.9, 0.74, 0.38, 0.38, A, "oval", role="deco")
+        text(s, 1.5, 0.58, 9.8, 0.7, title, fit_title(title, 9.8, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         box(s, 0.9, 1.6, W - 1.8, 5.2, t["surface"], "round", 0.04)
         area = (1.4, 1.95, W - 2.8, 4.5); inner = t["bg"]
-        text(s, W - 1.6, 0.75, 0.7, 0.35, f"{n:02d}", 12, t["muted"], align="r", anchor="m")
+        num_text(s, W - 1.6, 0.75, 0.7, 0.35, f"{n:02d}", 12, t["muted"], align="r", anchor="m")
     elif lay == "side":
         box(s, 0, 0, 4.2, H, P)
-        text(s, 0.7, 0.9, 2.8, 0.6, f"{n:02d}", 30, t["surface"], True)
+        num_text(s, 0.7, 0.9, 2.8, 0.6, f"{n:02d}", 30, t["surface"], True)
         ts = 28 if nlines(title, 28, 2.9) <= 3 else 22
-        text(s, 0.7, 1.9, 2.9, 4.5, title, ts, t["on_primary"], True, spacing=1.2)
+        text(s, 0.7, 1.9, 2.9, 4.5, title, ts, t["on_primary"], True, spacing=1.2, role="title")
         area = (4.9, 1.0, W - 5.8, 5.5)
     elif lay == "minimal":
-        text(s, 0.9, 0.6, 1.2, 0.8, f"{n:02d}", 34, A, True, anchor="m")
-        text(s, 2.1, 0.6, 10.0, 0.8, title, fit_title(title, 10.0, (32, 28, 24)), t["title"], True, anchor="m")
+        num_text(s, 0.9, 0.6, 1.2, 0.8, f"{n:02d}", 34, A, True, anchor="m")
+        text(s, 2.1, 0.6, 10.0, 0.8, title, fit_title(title, 10.0, (32, 28, 24)), t["title"], True, anchor="m", role="title")
         area = (2.1, 1.9, W - 3.0, 4.7)
     elif lay == "corner":
         box(s, 0, 0, 1.5, 1.5, P, "tri", flip="v")
         box(s, W - 1.2, H - 1.2, 1.2, 1.2, A, "tri", flip="h")
-        text(s, 1.5, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m")
+        text(s, 1.5, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         page_no(s, t, n, x=W - 2.3)
+    if OPT["title_align"] == "c" and lay not in ("side", "minimal"):
+        s.ops = [o for o in s.ops if o["role"] != "deco"]
+        for o in s.ops:
+            if o["role"] == "title":
+                o.update(x=1.7, w=W - 3.4, align="c")
+    if OPT["footer"]:
+        fx = 4.9 if lay == "side" else 0.9
+        text(s, fx, H - 0.5, 8.0, 0.3, OPT["footer"], 10, t["muted"])
     return s, area, inner
 
 
@@ -237,8 +313,9 @@ def marker(s, t, x, cy, num):
 def layout_bullets(items, w, h):
     """글자 크기와 쪽 나눔을 정한다. → (크기, [[(항목, 높이), ...], ...])"""
     tw = w - 0.75
-    for size in (22, 20, 18):
-        hs = [max(0.8, nlines(it, size, tw) * size * 1.3 / 72 + 0.35) for it in items]
+    sp = OPT["spacing"]
+    for size in (S(22), S(20), S(18)):
+        hs = [max(0.8, nlines(it, size, tw) * size * 1.3 * sp / 72 + 0.35) for it in items]
         if sum(hs) <= h:
             return size, [list(zip(items, hs))]
     pages, cur, used = [], [], 0.0
@@ -248,7 +325,7 @@ def layout_bullets(items, w, h):
         cur.append((it, hh)); used += hh
     if cur:
         pages.append(cur)
-    return 18, pages
+    return size, pages
 
 
 def draw_bullets(s, t, rows, size, area, start=1, center=False):
@@ -259,8 +336,11 @@ def draw_bullets(s, t, rows, size, area, start=1, center=False):
         rows = [(it, hh + extra) for it, hh in rows]; total = sum(hh for _, hh in rows)
     cy = y + (h - total) / 2 if center else y
     for i, (it, hh) in enumerate(rows):
-        marker(s, t, x, cy + hh / 2, start + i)
-        text(s, x + 0.75, cy, w - 0.75, hh, it, size, t["text"], anchor="m", spacing=1.15)
+        if OPT["body_align"] == "c":
+            text(s, x, cy, w, hh, it, size, t["text"], align="c", anchor="m", spacing=1.15 * OPT["spacing"])
+        else:
+            marker(s, t, x, cy + hh / 2, start + i)
+            text(s, x + 0.75, cy, w - 0.75, hh, it, size, t["text"], anchor="m", spacing=1.15 * OPT["spacing"])
         cy += hh
 
 
@@ -287,16 +367,16 @@ def cards_pages(t, title, cards, n):
     s, (x, y, w, h), inner = content_frame(t, title, n)
     k = len(cards); gap = 0.4; cw = (w - gap * (k - 1)) / k
     head = t["accent"] if t["layout"] == "dark" else t["primary"]
-    size = 18
-    for size in (18, 16, 14):
-        need = max(sum(nlines(l, size, cw - 0.8) * size * 1.2 / 72 + size * 0.45 / 72 for l in ls) for _, ls in cards)
+    sp = 1.2 * OPT["spacing"]; al = OPT["body_align"]
+    for size in (S(18), S(16), S(14)):
+        need = max(sum(nlines(l, size, cw - 0.8) * size * sp / 72 + size * 0.45 / 72 for l in ls) for _, ls in cards)
         if need <= h - 1.45:
             break
     for i, (hd, ls) in enumerate(cards):
         cx = x + (cw + gap) * i
         box(s, cx, y, cw, h, inner, "round", 0.05)
-        text(s, cx + 0.4, y + 0.35, cw - 0.8, 0.5, hd, 22 if k <= 2 else 20, head, True, anchor="m")
-        text(s, cx + 0.4, y + 1.1, cw - 0.8, h - 1.4, ls or [""], size, t["text"], spacing=1.2)
+        text(s, cx + 0.4, y + 0.35, cw - 0.8, 0.5, hd, S(22 if k <= 2 else 20), head, True, align=al, anchor="m")
+        text(s, cx + 0.4, y + 1.1, cw - 0.8, h - 1.4, ls or [""], size, t["text"], align=al, spacing=sp)
     return [s]
 
 
@@ -313,7 +393,7 @@ def table_pages(t, title, rows, n, per=7):
         tt = title if i == 0 else f"{title} (계속)"
         s, (x, y, w, h), _ = content_frame(t, tt, n + i)
         rh = min(0.72, h / (len(ch) + 1))
-        table(s, x, y, w, rh * (len(ch) + 1), [head] + ch, t, 16 if cols <= 4 else 14)
+        table(s, x, y, w, rh * (len(ch) + 1), [head] + ch, t, S(16 if cols <= 4 else 14))
         out.append(s)
     return out
 
@@ -328,22 +408,160 @@ def image_size(path):
         return None
 
 
-def image_pages(t, title, path, items, n):
-    s, area, inner = content_frame(t, title, n)
-    x, y, w, h = area
-    if items:
-        lw = w * 0.44
-        size, pages = layout_bullets(items, lw, h)
-        draw_bullets(s, t, pages[0], size, (x, y, lw, h))
-        x, w = x + lw + 0.4, w - lw - 0.4
+def fit_picture(s, t, inner, x, y, w, h, path):
     sz = image_size(path) if path and os.path.exists(path) else None
     if not sz:
         box(s, x, y, w, h, inner, "round", 0.04)
         text(s, x, y, w, h, "그림 파일을 찾을 수 없습니다" if path else "그림을 넣어 주세요", 16, t["muted"], align="c", anchor="m")
-        return [s]
+        return
     r = min(w / sz[0], h / sz[1])
     pw, ph = sz[0] * r, sz[1] * r
     picture(s, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph, path)
+
+
+def image_pages(t, title, paths, items, n):
+    s, area, inner = content_frame(t, title, n)
+    x, y, w, h = area
+    paths = paths[:4]
+    if len(paths) <= 1:
+        if items:
+            lw = w * 0.44
+            size, pages = layout_bullets(items, lw, h)
+            draw_bullets(s, t, pages[0], size, (x, y, lw, h))
+            x, w = x + lw + 0.4, w - lw - 0.4
+        fit_picture(s, t, inner, x, y, w, h, paths[0] if paths else "")
+        return [s]
+    cap = 0.5 if items else 0
+    cols = 2; rows = 1 if len(paths) == 2 else 2; gap = 0.3
+    cw, ch = (w - gap) / cols, (h - cap - gap * (rows - 1)) / rows
+    for i, p in enumerate(paths):
+        r, c = divmod(i, cols)
+        fit_picture(s, t, inner, x + (cw + gap) * c, y + (ch + gap) * r, cw, ch, p)
+    if items:
+        text(s, x, y + h - 0.4, w, 0.4, items[0], S(15), t["muted"], align="c", anchor="m")
+    return [s]
+
+
+# ───────────────────────── 차트 ─────────────────────────
+CHART = re.compile(r"^\s*\[(막대|꺾은선|원)\]\s*$")
+
+
+def to_num(c):
+    m = re.search(r"-?\d[\d,]*\.?\d*", c or "")
+    try:
+        return float(m.group().replace(",", "")) if m else None
+    except ValueError:
+        return None
+
+
+def parse_chart(ls):
+    ctype, rest = "막대", []
+    for l in ls:
+        m = CHART.match(l)
+        if m:
+            ctype = m.group(1)
+        else:
+            rest.append(l)
+    rows = [r for r in parse_rows(rest) if len(r) >= 2]
+    if not rows:
+        return ctype, [], []
+    head = None
+    if all(to_num(c) is None for c in rows[0][1:]):
+        head, rows = rows[0], rows[1:]
+    cats = [r[0] for r in rows]
+    ncol = max((len(r) for r in rows), default=0)
+    series = []
+    for j in range(1, ncol):
+        vals = [to_num(r[j]) if j < len(r) else None for r in rows]
+        if any(v is not None for v in vals):
+            name = head[j] if head and j < len(head) and head[j] else ("값" if ncol == 2 else f"값 {j}")
+            series.append((name, [v or 0 for v in vals]))
+    if ctype == "원":
+        series = series[:1]
+    return ctype, cats, series
+
+
+def chart_pages(t, title, ls, n):
+    ctype, cats, series = parse_chart(ls)
+    s, (x, y, w, h), inner = content_frame(t, title, n)
+    if not cats or not series:
+        box(s, x, y, w, h, inner, "round", 0.04)
+        text(s, x, y, w, h, "차트로 그릴 숫자가 없습니다 (예: 1분기 | 120)", 16, t["muted"], align="c", anchor="m")
+    else:
+        chart(s, x, y, w, h, ctype, cats, series, t)
+    return [s]
+
+
+# ───────────────────────── 절차 · 일정 · 숫자 ─────────────────────────
+PAIR = re.compile(r"\s*(?:\t|\||:\s|→|=>)\s*")
+
+
+def split_pair(l):
+    p = PAIR.split(strip_mark(l), 1)
+    return (p[0].strip(), p[1].strip()) if len(p) == 2 else (p[0].strip(), "")
+
+
+def steps_pages(t, title, items, n):
+    items = items[:8]
+    s, (x, y, w, h), inner = content_frame(t, title, n)
+    k = len(items)
+    if not k:
+        return [s]
+    per = k if k <= 4 else math.ceil(k / 2); rows = 1 if k <= 4 else 2
+    gap, vgap = 0.6, 0.35
+    cw = (w - gap * (per - 1)) / per
+    ch = min(2.9, (h - vgap * (rows - 1)) / rows)
+    y0 = y + (h - (ch * rows + vgap * (rows - 1))) / 2
+    head = t["accent"] if t["layout"] == "dark" else t["primary"]
+    for i, (hd, desc) in enumerate(items):
+        r, c = divmod(i, per)
+        cx, cy = x + (cw + gap) * c, y0 + (ch + vgap) * r
+        box(s, cx, cy, cw, ch, inner, "round", 0.06)
+        box(s, cx + 0.3, cy + 0.28, 0.5, 0.5, t["primary"], "oval")
+        text(s, cx + 0.3, cy + 0.28, 0.5, 0.5, str(i + 1), 15, t["on_primary"], True, "c", "m")
+        if desc:
+            text(s, cx + 0.3, cy + 0.95, cw - 0.6, 0.5, hd, S(18), head, True, anchor="m")
+            text(s, cx + 0.3, cy + 1.5, cw - 0.6, ch - 1.7, desc, S(15), t["text"], spacing=1.2 * OPT["spacing"])
+        else:
+            text(s, cx + 0.3, cy + 0.95, cw - 0.6, ch - 1.15, hd, S(18), t["text"], True, spacing=1.2)
+        if c < per - 1 and i < k - 1:
+            box(s, cx + cw + 0.14, cy + ch / 2 - 0.17, gap - 0.28, 0.34, t["accent"], "arrow")
+    return [s]
+
+
+def timeline_pages(t, title, items, n, per=6):
+    out = []
+    chunks = [items[i:i + per] for i in range(0, len(items), per)] or [[]]
+    head = t["accent"] if t["layout"] == "dark" else t["primary"]
+    for pi, ch in enumerate(chunks):
+        s, (x, y, w, h), inner = content_frame(t, title if pi == 0 else f"{title} (계속)", n + pi)
+        if ch:
+            rh = min(0.95, h / len(ch))
+            lw = min(2.8, w * 0.3, max(1.0, max(wlen(a) for a, _ in ch) * S(18) / 72 + 0.15))
+            box(s, x + lw + 0.37, y + rh / 2, 0.04, rh * (len(ch) - 1), mix(t["muted"], t["bg"], 0.5))
+            for i, (when, what) in enumerate(ch):
+                cy = y + rh * i
+                text(s, x, cy, lw, rh, when, S(18), head, True, align="r", anchor="m")
+                box(s, x + lw + 0.28, cy + rh / 2 - 0.11, 0.22, 0.22, t["accent"], "oval")
+                text(s, x + lw + 0.85, cy, w - lw - 0.85, rh, what, S(18), t["text"], anchor="m", spacing=1.15)
+        out.append(s)
+    return out
+
+
+def numbers_pages(t, title, items, n):
+    items = items[:4]
+    s, (x, y, w, h), inner = content_frame(t, title, n)
+    k = len(items)
+    if not k:
+        return [s]
+    gap = 0.4; cw = (w - gap * (k - 1)) / k; ch = min(3.4, h); cy = y + (h - ch) / 2
+    head = t["accent"] if t["layout"] == "dark" else t["primary"]
+    for i, (val, label) in enumerate(items):
+        cx = x + (cw + gap) * i
+        box(s, cx, cy, cw, ch, inner, "round", 0.06)
+        vs = 54 if nlines(val, 54, cw - 0.6) <= 1 else (40 if nlines(val, 40, cw - 0.6) <= 1 else 30)
+        text(s, cx + 0.3, cy + 0.3, cw - 0.6, ch * 0.5, val, vs, head, True, align="c", anchor="b")
+        text(s, cx + 0.3, cy + ch * 0.5 + 0.35, cw - 0.6, ch * 0.5 - 0.6, label, S(17), t["text"], align="c", spacing=1.2)
     return [s]
 
 
@@ -353,8 +571,19 @@ DASH = re.compile(r"^\s*[-•*·▪○●□■▶◆‣–—]\s*")
 PIC = re.compile(r"^\s*\[그림\]\s*(.+)$")
 
 
-def body_lines(body):
-    return [l.rstrip() for l in (body or "").splitlines() if l.strip()]
+MEMO = re.compile(r"^\s*(?:\[메모\]|메모\s*[:：])\s*(.*)$")
+
+
+def body_lines(body, with_notes=False):
+    ls = [l.rstrip() for l in (body or "").splitlines() if l.strip()]
+    notes = [MEMO.match(l).group(1) for l in ls if MEMO.match(l)]
+    ls = [l for l in ls if not MEMO.match(l)]
+    return (ls, "\n".join(notes)) if with_notes else ls
+
+
+def picture_paths(ls):
+    paths = [PIC.match(l).group(1).strip().strip('"') for l in ls if PIC.match(l)]
+    return paths, [strip_mark(l) for l in ls if not PIC.match(l)]
 
 
 def strip_mark(l):
@@ -394,12 +623,14 @@ def fmt_date(l):
 
 def build_pages(slides, t):
     """슬라이드 목록 → [(원본 슬라이드 번호, Page), ...]"""
+    t = themed(t)
     out = []; sec = 0
     for idx, sl in enumerate(slides):
-        kind = sl.get("kind", "목록"); title = sl.get("title", "").strip(); ls = body_lines(sl.get("body", ""))
+        kind = sl.get("kind", "목록"); title = sl.get("title", "").strip()
+        ls, notes = body_lines(sl.get("body", ""), True)
         n = len(out) + 1
         if kind == "표지":
-            ls = [fmt_date(l) for l in ls]
+            ls = [fmt_date(strip_mark(l)) for l in ls]
             pages = [title_page(t, title, ls[0] if ls else "", " · ".join(ls[1:3]))]
         elif kind == "간지":
             sec += 1
@@ -411,19 +642,105 @@ def build_pages(slides, t):
             pages = cards_pages(t, title, cards, n) if cards else bullets_pages(t, title, [], n)
         elif kind == "표":
             pages = table_pages(t, title, parse_rows(ls), n)
+        elif kind == "차트":
+            pages = chart_pages(t, title, ls, n)
+        elif kind == "절차":
+            pages = steps_pages(t, title, [split_pair(l) for l in ls], n)
+        elif kind == "일정":
+            pages = timeline_pages(t, title, [split_pair(l) for l in ls], n)
+        elif kind == "숫자":
+            pages = numbers_pages(t, title, [split_pair(l) for l in ls], n)
         elif kind == "그림":
-            path = ""; items = []
-            for l in ls:
-                m = PIC.match(l)
-                if m and not path:
-                    path = m.group(1).strip().strip('"')
-                elif not m:
-                    items.append(strip_mark(l))
-            pages = image_pages(t, title, path, items, n)
+            paths, items = picture_paths(ls)
+            pages = image_pages(t, title, paths, items, n)
         else:
             pages = bullets_pages(t, title, [strip_mark(l) for l in ls], n)
+        if pages and notes:
+            pages[0].notes = notes
         out += [(idx, p) for p in pages]
     return out
+
+
+# ───────────────────────── 점검 · 추천 ─────────────────────────
+def check(slides):
+    """저장 전 점검. → {슬라이드 번호: [알림, ...]}"""
+    out = {}
+    for i, sl in enumerate(slides):
+        kind = sl.get("kind", "목록"); title = sl.get("title", "").strip(); ls = body_lines(sl.get("body", ""))
+        m = []
+        if not title and kind != "맺음":
+            m.append("제목이 비어 있습니다")
+        if kind == "목록":
+            items = [strip_mark(l) for l in ls]
+            if not items:
+                m.append("내용이 없습니다")
+            else:
+                _, pages = layout_bullets(items, W - 1.8, 4.5)
+                if len(pages) > 1:
+                    m.append(f"내용이 많아 {len(pages)}장으로 나뉩니다")
+                if any(wlen(it) > 75 for it in items):
+                    m.append("한 줄이 길어 읽기 어렵습니다")
+        elif kind == "2단 카드":
+            k = len(parse_cards(ls))
+            if k > 4:
+                m.append("카드는 4개까지만 놓입니다")
+            elif k < 2:
+                m.append("카드가 2개 이상이어야 보기 좋습니다")
+        elif kind == "표":
+            rows = parse_rows(ls)
+            if not rows:
+                m.append("표 내용이 없습니다")
+            elif max(len(r) for r in rows) > 6:
+                m.append("칸이 6개를 넘어 글자가 빽빽합니다")
+            if len(rows) > 8:
+                m.append("줄이 많아 여러 장으로 나뉩니다")
+        elif kind == "차트":
+            ctype, cats, series = parse_chart(ls)
+            if not series:
+                m.append("차트로 그릴 숫자가 없습니다")
+            elif len(cats) > 10:
+                m.append("항목이 10개를 넘어 차트가 빽빽합니다")
+        elif kind == "절차" and len(ls) > 8:
+            m.append("절차는 8단계까지만 놓입니다")
+        elif kind == "숫자" and len(ls) > 4:
+            m.append("숫자 카드는 4개까지만 놓입니다")
+        elif kind == "그림":
+            paths, _ = picture_paths(ls)
+            if not paths:
+                m.append("그림이 없습니다")
+            elif any(not os.path.exists(p) for p in paths):
+                m.append("그림 파일을 찾을 수 없습니다")
+            if len(paths) > 4:
+                m.append("그림은 4장까지만 놓입니다")
+        if m:
+            out[i] = m
+    return out
+
+
+WHEN = re.compile(r"^\s*(?:\d{1,4}\s*(?:년|월|일|분기|주|차|시|단계)|\d{1,2}[./]\d{1,2}|\d{1,2}:\d{2}|(?:상|하)반기|[월화수목금토일]요일)")
+
+
+def suggest(sl):
+    """'목록' 슬라이드에 더 어울리는 종류가 있으면 알려 준다."""
+    if sl.get("kind") != "목록":
+        return ""
+    ls = [strip_mark(l) for l in body_lines(sl.get("body", ""))]
+    if len(ls) < 2:
+        return ""
+    pairs = [split_pair(l) for l in ls]
+    both = [p for p in pairs if p[1]]
+    if len(both) >= len(ls) * 0.8:
+        if all(to_num(p[1]) is not None and len(p[1]) <= 12 for p in both) and len(both) >= 3:
+            return "차트"
+        if sum(1 for p in both if WHEN.match(p[0])) >= len(both) * 0.6:
+            return "일정"
+        if len(both) <= 4 and all(to_num(p[0]) is not None and len(p[0]) <= 10 for p in both):
+            return "숫자"
+    if 3 <= len(ls) <= 8 and re.search(r"절차|단계|순서|흐름|과정", sl.get("title", "")):
+        return "절차"
+    if 3 <= len(ls) <= 8 and sum(1 for l in ls if re.match(r"^\s*\d+\s*단계", l) or "→" in l) >= len(ls) * 0.6:
+        return "절차"
+    return ""
 
 
 # ───────────────────────── PPT 파일로 쓰기 ─────────────────────────
@@ -431,12 +748,54 @@ def _font(run, size, color, bold):
     from pptx.util import Pt
     from pptx.dml.color import RGBColor
     from pptx.oxml.ns import qn
-    f = run.font; f.size = Pt(size); f.bold = bold; f.color.rgb = RGBColor.from_string(color); f.name = FONT
+    f = run.font; f.size = Pt(size); f.bold = bold; f.color.rgb = RGBColor.from_string(color); f.name = OPT["font"]
     rPr = run._r.get_or_add_rPr()
     ea = rPr.find(qn("a:ea"))
     if ea is None:
         ea = rPr.makeelement(qn("a:ea"), {}); rPr.append(ea)
-    ea.set("typeface", FONT)
+    ea.set("typeface", OPT["font"])
+
+
+def _chart(s, o, g):
+    from pptx.util import Pt
+    from pptx.dml.color import RGBColor
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+    kind = {"막대": XL_CHART_TYPE.COLUMN_CLUSTERED, "꺾은선": XL_CHART_TYPE.LINE_MARKERS, "원": XL_CHART_TYPE.PIE}[o["ctype"]]
+    cd = CategoryChartData(); cd.categories = o["cats"]
+    for name, vals in o["series"]:
+        cd.add_series(name, vals)
+    ch = s.shapes.add_chart(kind, *g, cd).chart
+    ch.font.size = Pt(o["size"]); ch.font.name = OPT["font"]; ch.font.color.rgb = RGBColor.from_string(o["color"])
+    ch.has_title = False
+    pie = o["ctype"] == "원"
+    ch.has_legend = pie or len(o["series"]) > 1
+    if ch.has_legend:
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False
+    plot = ch.plots[0]
+    plot.has_data_labels = True
+    whole = all(float(v).is_integer() for _, vals in o["series"] for v in vals)
+    plot.data_labels.number_format = "#,##0" if whole else "#,##0.0"; plot.data_labels.number_format_is_linked = False
+    plot.data_labels.font.size = Pt(max(9, o["size"] - 2))
+    if pie:
+        for i in range(len(o["cats"])):
+            pt = plot.series[0].points[i]
+            pt.format.fill.solid(); pt.format.fill.fore_color.rgb = RGBColor.from_string(o["colors"][i])
+    else:
+        for i, ser in enumerate(plot.series):
+            c = RGBColor.from_string(o["colors"][i])
+            if o["ctype"] == "꺾은선":
+                ser.format.line.color.rgb = c; ser.format.line.width = Pt(2.5); ser.smooth = False
+                ser.marker.format.fill.solid(); ser.marker.format.fill.fore_color.rgb = c
+            else:
+                ser.format.fill.solid(); ser.format.fill.fore_color.rgb = c
+        if o["ctype"] == "막대":
+            plot.gap_width = 90
+        va = ch.value_axis
+        va.has_major_gridlines = True
+        va.major_gridlines.format.line.color.rgb = RGBColor.from_string(o["grid"])
+        va.format.line.fill.background()
+        ch.category_axis.format.line.color.rgb = RGBColor.from_string(o["grid"])
 
 
 def render_pptx(prs, page):
@@ -445,7 +804,8 @@ def render_pptx(prs, page):
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
     from pptx.oxml.ns import qn
-    SH = dict(rect=MSO_SHAPE.RECTANGLE, round=MSO_SHAPE.ROUNDED_RECTANGLE, oval=MSO_SHAPE.OVAL, tri=MSO_SHAPE.RIGHT_TRIANGLE)
+    SH = dict(rect=MSO_SHAPE.RECTANGLE, round=MSO_SHAPE.ROUNDED_RECTANGLE, oval=MSO_SHAPE.OVAL, tri=MSO_SHAPE.RIGHT_TRIANGLE,
+              arrow=MSO_SHAPE.RIGHT_ARROW)
     AL = dict(l=PP_ALIGN.LEFT, c=PP_ALIGN.CENTER, r=PP_ALIGN.RIGHT)
     AN = dict(t=MSO_ANCHOR.TOP, m=MSO_ANCHOR.MIDDLE, b=MSO_ANCHOR.BOTTOM)
     s = prs.slides.add_slide(prs.slide_layouts[6])
@@ -475,6 +835,8 @@ def render_pptx(prs, page):
                 p.runs[0].text = line
         elif o["op"] == "pic":
             s.shapes.add_picture(o["path"], *g)
+        elif o["op"] == "chart":
+            _chart(s, o, g)
         elif o["op"] == "table":
             rows = o["rows"]; nr, nc = len(rows), len(rows[0])
             tbl = s.shapes.add_table(nr, nc, *g).table
@@ -493,6 +855,8 @@ def render_pptx(prs, page):
                     p = cell.text_frame.paragraphs[0]
                     _font(p.add_run(), o["size"], o["head_color"] if r == 0 else o["color"], r == 0)
                     p.runs[0].text = rows[r][c]
+    if page.notes:
+        s.notes_slide.notes_text_frame.text = page.notes
     return s
 
 
@@ -553,7 +917,9 @@ def save_with_template(slides, template, path):
                 r.font.bold = True
 
     for sl in slides:
-        kind = sl.get("kind", "목록"); title = sl.get("title", "").strip(); ls = body_lines(sl.get("body", ""))
+        kind = sl.get("kind", "목록"); title = sl.get("title", "").strip()
+        ls, notes = body_lines(sl.get("body", ""), True)
+        first = len(prs.slides._sldIdLst)
         if kind in ("표지", "간지", "맺음"):
             s = prs.slides.add_slide(l_title if kind != "간지" else l_section)
             set_title(s, title or ("감사합니다" if kind == "맺음" else ""))
@@ -564,7 +930,7 @@ def save_with_template(slides, template, path):
             for hd, items in parse_cards(ls):
                 paras.append((hd, 0, True)); paras += [(i, 1, False) for i in items]
             fill(body_ph(s), paras)
-        elif kind in ("표", "그림"):
+        elif kind in ("표", "그림", "차트"):
             s = prs.slides.add_slide(l_content); set_title(s, title)
             ph = body_ph(s)
             if ph is not None:
@@ -580,6 +946,16 @@ def save_with_template(slides, template, path):
                     for r, row in enumerate(rows):
                         for c in range(nc):
                             tbl.cell(r, c).text = row[c] if c < len(row) else ""
+            elif kind == "차트":
+                ctype, cats, series = parse_chart(ls)
+                if cats and series:
+                    from pptx.chart.data import CategoryChartData
+                    from pptx.enum.chart import XL_CHART_TYPE
+                    cd = CategoryChartData(); cd.categories = cats
+                    for name, vals in series:
+                        cd.add_series(name, vals)
+                    ct = {"막대": XL_CHART_TYPE.COLUMN_CLUSTERED, "꺾은선": XL_CHART_TYPE.LINE_MARKERS, "원": XL_CHART_TYPE.PIE}[ctype]
+                    s.shapes.add_chart(ct, g[0], g[1], g[2], g[3], cd)
             else:
                 img = next((PIC.match(l).group(1).strip().strip('"') for l in ls if PIC.match(l)), "")
                 sz = image_size(img) if img and os.path.exists(img) else None
@@ -592,5 +968,7 @@ def save_with_template(slides, template, path):
             for i in range(0, max(1, len(items)), 6):
                 s = prs.slides.add_slide(l_content); set_title(s, title if i == 0 else f"{title} (계속)")
                 fill(body_ph(s), [(it, 0, False) for it in items[i:i + 6]])
+        if notes and len(prs.slides._sldIdLst) > first:
+            prs.slides[first].notes_slide.notes_text_frame.text = notes
     prs.save(path)
     return len(prs.slides._sldIdLst)

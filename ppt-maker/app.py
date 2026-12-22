@@ -1,31 +1,43 @@
 # -*- coding: utf-8 -*-
-"""PPT 자동 만들기 - 화면"""
+"""PPT 자동 만들기 - 화면 (인터넷을 쓰지 않음)"""
+import copy
 import json
 import os
+import subprocess
 import sys
+import time
 
-from PySide6.QtCore import Qt, QRectF, QPointF, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPixmap, QPolygonF, QTextCursor
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGroupBox, QHBoxLayout,
-                               QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit,
-                               QPushButton, QVBoxLayout, QWidget, QGridLayout, QTreeWidget, QTreeWidgetItem, QHeaderView)
+from PySide6.QtCore import Qt, QRectF, QPointF, QSize, QTimer, Signal
+from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF,
+                           QShortcut, QTextCursor)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog,
+                               QFontComboBox, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+                               QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+                               QAbstractItemView)
 
 import engine
 import outline
 
 APP = "PPT 자동 만들기"
-VERSION = "1.1"
-FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx);;모든 파일 (*.*)"
+VERSION = "2.0"
+FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
+WORK = "작업 파일 (*.pptwork)"
 
 HINTS = {
-    "표지": "제목 칸: 발표 제목\n내용 1째 줄: 부제 · 2째 줄: 소속 · 3째 줄: 날짜 (숫자 8자리만 넣어도 날짜로 바뀝니다)",
-    "간지": "제목 칸: 장 이름\n내용 1째 줄: 짧은 설명 (비워도 됩니다)",
-    "목록": "내용 한 줄이 항목 하나입니다.\n항목이 많으면 다음 장으로 자동으로 넘어갑니다.",
-    "2단 카드": "카드 제목은 그냥 쓰고, 그 아래 내용은 '-'로 시작합니다.\n카드는 2~4개까지 나란히 놓입니다.",
-    "표": "한 줄이 표의 한 줄입니다. 칸은 Tab 또는 | 로 나눕니다.\n첫 줄이 머리줄이 되며, 엑셀에서 복사해 붙여도 됩니다.",
-    "그림": "[그림 고르기]로 그림을 넣습니다.\n아래에 줄을 쓰면 그림 옆 설명이 됩니다.",
-    "맺음": "제목 칸: 맺음말 (비우면 '감사합니다')\n내용 1째 줄: 덧붙이는 말",
+    "표지": "내용 1째 줄: 부제 · 2째 줄: 소속 · 3째 줄: 날짜 (숫자 8자리만 넣어도 날짜로 바뀝니다)",
+    "간지": "제목 칸에 장 이름을 씁니다. 내용 1째 줄은 짧은 설명입니다. (비워도 됩니다)",
+    "목록": "내용 한 줄이 항목 하나입니다. 항목이 많으면 다음 장으로 자동으로 넘어갑니다.",
+    "2단 카드": "카드 제목은 그냥 쓰고, 그 아래 내용은 '-'로 시작합니다. 카드는 2~4개까지 놓입니다.",
+    "표": "한 줄이 표의 한 줄입니다. 칸은 Tab 또는 | 로 나눕니다. 엑셀에서 복사해 붙여도 됩니다.",
+    "차트": "한 줄에 '항목 | 숫자'를 씁니다. 맨 위에 [막대] [꺾은선] [원] 중 하나를 쓰면 모양이 바뀝니다.",
+    "절차": "한 줄이 한 단계입니다. '단계 이름: 설명'처럼 쓰면 이름과 설명이 나뉩니다. (8단계까지)",
+    "일정": "한 줄에 '시기 | 할 일'을 씁니다. 예) 1분기 | 서식 조사",
+    "숫자": "한 줄에 '숫자 | 설명'을 씁니다. 예) 42% | 처리 시간 단축 (4개까지)",
+    "그림": "[그림 고르기]나 캡처 붙여넣기(Ctrl+V)로 넣습니다. 4장까지 놓이며, 글을 쓰면 설명이 됩니다.",
+    "맺음": "제목 칸: 맺음말 (비우면 '감사합니다') · 내용 1째 줄: 덧붙이는 말",
 }
+MEMO_HINT = "  ※ '메모: '로 시작하는 줄은 발표자 메모로 들어갑니다."
 
 GUIDE = """여기에 발표 내용을 붙여넣으세요.
 
@@ -33,77 +45,346 @@ GUIDE = """여기에 발표 내용을 붙여넣으세요.
 · 묶음의 첫 줄이 제목, 나머지가 내용입니다.
 · 맨 처음 묶음은 표지가 됩니다.
 
-예)
-2027년 업무 개선 계획 보고
+한글·워드·PDF·기존 PPT·그림 파일은 [파일 불러오기]를 누르거나 이 창에 끌어다 놓으면 됩니다. (여러 개도 됩니다)
+
+처음이라면 [예시·틀]에서 예시를 불러와 보세요."""
+
+SAMPLES = {
+    "예시 (모든 종류 보기)": """2027년 업무 개선 계획 보고
 원무팀
-20261222
+20270104
+
+추진 배경
 
 추진 배경과 방향
-- 반복 업무에 드는 시간을 줄임
-- 서식과 절차를 하나로 맞춤
+- 반복 업무에 드는 시간을 줄여 본래 업무에 집중
+- 서식과 절차를 하나로 맞춰 실수를 예방
+- 자료를 한곳에 모아 누구나 바로 찾을 수 있게 정리
+메모: 이 줄은 발표자 메모로 들어갑니다.
 
-한글·워드·PDF·기존 PPT 파일은 [파일 불러오기]를 누르거나 이 창에 끌어다 놓으면 됩니다."""
+현재 상태와 개선 방안
+현재 상태
+- 서식이 부서마다 달라 다시 작성
+- 자료가 여러 폴더에 흩어져 있음
+개선 방안
+- 공통 서식으로 통일
+- 공유 폴더 한곳에서 관리
 
-SELFTEST = """점검용 발표\n원무팀\n20270101\n\n첫 장\n- 내용을 확인합니다. 저장을 확인합니다.\n\n표\n가\t나\n1\t2\n\n감사합니다"""
+분기별 처리 건수
+[막대]
+분기 | 올해 | 내년 목표
+1분기 | 120 | 150
+2분기 | 135 | 160
+3분기 | 128 | 170
+4분기 | 142 | 180
+
+분기별 일정
+분기\t할 일\t담당
+1분기\t서식 조사\t법무
+2분기\t공통 서식 확정\t입원원무
+3분기\t시범 운영\t외래원무
+4분기\t결과 점검\t전체
+
+감사합니다
+""",
+    "틀: 업무 보고": """업무 보고 제목
+부서 이름
+날짜 (숫자 8자리)
+
+보고 요지
+- 한 줄로 요약한 결론
+- 결정이 필요한 사항
+
+현황
+- 현재 상태
+- 주요 수치
+
+문제점과 원인
+문제점
+- 문제 1
+- 문제 2
+원인
+- 원인 1
+- 원인 2
+
+개선 방안
+- 방안 1
+- 방안 2
+
+추진 일정
+1분기 | 준비
+2분기 | 시행
+3분기 | 점검
+
+감사합니다
+""",
+    "틀: 교육 자료": """교육 제목
+강사 이름 · 소속
+날짜 (숫자 8자리)
+
+오늘 배울 내용
+- 주제 1
+- 주제 2
+- 주제 3
+
+주제 1
+
+핵심 내용
+- 꼭 기억할 점 1
+- 꼭 기억할 점 2
+
+따라 하기
+1단계: 준비
+2단계: 실행
+3단계: 확인
+
+정리
+- 오늘의 요점 1
+- 오늘의 요점 2
+
+질의 응답
+""",
+    "틀: 회의 자료": """회의 이름
+주관 부서
+날짜 (숫자 8자리)
+
+회의 안건
+- 안건 1
+- 안건 2
+
+안건 1
+- 배경
+- 검토 내용
+- 결정할 사항
+
+안건 2
+- 배경
+- 검토 내용
+- 결정할 사항
+
+앞으로 할 일
+이번 주 | 담당자 지정
+다음 주 | 초안 검토
+이달 말 | 확정
+
+감사합니다
+""",
+    "틀: 사례 보고": """사례 보고 제목
+보고자 · 소속
+날짜 (숫자 8자리)
+
+사례 개요
+- 언제, 어디서
+- 무슨 일이 있었는지
+
+경과
+1일차 | 발생
+2일차 | 초기 대응
+1주차 | 후속 조치
+
+쟁점
+쟁점 1
+- 내용
+- 검토 의견
+쟁점 2
+- 내용
+- 검토 의견
+
+재발 방지 대책
+- 대책 1
+- 대책 2
+
+감사합니다
+""",
+}
 
 DEMO = [
     dict(kind="표지", title="발표 제목이 들어갑니다", body="부제 또는 소속\n20270101"),
     dict(kind="목록", title="슬라이드 제목", body="- 첫째 내용이 들어갑니다\n- 둘째 내용이 들어갑니다\n- 셋째 내용이 들어갑니다"),
 ]
+SELFTEST = SAMPLES["예시 (모든 종류 보기)"]
 
 STYLE = """
 * { font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans CJK KR'; font-size: 10pt; color: #1F2937; }
-QMainWindow, QWidget#root { background: #F3F5F9; }
+QMainWindow, QWidget#root, QDialog { background: #F3F5F9; }
 QGroupBox { background: #FFFFFF; border: 1px solid #D9DEE8; border-radius: 10px; margin-top: 14px; padding: 14px 12px 12px 12px; font-weight: bold; }
 QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 6px; color: #1E2761; font-size: 11pt; }
-QPushButton { background: #FFFFFF; border: 1px solid #C5CCDA; border-radius: 6px; min-height: 30px; padding: 0 12px; font-weight: normal; }
+QPushButton { background: #FFFFFF; border: 1px solid #C5CCDA; border-radius: 6px; min-height: 30px; padding: 0 10px; font-weight: normal; }
 QPushButton:hover { background: #EEF2FB; }
 QPushButton:disabled { color: #A8AFBD; background: #F3F5F9; }
+QPushButton::menu-indicator { width: 0; }
 QPushButton#primary { background: #1E2761; color: #FFFFFF; border: 1px solid #1E2761; font-weight: bold; min-height: 38px; }
 QPushButton#primary:hover { background: #2B3785; }
-QPlainTextEdit, QLineEdit, QListWidget, QTreeWidget, QComboBox { background: #FFFFFF; border: 1px solid #C5CCDA; border-radius: 6px; padding: 5px; font-weight: normal; selection-background-color: #1E2761; selection-color: #FFFFFF; }
+QPushButton#suggest { background: #FFF6E0; border: 1px solid #E0A526; color: #6B4A00; }
+QPlainTextEdit, QLineEdit, QListWidget, QTreeWidget, QComboBox, QFontComboBox { background: #FFFFFF; border: 1px solid #C5CCDA; border-radius: 6px; padding: 5px; font-weight: normal; selection-background-color: #1E2761; selection-color: #FFFFFF; }
 QLineEdit, QComboBox { min-height: 24px; }
 QListWidget::item, QTreeWidget::item { padding: 5px 4px; }
 QListWidget::item:selected, QTreeWidget::item:selected { background: #1E2761; color: #FFFFFF; }
+QListWidget#designs::item { padding: 4px; border-radius: 6px; color: #1F2937; }
+QListWidget#designs::item:selected { background: #DCE4F7; color: #1E2761; border: 2px solid #1E2761; }
 QHeaderView::section { background: #EEF2FB; border: none; border-bottom: 1px solid #D9DEE8; padding: 5px 6px; font-weight: bold; color: #374151; }
-QLabel { font-weight: normal; }
+QMenu { background: #FFFFFF; border: 1px solid #C5CCDA; padding: 4px; }
+QMenu::item { padding: 6px 18px; }
+QMenu::item:selected { background: #EEF2FB; }
+QLabel, QCheckBox { font-weight: normal; }
 QLabel#hint { color: #6B7280; font-size: 9pt; }
 QLabel#field { color: #374151; font-weight: bold; }
 """
 
 
-def config_path():
+def data_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     d = os.path.join(base, "PPT자동만들기")
-    os.makedirs(d, exist_ok=True)
-    return os.path.join(d, "config.json")
+    os.makedirs(os.path.join(d, "그림"), exist_ok=True)
+    return d
 
 
-def load_config():
+def load_json(name, default):
     try:
-        return json.load(open(config_path(), encoding="utf-8"))
+        return json.load(open(os.path.join(data_dir(), name), encoding="utf-8"))
     except Exception:
-        return {}
+        return default
 
 
-def save_config(cfg):
-    json.dump(cfg, open(config_path(), "w", encoding="utf-8"), ensure_ascii=False)
+def save_json(name, data):
+    try:
+        json.dump(data, open(os.path.join(data_dir(), name), "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:
+        pass
 
 
-# ───────────────────────── 미리보기 ─────────────────────────
+# ───────────────────────── 슬라이드 그리기 (미리보기·디자인 그림 공용) ─────────────────────────
+PIX = {}
+
+
+def draw_text(p, r, value, size, color, bold, align, anchor, k):
+    f = QFont(engine.OPT["font"]); f.setPixelSize(max(1, round(size / 72 * k))); f.setBold(bold)
+    p.setFont(f); p.setPen(QColor("#" + color))
+    flags = Qt.TextWordWrap | {"l": Qt.AlignLeft, "c": Qt.AlignHCenter, "r": Qt.AlignRight}[align] \
+        | {"t": Qt.AlignTop, "m": Qt.AlignVCenter, "b": Qt.AlignBottom}[anchor]
+    p.drawText(r.adjusted(0, -40, 0, 40) if anchor == "m" else r, flags, value)
+
+
+def draw_chart(p, r, o, k):
+    cats, series, cols = o["cats"], o["series"], o["colors"]
+    lab = o["size"] / 72 * k * 1.9
+    if o["ctype"] == "원":
+        vals = [max(0, v) for v in series[0][1]]; tot = sum(vals) or 1
+        d = min(r.width() * 0.45, r.height() - 0.2 * k)
+        pie = QRectF(r.x() + r.width() * 0.08, r.center().y() - d / 2, d, d)
+        a = 90 * 16
+        p.setPen(Qt.NoPen)
+        for i, v in enumerate(vals):
+            span = -round(v / tot * 360 * 16)
+            p.setBrush(QColor("#" + cols[i])); p.drawPie(pie, a, span); a += span
+        lx = pie.right() + 0.7 * k; ly = r.center().y() - lab * len(cats) / 2
+        for i, c in enumerate(cats):
+            p.setPen(Qt.NoPen); p.setBrush(QColor("#" + cols[i]))
+            p.drawRect(QRectF(lx, ly + lab * i + lab * 0.3, lab * 0.4, lab * 0.4))
+            draw_text(p, QRectF(lx + lab * 0.7, ly + lab * i, r.right() - lx - lab, lab), f"{c}  {vals[i]:g}", o["size"], o["color"], False, "l", "m", k)
+        return
+    plot = QRectF(r.x() + 0.3 * k, r.y() + lab, r.width() - 0.6 * k, r.height() - lab * (3.2 if len(series) > 1 else 2.1))
+    top = max([v for _, vs in series for v in vs] + [1]) * 1.1
+    p.setPen(QPen(QColor("#" + o["grid"]), 1))
+    for g in range(5):
+        y = plot.bottom() - plot.height() * g / 4
+        p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+    n = max(1, len(cats)); gw = plot.width() / n
+    for ci, c in enumerate(cats):
+        draw_text(p, QRectF(plot.left() + gw * ci, plot.bottom() + 2, gw, lab), c, o["size"], o["color"], False, "c", "m", k)
+    for si, (name, vs) in enumerate(series):
+        col = QColor("#" + cols[si])
+        if o["ctype"] == "꺾은선":
+            pts = [QPointF(plot.left() + gw * (i + 0.5), plot.bottom() - plot.height() * max(0, v) / top) for i, v in enumerate(vs)]
+            p.setPen(QPen(col, max(1.5, 0.035 * k))); p.setBrush(Qt.NoBrush); p.drawPolyline(QPolygonF(pts))
+            p.setBrush(col)
+            for pt in pts:
+                p.drawEllipse(pt, 0.06 * k, 0.06 * k)
+        else:
+            bw = gw * 0.7 / len(series)
+            p.setPen(Qt.NoPen); p.setBrush(col)
+            for i, v in enumerate(vs):
+                hh = plot.height() * max(0, v) / top
+                p.drawRect(QRectF(plot.left() + gw * i + gw * 0.15 + bw * si, plot.bottom() - hh, bw * 0.92, hh))
+    if len(series) > 1:
+        lw = plot.width() / len(series)
+        for si, (name, _) in enumerate(series):
+            x = plot.left() + lw * si + lw * 0.3
+            p.setPen(Qt.NoPen); p.setBrush(QColor("#" + cols[si]))
+            p.drawRect(QRectF(x, r.bottom() - lab * 0.7, lab * 0.4, lab * 0.4))
+            draw_text(p, QRectF(x + lab * 0.6, r.bottom() - lab, lw, lab), name, o["size"], o["color"], False, "l", "m", k)
+
+
+def paint_page(p, frame, page):
+    p.save()
+    p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+    p.setClipRect(frame)
+    k = frame.width() / engine.W
+    ox, oy = frame.x(), frame.y()
+    p.fillRect(frame, QColor("#" + page.bg))
+    for o in page.ops:
+        r = QRectF(ox + o["x"] * k, oy + o["y"] * k, o["w"] * k, o["h"] * k)
+        if o["op"] == "box":
+            p.setPen(Qt.NoPen); p.setBrush(QColor("#" + o["fill"]))
+            if o["kind"] == "oval":
+                p.drawEllipse(r)
+            elif o["kind"] == "round":
+                rad = o["radius"] * min(r.width(), r.height())
+                p.drawRoundedRect(r, rad, rad)
+            elif o["kind"] == "tri":
+                a, b, c = r.topLeft(), r.bottomLeft(), r.bottomRight()
+                if o["flip"] == "h":
+                    a, b, c = r.topRight(), r.bottomRight(), r.bottomLeft()
+                elif o["flip"] == "v":
+                    a, b, c = r.bottomLeft(), r.topLeft(), r.topRight()
+                p.drawPolygon(QPolygonF([QPointF(a), QPointF(b), QPointF(c)]))
+            elif o["kind"] == "arrow":
+                x, y, w, h = r.x(), r.y(), r.width(), r.height()
+                p.drawPolygon(QPolygonF([QPointF(x, y + h * .3), QPointF(x + w * .55, y + h * .3), QPointF(x + w * .55, y),
+                                         QPointF(x + w, y + h / 2), QPointF(x + w * .55, y + h), QPointF(x + w * .55, y + h * .7),
+                                         QPointF(x, y + h * .7)]))
+            else:
+                p.drawRect(r)
+        elif o["op"] == "text":
+            draw_text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k)
+        elif o["op"] == "pic":
+            pm = PIX.get(o["path"])
+            if pm is None:
+                pm = PIX[o["path"]] = QPixmap(o["path"])
+            p.drawPixmap(r, pm, QRectF(pm.rect()))
+        elif o["op"] == "chart":
+            draw_chart(p, r, o, k)
+        elif o["op"] == "table":
+            rows = o["rows"]; nr, nc = len(rows), len(rows[0])
+            ch, cw = r.height() / nr, r.width() / nc
+            for i in range(nr):
+                fill = o["head_fill"] if i == 0 else (o["fill_a"] if i % 2 else o["fill_b"])
+                p.setPen(Qt.NoPen); p.setBrush(QColor("#" + fill))
+                p.drawRect(QRectF(r.x(), r.y() + ch * i, r.width(), ch))
+                for j in range(nc):
+                    cell = QRectF(r.x() + cw * j + 0.18 * k, r.y() + ch * i, cw - 0.36 * k, ch)
+                    draw_text(p, cell, rows[i][j], o["size"], o["head_color"] if i == 0 else o["color"], i == 0, "l", "m", k)
+    p.restore()
+
+
+def thumbnail(theme, w=148):
+    pm = QPixmap(w, round(w * 9 / 16)); pm.fill(Qt.white)
+    keep = dict(engine.OPT); engine.set_opt()
+    try:
+        page = engine.build_pages([dict(kind="목록", title="슬라이드 제목", body="- 첫째 내용\n- 둘째 내용\n- 셋째 내용")], theme)[0][1]
+    finally:
+        engine.set_opt(keep)
+    p = QPainter(pm); paint_page(p, QRectF(0, 0, pm.width(), pm.height()), page)
+    p.setPen(QPen(QColor("#C5CCDA"), 1)); p.setBrush(Qt.NoBrush); p.drawRect(0, 0, pm.width() - 1, pm.height() - 1); p.end()
+    return pm
+
+
 class Preview(QWidget):
     def __init__(self):
         super().__init__()
         self.page = None
         self.note = ""
-        self.pix = {}
-        self.setMinimumSize(400, 225)
-
-    def heightForWidth(self, w):
-        return int(w * 9 / 16)
-
-    def hasHeightForWidth(self):
-        return True
+        self.setMinimumSize(380, 214)
 
     def show_page(self, page, note=""):
         self.page, self.note = page, note
@@ -111,85 +392,69 @@ class Preview(QWidget):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
         k = min(self.width() / engine.W, self.height() / engine.H)
-        ox, oy = (self.width() - engine.W * k) / 2, (self.height() - engine.H * k) / 2
-        frame = QRectF(ox, oy, engine.W * k, engine.H * k)
-        p.setClipRect(frame)
+        frame = QRectF((self.width() - engine.W * k) / 2, (self.height() - engine.H * k) / 2, engine.W * k, engine.H * k)
         if self.page is None:
-            p.fillRect(frame, QColor("#FFFFFF"))
-            p.setPen(QColor("#6B7280"))
+            p.fillRect(frame, QColor("#FFFFFF")); p.setPen(QColor("#6B7280"))
             p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, self.note)
-            return
-        p.fillRect(frame, QColor("#" + self.page.bg))
-        for o in self.page.ops:
-            r = QRectF(ox + o["x"] * k, oy + o["y"] * k, o["w"] * k, o["h"] * k)
-            if o["op"] == "box":
-                p.setPen(Qt.NoPen); p.setBrush(QColor("#" + o["fill"]))
-                if o["kind"] == "oval":
-                    p.drawEllipse(r)
-                elif o["kind"] == "round":
-                    rad = o["radius"] * min(r.width(), r.height())
-                    p.drawRoundedRect(r, rad, rad)
-                elif o["kind"] == "tri":
-                    a, b, c = r.topLeft(), r.bottomLeft(), r.bottomRight()
-                    if o["flip"] == "h":
-                        a, b, c = r.topRight(), r.bottomRight(), r.bottomLeft()
-                    elif o["flip"] == "v":
-                        a, b, c = r.bottomLeft(), r.topLeft(), r.topRight()
-                    p.drawPolygon(QPolygonF([QPointF(a), QPointF(b), QPointF(c)]))
-                else:
-                    p.drawRect(r)
-            elif o["op"] == "text":
-                self._text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k)
-            elif o["op"] == "pic":
-                pm = self.pix.get(o["path"])
-                if pm is None:
-                    pm = self.pix[o["path"]] = QPixmap(o["path"])
-                p.drawPixmap(r, pm, QRectF(pm.rect()))
-            elif o["op"] == "table":
-                rows = o["rows"]; nr, nc = len(rows), len(rows[0])
-                ch, cw = r.height() / nr, r.width() / nc
-                for i in range(nr):
-                    fill = o["head_fill"] if i == 0 else (o["fill_a"] if i % 2 else o["fill_b"])
-                    p.setPen(Qt.NoPen); p.setBrush(QColor("#" + fill))
-                    p.drawRect(QRectF(r.x(), r.y() + ch * i, r.width(), ch))
-                    for j in range(nc):
-                        cell = QRectF(r.x() + cw * j + 0.18 * k, r.y() + ch * i, cw - 0.36 * k, ch)
-                        self._text(p, cell, rows[i][j], o["size"], o["head_color"] if i == 0 else o["color"], i == 0, "l", "m", k)
+        else:
+            paint_page(p, frame, self.page)
+        p.setPen(QPen(QColor("#C5CCDA"), 1)); p.setBrush(Qt.NoBrush); p.drawRect(frame.adjusted(0, 0, -1, -1))
 
-    def _text(self, p, r, value, size, color, bold, align, anchor, k):
-        f = QFont(engine.FONT); f.setPixelSize(max(1, round(size / 72 * k))); f.setBold(bold)
-        p.setFont(f); p.setPen(QColor("#" + color))
-        flags = Qt.TextWordWrap | {"l": Qt.AlignLeft, "c": Qt.AlignHCenter, "r": Qt.AlignRight}[align] \
-            | {"t": Qt.AlignTop, "m": Qt.AlignVCenter, "b": Qt.AlignBottom}[anchor]
-        p.drawText(r.adjusted(0, -40, 0, 40) if anchor == "m" else r, flags, value)
+
+class PasteEdit(QPlainTextEdit):
+    """그림(캡처)을 붙여넣으면 그림 슬라이드로 넘겨 주는 글 칸"""
+    imagePasted = Signal(object)
+
+    def canInsertFromMimeData(self, src):
+        return src.hasImage() or super().canInsertFromMimeData(src)
+
+    def insertFromMimeData(self, src):
+        if src.hasImage() and not src.hasText():
+            self.imagePasted.emit(src.imageData())
+        else:
+            super().insertFromMimeData(src)
 
 
 class SlideList(QTreeWidget):
-    """번호 · 종류 · 제목을 칸에 맞춰 보여 주는 슬라이드 목록"""
+    """번호 · 종류 · 제목 · 점검을 칸에 맞춰 보여 주는 슬라이드 목록 (끌어서 순서 바꾸기)"""
     currentRowChanged = Signal(int)
+    reordered = Signal(list)
 
     def __init__(self):
         super().__init__()
-        self.setColumnCount(3); self.setHeaderLabels(["번호", "종류", "제목"])
+        self.setColumnCount(4); self.setHeaderLabels(["번호", "종류", "제목", "점검"])
         self.setRootIsDecorated(False); self.setUniformRowHeights(True); self.setAllColumnsShowFocus(True)
-        hd = self.header(); hd.setStretchLastSection(True); hd.setSectionsMovable(False)
-        hd.setSectionResizeMode(0, QHeaderView.Fixed); hd.setSectionResizeMode(1, QHeaderView.Fixed)
-        self.setColumnWidth(0, 48); self.setColumnWidth(1, 84)
+        hd = self.header(); hd.setStretchLastSection(False); hd.setSectionsMovable(False)
+        for c, w in ((0, 46), (1, 78), (3, 46)):
+            hd.setSectionResizeMode(c, QHeaderView.Fixed); self.setColumnWidth(c, w)
+        hd.setSectionResizeMode(2, QHeaderView.Stretch)
+        self.setDragDropMode(QAbstractItemView.InternalMove); self.setDefaultDropAction(Qt.MoveAction)
         self.currentItemChanged.connect(lambda cur, _: self.currentRowChanged.emit(self.indexOfTopLevelItem(cur) if cur else -1))
 
-    def add_row(self, i, s):
-        self.addTopLevelItem(QTreeWidgetItem(self.row_text(i, s)))
+    def fill(self, slides, issues):
+        self.clear()
+        for i, s in enumerate(slides):
+            it = QTreeWidgetItem([f"{i + 1:02d}", s["kind"], s["title"] or "(제목 없음)", ""])
+            it.setData(0, Qt.UserRole, i)
+            it.setFlags(it.flags() & ~Qt.ItemIsDropEnabled)
+            it.setTextAlignment(3, Qt.AlignCenter)
+            self.addTopLevelItem(it)
+        self.mark(issues)
 
     def set_row(self, r, s):
         it = self.topLevelItem(r)
-        for c, v in enumerate(self.row_text(r + 1, s)):
-            it.setText(c, v)
+        if it:
+            it.setText(1, s["kind"]); it.setText(2, s["title"] or "(제목 없음)")
 
-    @staticmethod
-    def row_text(i, s):
-        return [f"{i:02d}", s["kind"], s["title"] or "(제목 없음)"]
+    def mark(self, issues):
+        for r in range(self.topLevelItemCount()):
+            it = self.topLevelItem(r); m = issues.get(r)
+            it.setText(3, "확인" if m else "")
+            it.setForeground(3, QColor("#C2410C"))
+            tip = "\n".join("· " + x for x in m) if m else ""
+            for c in range(4):
+                it.setToolTip(c, tip)
 
     def currentRow(self):
         it = self.currentItem()
@@ -198,43 +463,159 @@ class SlideList(QTreeWidget):
     def setCurrentRow(self, r):
         self.setCurrentItem(self.topLevelItem(r))
 
+    def dropEvent(self, e):
+        super().dropEvent(e)
+        order = [self.topLevelItem(r).data(0, Qt.UserRole) for r in range(self.topLevelItemCount())]
+        if sorted(order) == list(range(len(order))) and order != sorted(order):
+            self.reordered.emit(order)
+
+
+# ───────────────────────── 일괄 설정 창 ─────────────────────────
+class Settings(QDialog):
+    changed = Signal()
+
+    SIZES = [("작게", 0.9), ("보통", 1.0), ("크게", 1.12), ("아주 크게", 1.25)]
+    SPACES = [("좁게", 0.9), ("보통", 1.0), ("넓게", 1.2)]
+    ALIGNS = [("왼쪽", "l"), ("가운데", "c")]
+    MARKS = [("디자인 기본", ""), ("네모", "square"), ("동그라미", "dot"), ("번호", "num"), ("줄표", "dash")]
+
+    def __init__(self, parent, opt):
+        super().__init__(parent)
+        self.setWindowTitle("일괄 설정 - 모든 슬라이드에 한꺼번에 적용")
+        self.opt = opt
+        g = QGridLayout(self); g.setContentsMargins(18, 16, 18, 16); g.setHorizontalSpacing(12); g.setVerticalSpacing(9)
+        g.setColumnMinimumWidth(1, 250)
+        self.font = QFontComboBox(); self.font.setCurrentFont(QFont(opt["font"]))
+        self.size = self.combo(self.SIZES, opt["scale"]); self.space = self.combo(self.SPACES, opt["spacing"])
+        self.t_al = self.combo(self.ALIGNS, opt["title_align"]); self.b_al = self.combo(self.ALIGNS, opt["body_align"])
+        self.mark = self.combo(self.MARKS, opt["marker"])
+        self.c1 = QPushButton(); self.c2 = QPushButton()
+        self.c1.clicked.connect(lambda: self.pick("primary")); self.c2.clicked.connect(lambda: self.pick("accent"))
+        reset = QPushButton("디자인 원래 색으로"); reset.clicked.connect(self.reset_colors)
+        self.footer = QLineEdit(opt["footer"]); self.footer.setPlaceholderText("예) 가톨릭대학교 부천성모병원 원무팀")
+        self.no = QCheckBox("쪽 번호 표시"); self.no.setChecked(opt["show_no"])
+        self.pdf = QCheckBox("저장할 때 PDF도 함께 만들기 (이 PC에 파워포인트가 있어야 합니다)"); self.pdf.setChecked(opt["pdf"])
+        rows = [("글꼴", self.font), ("글자 크기", self.size), ("줄 간격", self.space), ("제목 정렬", self.t_al),
+                ("내용 정렬", self.b_al), ("글머리표", self.mark), ("주색", self.c1), ("강조색", self.c2), ("", reset),
+                ("바닥글", self.footer), ("", self.no), ("", self.pdf)]
+        for r, (name, w) in enumerate(rows):
+            if name:
+                g.addWidget(QLabel(name, objectName="field"), r, 0)
+            g.addWidget(w, r, 1)
+        tip = QLabel("주색·강조색을 병원 상징색으로 바꾸면 고른 디자인의 색만 바뀝니다. (어두운 디자인은 강조색만 바뀝니다)", objectName="hint")
+        tip.setWordWrap(True); g.addWidget(tip, len(rows), 0, 1, 2)
+        h = QHBoxLayout()
+        b1 = QPushButton("기본값으로 저장"); b1.setToolTip("다음에 새로 만들 때도 이 설정으로 시작합니다."); b1.clicked.connect(self.keep)
+        b2 = QPushButton("처음 설정으로"); b2.clicked.connect(self.reset_all)
+        b3 = QPushButton("닫기", objectName="primary"); b3.clicked.connect(self.accept)
+        for b in (b1, b2, b3):
+            b.setFixedHeight(38); h.addWidget(b, 1)
+        g.addLayout(h, len(rows) + 1, 0, 1, 2)
+        self.paint_colors()
+        self.font.currentFontChanged.connect(self.apply)
+        for w in (self.size, self.space, self.t_al, self.b_al, self.mark):
+            w.currentIndexChanged.connect(self.apply)
+        self.footer.textEdited.connect(self.apply); self.no.toggled.connect(self.apply); self.pdf.toggled.connect(self.apply)
+
+    @staticmethod
+    def combo(pairs, value):
+        c = QComboBox()
+        for name, v in pairs:
+            c.addItem(name, v)
+        c.setCurrentIndex(max(0, [v for _, v in pairs].index(value) if value in [v for _, v in pairs] else 0))
+        return c
+
+    def paint_colors(self):
+        for b, key in ((self.c1, "primary"), (self.c2, "accent")):
+            v = self.opt[key]
+            b.setText(f"#{v}  (바꾸기)" if v else "디자인 기본  (바꾸기)")
+            b.setStyleSheet(f"background: #{v}; color: #{engine.contrast(v)};" if v else "")
+
+    def pick(self, key):
+        c = QColorDialog.getColor(QColor("#" + (self.opt[key] or "1E2761")), self, "색 고르기")
+        if c.isValid():
+            self.opt[key] = c.name()[1:].upper(); self.paint_colors(); self.changed.emit()
+
+    def reset_colors(self):
+        self.opt["primary"] = self.opt["accent"] = ""; self.paint_colors(); self.changed.emit()
+
+    def apply(self, *_):
+        self.opt.update(font=self.font.currentFont().family(), scale=self.size.currentData(), spacing=self.space.currentData(),
+                        title_align=self.t_al.currentData(), body_align=self.b_al.currentData(), marker=self.mark.currentData(),
+                        footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked())
+        self.changed.emit()
+
+    def keep(self):
+        save_json("기본설정.json", self.opt)
+        QMessageBox.information(self, APP, "지금 설정을 기본값으로 저장했습니다.")
+
+    def reset_all(self):
+        self.opt.clear(); self.opt.update(engine.DEFAULT_OPT)
+        self.changed.emit(); self.done(2)
+
 
 # ───────────────────────── 본 창 ─────────────────────────
 class Main(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"{APP} {VERSION}")
-        self.resize(1260, 720)
+        self.resize(1270, 730)
         self.setAcceptDrops(True)
-        self.slides = []
-        self.pages = []
+        self.slides, self.pages, self.undo = [], [], []
         self.page_i = 0
         self.template = ""
+        self.work_path = ""
         self.loading = False
-        self.cfg = load_config()
+        self.cfg = load_json("config.json", {})
+        self.opt = dict(engine.DEFAULT_OPT); self.opt.update(load_json("기본설정.json", {}))
+        engine.set_opt(self.opt)
+        self.saver = QTimer(self); self.saver.setSingleShot(True); self.saver.setInterval(1500); self.saver.timeout.connect(self.autosave)
 
         root = QWidget(objectName="root"); self.setCentralWidget(root)
-        row = QHBoxLayout(root); row.setContentsMargins(14, 8, 14, 10); row.setSpacing(12)
-        row.addWidget(self._left(), 30); row.addWidget(self._middle(), 34); row.addWidget(self._right(), 36)
+        col = QVBoxLayout(root); col.setContentsMargins(14, 10, 14, 8); col.setSpacing(4)
+        col.addLayout(self._top())
+        row = QHBoxLayout(); row.setSpacing(12)
+        row.addWidget(self._left(), 29); row.addWidget(self._middle(), 35); row.addWidget(self._right(), 36)
+        col.addLayout(row, 1)
         self.statusBar().addPermanentWidget(QLabel("인터넷 없이 동작  ·  개발: 노상엽  "))
         self.statusBar().showMessage("내용을 붙여넣거나 파일을 끌어다 놓으세요.")
+        QShortcut(QKeySequence.Paste, self, activated=self.paste_capture)
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_work)
         self.refresh_list(); self.rebuild()
+
+    # ── 맨 위 줄
+    def _top(self):
+        h = QHBoxLayout(); h.setSpacing(6)
+        for name, fn in (("새로 만들기", self.new_work), ("작업 열기", self.open_work), ("작업 저장", self.save_work)):
+            b = QPushButton(name); b.setFixedWidth(104); b.clicked.connect(fn); h.addWidget(b)
+        self.b_recent = QPushButton("최근 작업 ▾"); self.b_recent.setFixedWidth(104)
+        self.recent_menu = QMenu(self); self.b_recent.setMenu(self.recent_menu); self.recent_menu.aboutToShow.connect(self.fill_recent)
+        h.addWidget(self.b_recent)
+        h.addStretch(1)
+        b = QPushButton("일괄 설정  (글꼴 · 크기 · 정렬 · 색)"); b.setFixedWidth(250); b.clicked.connect(self.settings); h.addWidget(b)
+        return h
 
     # ── 왼쪽: 내용 넣기
     def _left(self):
         g = QGroupBox("① 내용 넣기"); v = QVBoxLayout(g); v.setSpacing(8)
-        h = QHBoxLayout(); h.setSpacing(6)
+        grid = QGridLayout(); grid.setSpacing(6)
         b1 = QPushButton("파일 불러오기"); b1.clicked.connect(self.pick_file)
-        self.b_ai = QPushButton("자동 정리"); self.b_ai.clicked.connect(self.auto_tidy)
-        self.b_ai.setToolTip("긴 문장을 문장마다 항목으로 나누고 '~합니다'를 '~함'으로 바꿉니다. (인터넷을 쓰지 않습니다)")
-        b3 = QPushButton("비우기"); b3.clicked.connect(lambda: self.src.clear())
-        for b in (b1, self.b_ai, b3):
-            h.addWidget(b, 1)
-        v.addLayout(h)
-        self.src = QPlainTextEdit(); self.src.setPlaceholderText(GUIDE); self.src.setAcceptDrops(False)
+        b2 = QPushButton("캡처 붙여넣기"); b2.clicked.connect(self.paste_capture)
+        b2.setToolTip("Win+Shift+S로 화면을 캡처한 뒤 누르세요. Ctrl+V도 됩니다.")
+        b3 = QPushButton("자동 정리"); b3.clicked.connect(self.auto_tidy)
+        b3.setToolTip("긴 문장을 문장마다 항목으로 나누고 '~합니다'를 '~함'으로 바꿉니다.")
+        b4 = QPushButton("예시 · 틀 ▾"); m = QMenu(self)
+        for name in SAMPLES:
+            m.addAction(name, lambda n=name: self.load_sample(n))
+        b4.setMenu(m)
+        b5 = QPushButton("비우기"); b5.clicked.connect(lambda: self.src.clear())
+        grid.addWidget(b1, 0, 0); grid.addWidget(b2, 0, 1); grid.addWidget(b3, 0, 2)
+        grid.addWidget(b4, 1, 0, 1, 2); grid.addWidget(b5, 1, 2)
+        v.addLayout(grid)
+        self.src = PasteEdit(); self.src.setPlaceholderText(GUIDE); self.src.setAcceptDrops(False)
+        self.src.imagePasted.connect(self.add_capture); self.src.textChanged.connect(self.touch)
         v.addWidget(self.src, 1)
-        hint = QLabel("빈 줄마다 새 슬라이드 · 첫 줄이 제목 · '-'로 시작하면 내용", objectName="hint")
-        v.addWidget(hint)
+        v.addWidget(QLabel("빈 줄마다 새 슬라이드 · 첫 줄이 제목 · '-'로 시작하면 내용", objectName="hint"))
         go = QPushButton("슬라이드로 나누기  ▶", objectName="primary"); go.clicked.connect(self.split)
         v.addWidget(go)
         return g
@@ -242,47 +623,149 @@ class Main(QMainWindow):
     # ── 가운데: 슬라이드 다듬기
     def _middle(self):
         g = QGroupBox("② 슬라이드 다듬기"); v = QVBoxLayout(g); v.setSpacing(8)
-        self.lst = SlideList(); self.lst.currentRowChanged.connect(self.select)
+        self.lst = SlideList(); self.lst.currentRowChanged.connect(self.select); self.lst.reordered.connect(self.reorder)
         v.addWidget(self.lst, 4)
         h = QHBoxLayout(); h.setSpacing(6)
         for name, fn in (("위로", lambda: self.move(-1)), ("아래로", lambda: self.move(1)), ("추가", self.add),
-                         ("복제", self.clone), ("삭제", self.delete)):
+                         ("복제", self.clone), ("삭제", self.delete), ("되돌리기", self.undo_last)):
             b = QPushButton(name); b.clicked.connect(fn); h.addWidget(b, 1)
         v.addLayout(h)
         form = QGridLayout(); form.setHorizontalSpacing(8); form.setVerticalSpacing(6); form.setColumnStretch(1, 1)
-        self.kind = QComboBox(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.edited)
+        self.kind = QComboBox(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
         self.b_pic = QPushButton("그림 고르기"); self.b_pic.clicked.connect(self.pick_picture)
         self.title = QLineEdit(); self.title.textEdited.connect(self.edited)
-        self.body = QPlainTextEdit(); self.body.textChanged.connect(self.edited); self.body.setTabChangesFocus(False)
+        self.body = PasteEdit(); self.body.textChanged.connect(self.edited); self.body.imagePasted.connect(self.add_capture)
         form.addWidget(QLabel("종류", objectName="field"), 0, 0); form.addWidget(self.kind, 0, 1); form.addWidget(self.b_pic, 0, 2)
         form.addWidget(QLabel("제목", objectName="field"), 1, 0); form.addWidget(self.title, 1, 1, 1, 2)
         form.addWidget(QLabel("내용", objectName="field"), 2, 0, Qt.AlignTop); form.addWidget(self.body, 2, 1, 1, 2)
         v.addLayout(form, 5)
-        self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(34)
+        self.hint = QLabel("", objectName="hint"); self.hint.setWordWrap(True); self.hint.setMinimumHeight(48)
+        self.hint.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         v.addWidget(self.hint)
+        self.b_sug = QPushButton("", objectName="suggest"); self.b_sug.clicked.connect(self.take_suggestion); self.b_sug.hide()
+        v.addWidget(self.b_sug)
         return g
 
     # ── 오른쪽: 디자인 · 저장
     def _right(self):
         g = QGroupBox("③ 디자인 고르기 · 저장"); v = QVBoxLayout(g); v.setSpacing(8)
-        self.prev = Preview(); v.addWidget(self.prev, 5)
+        self.prev = Preview(); v.addWidget(self.prev, 6)
         h = QHBoxLayout(); h.setSpacing(6)
         b1 = QPushButton("◀ 앞 장"); b1.clicked.connect(lambda: self.flip(-1))
         b2 = QPushButton("뒷 장 ▶"); b2.clicked.connect(lambda: self.flip(1))
         self.pos = QLabel("", alignment=Qt.AlignCenter)
         h.addWidget(b1, 1); h.addWidget(self.pos, 1); h.addWidget(b2, 1)
         v.addLayout(h)
-        self.designs = QListWidget()
+        self.designs = QListWidget(objectName="designs")
+        self.designs.setViewMode(QListView.IconMode); self.designs.setIconSize(QSize(108, 61)); self.designs.setGridSize(QSize(122, 92))
+        self.designs.setResizeMode(QListView.Adjust); self.designs.setMovement(QListView.Static); self.designs.setWordWrap(True)
+        self.designs.setSpacing(2)
         for i, t in enumerate(engine.THEMES, 1):
-            self.designs.addItem(f"{i:02d}  {t['name']}")
-        self.designs.addItem("내 양식  (불러온 파일 없음)")
+            pm = thumbnail(t); ic = QIcon(); ic.addPixmap(pm, QIcon.Normal); ic.addPixmap(pm, QIcon.Selected)
+            it = QListWidgetItem(ic, f"{i:02d} {t['name']}"); it.setTextAlignment(Qt.AlignHCenter); self.designs.addItem(it)
         self.designs.setCurrentRow(0); self.designs.currentRowChanged.connect(self.design_changed)
-        v.addWidget(self.designs, 4)
-        b3 = QPushButton("내 양식 불러오기 (.pptx)"); b3.clicked.connect(self.pick_template)
-        v.addWidget(b3)
+        v.addWidget(self.designs, 5)
+        self.b_tpl = QPushButton("내 양식 불러오기 (.pptx)"); self.b_tpl.clicked.connect(self.pick_template)
+        v.addWidget(self.b_tpl)
         save = QPushButton("PPT로 저장", objectName="primary"); save.clicked.connect(self.save)
         v.addWidget(save)
         return g
+
+    # ── 작업 상태 · 자동 저장
+    def state(self):
+        return dict(version=VERSION, slides=self.slides, opt=self.opt, design=self.designs.currentRow(),
+                    template=self.template, source=self.src.toPlainText())
+
+    def set_state(self, st):
+        self.loading = True
+        self.slides = [dict(kind=s.get("kind", "목록") if s.get("kind") in engine.KINDS else "목록", title=s.get("title", ""),
+                            body=s.get("body", "")) for s in st.get("slides", [])]
+        self.opt.clear(); self.opt.update(engine.DEFAULT_OPT); self.opt.update({k: v for k, v in st.get("opt", {}).items() if k in engine.DEFAULT_OPT})
+        engine.set_opt(self.opt)
+        self.src.setPlainText(st.get("source", ""))
+        self.template = st.get("template", "") if os.path.exists(st.get("template", "") or "") else ""
+        self.b_tpl.setText(f"내 양식: {os.path.basename(self.template)}  (끄려면 디자인을 고르세요)" if self.template else "내 양식 불러오기 (.pptx)")
+        d = st.get("design", 0)
+        self.designs.setCurrentRow(d if 0 <= d < len(engine.THEMES) else 0)
+        self.loading = False
+        self.undo = []
+        self.refresh_list(0); self.rebuild()
+
+    def touch(self, *_):
+        if not self.loading:
+            self.saver.start()
+
+    def autosave(self):
+        save_json("이어하기.json", self.state())
+
+    def offer_resume(self):
+        st = load_json("이어하기.json", {})
+        if st.get("slides") or st.get("source", "").strip():
+            if QMessageBox.question(self, APP, "지난번에 하던 작업이 남아 있습니다.\n이어서 할까요?") == QMessageBox.Yes:
+                self.set_state(st)
+
+    def new_work(self):
+        if (self.slides or self.src.toPlainText().strip()) and QMessageBox.question(self, APP, "지금 작업을 비우고 새로 시작할까요?") != QMessageBox.Yes:
+            return
+        self.work_path = ""
+        self.set_state(dict(opt=dict(engine.DEFAULT_OPT, **load_json("기본설정.json", {}))))
+        self.autosave()
+
+    def save_work(self):
+        path = self.work_path
+        if not path:
+            name = self.safe_name()
+            path, _ = QFileDialog.getSaveFileName(self, "작업 저장", os.path.join(self.cfg.get("out", os.path.expanduser("~")), name + ".pptwork"), WORK)
+            if not path:
+                return
+            if not path.lower().endswith(".pptwork"):
+                path += ".pptwork"
+        try:
+            json.dump(self.state(), open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"작업을 저장하지 못했습니다.\n\n{e}")
+            return
+        self.work_path = path; self.remember(path)
+        self.statusBar().showMessage(f"작업을 저장했습니다: {path}")
+
+    def open_work(self, path=""):
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, "작업 열기", self.cfg.get("out", ""), WORK)
+        if not path:
+            return
+        try:
+            st = json.load(open(path, encoding="utf-8"))
+        except Exception as e:
+            QMessageBox.warning(self, APP, f"작업 파일을 열지 못했습니다.\n\n{e}")
+            return
+        self.set_state(st); self.work_path = path; self.remember(path)
+        self.statusBar().showMessage(f"작업을 열었습니다: {path}")
+
+    def remember(self, path):
+        rec = [p for p in self.cfg.get("recent", []) if p != path]
+        self.cfg["recent"] = [path] + rec[:7]; save_json("config.json", self.cfg)
+
+    def fill_recent(self):
+        self.recent_menu.clear()
+        rec = [p for p in self.cfg.get("recent", []) if os.path.exists(p)]
+        if not rec:
+            a = self.recent_menu.addAction("최근에 저장한 작업이 없습니다"); a.setEnabled(False)
+        for p in rec:
+            self.recent_menu.addAction(os.path.basename(p), lambda p=p: self.open_work(p))
+
+    def safe_name(self):
+        t = self.slides[0]["title"] if self.slides else ""
+        return "".join(c for c in (t or "발표 자료") if c not in '\\/:*?"<>|()').strip() or "발표 자료"
+
+    def snap(self):
+        self.undo.append(copy.deepcopy(self.slides)); del self.undo[:-40]
+
+    def undo_last(self):
+        if not self.undo:
+            self.statusBar().showMessage("되돌릴 것이 없습니다.")
+            return
+        self.slides = self.undo.pop()
+        self.refresh_list(min(max(self.cur(), 0), len(self.slides) - 1)); self.rebuild(); self.touch()
 
     # ── 내용 넣기
     def dragEnterEvent(self, e):
@@ -292,29 +775,33 @@ class Main(QMainWindow):
     def dropEvent(self, e):
         paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
         if paths:
-            self.load_file(paths[0])
+            self.load_files(paths)
 
     def pick_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "파일 불러오기", self.cfg.get("dir", ""), FILTER)
-        if path:
-            self.load_file(path)
+        paths, _ = QFileDialog.getOpenFileNames(self, "파일 불러오기 (여러 개 고를 수 있습니다)", self.cfg.get("dir", ""), FILTER)
+        if paths:
+            self.load_files(paths)
 
-    def load_file(self, path):
-        if os.path.splitext(path)[1].lower() in (".png", ".jpg", ".jpeg", ".bmp", ".gif"):
-            self.add(); self.kind.setCurrentText("그림"); self.body.setPlainText("[그림] " + path)
+    def load_files(self, paths):
+        if len(paths) == 1 and paths[0].lower().endswith(".pptwork"):
+            self.open_work(paths[0]); return
+        pics = [p for p in paths if p.lower().endswith(outline.IMAGES)]
+        if pics and len(pics) == len(paths) and self.slides:      # 그림만 놓으면 그림 슬라이드를 덧붙임
+            for p in pics:
+                self.add_picture_slide(p)
             return
-        try:
-            text = outline.read_file(path)
-        except Exception as e:
-            QMessageBox.warning(self, APP, f"파일을 읽지 못했습니다.\n\n{e}")
-            return
+        text, errors = outline.read_files(paths)
+        if errors:
+            QMessageBox.warning(self, APP, "읽지 못한 파일이 있습니다.\n\n" + "\n".join(errors))
         if not text.strip():
-            QMessageBox.information(self, APP, "파일에서 글자를 찾지 못했습니다.\n스캔한 그림으로만 된 파일은 글자를 읽을 수 없습니다.")
             return
-        self.cfg["dir"] = os.path.dirname(path); save_config(self.cfg)
+        self.cfg["dir"] = os.path.dirname(paths[0]); save_json("config.json", self.cfg)
         self.set_source(text)
         self.split()
-        self.statusBar().showMessage(f"불러옴: {os.path.basename(path)}  →  슬라이드 {len(self.slides)}장")
+        self.statusBar().showMessage(f"파일 {len(paths)}개를 불러왔습니다  →  슬라이드 {len(self.slides)}장")
+
+    def load_sample(self, name):
+        self.set_source(SAMPLES[name]); self.split()
 
     def set_source(self, text):
         c = self.src.textCursor(); c.select(QTextCursor.Document); c.insertText(text)   # Ctrl+Z로 되돌릴 수 있게
@@ -324,10 +811,11 @@ class Main(QMainWindow):
         if not text.strip():
             QMessageBox.information(self, APP, "먼저 왼쪽 칸에 내용을 넣어 주세요.")
             return
-        if self.slides and QMessageBox.question(self, APP, "지금 다듬고 있는 슬라이드를 지우고 왼쪽 글로 다시 나눌까요?") != QMessageBox.Yes:
+        if self.slides and QMessageBox.question(self, APP, "지금 다듬고 있는 슬라이드를 지우고 왼쪽 글로 다시 나눌까요?\n([되돌리기]로 되돌릴 수 있습니다)") != QMessageBox.Yes:
             return
+        self.snap()
         self.slides = outline.parse_outline(text)
-        self.refresh_list(0); self.rebuild()
+        self.refresh_list(0); self.rebuild(); self.touch()
         self.statusBar().showMessage(f"슬라이드 {len(self.slides)}장으로 나눴습니다.")
 
     def auto_tidy(self):
@@ -339,12 +827,43 @@ class Main(QMainWindow):
         self.statusBar().showMessage("긴 문장을 항목으로 나누고 끝말을 짧게 다듬었습니다. 되돌리려면 왼쪽 칸에서 Ctrl+Z를 누르세요.")
         self.split()
 
+    # ── 캡처 · 그림
+    def paste_capture(self):
+        img = QApplication.clipboard().image()
+        if img.isNull():
+            QMessageBox.information(self, APP, "붙여넣을 그림이 없습니다.\n\nWin+Shift+S로 화면을 캡처한 뒤 다시 눌러 주세요.\n그림 파일을 이 창에 끌어다 놓아도 됩니다.")
+            return
+        self.add_capture(img)
+
+    def add_capture(self, img):
+        if img is None or img.isNull():
+            return
+        path = os.path.join(data_dir(), "그림", time.strftime("캡처_%Y%m%d_%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}.png")
+        if not img.save(path, "PNG"):
+            QMessageBox.warning(self, APP, "캡처 그림을 저장하지 못했습니다.")
+            return
+        r = self.cur()
+        if r >= 0 and self.slides[r]["kind"] == "그림":
+            self.snap(); self.body.setPlainText(("[그림] " + path + "\n" + self.body.toPlainText()).strip())
+        else:
+            self.add_picture_slide(path)
+        self.statusBar().showMessage("캡처 그림을 넣었습니다.")
+
+    def add_picture_slide(self, path):
+        self.snap()
+        r = self.cur() + 1 if self.slides else 0
+        self.slides.insert(r, dict(kind="그림", title="", body="[그림] " + path))
+        self.refresh_list(r); self.rebuild(); self.touch()
+
+    def pick_picture(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "그림 고르기 (4장까지)", self.cfg.get("dir", ""), "그림 (*.png *.jpg *.jpeg *.bmp *.gif)")
+        if paths:
+            self.body.setPlainText("\n".join(["[그림] " + p for p in paths] + [self.body.toPlainText()]).strip())
+
     # ── 슬라이드 목록
     def refresh_list(self, row=None):
         self.loading = True
-        self.lst.clear()
-        for i, s in enumerate(self.slides, 1):
-            self.lst.add_row(i, s)
+        self.lst.fill(self.slides, engine.check(self.slides))
         self.loading = False
         has = bool(self.slides)
         for w in (self.kind, self.title, self.body):
@@ -354,7 +873,7 @@ class Main(QMainWindow):
         else:
             self.loading = True; self.title.clear(); self.body.clear(); self.loading = False
             self.hint.setText("왼쪽에서 [슬라이드로 나누기]를 누르거나 [추가]로 한 장씩 만들 수 있습니다.")
-            self.b_pic.setEnabled(False)
+            self.b_pic.setEnabled(False); self.b_sug.hide()
 
     def cur(self):
         r = self.lst.currentRow()
@@ -367,8 +886,25 @@ class Main(QMainWindow):
         self.loading = True
         self.kind.setCurrentText(s["kind"]); self.title.setText(s["title"]); self.body.setPlainText(s["body"])
         self.loading = False
-        self.hint.setText(HINTS[s["kind"]]); self.b_pic.setEnabled(s["kind"] == "그림")
-        self.goto_slide(r)
+        self.show_hint(s); self.goto_slide(r)
+
+    def show_hint(self, s):
+        self.hint.setText(HINTS[s["kind"]] + ("" if s["kind"] in ("표지", "간지", "맺음") else MEMO_HINT))
+        self.b_pic.setEnabled(s["kind"] == "그림")
+        sug = engine.suggest(s)
+        self.b_sug.setVisible(bool(sug)); self.b_sug.setProperty("kind", sug)
+        if sug:
+            self.b_sug.setText(f"추천: 이 장은 '{sug}'(으)로 보여 주면 더 잘 읽힙니다.  눌러서 바꾸기")
+
+    def take_suggestion(self):
+        k = self.b_sug.property("kind")
+        if k:
+            self.kind.setCurrentText(k)
+
+    def kind_changed(self, *_):
+        if not self.loading and self.cur() >= 0:
+            self.snap()
+        self.edited()
 
     def edited(self, *_):
         r = self.cur()
@@ -376,72 +912,79 @@ class Main(QMainWindow):
             return
         s = self.slides[r]
         s["kind"], s["title"], s["body"] = self.kind.currentText(), self.title.text(), self.body.toPlainText()
-        self.lst.set_row(r, s)
-        self.hint.setText(HINTS[s["kind"]]); self.b_pic.setEnabled(s["kind"] == "그림")
-        self.rebuild(); self.goto_slide(r)
+        self.lst.set_row(r, s); self.show_hint(s)
+        self.rebuild(); self.goto_slide(r); self.touch()
+
+    def reorder(self, order):
+        self.snap()
+        cur = self.lst.currentRow()
+        self.slides = [self.slides[i] for i in order]
+        self.refresh_list(max(cur, 0)); self.rebuild(); self.touch()
 
     def move(self, d):
         r = self.cur(); n = r + d
         if r < 0 or not 0 <= n < len(self.slides):
             return
+        self.snap()
         self.slides[r], self.slides[n] = self.slides[n], self.slides[r]
-        self.refresh_list(n); self.rebuild(); self.goto_slide(n)
+        self.refresh_list(n); self.rebuild(); self.touch()
 
     def add(self):
+        self.snap()
         r = self.cur() + 1 if self.slides else 0
         self.slides.insert(r, dict(kind="목록" if self.slides else "표지", title="", body=""))
-        self.refresh_list(r); self.rebuild(); self.goto_slide(r); self.title.setFocus()
+        self.refresh_list(r); self.rebuild(); self.title.setFocus(); self.touch()
 
     def clone(self):
         r = self.cur()
         if r >= 0:
-            self.slides.insert(r + 1, dict(self.slides[r])); self.refresh_list(r + 1); self.rebuild(); self.goto_slide(r + 1)
+            self.snap(); self.slides.insert(r + 1, dict(self.slides[r])); self.refresh_list(r + 1); self.rebuild(); self.touch()
 
     def delete(self):
         r = self.cur()
         if r >= 0:
-            del self.slides[r]; self.refresh_list(max(0, r - 1)); self.rebuild(); self.goto_slide(max(0, r - 1))
+            self.snap(); del self.slides[r]; self.refresh_list(max(0, r - 1)); self.rebuild(); self.touch()
 
-    def pick_picture(self):
-        path, _ = QFileDialog.getOpenFileName(self, "그림 고르기", self.cfg.get("dir", ""), "그림 (*.png *.jpg *.jpeg *.bmp *.gif)")
-        if not path:
-            return
-        keep = [l for l in self.body.toPlainText().splitlines() if not engine.PIC.match(l)]
-        self.body.setPlainText("\n".join(["[그림] " + path] + keep))
-
-    # ── 디자인 · 미리보기
+    # ── 디자인 · 일괄 설정 · 미리보기
     def theme(self):
         r = self.designs.currentRow()
-        return engine.THEMES[r] if 0 <= r < len(engine.THEMES) else None
+        return engine.THEMES[r if 0 <= r < len(engine.THEMES) else 0]
 
     def design_changed(self, r):
-        if r == len(engine.THEMES) and not self.template:
-            self.pick_template()
-            if not self.template:
-                self.designs.setCurrentRow(0)
-                return
-        self.rebuild()
+        if self.loading:
+            return
+        if self.template:
+            self.template = ""; self.b_tpl.setText("내 양식 불러오기 (.pptx)")
+        self.rebuild(); self.touch()
 
     def pick_template(self):
         path, _ = QFileDialog.getOpenFileName(self, "내 양식 불러오기", self.cfg.get("dir", ""), "파워포인트 (*.pptx)")
         if not path:
             return
         self.template = path
-        self.designs.item(len(engine.THEMES)).setText(f"내 양식  {os.path.basename(path)}")
-        self.designs.setCurrentRow(len(engine.THEMES)); self.rebuild()
+        self.b_tpl.setText(f"내 양식: {os.path.basename(path)}  (끄려면 디자인을 고르세요)")
+        self.rebuild(); self.touch()
+        QMessageBox.information(self, APP, "저장할 때 이 양식의 틀에 내용을 채웁니다.\n미리보기는 고른 디자인으로 보이므로, 실제 모양은 저장한 뒤 확인해 주세요.\n(글꼴·색·정렬은 양식에 정해진 대로 따릅니다)")
+
+    def settings(self):
+        d = Settings(self, self.opt)
+        d.changed.connect(self.opt_changed)
+        d.exec()
+        self.opt_changed()
+
+    def opt_changed(self):
+        engine.set_opt(self.opt)
+        self.rebuild(); self.touch()
 
     def rebuild(self):
-        t = self.theme()
-        if t is None:
-            self.pages = []
-            self.prev.show_page(None, "내 양식을 쓰면 미리보기는 나오지 않습니다.\n저장한 뒤 파워포인트에서 확인해 주세요.")
-            self.pos.setText("")
-            return
+        engine.set_opt(self.opt)
         try:
-            self.pages = engine.build_pages(self.slides or DEMO, t)
+            self.pages = engine.build_pages(self.slides or DEMO, self.theme())
         except Exception as e:
             self.pages = []; self.prev.show_page(None, f"미리보기를 그리지 못했습니다.\n{e}")
             return
+        if self.slides and not self.loading:
+            self.lst.mark(engine.check(self.slides))
         self.page_i = min(self.page_i, max(0, len(self.pages) - 1))
         self.show_page()
 
@@ -466,26 +1009,57 @@ class Main(QMainWindow):
         if not self.slides:
             QMessageBox.information(self, APP, "저장할 슬라이드가 없습니다.\n먼저 내용을 넣고 [슬라이드로 나누기]를 눌러 주세요.")
             return
-        name = "".join(c for c in (self.slides[0]["title"] or "발표 자료") if c not in '\\/:*?"<>|').strip() or "발표 자료"
-        start = os.path.join(self.cfg.get("out", os.path.expanduser("~")), name + ".pptx")
+        issues = engine.check(self.slides)
+        if issues:
+            lines = [f"{i + 1:02d}장  {m}" for i, ms in sorted(issues.items()) for m in ms]
+            more = f"\n… 외 {len(lines) - 12}건" if len(lines) > 12 else ""
+            box = QMessageBox(QMessageBox.Warning, APP, "저장 전에 확인할 곳이 있습니다.\n\n" + "\n".join(lines[:12]) + more + "\n\n그대로 저장할까요?",
+                              QMessageBox.Yes | QMessageBox.No, self)
+            box.button(QMessageBox.Yes).setText("그대로 저장"); box.button(QMessageBox.No).setText("돌아가서 고치기")
+            if box.exec() != QMessageBox.Yes:
+                self.lst.setCurrentRow(min(issues)); return
+        start = os.path.join(self.cfg.get("out", os.path.expanduser("~")), self.safe_name() + ".pptx")
         path, _ = QFileDialog.getSaveFileName(self, "PPT로 저장", start, "파워포인트 (*.pptx)")
         if not path:
             return
         if not path.lower().endswith(".pptx"):
             path += ".pptx"
+        engine.set_opt(self.opt)
         try:
-            t = self.theme()
-            n = engine.save_pptx(self.slides, t, path) if t else engine.save_with_template(self.slides, self.template, path)
+            n = engine.save_with_template(self.slides, self.template, path) if self.template else engine.save_pptx(self.slides, self.theme(), path)
         except PermissionError:
             QMessageBox.warning(self, APP, "저장하지 못했습니다.\n같은 이름의 파일이 파워포인트에 열려 있으면 닫고 다시 저장해 주세요.")
             return
         except Exception as e:
             QMessageBox.warning(self, APP, f"저장하지 못했습니다.\n\n{e}")
             return
-        self.cfg["out"] = os.path.dirname(path); save_config(self.cfg)
+        self.cfg["out"] = os.path.dirname(path); save_json("config.json", self.cfg)
+        msg = f"{n}장으로 저장했습니다."
+        if self.opt["pdf"]:
+            msg += "\nPDF도 함께 만들었습니다." if export_pdf(path) else "\nPDF는 만들지 못했습니다. (이 PC에 파워포인트가 있어야 합니다)"
         self.statusBar().showMessage(f"저장했습니다: {path}  ({n}장)")
-        if QMessageBox.question(self, APP, f"{n}장으로 저장했습니다.\n지금 열어 볼까요?") == QMessageBox.Yes and hasattr(os, "startfile"):
+        if QMessageBox.question(self, APP, msg + "\n지금 열어 볼까요?") == QMessageBox.Yes and hasattr(os, "startfile"):
             os.startfile(path)
+
+    def closeEvent(self, e):
+        self.autosave(); e.accept()
+
+
+def export_pdf(pptx):
+    """이 PC에 설치된 파워포인트로 PDF를 함께 만든다. (인터넷을 쓰지 않음)"""
+    if os.name != "nt":
+        return False
+    pdf = os.path.splitext(pptx)[0] + ".pdf"
+    script = ("$a = New-Object -ComObject PowerPoint.Application; "
+              "$p = $a.Presentations.Open($env:PPT_IN, $true, $false, $false); "
+              "$p.SaveAs($env:PPT_OUT, 32); $p.Close(); $a.Quit()")
+    try:
+        env = dict(os.environ, PPT_IN=os.path.abspath(pptx), PPT_OUT=os.path.abspath(pdf))
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], env=env, timeout=120,
+                       capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return os.path.exists(pdf)
+    except Exception:
+        return False
 
 
 def main():
@@ -495,7 +1069,7 @@ def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--selftest":   # 빌드한 실행 파일 자가 점검
         import tempfile
         try:
-            w.src.setPlainText(SELFTEST)
+            w.loading = True; w.src.setPlainText(SELFTEST); w.loading = False
             w.slides = outline.parse_outline(outline.tidy_text(SELFTEST)); w.refresh_list(0); w.rebuild()
             out = os.path.join(tempfile.mkdtemp(), "selftest.pptx")
             n = sum(engine.save_pptx(w.slides, t, out) for t in engine.THEMES)
@@ -507,15 +1081,17 @@ def main():
         open(sys.argv[2], "w", encoding="utf-8").write(msg)
         sys.exit(code)
     if len(sys.argv) >= 3 and sys.argv[1] == "--shot":      # 화면 점검용
-        if len(sys.argv) >= 4:
-            w.src.setPlainText(open(sys.argv[3], encoding="utf-8").read())
-            w.slides = outline.parse_outline(w.src.toPlainText()); w.refresh_list(int(sys.argv[4]) if len(sys.argv) > 4 else 0); w.rebuild()
-            if len(sys.argv) > 5:
-                w.designs.setCurrentRow(int(sys.argv[5]))
-            w.goto_slide(w.cur())
+        w.loading = True; w.src.setPlainText(SELFTEST); w.loading = False
+        w.slides = outline.parse_outline(SELFTEST); w.refresh_list(int(sys.argv[3]) if len(sys.argv) > 3 else 0)
+        if len(sys.argv) > 4:
+            w.designs.setCurrentRow(int(sys.argv[4]))
+        w.rebuild(); w.goto_slide(w.cur())
         w.show(); app.processEvents(); w.grab().save(sys.argv[2])
+        if len(sys.argv) > 5:
+            d = Settings(w, w.opt); d.show(); app.processEvents(); d.grab().save(sys.argv[5])
         return
     w.show()
+    QTimer.singleShot(200, w.offer_resume)
     sys.exit(app.exec())
 
 

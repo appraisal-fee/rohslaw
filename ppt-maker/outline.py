@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 import zlib
 
-from engine import DASH, PIC
+from engine import CHART, DASH, PIC
 
 HEAD = re.compile(r"^\s*#{1,3}\s+")
 NUMHEAD = re.compile(r"^\s*(?:\d{1,2}\.|[IVXⅠ-Ⅹ]{1,4}\.|제\s*\d+\s*[장절]|[가-하]\.)\s+\S")
@@ -48,6 +48,8 @@ def split_blocks(text):
 def guess_kind(body):
     if not body:
         return "간지"
+    if any(CHART.match(l) for l in body):
+        return "차트"
     if any(PIC.match(l) for l in body):
         return "그림"
     tab = sum(1 for l in body if "\t" in l or l.count("|") >= 2)
@@ -121,26 +123,72 @@ def read_docx(path):
 
 
 def read_pdf(path):
+    from collections import Counter
     from pypdf import PdfReader
-    lines = []
+    rows = []                                   # (글, 글자 크기)
     for page in PdfReader(path).pages:
-        lines += [l.strip() for l in (page.extract_text() or "").splitlines() if l.strip()]
-    lines = [l for l in lines if not re.fullmatch(r"[-–]?\s*\d{1,3}\s*[-–]?", l)]     # 쪽 번호 줄 제외
-    return _plain(lines, short_heads=True)
+        cur = {}                                # 줄 높이 → [글 조각, 가장 큰 글자 크기]
+        def visit(text, cm, tm, font, size):
+            if not text.strip():
+                return
+            scale = abs(tm[3]) or abs(tm[0]) or 1
+            y = round(tm[5] * (abs(cm[3]) or 1) + cm[5])
+            item = cur.setdefault(y, ["", 0.0])
+            item[0] += text; item[1] = max(item[1], (size or 0) * scale)
+        try:
+            plain = page.extract_text(visitor_text=visit) or ""
+        except Exception:
+            plain = page.extract_text() or ""; cur = {}
+        if cur:
+            rows += [(v[0].strip(), v[1]) for _, v in sorted(cur.items(), key=lambda kv: -kv[0]) if v[0].strip()]
+        else:
+            rows += [(l.strip(), 0.0) for l in plain.splitlines() if l.strip()]
+    rows = [r for r in rows if not re.fullmatch(r"[-–]?\s*\d{1,3}\s*[-–]?", r[0])]      # 쪽 번호 줄 제외
+    if not rows:
+        return ""
+    sizes = Counter()
+    for t, sz in rows:
+        sizes[round(sz, 1)] += len(t)
+    base = sizes.most_common(1)[0][0]
+    if base > 0 and any(sz >= base * 1.15 for _, sz in rows[1:]):
+        out = []
+        for i, (t, sz) in enumerate(rows):
+            if i == 0:
+                out.append(t)
+            elif sz >= base * 1.15 and len(t) < 60:
+                out += ["", t]
+            else:
+                out.append("- " + t.lstrip("-•·▪ "))
+        return _tidy(out)
+    return _plain([t for t, _ in rows], short_heads=True)
 
 
 def read_hwpx(path):
     import xml.etree.ElementTree as ET
+    def tag(e):
+        return e.tag.rsplit("}", 1)[-1]
+    def words(e):
+        return "".join(x.text or "" for x in e.iter() if tag(x) == "t").strip()
     out = []
+    def walk(e, in_table=False):
+        for c in e:
+            k = tag(c)
+            if k == "tbl":
+                for tr in c.iter():
+                    if tag(tr) == "tr":
+                        cells = [words(tc).replace("\n", " ") for tc in tr if tag(tc) == "tc"]
+                        if any(cells):
+                            out.append("\t".join(cells))
+            elif k == "p":
+                own = "".join(x.text or "" for r in c if tag(r) == "run" for x in r if tag(x) == "t").strip()
+                if own:
+                    out.append(own)
+                walk(c)
+            else:
+                walk(c)
     with zipfile.ZipFile(path) as z:
-        names = sorted(n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n))
-        for n in names:
-            root = ET.fromstring(z.read(n))
-            for p in root.iter():
-                if p.tag.endswith("}p"):
-                    t = "".join(x.text or "" for x in p.iter() if x.tag.endswith("}t")).strip()
-                    if t:
-                        out.append(t)
+        for n in sorted(n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n)):
+            walk(ET.fromstring(z.read(n)))
     return _plain(out)
 
 
@@ -212,6 +260,19 @@ def read_pptx(path):
                     except Exception:
                         pass
                     continue
+                if getattr(sh, "has_chart", False) and sh.has_chart:
+                    try:
+                        plot = sh.chart.plots[0]
+                        cats = [str(c) for c in plot.categories]
+                        sers = [(s2.name or "값", list(s2.values)) for s2 in plot.series]
+                        name = type(plot).__name__
+                        body.append("[원]" if "Pie" in name or "Doughnut" in name else "[꺾은선]" if "Line" in name else "[막대]")
+                        body.append("\t".join(["항목"] + [n for n, _ in sers]))
+                        for i, c in enumerate(cats):
+                            body.append("\t".join([c] + [f"{v[i]:g}" if i < len(v) and v[i] is not None else "" for _, v in sers]))
+                    except Exception:
+                        pass
+                    continue
                 if getattr(sh, "has_table", False) and sh.has_table:
                     for r in sh.table.rows:
                         body.append("\t".join(c.text.strip().replace("\n", " ") for c in r.cells))
@@ -224,8 +285,8 @@ def read_pptx(path):
         walk(s.shapes)
         if not title and body:
             title = body.pop(0).lstrip("- ")
-        if pics:
-            body.insert(0, "[그림] " + pics[0])
+        for f in reversed(pics[:4]):
+            body.insert(0, "[그림] " + f)
         if title or body:
             out += ["", title or f"슬라이드 {si}"] + body
     return _tidy(out)
@@ -260,6 +321,28 @@ def engine_mark(t):
 
 READERS = {".txt": read_txt, ".md": read_txt, ".docx": read_docx, ".pdf": read_pdf,
            ".hwpx": read_hwpx, ".hwp": read_hwp, ".pptx": read_pptx}
+
+
+IMAGES = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
+
+
+def read_files(paths):
+    """여러 파일을 차례로 읽어 하나의 글로 잇는다. 그림 파일은 그림 슬라이드가 된다."""
+    parts, errors = [], []
+    for p in paths:
+        name = os.path.splitext(os.path.basename(p))[0]
+        try:
+            if p.lower().endswith(IMAGES):
+                parts.append(f"{name}\n[그림] {p}")
+            else:
+                t = read_file(p).strip()
+                if t:
+                    parts.append(t)
+                else:
+                    errors.append(f"{os.path.basename(p)}: 글자를 찾지 못했습니다")
+        except Exception as e:
+            errors.append(f"{os.path.basename(p)}: {e}")
+    return "\n\n".join(parts), errors
 
 
 def read_file(path):

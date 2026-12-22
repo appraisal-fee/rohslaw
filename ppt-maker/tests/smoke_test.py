@@ -54,6 +54,39 @@ tpl = os.path.join(tmp, "tpl.pptx"); Presentation().save(tpl)
 out = os.path.join(tmp, "out.pptx")
 assert engine.save_with_template(slides, tpl, out) >= len(slides) and os.path.getsize(out) > 0
 assert outline.read_file(out).strip()
+# 2판: 새 종류, 일괄 설정, 점검, 추천, 메모
+more = outline.parse_outline("""시험
+부서
+
+건수
+[원]
+진료 | 45
+수납 | 25
+
+일정
+1분기 | 조사
+2분기 | 확정
+3분기 | 점검
+메모: 발표자 메모
+""")
+assert [s["kind"] for s in more] == ["표지", "차트", "목록"], [s["kind"] for s in more]
+assert engine.parse_chart(["[원]", "진료 | 45", "수납 | 1,250건"]) == ("원", ["진료", "수납"], [("값", [45.0, 1250.0])])
+assert engine.suggest(more[2]) == "일정"
+more += [dict(kind="절차", title="절차", body="접수: 창구\n확인: 부서\n회신: 7일"), dict(kind="숫자", title="성과", body="42% | 단축\n7일 | 회신"),
+         dict(kind="일정", title="일정", body=more[2]["body"]), dict(kind="그림", title="그림", body="[그림] 없는파일.png")]
+assert 6 in engine.check(more) and "" not in engine.check(more)
+engine.set_opt(dict(scale=1.25, spacing=1.2, title_align="c", body_align="c", marker="num", primary="8B1E3F", accent="2E86AB",
+                    footer="바닥글", show_no=False))
+for i, t in enumerate(engine.THEMES):
+    p = os.path.join(tmp, f"o{i}.pptx")
+    assert engine.save_pptx(more + slides, t, p) >= len(more) + len(slides)
+prs = Presentation(os.path.join(tmp, "o0.pptx"))
+assert any(s.has_notes_slide and "발표자 메모" in s.notes_slide.notes_text_frame.text for s in prs.slides)
+assert sum(1 for s in prs.slides for sh in s.shapes if getattr(sh, "has_chart", False) and sh.has_chart) == 1
+assert "[원]" in outline.read_file(os.path.join(tmp, "o0.pptx"))      # 만든 PPT의 차트를 다시 읽을 수 있어야 함
+engine.set_opt()
+assert engine.save_with_template(more, tpl, out) >= len(more)
+
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "outline.py"), encoding="utf-8").read() \
     + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app.py"), encoding="utf-8").read()
 for word in ("urllib", "http://", "https://", "socket", "requests"):
