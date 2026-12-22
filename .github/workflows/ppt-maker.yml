@@ -1,0 +1,64 @@
+name: PPT 자동 만들기 빌드
+
+on:
+  push:
+    branches: [ppt-maker]
+    paths:
+      - 'ppt-maker/**'
+      - '.github/workflows/ppt-maker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
+defaults:
+  run:
+    working-directory: ppt-maker
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 설치
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: 기능 확인
+        run: python tests/smoke_test.py
+      - name: 실행 파일 만들기
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed --onedir
+          --name PptMaker --collect-data pptx --collect-data docx
+          --exclude-module tkinter --exclude-module matplotlib
+          app.py
+      - name: 실행 파일 자가 점검
+        run: |
+          $p = Start-Process -FilePath "dist\PptMaker\PptMaker.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: 이름 정리와 zip 묶기
+        run: |
+          Rename-Item "dist\PptMaker\PptMaker.exe" "PPT자동만들기.exe"
+          Copy-Item "사용안내.txt" "dist\PptMaker\사용안내.txt"
+          Rename-Item "dist\PptMaker" "PPT자동만들기"
+          Compress-Archive -Path "dist\PPT자동만들기" -DestinationPath "ppt-maker.zip" -CompressionLevel Optimal
+          "{0:N0} MB" -f ((Get-Item ppt-maker.zip).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: ppt-maker/selftest.txt
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "ppt-maker-v1.1.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag ppt-maker.zip --title "PPT 자동 만들기 1.1.$env:GITHUB_RUN_NUMBER" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 PPT자동만들기.exe를 실행하세요. 인터넷을 쓰지 않으며 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false

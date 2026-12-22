@@ -1,0 +1,6 @@
+python-pptx
+python-docx
+pypdf
+olefile
+Pillow
+PySide6-Essentials
