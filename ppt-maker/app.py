@@ -40,7 +40,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.1"
+VERSION = "5.2"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -321,7 +321,7 @@ HELP = """[쓰는 순서]
 · 파일을 프로그램 아이콘(PPT자동만들기.exe) 위에 끌어다 놓으면 바로 읽어 옵니다.
 · [모두 알아서 고치기] (가운데): '확인' 가운데 알아서 고칠 수 있는 것을 한꺼번에 고칩니다. [되돌리기] 한 번으로 되돌립니다.
 · [내보내기] → 한꺼번에 모두 만들기: 발표용 PPT · 요약판 PPT · 유인물 PDF · 발표 원고 · 요약 문서를 한 폴더에 만듭니다.
-· [디자인 견주기] (오른쪽): 지금 장을 모든 디자인(28종)으로 한꺼번에 보고 고릅니다.
+· [디자인 견주기] (오른쪽): 지금 장을 모든 디자인(35종)으로 한꺼번에 보고 고릅니다.
 · [도구] → 용어 통일 · 한 장 요약 만들기 · 진행 막대 넣기. 목차의 장 이름은 슬라이드 쇼에서 누르면 그 장으로 건너갑니다.
 
 [새로 고침]  가운데
@@ -2337,6 +2337,7 @@ class Main(QMainWindow):
         self.last_ppt = ""
         self.cfg = load_json("config.json", {})
         self.src_files = []; self.split_text = ""
+        engine.PHOTO_DIR = os.path.join(data_dir(), "서식 그림")
         self.followups = []; self.trail = []; self.replaying = False; self.dirty = False; self.commands = {}; self.next_fn = None; self.cur_issues = []
         self.book = learn.Book(os.path.join(data_dir(), "고침기억.json"))
         self.bank = bank.Bank(os.path.join(data_dir(), "슬라이드은행.json"))
@@ -2443,6 +2444,7 @@ class Main(QMainWindow):
                               ("지난번처럼  (내 순서 되풀이)", self.repeat_last, "지난번에 PPT를 만들 때 쓴 도구 순서와 디자인 · 상세도를 그대로 되풀이합니다."),
                               ("지금 순서를 이름 붙여 간직하기", self.keep_recipe, "방금까지 쓴 도구 순서를 이름을 붙여 [목적 고르기]에 넣어 둡니다."),
                               ("지난번처럼 저장", self.quick_save, "지난번에 저장한 폴더에, 묻지 않고 바로 PPT로 저장합니다."),
+                              ("서식 사진 넣기  (표지 · 맺음)", self.theme_photos, "'사진 보고' 서식의 표지와 맺음 쪽에 쓸 사진을 고릅니다. 한 번 넣어 두면 계속 씁니다.\n사진은 이 PC에만 간직되고 프로그램에는 들어 있지 않습니다. 사진이 없으면 색 면으로 대신합니다."),
                               ("처음 설정 다시 하기", self.first_setup, "소속 · 평소 발표 시간 · 회의실 크기를 다시 정합니다.")):
             self.commands[name] = (fn, tip)
             act = wm.addAction(name, lambda n=name: self.run_cmd(n)); act.setToolTip(tip)
@@ -3330,6 +3332,39 @@ class Main(QMainWindow):
             msg += f"  AI 엔진 {by_ai}장" + (f", AI가 답을 못 내 규칙으로 줄인 장 {failed}장" if failed else "")
         self.statusBar().showMessage(msg + ("  줄인 줄은 발표자 메모에 있습니다. [되돌리기]나 [줄이기 전으로 되돌리기]로 돌아갑니다." if done else ""))
         return done
+
+    # ── 5.2: 사진 서식에 쓸 사진
+    def theme_photos(self):
+        folder = engine.PHOTO_DIR
+        have = {w: next((f for f in (os.listdir(folder) if os.path.isdir(folder) else []) if os.path.splitext(f)[0] == w and f.lower().endswith(engine.IMG_EXT)), "") for w in ("표지", "맺음")}
+        box = QMessageBox(QMessageBox.Question, APP, "'사진 보고' 서식에 쓸 사진을 넣습니다.\n\n"
+                          f"· 표지 사진: {'넣어 둠' if have['표지'] else '없음 (색 면으로 대신)'}\n· 맺음 사진: {'넣어 둠' if have['맺음'] else '없음 (색 면으로 대신)'}\n\n"
+                          "사진은 서식에 맞게 가운데를 잘라 씁니다. 가로로 긴 사진이 표지에 잘 맞습니다.\n쓸 권리가 있는 사진(병원 사진, 직접 찍은 사진 등)만 넣어 주세요.", parent=self)
+        b1 = box.addButton("표지 사진 고르기", QMessageBox.AcceptRole); b2 = box.addButton("맺음 사진 고르기", QMessageBox.AcceptRole)
+        b3 = box.addButton("사진 빼기", QMessageBox.DestructiveRole); box.addButton("닫기", QMessageBox.RejectRole); box.exec()
+        which = {b1: "표지", b2: "맺음"}.get(box.clickedButton())
+        if box.clickedButton() is b3:
+            for f in have.values():
+                if f:
+                    os.remove(os.path.join(folder, f))
+            self.rebuild(); self.statusBar().showMessage("서식 사진을 뺐습니다."); return
+        if not which:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, f"{which} 사진 고르기", self.cfg.get("dir", ""), "그림 (*.jpg *.jpeg *.png *.bmp)")
+        if path:
+            self.set_theme_photo(which, path)
+            i = next((k for k, t in enumerate(engine.THEMES) if t["layout"] == "photo"), None)
+            if i is not None and QMessageBox.question(self, APP, f"{which} 사진을 넣었습니다.\n지금 '사진 보고' 서식으로 바꿔 볼까요?") == QMessageBox.Yes:
+                self.designs.setCurrentRow(i)
+            self.theme_photos()
+
+    def set_theme_photo(self, which, path):
+        folder = engine.PHOTO_DIR; os.makedirs(folder, exist_ok=True)
+        for f in os.listdir(folder):
+            if os.path.splitext(f)[0] == which:
+                os.remove(os.path.join(folder, f))
+        shutil.copyfile(path, os.path.join(folder, which + os.path.splitext(path)[1].lower()))
+        self.rebuild()
 
     # ── 5.1: 새로 고침 (원문이 바뀌었을 때)
     def remember_files(self, paths):
@@ -4830,7 +4865,12 @@ def main():
             f_ = os.path.join(os.path.dirname(out), "새로고침.txt"); open(f_, "w", encoding="utf-8").write(SELFTEST); w.slides = []; w.src.clear(); w.load_files([f_])
             open(f_, "w", encoding="utf-8").write(SELFTEST + "\n\n새로 생긴 장\n- 하나\n- 둘"); os.utime(f_, (time.time() + 5,) * 2)
             assert w.content_changed() == "파일" and w.refresh_content(quiet=True)["added"] == 1 and not w.content_changed(), "새로 고침 실패"
-            assert len(engine.THEMES) >= 28 and SetupDialog(w).font.currentFont().family(), "서식 추가·글꼴 기본값 실패"
+            ph_ = os.path.join(os.path.dirname(out), "사진.png"); QPixmap(640, 360).save(ph_); keep_dir_ = engine.PHOTO_DIR; engine.PHOTO_DIR = os.path.join(os.path.dirname(out), "서식 그림")
+            w.set_theme_photo("표지", ph_); pt_ = next(t for t in engine.THEMES if t["layout"] == "photo")
+            assert any(o["op"] == "pic" for o in engine.build_pages(w.slides, pt_)[0][1].ops) and engine.save_pptx(w.slides, pt_, out), "사진 서식 실패"
+            nt_ = next(t for t in engine.THEMES if t["layout"] == "nature"); assert any(o["op"] == "pic" for o in engine.build_pages(w.slides, nt_)[0][1].ops), "자연 서식 실패"
+            engine.PHOTO_DIR = keep_dir_; engine.save_pptx(w.slides, engine.THEMES[0], out, state=w.state())
+            assert len(engine.THEMES) >= 35 and SetupDialog(w).font.currentFont().family(), "서식 추가·글꼴 기본값 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
             assert tint_page(w.pages[0][1], "gray").bg and prev.compare([dict(kind="목록", title="가", body="- 접수 건수: 1건")], [dict(kind="목록", title="가", body="- 접수 건수: 2건")])[0], "색 바꿔 보기·지난 보고 견주기 실패"

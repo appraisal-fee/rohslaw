@@ -47,7 +47,7 @@ tmp = tempfile.mkdtemp()
 for i, t in enumerate(engine.THEMES):
     n = engine.save_pptx(slides, t, os.path.join(tmp, f"d{i}.pptx"))
     assert n >= len(slides) + 1, (t["name"], n)      # 긴 목록은 다음 장으로 넘어가야 함
-assert len(engine.THEMES) == 28 and len({x['name'] for x in engine.THEMES}) == 28
+assert len(engine.THEMES) == 35 and len({x['name'] for x in engine.THEMES}) == 35
 
 from pptx import Presentation
 tpl = os.path.join(tmp, "tpl.pptx"); Presentation().save(tpl)

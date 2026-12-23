@@ -272,3 +272,123 @@ def icon(name, color, tint, size=384):
         ICONS[name](p)
         p.im.resize((size, size), Image.LANCZOS).save(path)
     return path
+
+
+# ───────────────────────── 꽃 · 자연 장식 (직접 그린 그림) ─────────────────────────
+def _petal_flower(d, cx, cy, r, fill, core, n=5, turn=0.0):
+    import math
+    for i in range(n):
+        a = turn + i * 2 * math.pi / n
+        px, py = cx + math.cos(a) * r * 0.62, cy + math.sin(a) * r * 0.62
+        d.ellipse([px - r * 0.5, py - r * 0.5, px + r * 0.5, py + r * 0.5], fill=fill)
+    d.ellipse([cx - r * 0.26, cy - r * 0.26, cx + r * 0.26, cy + r * 0.26], fill=core)
+
+
+def _leaf(im, cx, cy, ln, wd, angle, fill):
+    """잎 하나를 돌려서 붙인다."""
+    from PIL import Image, ImageDraw
+    box = int(ln * 1.1)
+    tmp = Image.new("RGBA", (box, box), (0, 0, 0, 0)); d = ImageDraw.Draw(tmp)
+    m = box / 2
+    d.polygon([(m - ln / 2, m), (m - ln * 0.15, m - wd / 2), (m + ln * 0.2, m - wd * 0.42), (m + ln / 2, m), (m + ln * 0.2, m + wd * 0.42), (m - ln * 0.15, m + wd / 2)], fill=fill)
+    tmp = tmp.rotate(angle, resample=Image.BICUBIC)
+    im.alpha_composite(tmp, (int(cx - m), int(cy - m)))
+
+
+def _rgba(hex6, a=255):
+    return (int(hex6[0:2], 16), int(hex6[2:4], 16), int(hex6[4:6], 16), a)
+
+
+def _draw_deco(name, im, c, t, a):
+    """im(가로 w × 세로 h)에 장식을 그린다. c: 주 색, t: 옅은 색, a: 강조색"""
+    import math
+    import random
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im); w, h = im.size; rnd = random.Random(7)
+    C, T, A = _rgba(c), _rgba(t), _rgba(a)
+    if name == "벚꽃":                                    # 오른쪽 위에서 뻗은 가지와 꽃
+        d.line([(w * 1.02, h * 0.05), (w * 0.62, h * 0.3), (w * 0.3, h * 0.36)], fill=C, width=int(w * 0.018), joint="curve")
+        d.line([(w * 0.62, h * 0.3), (w * 0.5, h * 0.62), (w * 0.36, h * 0.78)], fill=C, width=int(w * 0.013), joint="curve")
+        d.line([(w * 0.8, h * 0.18), (w * 0.86, h * 0.5)], fill=C, width=int(w * 0.011))
+        for fx, fy, r in ((0.3, 0.36, 0.085), (0.47, 0.31, 0.07), (0.64, 0.24, 0.09), (0.83, 0.12, 0.075), (0.5, 0.62, 0.08), (0.36, 0.78, 0.07),
+                          (0.56, 0.46, 0.06), (0.86, 0.5, 0.08), (0.78, 0.33, 0.06), (0.2, 0.44, 0.05)):
+            _petal_flower(d, w * fx, h * fy, w * r, T if rnd.random() < 0.5 else A, C, turn=rnd.random())
+        for _ in range(9):                                # 흩날리는 꽃잎
+            x, y, r = w * rnd.uniform(0.05, 0.9), h * rnd.uniform(0.55, 0.98), w * rnd.uniform(0.012, 0.022)
+            d.ellipse([x - r, y - r * 0.7, x + r, y + r * 0.7], fill=A)
+    elif name == "잎새":                                  # 아래에서 올라오는 잎줄기 둘
+        for bx, top, lean in ((0.72, 0.08, -0.16), (0.42, 0.34, 0.1)):
+            pts = [(w * (bx + lean * (1 - k / 10) * 0), h * (1.02 - (1.02 - top) * k / 10)) for k in range(11)]
+            pts = [(x + w * lean * math.sin(k / 10 * math.pi / 2), y) for k, (x, y) in enumerate(pts)]
+            d.line(pts, fill=C, width=int(w * 0.014), joint="curve")
+            for k in range(2, 11):
+                x, y = pts[k]; ln = w * (0.2 - 0.008 * k)
+                for side in (-1, 1):
+                    _leaf(im, x + side * ln * 0.42, y - ln * 0.12, ln, ln * 0.42, 28 * side + (180 if side < 0 else 0), T if (k + (side > 0)) % 2 else C)
+    elif name == "산":                                    # 겹친 산과 해
+        d.ellipse([w * 0.6, h * 0.12, w * 0.6 + h * 0.3, h * 0.42], fill=A)
+        for base, peaks, col in ((0.52, ((0.0, 0.62), (0.22, 0.36), (0.45, 0.6), (0.68, 0.3), (1.0, 0.58)), T),
+                                 (0.7, ((0.0, 0.8), (0.3, 0.52), (0.55, 0.78), (0.82, 0.5), (1.0, 0.7)), _rgba(c, 150)),
+                                 (0.86, ((0.0, 0.9), (0.18, 0.72), (0.5, 0.92), (0.75, 0.74), (1.0, 0.9)), C)):
+            d.polygon([(0, h)] + [(w * x, h * y) for x, y in peaks] + [(w, h)], fill=col)
+    elif name == "물결":                                  # 아래쪽 물결 세 겹
+        for k, (lvl, col) in enumerate(((0.5, T), (0.66, _rgba(c, 140)), (0.82, C))):
+            pts = [(0, h)]
+            for i in range(0, 41):
+                x = w * i / 40
+                pts.append((x, h * lvl + math.sin(i / 40 * math.pi * 3 + k * 1.3) * h * 0.07))
+            d.polygon(pts + [(w, h)], fill=col)
+        for x, y, r in ((0.2, 0.3, 0.02), (0.28, 0.2, 0.012), (0.74, 0.34, 0.016)):
+            d.ellipse([w * x - w * r, h * y - w * r, w * x + w * r, h * y + w * r], fill=A)
+    elif name == "들꽃":                                  # 아래에서 자란 들꽃
+        for fx, top, r in ((0.14, 0.5, 0.075), (0.32, 0.28, 0.095), (0.5, 0.56, 0.07), (0.66, 0.2, 0.105), (0.84, 0.44, 0.085), (0.94, 0.66, 0.06)):
+            d.line([(w * fx, h * 1.02), (w * (fx + 0.015), h * top)], fill=C, width=int(w * 0.012))
+            _leaf(im, w * (fx + 0.05), h * (top + (1 - top) * 0.55), w * 0.12, w * 0.045, 35, C)
+            _petal_flower(d, w * (fx + 0.015), h * top, w * r, T, A, n=8, turn=fx)
+    elif name == "단풍":                                  # 흩날리는 잎
+        for _ in range(16):
+            x, y = w * rnd.uniform(0.05, 0.95), h * rnd.uniform(0.05, 0.95)
+            ln = w * rnd.uniform(0.09, 0.19); col = (C, T, A)[rnd.randrange(3)]
+            ang = rnd.uniform(0, 360)
+            _leaf(im, x, y, ln, ln * 0.55, ang, col)
+            _leaf(im, x, y, ln * 0.8, ln * 0.4, ang + 55, col)
+            _leaf(im, x, y, ln * 0.8, ln * 0.4, ang - 55, col)
+
+
+DECOS = ("벚꽃", "잎새", "산", "물결", "들꽃", "단풍")
+
+
+def deco(name, c, t, a, w=900, h=900):
+    """꽃 · 자연 장식을 PNG로 만들어 경로를 돌려준다. (직접 그린 그림이라 저작권 걱정이 없다)"""
+    if name not in DECOS:
+        return ""
+    folder = os.path.join(tempfile.gettempdir(), "ppt_art")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"deco{DECOS.index(name)}_{c}_{t}_{a}_{w}x{h}.png")
+    if not os.path.exists(path):
+        from PIL import Image
+        im = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+        _draw_deco(name, im, c, t, a)
+        im.resize((w, h), Image.LANCZOS).save(path)
+    return path
+
+
+def cropped(src, w, h, px=1600):
+    """사진을 가로 w : 세로 h 비율로 가운데를 잘라 낸 파일의 경로 (늘어나 보이지 않게)"""
+    try:
+        from PIL import Image
+        st = os.stat(src)
+        folder = os.path.join(tempfile.gettempdir(), "ppt_art"); os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, f"crop_{abs(hash((src, st.st_mtime, st.st_size))) % 10**10}_{round(w * 100)}x{round(h * 100)}.jpg")
+        if not os.path.exists(path):
+            im = Image.open(src).convert("RGB"); iw, ih = im.size
+            if iw / ih > w / h:
+                nw = int(ih * w / h); im = im.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
+            else:
+                nh = int(iw * h / w); top = int((ih - nh) * 0.35); im = im.crop((0, top, iw, top + nh))
+            if im.width > px:
+                im = im.resize((px, int(px * im.height / im.width)), Image.LANCZOS)
+            im.save(path, quality=88)
+        return path
+    except Exception:
+        return ""

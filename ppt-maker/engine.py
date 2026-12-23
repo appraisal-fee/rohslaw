@@ -78,9 +78,37 @@ def palette(t, k):
     return [base[i % len(base)] for i in range(k)]
 
 
-def T(name, layout, bg, surface, primary, accent, title, text, muted, on_primary="FFFFFF", marker="square"):
+def T(name, layout, bg, surface, primary, accent, title, text, muted, on_primary="FFFFFF", marker="square", deco=""):
     return dict(name=name, layout=layout, bg=bg, surface=surface, primary=primary, accent=accent,
-                title=title, text=text, muted=muted, on_primary=on_primary, marker=marker)
+                title=title, text=text, muted=muted, on_primary=on_primary, marker=marker, deco=deco)
+
+
+PHOTO_DIR = ""          # '사진' 구도가 쓰는 표지 · 맺음 사진이 든 폴더 (프로그램이 정해 준다. 사진은 프로그램에 들어 있지 않다)
+IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp")
+
+
+def theme_photo(which, w, h):
+    """'표지' 또는 '맺음' 사진을 w:h로 잘라 낸 파일. 없으면 ''"""
+    if not PHOTO_DIR or not os.path.isdir(PHOTO_DIR):
+        return ""
+    for f in sorted(os.listdir(PHOTO_DIR)):
+        if os.path.splitext(f)[0] == which and f.lower().endswith(IMG_EXT):
+            return art.cropped(os.path.join(PHOTO_DIR, f), w, h)
+    return ""
+
+
+def deco_pic(s, t, x, y, w, h, soft=0.0, on=None):
+    """꽃 · 자연 장식을 놓는다. soft: 바탕색 쪽으로 옅게 하는 정도(0~1) · on: 놓이는 바탕색"""
+    if not t.get("deco"):
+        return
+    back = on or t["bg"]
+    fade = lambda c: mix(c, back, soft) if soft else c
+    main = fade(t["primary"] if on is None else mix(back, t["on_primary"], 0.45))
+    tint = fade(mix(t["primary"], back, 0.55) if on is None else mix(back, t["on_primary"], 0.25))
+    acc = fade(t["accent"])
+    path = art.deco(t["deco"], main, tint, acc, round(w * 150), round(h * 150))
+    if path:
+        s.ops.append(dict(op="pic", x=x, y=y, w=w, h=h, path=path, role="art"))
 
 
 THEMES = [
@@ -113,6 +141,15 @@ THEMES = [
     T("올리브 옆단",    "side",    "FFFFFF", "F1F3E6", "5B6B2F", "C2703D", "FFFFFF", "2F3324", "858A72", marker="square"),
     T("남색 굵은 글씨", "minimal", "FFFFFF", "EEF1F7", "14213D", "FCA311", "14213D", "1F2937", "8792A6", marker="dash"),
     T("청록 모서리",    "corner",  "FFFFFF", "E6F3F3", "0F4C5C", "E36414", "0F4C5C", "22373C", "728A90", marker="square"),
+    # 5.2: 꽃 · 자연 서식 (장식은 프로그램이 직접 그린다)
+    T("벚꽃 봄",        "nature",  "FFFBFC", "FBEFF3", "B5536C", "E8A0B4", "8E3B52", "3A2A30", "9A858C", marker="dot", deco="벚꽃"),
+    T("초록 잎새",      "nature",  "FBFDF9", "EEF5E8", "3F7D4E", "9CC77B", "2F5E3B", "2A3328", "7E8C78", marker="dot", deco="잎새"),
+    T("산과 해",        "nature",  "FFFFFF", "EAF1F6", "2F5D7C", "F2A65A", "24475F", "26323A", "7A8B96", marker="square", deco="산"),
+    T("푸른 물결",      "nature",  "FAFEFF", "E4F3F6", "1F7A8C", "7FC8D6", "185E6C", "22363A", "74909A", marker="dot", deco="물결"),
+    T("노란 들꽃",      "nature",  "FFFEF8", "FBF5DD", "8A6D1D", "F2C94C", "6E5615", "37301E", "968A68", marker="dot", deco="들꽃"),
+    T("가을 단풍",      "nature",  "FFFCF9", "FAEDE3", "A6492B", "E58A3C", "843820", "3A2A23", "9A8378", marker="dash", deco="단풍"),
+    # 5.2: 사진 서식 — 표지와 맺음에 사진을 쓴다. 사진은 [도구] → 서식 사진 넣기로 넣는다 (없으면 색 면으로 대신한다)
+    T("사진 보고",      "photo",   "FFFFFF", "F2F2F2", "1F5F9E", "5B9BD5", "1F5F9E", "222222", "7F7F7F", marker="square"),
 ]
 
 
@@ -174,8 +211,9 @@ def chart(s, x, y, w, h, c, t):
                       colors=cols, points=points, color=t["text"], grid=mix(t["muted"], t["bg"], 0.6), size=S(14)))
 
 
-def picture(s, x, y, w, h, path):
-    s.ops.append(dict(op="pic", x=x, y=y, w=w, h=h, path=path))
+def picture(s, x, y, w, h, path, stretch=False):
+    """stretch: 화면 비율이 바뀌면 폭만 따라 줄인다 (화면 가득 깐 사진). 사진은 그 비율로 미리 잘라 둔다."""
+    s.ops.append(dict(op="pic", x=x, y=y, w=w, h=h, path=path, **(dict(stretch=True) if stretch else {})))
 
 
 NUMCELL = re.compile(r"^\s*[-+]?[\d,.]+\s*(%|퍼센트|건|명|원|일|개|회|배|점|세|시간|분|억|만|천|장|곳)?\s*$")
@@ -288,10 +326,12 @@ TITLE_ART = {   # 틀 모양 → (x, y, 크기, 바탕색 열쇠)
     "panel": (1.0, 2.3, 2.6, "primary"), "dark": (W - 2.75, 0.15, 2.1, "surface"), "band": (W - 4.0, 1.0, 2.7, "primary"),
     "circle": (W - 4.3, 0.5, 3.4, "primary"), "card": (W - 4.6, 2.2, 2.4, "surface"), "side": (1.85, 2.3, 2.9, "bg"),
     "minimal": (W - 3.9, 1.5, 2.6, "bg"), "corner": (W - 4.7, 0.7, 2.2, "bg"),
-}
+}       # 'nature' · 'photo' 구도는 표지에 장식 · 사진이 있어 그림을 따로 놓지 않는다
 
 
 def title_art(s, t, name):
+    if t["layout"] not in TITLE_ART:
+        return
     x, y, size, key = TITLE_ART[t["layout"]]
     back = t[key]
     fore = t["on_primary"] if key == "primary" else (t["accent"] if t["layout"] == "dark" else t["primary"])
@@ -373,18 +413,53 @@ def _title_page(t, title, sub, meta, pic):
         text(s, 0.9, 1.5, 7.6 if pic else 8.0, 2.6, title, 42, t["title"], True, anchor="b", role="title")
         text(s, 0.9, 4.4, 7.0, 0.8, sub, 18, t["muted"])
         text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["muted"])
+    elif lay == "nature":
+        deco_pic(s, t, W - 6.3, 0.0, 6.3, H)
+        box(s, 0.9, 1.25, 0.42, 0.42, A, "oval")
+        text(s, 0.9, 1.9, 7.0, 2.4, title, 42, t["title"], True, anchor="b", role="title")
+        text(s, 0.9, 4.6, 6.6, 0.8, sub, 18, t["muted"])
+        text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["muted"])
+    elif lay == "photo":
+        ph = 4.35
+        img = theme_photo("표지", W * XF, ph)
+        if img:
+            picture(s, 0, 0, W, ph, img, stretch=True)
+        else:
+            box(s, 0, 0, W, ph, P); box(s, 0, ph - 0.12, W, 0.12, A)
+        bw = min(W - 2.4, 8.4)
+        box(s, (W - bw) / 2, 1.45, bw, 1.45, "F4F0E4", "round", 0.08)
+        text(s, (W - bw) / 2 + 0.3, 1.45, bw - 0.6, 1.45, title, fit_title(title, bw - 0.6, (40, 34, 28, 24)), "1A1A1A", True, align="c", anchor="m", role="title")
+        box(s, 0.12, ph + 0.1, W - 0.24, 0.03, P); box(s, 0.12, H - 0.15, W - 0.24, 0.03, P)
+        box(s, 0.12, ph + 0.1, 0.03, H - ph - 0.25, P); box(s, W - 0.15, ph + 0.1, 0.03, H - ph - 0.25, P)
+        text(s, 1.0, ph + 0.55, W - 2.0, 0.6, sub, 20, t["title"], True, align="c", anchor="m")
+        text(s, 1.0, H - 1.25, W - 1.6, 0.8, meta, 16, t["title"], True, align="r", anchor="b")
     return s
 
 
 # ───────────────────────── 간지 · 맺음 ─────────────────────────
 def section_page(t, title, label="", sub="", pic=""):
     lay = t["layout"]
+    if lay == "photo" and not label:                      # 사진 서식의 맺음 쪽: 오른쪽에 사진, 왼쪽에 인사말
+        s = Page(t["bg"]); pw = W * 0.52
+        img = theme_photo("맺음", pw * XF, H)
+        if img:
+            picture(s, W - pw, 0, pw, H, img, stretch=True)
+        else:
+            box(s, W - pw, 0, pw, H, t["primary"])
+        box(s, 1.0, 2.75, 0.9, 0.04, "1A1A1A")
+        text(s, 0.9, 2.9, W - pw - 1.3, 1.4, title, 40, "1A1A1A", True, anchor="m", role="title")
+        box(s, W - pw - 1.6, 4.45, 0.9, 0.04, "1A1A1A")
+        if sub:
+            text(s, 0.9, 4.7, W - pw - 1.3, 0.6, sub, 18, t["muted"])
+        return s
     if lay in ("dark", "minimal"):
         bg, fg, soft, deco = t["bg"], t["title"], t["muted"], t["surface"]
     else:
         bg, fg, soft, deco = t["primary"], t["on_primary"], t["on_primary"], None
     s = Page(bg)
     A = t["accent"]
+    if lay == "nature":
+        deco_pic(s, t, W - 5.2, H - 5.2, 5.2, 5.2, on=bg); pic = ""
     if lay in ("circle", "dark"):
         box(s, W - 4.2, H - 4.2, 6.0, 6.0, deco or t["accent"], "oval")
     elif lay == "corner":
@@ -454,6 +529,17 @@ def content_frame(t, title, n):
         box(s, W - 1.2, H - 1.2, 1.2, 1.2, A, "tri", flip="h")
         text(s, 1.5, 0.6, 10.3, 0.7, title, fit_title(title, 10.3, (30, 26, 22)), t["title"], True, anchor="m", role="title")
         page_no(s, t, n, x=W - 2.3)
+    elif lay == "nature":
+        deco_pic(s, t, W - 2.9, H - 2.9, 2.9, 2.9, soft=0.72)                     # 글을 가리지 않게 아주 옅게, 맨 밑에 깐다
+        box(s, 0.9, 0.76, 0.34, 0.34, A, "oval", role="deco")
+        text(s, 1.45, 0.6, 10.2, 0.7, title, fit_title(title, 10.2, (30, 26, 22)), t["title"], True, anchor="m", role="title")
+        box(s, 0.9, 1.5, W - 1.8, 0.025, mix(t["primary"], t["bg"], 0.6))
+        page_no(s, t, n)
+    elif lay == "photo":
+        box(s, 0, 0, W, 1.25, t["surface"]); box(s, 0, 1.25, W, 0.025, "BFBFBF")
+        text(s, 0.6, 0.25, W - 2.4, 0.75, title, fit_title(title, W - 2.4, (30, 26, 22)), t["title"], True, anchor="m", role="title")
+        num_text(s, W - 1.5, 0.45, 0.7, 0.35, f"{n:02d}", 12, t["muted"], align="r", anchor="m")
+        area = (0.8, 1.75, W - 1.6, 4.85)
     if OPT["title_align"] == "c" and lay not in ("side", "minimal"):
         s.ops = [o for o in s.ops if o["role"] != "deco"]
         for o in s.ops:
@@ -1058,7 +1144,7 @@ def canvas_w():
 def fit_ratio(page, f):
     """16:9로 짠 쪽을 4:3 폭에 맞춘다. 원·그림은 모양을 지키고, 글 칸은 폭만 줄인다."""
     for o in page.ops:
-        keep = o["op"] == "pic" or (o["op"] == "box" and (o["kind"] in ("oval", "tri") or (o["w"] <= 0.6 and o["h"] <= 0.6)))
+        keep = (o["op"] == "pic" and not o.get("stretch")) or (o["op"] == "box" and (o["kind"] in ("oval", "tri") or (o["w"] <= 0.6 and o["h"] <= 0.6)))
         if keep:
             nw, nh = o["w"] * f, o["h"] * f
             if o["y"] <= 0.01:
