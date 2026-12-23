@@ -91,6 +91,11 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private ImageView bigMic;
     private View bigMicBox;
     private TextView bigHint;
+    private View micBar;                  // 작은 마이크 바 (한 줄 높이)
+    private ImageView barMic;
+    private View barMicBox;
+    private TextView barHint;
+    private boolean micBarShowing;
     private ImageView micIcon;
     private KeyboardView.Key spaceKey;
     private String spaceText = "";
@@ -388,6 +393,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         bodyView = body;
         micPanel = buildMicPanel();
         root.addView(micPanel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rowsHeight));
+        micBar = buildMicBar();
+        root.addView(micBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
         applyMicOnly();
         buildKeys();
         showIdle(null);
@@ -500,11 +507,15 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void applyMicOnly() {
         if (bodyView == null || micPanel == null) return;
-        boolean panel = micOnly && !micOnlyKeys;
-        bodyView.setVisibility(panel ? View.GONE : View.VISIBLE);
-        micPanel.setVisibility(panel ? View.VISIBLE : View.GONE);
-        if (micKey != null) micKey.setVisibility(panel ? View.GONE : View.VISIBLE);
-        if (panel) setBigHint(null);
+        boolean mic = micOnly && !micOnlyKeys;
+        boolean small = mic && Store.flagOn(this, "mic_compact", false);
+        micBarShowing = small;
+        bodyView.setVisibility(mic ? View.GONE : View.VISIBLE);
+        micPanel.setVisibility(mic && !small ? View.VISIBLE : View.GONE);
+        if (micBar != null) micBar.setVisibility(small ? View.VISIBLE : View.GONE);
+        if (micKey != null) micKey.setVisibility(mic ? View.GONE : View.VISIBLE);
+        updateStripVisibility();
+        if (mic) setBigHint(null);
     }
 
     /** 이전에 쓰던 키보드(삼성 키보드 등)로 돌아간다. */
@@ -521,12 +532,81 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private void setBigHint(String text) {
-        if (bigHint == null) return;
+        if (bigHint == null && barHint == null) return;
         if (text == null) {
             text = wantListening ? "듣고 있습니다. 말이 끝나면 이전 키보드로 돌아갑니다."
                     : "가운데 마이크를 누르고 말하세요.";
         }
-        bigHint.setText(text);
+        if (bigHint != null) bigHint.setText(text);
+        if (barHint != null) barHint.setText(text.replace("가운데 마이크", "마이크"));
+    }
+
+    /** 작은 마이크 바: ⌨ · 🎤 · 안내 · ⌫ · ↩ 를 한 줄에. 앱 화면을 넓게 보며 말할 때. */
+    private View buildMicBar() {
+        LinearLayout bar = new LinearLayout(ui);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        String[] labels = {"⌨", "MIC", "HINT", "⌫", "↩"};
+        String[] descs = {"자판 펼치기", "말하기", "", "지우기", "이전 키보드로 돌아가기"};
+        final int[] which = {0, -1, -1, 1, 3};
+        for (int i = 0; i < labels.length; i++) {
+            if ("MIC".equals(labels[i])) {
+                LinearLayout box = new LinearLayout(ui);
+                box.setGravity(Gravity.CENTER);
+                box.setBackgroundResource(R.drawable.key_mic);
+                barMic = new ImageView(ui);
+                barMic.setImageResource(R.drawable.ic_mic);
+                barMic.setColorFilter(ui.getColor(R.color.kb_on_accent));
+                box.addView(barMic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+                box.setContentDescription(descs[i]);
+                box.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        buzz();
+                        handler.removeCallbacks(goBack);
+                        handler.removeCallbacks(autoListen);
+                        toggleMic();
+                    }
+                });
+                barMicBox = box;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(56), dp(44));
+                lp.setMargins(dp(3), 0, dp(3), 0);
+                bar.addView(box, lp);
+                continue;
+            }
+            if ("HINT".equals(labels[i])) {
+                barHint = new TextView(ui);
+                barHint.setTextColor(ui.getColor(R.color.kb_text));
+                barHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                barHint.setSingleLine(true);
+                barHint.setEllipsize(TextUtils.TruncateAt.END);
+                barHint.setPadding(dp(6), 0, dp(6), 0);
+                bar.addView(barHint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                continue;
+            }
+            final int w = which[i];
+            TextView b = new TextView(ui);
+            b.setText(labels[i]);
+            b.setContentDescription(descs[i]);
+            b.setGravity(Gravity.CENTER);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            b.setTextColor(ui.getColor(R.color.kb_text));
+            b.setBackgroundResource(R.drawable.key_func_bg);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    handler.removeCallbacks(goBack);
+                    handler.removeCallbacks(autoListen);
+                    micPanelButton(w);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(44));
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            bar.addView(b, lp);
+        }
+        return bar;
     }
 
     /** 마이크만 화면: 큰 마이크와 ⌨ 자판 · ⌫ · ↵ · 돌아가기. */
@@ -817,6 +897,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void updateStripVisibility() {
         if (stripView == null) return;
         boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing || fixShowing || reviewShowing;
+        if (micBarShowing) show = false;      // 작은 마이크 바에서는 위 줄도 숨겨 화면을 넓게
         int v = show ? View.VISIBLE : View.GONE;
         if (stripView.getVisibility() != v) stripView.setVisibility(v);
     }
@@ -947,15 +1028,20 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 }
             }));
             if (Store.isAiOn(this) && !Store.getAiKey(this).isEmpty()) {
-                middleRow.addView(chip("✨ AI 교정", new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        buzz();
-                        toolsShowing = false;
-                        showMiddle();
-                        aiCorrect();
-                    }
-                }));
+                String[] aiLabels = {"✨ AI 교정", "✍ 다듬기", "📧 메일체", "🌐 영어로"};
+                final int[] aiModes = {AiClient.FIX, AiClient.POLISH, AiClient.MAIL, AiClient.ENGLISH};
+                for (int i = 0; i < aiLabels.length; i++) {
+                    final int mode = aiModes[i];
+                    middleRow.addView(chip(aiLabels[i], new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            buzz();
+                            toolsShowing = false;
+                            showMiddle();
+                            aiRun(mode, null, true);
+                        }
+                    }));
+                }
             }
             middleRow.addView(chip("📅 오늘", new View.OnClickListener() {
                 @Override
@@ -1129,6 +1215,13 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 bigMic.setScaleY(1f);
             }
             if (micOnly && !micOnlyKeys && wantListening) setBigHint(null);
+        }
+        if (barMicBox != null) {
+            barMicBox.setBackgroundResource(wantListening ? R.drawable.key_mic_on : R.drawable.key_mic);
+            if (!wantListening && barMic != null) {
+                barMic.setScaleX(1f);
+                barMic.setScaleY(1f);
+            }
         }
         if (micKey == null) return;
         micKey.setBackgroundResource(wantListening ? R.drawable.key_mic_on : R.drawable.key_mic);
@@ -2929,6 +3022,94 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private boolean aiBusy;
 
+    /**
+     * AI로 글을 바꾼다 (교정·다듬기·메일체·번역). target이 null이면 고른 글, 없으면 커서 앞의 글(최대 1,500자).
+     * target을 주면 그 글(방금 말한 글)만. 주민번호·전화번호는 가려서 보낸다. 바로 뒤 ⌫로 되돌린다.
+     */
+    private void aiRun(final int mode, String target, final boolean loud) {
+        if (aiBusy) return;
+        final String key = Store.getAiKey(this);
+        if (key.isEmpty()) return;
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (target == null) {
+            commitAll();
+            CharSequence sel = ic.getSelectedText(0);
+            if (sel != null && sel.length() > 0) {
+                aiSelected(mode, key, sel.toString());
+                return;
+            }
+            CharSequence b = ic.getTextBeforeCursor(1500, 0);
+            target = b == null ? "" : b.toString();
+        }
+        final String original = target;
+        if (original.trim().isEmpty()) {
+            if (loud) {
+                setStatus("바꿀 글이 없습니다");
+                handler.postDelayed(clearStatus, 2000);
+            }
+            return;
+        }
+        aiBusy = true;
+        setStatus(AiClient.busyText(mode));
+        final String model = Store.aiModelId(this);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String fixed = null, error = null;
+                try {
+                    fixed = AiClient.transform(key, model, original, mode);
+                } catch (Exception e) {
+                    error = e.getMessage();
+                }
+                final String f = fixed, err = error;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        aiBusy = false;
+                        applyAi(original, f, err);
+                    }
+                });
+            }
+        }, "ai-run").start();
+    }
+
+    /** 고른 글만 바꾼다: 결과가 오면 고른 자리가 그대로일 때 바꿔 넣는다. */
+    private void aiSelected(final int mode, final String key, final String original) {
+        aiBusy = true;
+        setStatus(AiClient.busyText(mode));
+        final String model = Store.aiModelId(this);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String fixed = null, error = null;
+                try {
+                    fixed = AiClient.transform(key, model, original, mode);
+                } catch (Exception e) {
+                    error = e.getMessage();
+                }
+                final String f = fixed, err = error;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        aiBusy = false;
+                        InputConnection ic = getCurrentInputConnection();
+                        CharSequence sel = ic == null ? null : ic.getSelectedText(0);
+                        if (f == null) {
+                            setStatus("AI 실패: " + (err == null ? "알 수 없는 오류" : err));
+                        } else if (sel == null || !sel.toString().equals(original)) {
+                            setStatus("그사이 고른 글이 바뀌어 적용하지 않았습니다");
+                        } else {
+                            ic.commitText(f, 1);
+                            setStatus("✨ 바꿨습니다");
+                        }
+                        handler.postDelayed(clearStatus, 3500);
+                    }
+                });
+            }
+        }, "ai-sel").start();
+    }
+
     /** 커서 앞의 글을 AI에 보내 오타·맞춤법만 고친 글로 바꾼다. 바로 뒤 ⌫로 되돌린다. */
     private void aiCorrect() {
         if (aiBusy) return;
@@ -2974,7 +3155,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     private void applyAi(String original, String fixed, String error) {
         if (fixed == null) {
-            setStatus("AI 교정 실패: " + (error == null ? "알 수 없는 오류" : error));
+            setStatus("AI 실패: " + (error == null ? "알 수 없는 오류" : error));
             handler.postDelayed(clearStatus, 4000);
             return;
         }
@@ -3001,7 +3182,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         corrActive = true;
         corrKind = 4;
         wordBufValid = false;
-        setStatus("✨ AI가 고쳤습니다 · 바로 ⌫를 누르면 되돌립니다");
+        if (original.equals(lastVoiceOut)) lastVoiceOut = fixed;
+        setStatus("✨ AI가 바꿨습니다 · 바로 ⌫를 누르면 되돌립니다");
         handler.postDelayed(clearStatus, 3500);
     }
 
@@ -3439,10 +3621,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private static final java.util.regex.Pattern CMD_REPLACE = java.util.regex.Pattern.compile(
             "^(.{1,20}?)\\s*(을|를)\\s*(.{1,30}?)\\s*(으로|로)\\s*(바꿔|고쳐|수정해|변경해)\\s*(줘|주세요)?[.!]?$");
 
+    private static final java.util.regex.Pattern CMD_CLEAR = java.util.regex.Pattern.compile(
+            "^(모두|전부|다)\\s*(지워|지우기|삭제)\\s*(줘|주세요|해 ?줘)?[.!]?$");
+    private static final java.util.regex.Pattern CMD_RESTORE = java.util.regex.Pattern.compile(
+            "^(되돌려|되살려|실행\\s*취소|다시\\s*살려)\\s*(줘|주세요)?[.!]?$");
+    private static final java.util.regex.Pattern CMD_SEND = java.util.regex.Pattern.compile(
+            "^(보내기|전송|보내\\s*줘|보내\\s*주세요|전송해\\s*줘|전송\\s*해)[.!]?$");
+    private static final java.util.regex.Pattern CMD_STOP = java.util.regex.Pattern.compile(
+            "^(그만|중지|마이크\\s*(꺼|끄기|꺼\\s*줘)|듣기\\s*(그만|중지|끝)|받아쓰기\\s*(그만|끝))\\s*(해\\s*줘)?[.!]?$");
+    private String lastRemoved;           // '되돌려'로 되살릴 글
+
     private boolean isVoiceCommand(String raw) {
         if (!voiceCommands || raw == null) return false;
         String t = raw.trim();
-        return CMD_UNDO.matcher(t).matches() || CMD_WORD.matcher(t).matches() || CMD_REPLACE.matcher(t).matches();
+        return CMD_UNDO.matcher(t).matches() || CMD_WORD.matcher(t).matches() || CMD_REPLACE.matcher(t).matches()
+                || CMD_CLEAR.matcher(t).matches() || CMD_RESTORE.matcher(t).matches() || CMD_SEND.matcher(t).matches()
+                || CMD_STOP.matcher(t).matches();
     }
 
     /** 말로 한 고치기 명령을 처리한다. 명령이었으면 true. */
@@ -3454,6 +3648,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             CharSequence b = ic.getTextBeforeCursor(Math.max(1, lastVoiceOut.length()), 0);
             if (!lastVoiceOut.isEmpty() && b != null && b.toString().equals(lastVoiceOut)) {
                 ic.deleteSurroundingText(lastVoiceOut.length(), 0);
+                lastRemoved = lastVoiceOut;
                 lastVoiceOut = "";
                 setStatus("방금 말한 것을 지웠습니다");
             } else {
@@ -3464,6 +3659,50 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (CMD_WORD.matcher(t).matches()) {
             deleteWords(1);
             setStatus("낱말 하나를 지웠습니다");
+            return true;
+        }
+        if (CMD_CLEAR.matcher(t).matches()) {
+            CharSequence before = ic.getTextBeforeCursor(20000, 0);
+            CharSequence after = ic.getTextAfterCursor(20000, 0);
+            int nb = before == null ? 0 : before.length(), na = after == null ? 0 : after.length();
+            if (nb + na == 0) {
+                setStatus("지울 글이 없습니다");
+                return true;
+            }
+            lastRemoved = (before == null ? "" : before.toString()) + (after == null ? "" : after.toString());
+            ic.beginBatchEdit();
+            ic.deleteSurroundingText(nb, na);
+            ic.endBatchEdit();
+            lastVoiceOut = "";
+            setStatus("모두 지웠습니다 · '되돌려'라고 말하면 돌아옵니다");
+            return true;
+        }
+        if (CMD_RESTORE.matcher(t).matches()) {
+            if (lastRemoved == null || lastRemoved.isEmpty()) {
+                setStatus("되돌릴 글이 없습니다");
+            } else {
+                ic.commitText(lastRemoved, 1);
+                lastRemoved = null;
+                setStatus("되돌렸습니다");
+            }
+            return true;
+        }
+        if (CMD_SEND.matcher(t).matches()) {
+            EditorInfo ei = getCurrentInputEditorInfo();
+            int action = ei == null ? 0 : ei.imeOptions & EditorInfo.IME_MASK_ACTION;
+            boolean noAction = ei != null && (ei.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+            if (!noAction && (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_GO
+                    || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_DONE)) {
+                ic.performEditorAction(action);
+            } else {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+            }
+            setStatus("보냈습니다");
+            return true;
+        }
+        if (CMD_STOP.matcher(t).matches()) {
+            userStop();
+            setStatus("마이크를 껐습니다");
             return true;
         }
         m = CMD_REPLACE.matcher(t);
@@ -3531,6 +3770,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             return;
         }
         String out = TextProcessor.apply(raw, dict, punct);
+        if (Store.flagOn(this, "strip_fillers", true)) out = TextProcessor.stripFillers(out);
         // 말로 입력한 글에도 맞춤법·띄어쓰기·조사 교정 (되요→돼요, 할수있다→할 수 있다 등)
         if (autoCorrect && words != null) out = words.grammarText(out);
         if (ic != null) {
@@ -3544,6 +3784,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 boolean space = segNeedSpace && !TextProcessor.startsAttached(out);
                 lastVoiceOut = (space ? " " : "") + out;
                 ic.commitText(lastVoiceOut, 1);
+                int auto = Store.isAiOn(this) ? Store.getAiAuto(this) : 0;
+                if (auto > 0 && !secureMode && !Store.getAiKey(this).isEmpty()) aiRun(auto, lastVoiceOut, false);
                 wordBufValid = false;
                 if (suggestOn && !fieldNoLearn && !secureMode && words != null) {
                     final Words wd = words;
@@ -3614,6 +3856,21 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            if (Store.flagOn(this, "offline_only", false)) {
+                intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);   // 서버로 보내지 않고 휴대폰 안에서
+            }
+            if (Build.VERSION.SDK_INT >= 34 && Store.flagOn(this, "lang_detect", false)) {
+                ArrayList<String> langs = new ArrayList<>();
+                langs.add("ko-KR");
+                langs.add("en-US");
+                intent.putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true);
+                intent.putStringArrayListExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", langs);
+                intent.putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced");
+                intent.putStringArrayListExtra("android.speech.extra.LANGUAGE_SWITCH_ALLOWED_LANGUAGES", langs);
+            }
+            if (Build.VERSION.SDK_INT >= 33 && Store.flagOn(this, "auto_punct", false)) {
+                intent.putExtra("android.speech.extra.ENABLE_FORMATTING", "quality");   // 지원 엔진만 문장부호 자동
+            }
             recognizer.startListening(intent);
             sessionActive = true;
         } catch (RuntimeException e) {
@@ -3625,6 +3882,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     }
 
     private SpeechRecognizer createRecognizer() {
+        if (Store.flagOn(this, "offline_only", false) && Build.VERSION.SDK_INT >= 31) {
+            try {
+                if (SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+                    return SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
         String engine = Store.getEngine(this);
         if (!engine.isEmpty()) {
             ComponentName cn = ComponentName.unflattenFromString(engine);
@@ -3745,6 +4010,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             bigMic.setScaleX(scale);
             bigMic.setScaleY(scale);
         }
+        if (barMic != null && micBarShowing) {
+            barMic.setScaleX(scale);
+            barMic.setScaleY(scale);
+        }
         micIcon.setScaleX(scale);
         micIcon.setScaleY(scale);
     }
@@ -3819,7 +4088,9 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 return;
             case 12: // ERROR_LANGUAGE_NOT_SUPPORTED
             case 13: // ERROR_LANGUAGE_UNAVAILABLE
-                failStop(getString(R.string.kb_error_language));
+                failStop(Store.flagOn(this, "offline_only", false)
+                        ? "한국어 오프라인 음성팩이 없습니다. 휴대폰 설정에서 받거나 '인터넷 없이 받아쓰기'를 끄세요."
+                        : getString(R.string.kb_error_language));
                 return;
             default:
                 failStop(getString(R.string.kb_error_generic, error));

@@ -337,6 +337,10 @@ public final class Store {
     public static void setAiModel(Context c, int v) { sp(c).edit().putInt("ai_model", v).apply(); }
     public static String aiModelId(Context c) { return getAiModel(c) == 1 ? "claude-sonnet-5-5" : "claude-haiku-5-5"; }
 
+    /** 말로 넣을 때마다 AI가 바로 처리: 0 끔, 1 다듬기, 4 영어로, 5 일본어로 (AiClient 상수). */
+    public static int getAiAuto(Context c) { return sp(c).getInt("ai_auto", 0); }
+    public static void setAiAuto(Context c, int v) { sp(c).edit().putInt("ai_auto", v).apply(); }
+
     /** API 키는 백업 파일에 들어가지 않도록 따로 둔다. */
     public static String getAiKey(Context c) {
         return c.getSharedPreferences("secret", Context.MODE_PRIVATE).getString("ai_key", "");

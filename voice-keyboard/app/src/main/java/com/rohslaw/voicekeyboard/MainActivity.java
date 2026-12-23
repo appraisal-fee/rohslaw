@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     private static final String KIWI_URL =
             "https://github.com/bab2min/Kiwi/releases/download/v0.25.0/kiwi_model_v0.25.0_base.tgz";
     private Row rowAiModel;
+    private Row rowAiAuto;
+    private static final String[] AI_AUTO = {"끔", "문장 다듬기", "영어로 번역", "일본어로 번역"};
     private static final String[] AI_MODELS = {"빠르게 (Claude Haiku)", "정확하게 (Claude Sonnet)"};
     private Row rowKeyText;
     private static final int REQ_SAVE = 41, REQ_OPEN = 42;
@@ -124,6 +126,12 @@ public class MainActivity extends Activity {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
                 Store.setFlagOn(MainActivity.this, "mic_only", checked);
+            }
+        });
+        toggle("작은 마이크 바 (한 줄 높이)", Store.flagOn(this, "mic_compact", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "mic_compact", checked);
             }
         });
         toggle("말이 끝나면 이전 키보드로 돌아가기", Store.flagOn(this, "mic_only_return", true),
@@ -404,7 +412,8 @@ public class MainActivity extends Activity {
                 Store.setFlagOn(MainActivity.this, "voice_cmd", checked);
             }
         });
-        hint("말하는 중에 \"방금 거 지워\", \"한 단어 지워\", \"회의를 미팅으로 바꿔 줘\"라고 하면 글을 고칩니다.");
+        hint("말하는 중에 \"방금 거 지워\", \"한 단어 지워\", \"회의를 미팅으로 바꿔 줘\"라고 하면 글을 고칩니다. "
+                + "\"모두 지워\"(\"되돌려\"로 되살림), \"보내기\"(전송), \"그만\"(마이크 끄기)도 알아듣습니다.");
         toggle("연속 받아쓰기", Store.isContinuous(this), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -425,7 +434,24 @@ public class MainActivity extends Activity {
             }
         });
         hint("'마침표', '쉼표', '물음표', '느낌표'라고 말하면 기호로, '줄바꿈'은 다음 줄로, "
-                + "'문단바꿈'은 한 줄 띄우고 다음 줄로 바뀝니다. '마침표를'처럼 조사가 붙으면 글자 그대로 적습니다.");
+                + "'문단바꿈'·'새 문단'은 한 줄 띄우고 다음 줄로 바뀝니다. '괄호 열고·닫고', '따옴표 열고·닫고', "
+                + "'물결표', '가운뎃점', '쌍점', '빗금', '웃는 얼굴 이모지'·'하트 이모지'·'엄지 척 이모지'도 됩니다. "
+                + "'마침표를'처럼 조사가 붙으면 글자 그대로 적습니다.");
+        toggle("추임새 빼기", Store.flagOn(this, "strip_fillers", true), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "strip_fillers", checked);
+            }
+        });
+        hint("'음', '어', '으' 같은 소리와 문장 맨 앞의 '저기', '그러니까'를 빼고 넣습니다. "
+                + "'저기 있는', '음악'처럼 뜻이 있는 말은 그대로 둡니다.");
+        toggle("자동 문장부호 (안드로이드 13 이상)", Store.flagOn(this, "auto_punct", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "auto_punct", checked);
+            }
+        });
+        hint("말의 쉼을 보고 엔진이 마침표·물음표를 스스로 넣습니다. 구글 음성 엔진 등 지원하는 엔진에서만 됩니다.");
         rowEngine = row("음성 인식 엔진", "변경", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -434,6 +460,21 @@ public class MainActivity extends Activity {
         });
         hint("인식이 잘 안 되면 다른 엔진으로 바꿔 보세요. 음성은 고른 엔진(구글·삼성 등)이 처리하며, "
                 + "이 앱은 'AI 교정'을 켜지 않는 한 어떤 내용도 인터넷으로 보내지 않습니다.");
+        toggle("인터넷 없이 받아쓰기", Store.flagOn(this, "offline_only", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "offline_only", checked);
+            }
+        });
+        hint("음성을 엔진 회사 서버로 보내지 않고 휴대폰 안에서만 알아듣게 합니다 (민감한 내용용). "
+                + "휴대폰에 한국어 오프라인 음성팩이 있어야 하며, 없으면 받으라는 안내가 나옵니다. 서버보다 조금 덜 정확할 수 있습니다.");
+        toggle("한·영 자동 감지 (안드로이드 14 이상)", Store.flagOn(this, "lang_detect", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "lang_detect", checked);
+            }
+        });
+        hint("한국어와 영어를 섞어 말할 때 엔진이 언어를 스스로 바꿔 적습니다. 지원하는 엔진(구글)에서만 됩니다.");
 
         section("고급 교정 모델 (Kiwi)");
         hint("한국어 형태소 분석기 Kiwi(Apache 2.0, github.com/bab2min/Kiwi)로 오타를 한 번 더 찾습니다. "
@@ -466,9 +507,9 @@ public class MainActivity extends Activity {
                 Store.setAiOn(MainActivity.this, checked);
             }
         });
-        hint("켜면 키보드 ☰ 메뉴에 '✨ AI 교정'이 생깁니다. 누를 때만 커서 앞의 글(최대 1,500자)을 "
-                + "Anthropic의 Claude로 보내 오타·맞춤법·띄어쓰기만 고쳐 받고, 바로 ⌫를 누르면 되돌립니다. "
-                + "누르지 않으면 아무것도 보내지 않습니다. 환자 이름·주민번호 등 민감한 정보가 담긴 글에는 쓰지 마세요. "
+        hint("켜면 키보드 ☰ 메뉴에 '✨ AI 교정', '✍ 다듬기'(구어체→문어체, 추임새 빼기), '📧 메일체', '🌐 영어로'가 생깁니다. "
+                + "누를 때만 고른 글(없으면 커서 앞의 글, 최대 1,500자)을 Anthropic의 Claude로 보내 바꿔 받고, 바로 ⌫를 누르면 되돌립니다. "
+                + "누르지 않으면 아무것도 보내지 않습니다. 주민번호·전화번호는 가려서 보내지만, 환자 이름 등 민감한 정보가 담긴 글에는 쓰지 마세요. "
                 + "사용료는 넣은 API 키의 계정에 청구됩니다.");
         rowAiKey = row("API 키", "입력", new View.OnClickListener() {
             @Override
@@ -487,6 +528,23 @@ public class MainActivity extends Activity {
                 });
             }
         });
+
+        rowAiAuto = row("말할 때마다 AI 자동 처리", "변경", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final int[] modes = {0, AiClient.POLISH, AiClient.ENGLISH, AiClient.JAPANESE};
+                int cur = 0;
+                for (int i = 0; i < modes.length; i++) if (modes[i] == Store.getAiAuto(MainActivity.this)) cur = i;
+                choose("말할 때마다 AI 자동 처리", AI_AUTO, cur, new Pick() {
+                    @Override
+                    public void picked(int which) {
+                        Store.setAiAuto(MainActivity.this, modes[which]);
+                    }
+                });
+            }
+        });
+        hint("켜면 말로 넣은 문장마다 Claude로 보내 다듬거나 번역한 글로 바꿉니다 (한국어로 말하면 영어로 들어가는 식). "
+                + "말할 때마다 내용이 나가므로 꼭 필요할 때만 켜세요. 보안 모드인 칸에서는 하지 않습니다.");
 
         section("문구와 사전");
         rowPhrases = row("자주 쓰는 문구", "관리", new View.OnClickListener() {
@@ -618,6 +676,9 @@ public class MainActivity extends Activity {
         String key = Store.getAiKey(this);
         rowAiKey.state.setText(key.isEmpty() ? "넣지 않음" : "넣음 (…" + key.substring(Math.max(0, key.length() - 4)) + ")");
         rowAiModel.state.setText(AI_MODELS[Store.getAiModel(this) == 1 ? 1 : 0]);
+        int aiAuto = Store.getAiAuto(this);
+        rowAiAuto.state.setText(aiAuto == AiClient.POLISH ? AI_AUTO[1] : aiAuto == AiClient.ENGLISH ? AI_AUTO[2]
+                : aiAuto == AiClient.JAPANESE ? AI_AUTO[3] : AI_AUTO[0]);
         rowShortcuts.state.setText(Store.getList(this, Store.SHORTCUTS).size() + "개 등록됨");
         rowKeyText.state.setText(KEY_TEXT_LABELS[Math.max(0, Math.min(3, Store.getKeyText(this)))]);
     }
