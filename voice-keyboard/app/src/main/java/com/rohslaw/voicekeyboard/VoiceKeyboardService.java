@@ -69,7 +69,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 계산기에 친 식. */
     private final StringBuilder calcExpr = new StringBuilder();
     private static final String CJI_PUNCT = ".,?!";
-    private static final int[] ROW_DP = {46, 54, 62};
+    private static final int[] ROW_DP = {46, 54, 62, 76};    // 마지막은 '큰 글씨·큰 단추' 모드
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -336,7 +336,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public View onCreateInputView() {
         loadPrefs();
         builtTheme = Store.getTheme(this);
-        builtHeight = Store.getHeight(this);
+        builtHeight = effHeight();
         builtOneHand = Store.getOneHand(this);
         builtMicPos = Store.getMicPos(this);
         builtTopRow = Store.getTopRow(this);
@@ -375,7 +375,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         LinearLayout body = new LinearLayout(ui);
         body.setOrientation(LinearLayout.HORIZONTAL);
         body.setClipChildren(false);
-        int rowsHeight = dp(ROW_DP[Math.max(0, Math.min(2, builtHeight))]) * 4;
+        int rowsHeight = dp(ROW_DP[Math.max(0, Math.min(3, builtHeight))]) * 4;
         if (builtOneHand == 0) {
             body.addView(keysHolder, new LinearLayout.LayoutParams(0, rowsHeight, 1f));
         } else {
@@ -405,7 +405,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         loadPrefs();
-        if (keysArea != null && (Store.getTheme(this) != builtTheme || Store.getHeight(this) != builtHeight
+        if (keysArea != null && (Store.getTheme(this) != builtTheme || effHeight() != builtHeight
                 || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos
                 || !Store.getTopRow(this).equals(builtTopRow) || Store.isStripHidden(this) != builtStripHidden)) {
             setInputView(onCreateInputView());
@@ -429,7 +429,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         boolean address = cls == InputType.TYPE_CLASS_TEXT && (variation == InputType.TYPE_TEXT_VARIATION_URI
                 || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
                 || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
-        fieldNoLearn = secret || address || cls != InputType.TYPE_CLASS_TEXT;
+        fieldNoLearn = secret || address || cls != InputType.TYPE_CLASS_TEXT || shared();
         fieldCaps = cls == InputType.TYPE_CLASS_TEXT && !secret && !address;
         fieldPkg = info == null || info.packageName == null ? "" : info.packageName;
         fieldEnglish = secret || address;
@@ -492,6 +492,63 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             handler.removeCallbacks(autoListen);
             handler.postDelayed(autoListen, 250);
         }
+    }
+
+    /** 키 높이: 설정값, '큰 글씨·큰 단추' 모드면 가장 크게. */
+    private int effHeight() {
+        return Store.flagOn(this, "big_mode", false) ? 3 : Store.getHeight(this);
+    }
+
+    /** 공용 기기 모드: 여러 사람이 같은 태블릿을 쓸 때 (병원 설문 등) — 배우기·추천·AI·설정 단추를 끈다. */
+    private boolean shared() {
+        return Store.flagOn(this, "shared_device", false);
+    }
+
+    // ───────── 쉬운 안내 (글자·소리) ─────────
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+
+    private void ensureTts() {
+        if (tts != null) return;
+        tts = new android.speech.tts.TextToSpeech(getApplicationContext(), new android.speech.tts.TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && tts != null) {
+                    tts.setLanguage(java.util.Locale.KOREAN);
+                    tts.setSpeechRate(0.9f);
+                    ttsReady = true;
+                }
+            }
+        });
+    }
+
+    /** 말로 안내한다. 다 말한 뒤 after를 부른다 (안내가 마이크에 들어가지 않게, 듣기는 그 뒤에 시작). */
+    private void say(String text, final Runnable after) {
+        if (!Store.flagOn(this, "easy_voice", false) || tts == null || !ttsReady) {
+            if (after != null) handler.post(after);
+            return;
+        }
+        final String id = "g" + SystemClock.uptimeMillis();
+        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override
+            public void onStart(String u) {
+            }
+
+            @Override
+            public void onDone(String u) {
+                if (after != null && id.equals(u)) handler.postDelayed(after, 150);
+            }
+
+            @Override
+            public void onError(String u) {
+                if (after != null && id.equals(u)) handler.post(after);
+            }
+        });
+        tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, id);
+    }
+
+    private boolean easy() {
+        return Store.flagOn(this, "easy_guide", false);
     }
 
     /** 다른 키보드의 마이크 단추로 불려 왔거나(음성 입력), 설정에서 '마이크만'을 골랐으면 마이크 화면을 띄운다. */
@@ -617,7 +674,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
         bigHint = new TextView(ui);
         bigHint.setTextColor(ui.getColor(R.color.kb_text));
-        bigHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        bigHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, Store.flagOn(this, "big_mode", false) ? 20 : 14);
         bigHint.setGravity(Gravity.CENTER);
         bigHint.setSingleLine(true);
         bigHint.setEllipsize(TextUtils.TruncateAt.END);
@@ -642,7 +699,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
         });
         bigMicBox = box;
-        center.addView(box, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        int big = Store.flagOn(this, "big_mode", false) ? 128 : 96;
+        center.addView(box, new FrameLayout.LayoutParams(dp(big), dp(big), Gravity.CENTER));
         panel.addView(center, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout row = new LinearLayout(ui);
@@ -709,6 +767,14 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     @Override
     public void onFinishInputView(boolean finishingInput) {
+        if (shared()) {               // 다음 사람에게 앞사람의 글이 남지 않게
+            lastVoiceOut = "";
+            lastRemoved = null;
+            lastPartial = "";
+            CaptureActivity.pending = null;
+            corrActive = false;
+            wordBufValid = false;
+        }
         handler.removeCallbacks(autoListen);
         handler.removeCallbacks(goBack);
         returnArmed = false;
@@ -738,6 +804,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     @Override
     public void onDestroy() {
+        if (tts != null) {
+            tts.shutdown();
+            tts = null;
+        }
         hardStop();
         destroyRecognizer();
         if (clipboard != null) clipboard.removePrimaryClipChangedListener(clipListener);
@@ -794,7 +864,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         previewOn = Store.isPreview(this);
         doubleSpace = Store.isDoubleSpace(this);
         autoCap = Store.isAutoCap(this);
-        suggestOn = Store.isSuggest(this);
+        suggestOn = Store.isSuggest(this) && !Store.flagOn(this, "shared_device", false);
+        if (Store.flagOn(this, "easy_voice", false)) ensureTts();
         numbersOnTop = "numbers".equals(Store.getTopRow(this));
         dict = Store.getList(this, Store.DICT);
         autoCorrect = Store.isAutoCorrect(this);
@@ -854,7 +925,8 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         statusView = new TextView(ui);
         statusView.setTextColor(ui.getColor(R.color.kb_text));
-        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP,
+                Store.flagOn(this, "easy_guide", false) || Store.flagOn(this, "big_mode", false) ? 19 : 14);
         statusView.setSingleLine(true);
         statusView.setEllipsize(TextUtils.TruncateAt.START);
         statusView.setGravity(Gravity.CENTER_VERTICAL);
@@ -998,7 +1070,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 }));
             }
             addTool("😊 이모티콘", PAGE_EMOJI);
-            addTool("📋 클립보드", PAGE_CLIP);
+            if (!shared()) addTool("📋 클립보드", PAGE_CLIP);
             addTool("✎ 편집", PAGE_EDIT);
             middleRow.addView(chip("📷 찍어서 넣기", new View.OnClickListener() {
                 @Override
@@ -1027,7 +1099,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     showCalc();
                 }
             }));
-            if (Store.isAiOn(this) && !Store.getAiKey(this).isEmpty()) {
+            if (Store.isAiOn(this) && !Store.getAiKey(this).isEmpty() && !shared()) {
                 String[] aiLabels = {"✨ AI 교정", "✍ 다듬기", "📧 메일체", "🌐 영어로"};
                 final int[] aiModes = {AiClient.FIX, AiClient.POLISH, AiClient.MAIL, AiClient.ENGLISH};
                 for (int i = 0; i < aiLabels.length; i++) {
@@ -1066,7 +1138,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                     setInputView(onCreateInputView());
                 }
             }));
-            middleRow.addView(chip("⚙ 설정", new View.OnClickListener() {
+            if (!shared()) middleRow.addView(chip("⚙ 설정", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     buzz();
@@ -1293,7 +1365,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         }
         int rows = clip ? 4 : Math.max(4, keysArea.rowCount());
         ViewGroup.LayoutParams lp = keysHolder.getLayoutParams();
-        int h = dp(ROW_DP[Math.max(0, Math.min(2, builtHeight))]) * rows;
+        int h = dp(ROW_DP[Math.max(0, Math.min(3, builtHeight))]) * rows;
         if (lp != null && lp.height != h) {
             lp.height = h;
             keysHolder.setLayoutParams(lp);
@@ -1825,6 +1897,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
 
     /** 지금 클립보드에 있는 글을 기록에 더한다 (휴대폰 안에만 저장, 민감한 글로 표시된 것은 빼기). */
     private void rememberClip() {
+        if (Store.flagOn(this, "shared_device", false)) return;   // 공용 기기는 복사한 글을 모아 두지 않는다
         if (clipboard == null || !Store.isClipOn(this)) return;
         try {
             ClipData clip = clipboard.getPrimaryClip();
@@ -3785,7 +3858,12 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 lastVoiceOut = (space ? " " : "") + out;
                 ic.commitText(lastVoiceOut, 1);
                 int auto = Store.isAiOn(this) ? Store.getAiAuto(this) : 0;
-                if (auto > 0 && !secureMode && !Store.getAiKey(this).isEmpty()) aiRun(auto, lastVoiceOut, false);
+                if (auto > 0 && !secureMode && !shared() && !Store.getAiKey(this).isEmpty()) aiRun(auto, lastVoiceOut, false);
+                if (easy()) {
+                    setStatus("✅ 입력되었습니다");
+                    handler.postDelayed(clearStatus, 2500);
+                    say("입력되었습니다", null);
+                }
                 wordBufValid = false;
                 if (suggestOn && !fieldNoLearn && !secureMode && words != null) {
                     final Words wd = words;
@@ -3836,6 +3914,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         lastHeardAt = SystemClock.elapsedRealtime();
         suggestions = new ArrayList<>();
         updateMic();
+        if (easy()) {
+            continuous = false;                 // 한 번에 한 답씩
+            setStatus("🎤 말씀하세요");
+            if (micOnly && !micOnlyKeys) setBigHint("🎤 말씀하세요. 다 말하면 잠시 기다리세요.");
+            say("말씀하세요", new Runnable() {
+                @Override
+                public void run() {
+                    if (!wantListening) return;
+                    lastHeardAt = SystemClock.elapsedRealtime();
+                    startSession();
+                    handler.removeCallbacks(silenceCheck);
+                    handler.postDelayed(silenceCheck, 200);
+                }
+            });
+            return;
+        }
         setStatus(getString(R.string.kb_preparing));
         startSession();
         handler.removeCallbacks(silenceCheck);

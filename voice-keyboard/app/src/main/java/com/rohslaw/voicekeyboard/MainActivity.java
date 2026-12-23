@@ -121,6 +121,39 @@ public class MainActivity extends Activity {
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
                 + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
 
+        section("병원 태블릿·공용 기기 (설문 등)");
+        toggle("공용 기기 모드", Store.flagOn(this, "shared_device", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "shared_device", checked);
+            }
+        });
+        hint("여러 사람이 같은 태블릿을 쓸 때 켭니다. 입력한 낱말을 배우지 않고 추천 낱말을 보이지 않으며, "
+                + "AI 기능과 키보드의 ⚙ 설정 단추를 숨기고, 글 칸을 벗어나면 키보드에 남은 글을 지웁니다. "
+                + "앞사람의 답이나 개인정보가 다음 사람에게 보이지 않게 합니다.");
+        toggle("큰 글씨·큰 단추", Store.flagOn(this, "big_mode", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "big_mode", checked);
+            }
+        });
+        hint("자판 키와 글자, 마이크를 크게 합니다. 어르신이 쓰기 편합니다.");
+        toggle("쉬운 안내 (글자)", Store.flagOn(this, "easy_guide", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "easy_guide", checked);
+            }
+        });
+        hint("마이크를 누르면 '🎤 말씀하세요', 다 말하면 '✅ 입력되었습니다'를 크게 보여 줍니다. 한 번에 한 답씩 받습니다.");
+        toggle("쉬운 안내 (소리)", Store.flagOn(this, "easy_voice", false), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "easy_voice", checked);
+            }
+        });
+        hint("'말씀하세요', '입력되었습니다'를 소리로도 알려 줍니다 (휴대폰의 글 읽어 주기 엔진 사용). "
+                + "안내가 끝난 뒤에 듣기 시작해 안내 소리가 글로 들어가지 않습니다. '쉬운 안내 (글자)'와 함께 켜세요.");
+
         section("삼성 키보드와 함께 쓰기");
         toggle("마이크만 보이기", Store.flagOn(this, "mic_only", false), new CompoundButton.OnCheckedChangeListener() {
             @Override

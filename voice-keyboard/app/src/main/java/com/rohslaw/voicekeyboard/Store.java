@@ -231,6 +231,7 @@ public final class Store {
     public static int getKeyText(Context c) { return sp(c).getInt("key_text", 1); }
     public static void setKeyText(Context c, int v) { sp(c).edit().putInt("key_text", v).apply(); }
     public static float keyTextScale(Context c) {
+        if (flagOn(c, "big_mode", false)) return 1.5f;     // 큰 글씨·큰 단추 모드
         float[] s = {0.85f, 1f, 1.15f, 1.3f};
         int v = getKeyText(c);
         return s[Math.max(0, Math.min(3, v))];
