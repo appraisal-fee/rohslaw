@@ -24,11 +24,14 @@ import art
 import bank
 import borrow
 import engine
+import evidence
 import export
+import feedback
 import fixes
 import flow
 import insight
 import learn
+import lineage
 import numcheck
 import outline
 import prev
@@ -41,7 +44,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.5"
+VERSION = "5.6"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -340,6 +343,11 @@ HELP = """[쓰는 순서]
   [화면에 알맞은 글자 크기 제안]은 글이 화면에서 차지하는 비중을 재어 알맞은 크기를 권합니다.
 · 미리보기 아래 한 줄: 지금 쪽의 글자가 맨 뒷자리에서 읽히는지 알려 줍니다. (초록 읽힘 · 주황 조금 작음 · 빨강 작음)
 · [전체 미리보기]: 만들어질 PPT의 모든 쪽을 한눈에 봅니다.
+· [도구] → 점검 → 숫자 따라 고치기: 표 · 차트의 숫자를 고치면 그 숫자를 옮겨 쓴 다른 장 · 그래프 · 해석 · 제목까지 한 번에 따라 고칩니다.
+· [도구] → 점검 → 근거 추적: 문장마다 원문 근거를 발표자 메모에 달고, 원문에 없는 문장을 가려냅니다.
+· [도구] → 점검 → 환자 이름을 가명으로: 같은 사람은 모든 장에서 같은 가명(환자 A)으로 바꿉니다. 대응표는 이 PC에만 둡니다.
+· [도구] → 점검 → 발표 환경에 맞게 다시 짜기: 거리 · 화면 · 비율 · 흑백 인쇄에 맞춰 글자 · 표 · 그래프를 다시 짭니다.
+· [도구] → 발표 → 지난 발표에서 배운 대로 맞추기: 발표 화면에서 잰 시간 · 건너뛴 쪽 · 질문을 다음 자료에 반영합니다.
 · [도구] → 자동으로 만들기 → 그래프 자동 추천: 숫자가 든 표에 어울리는 그래프를 권하고 만들어 줍니다.
 · [도구] → 자료 → 엑셀로 대시보드 만들기: 엑셀 숫자로 지표 카드와 그래프를 한 장에 모읍니다.
 · 미리보기의 글을 누르면 그 자리에서 바로 고칩니다. [다른 모양 보기]는 같은 내용을 다른 모양 세 가지로 그려 보여 줍니다.
@@ -2039,6 +2047,44 @@ class PurposeDialog(QDialog):
         self.label, self.steps = name, steps; self.accept()
 
 
+class EnvDialog(QDialog):
+    """발표 환경: 거리 · 화면 너비 · 화면 비율 · 흑백 인쇄를 한 묶음으로 넣으면 그에 맞게 글자 · 쪽 나눔 · 표 · 그래프를 다시 짠다."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.setWindowTitle("발표 환경에 맞게 다시 짜기"); self.main = main
+        g = QGridLayout(self); g.setContentsMargins(16, 14, 16, 14); g.setHorizontalSpacing(10); g.setVerticalSpacing(8)
+        lab = QLabel("발표하는 곳을 알려 주면 글자 크기만이 아니라 쪽 나눔, 표, 그래프 종류까지 그곳에 맞게 다시 짭니다.\n[되돌리기]로 돌아갈 수 있습니다.", objectName="hint"); lab.setWordWrap(True)
+        g.addWidget(lab, 0, 0, 1, 2)
+        room = main.cfg.get("room", {}); self.envs = main.cfg.get("envs", {})
+        self.name = QComboBox(); self.name.setEditable(True); self.name.addItems(list(self.envs)); self.name.setCurrentText(main.cfg.get("env_last", "") if main.cfg.get("env_last") in self.envs else "")
+        self.name.lineEdit().setPlaceholderText("예) 대강당, 7층 회의실 (적어 두면 다음에 고르기만 하면 됩니다)")
+        self.name.setToolTip("발표 장소의 이름입니다. 적어 두면 이 환경을 간직해 다음에는 고르기만 하면 됩니다.")
+        self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 20))
+        self.dist.setToolTip("화면에서 맨 뒷자리까지의 거리입니다.")
+        self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", room.get("dist", 20) / 4))
+        self.screen.setToolTip("화면의 가로 너비입니다. 모르면 거리의 4분의 1쯤으로 넣으세요.")
+        self.ratio = Combo(); self.ratio.addItem("16:9 (넓은 화면)", "16:9"); self.ratio.addItem("4:3 (옛 화면 · 빔 프로젝터)", "4:3"); self.ratio.setCurrentIndex(1 if main.opt.get("ratio") == "4:3" else 0)
+        self.ratio.setToolTip("발표하는 곳 화면의 가로세로 비율입니다.")
+        self.mono = QCheckBox("흑백으로 인쇄해 나눠 준다"); self.mono.setToolTip("켜면 색에 기대지 않는 서식으로 바꾸고, 색으로만 구분되는 원 · 도넛 · 누적 그래프를 막대로 바꿉니다.")
+        for r, (n, w) in enumerate((("장소 이름", self.name), ("맨 뒷자리까지 거리", self.dist), ("화면 가로 너비", self.screen), ("화면 비율", self.ratio), ("", self.mono)), 1):
+            if n:
+                g.addWidget(QLabel(n, objectName="field"), r, 0)
+            g.addWidget(w, r, 1)
+        self.name.currentTextChanged.connect(self.load)
+        ok = QPushButton("이 환경에 맞게 다시 짜기", objectName="primary"); ok.setToolTip("화면 비율 → 글자 크기 → 읽기 어려운 표를 그래프나 두 장으로 → 흑백 대비 순으로 다시 짭니다."); ok.clicked.connect(self.accept)
+        no = QPushButton("닫기"); no.setToolTip("바꾸지 않고 닫습니다."); no.clicked.connect(self.reject)
+        h = QHBoxLayout(); h.addWidget(ok, 2); h.addWidget(no, 1); g.addLayout(h, 6, 0, 1, 2)
+        self.load(self.name.currentText())
+
+    def load(self, name):
+        e = self.envs.get(name)
+        if e:
+            self.dist.setValue(e.get("dist", 20)); self.screen.setValue(e.get("screen", 5)); self.ratio.setCurrentIndex(1 if e.get("ratio") == "4:3" else 0); self.mono.setChecked(bool(e.get("mono")))
+
+    def value(self):
+        return dict(name=self.name.currentText().strip(), dist=self.dist.value(), screen=self.screen.value(), ratio=self.ratio.currentData(), mono=self.mono.isChecked())
+
+
 class CoachDialog(QDialog):
     """길잡이: 파일을 넣은 뒤 PPT가 될 때까지, 순서대로 '왜 하는지'를 설명하고 지금 자료에 맞는 제안을 한다."""
     def __init__(self, main):
@@ -2264,14 +2310,17 @@ def page_seconds(pg, memo=0):
     return 20 + shown / 6 + memo / 5.5
 
 
+ROLE_PACE = {}        # 장의 성격 → 실제/어림 비율 (발표 화면에서 잰 것으로 배운다)
+
+
 def est_list(pages, slides):
     out, seen = [], set()
     for idx, pg in pages:
         memo = 0
         if idx not in seen and 0 <= idx < len(slides):
             seen.add(idx)       # 줄여서 메모로 옮긴 줄 · 원문 줄은 말하지 않는 것으로 본다
-            memo = sum(len(l) for l in engine.body_lines(slides[idx].get("body", ""), True)[1].split("\n") if not l.startswith(("[줄인 내용]", "[원문]")))
-        out.append(page_seconds(pg, memo))
+            memo = sum(len(l) for l in engine.body_lines(slides[idx].get("body", ""), True)[1].split("\n") if not l.startswith(("[줄인 내용]", "[원문]", "[근거]", "[근거 없음]", "[원문 표]")))
+        out.append(page_seconds(pg, memo) * (ROLE_PACE.get(feedback.role_of(slides[idx]), 1.0) if ROLE_PACE and 0 <= idx < len(slides) else 1.0))
     return out
 
 
@@ -2613,6 +2662,7 @@ class Main(QMainWindow):
         self.followups = []; self.trail = []; self.replaying = False; self.dirty = False; self.commands = {}; self.next_fn = None; self.cur_issues = []
         self.book = learn.Book(os.path.join(data_dir(), "고침기억.json"))
         self.bank = bank.Bank(os.path.join(data_dir(), "슬라이드은행.json"))
+        self.ledger = {}; self.talks = feedback.Store(os.path.join(data_dir(), "발표기록.json")); ROLE_PACE.clear(); ROLE_PACE.update(self.talks.paces())
         self.opt = dict(engine.DEFAULT_OPT); self.opt.update(load_json("기본설정.json", {}))
         engine.set_opt(self.opt)
         self.saver = QTimer(self); self.saver.setSingleShot(True); self.saver.setInterval(1500); self.saver.timeout.connect(self.autosave)
@@ -2683,10 +2733,14 @@ class Main(QMainWindow):
             b = QPushButton(name); b.setFixedWidth(104); b.clicked.connect(fn); h.addWidget(b)
         bt = QPushButton("도구 ▾"); bt.setFixedWidth(104); tm = QMenu(self); tm.setToolTipsVisible(True); bt.setMenu(tm); h.addWidget(bt)
         groups = (
-            ("점검", (("숫자 어긋남 살피기", self.show_numbers, "같은 항목의 숫자가 장마다 다르거나, 합계가 틀리거나, 비율 합이 100%가 아닌 곳을 찾습니다."),
+            ("점검", (("숫자 따라 고치기  (숫자 계보)", self.follow_numbers, "표나 차트의 숫자(원본)를 고친 뒤 누르면, 그 숫자를 옮겨 쓴 다른 장 · 그래프 · 해석 문장 · 결론형 제목 · 핵심 요약까지 한 번에 따라 고칩니다.\n손으로 다른 숫자를 적어 둔 곳은 고치지 않고 알려 줍니다. 엑셀과 묶인 표는 엑셀부터 다시 읽습니다."),
+                    ("근거 추적  (문장마다 원문 달기)", self.trace_evidence, "슬라이드의 문장마다 원문 어느 줄에서 왔는지 찾아 발표자 메모에 달고, 원문에 없는 문장을 가려냅니다.\n근거 대조표를 워드 문서로 뽑을 수도 있습니다."),
+                    ("발표 환경에 맞게 다시 짜기", self.reflow, "거리 · 화면 너비 · 화면 비율 · 흑백 인쇄 여부를 한 묶음으로 넣으면 글자 크기, 쪽 나눔, 읽기 어려운 표, 그래프 종류까지 그에 맞게 다시 짭니다."),
+                    ("숫자 어긋남 살피기", self.show_numbers, "같은 항목의 숫자가 장마다 다르거나, 합계가 틀리거나, 비율 합이 100%가 아닌 곳을 찾습니다."),
                     ("논리 흐름 점검", self.check_flow, "배경 · 현황 · 문제 · 대책 · 일정 · 효과 가운데 빠진 고리를 찾습니다. 빠진 장의 틀을 넣어 줄 수도 있습니다."),
                     ("원문 대조 보기", self.show_source, "슬라이드의 글이 원문 어디에서 왔는지 나란히 보여 줍니다. 빠지거나 바뀐 줄에 색을 칠합니다."),
                     ("거리에 맞춘 글자 크기  (맨 뒷자리 검사)", self.room_check, "맨 뒷자리까지의 거리(기본 20m)를 넣으면 필요한 글자 크기를 셈해 알려 주고, 누르면 모든 슬라이드의 글자를 그에 맞게 키웁니다."),
+                    ("환자 이름을 가명으로  (같은 사람은 같은 가명)", self.pseudonymize, "환자 이름과 등록번호를 그냥 가리지 않고, 같은 사람은 모든 장에서 같은 가명(환자 A, 환자 B)으로 바꿉니다.\n사례의 흐름은 읽히고 누구인지는 드러나지 않습니다. 대응표는 이 PC에만 두고 PPT에는 넣지 않습니다."),
                     ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                     ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."))),
             ("자동으로 만들기", (("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
@@ -2702,6 +2756,7 @@ class Main(QMainWindow):
                            ("윗분용 3장 판 저장", self.save_brief, "표지와 결론 · 대책 · 효과 순으로 고른 3장만 담은 짧은 PPT를 따로 저장합니다. 지금 작업은 바뀌지 않습니다."))),
             ("발표", (("예행연습  (내 말 빠르기 익히기)", self.rehearse, "장을 넘기며 말해 보면 걸린 시간을 재어, 다음부터 발표 시간 어림에 씁니다."),
                     ("발표 화면  (시간 따라잡기)", self.present, "발표 시간을 넣고 시작하면 늦는지 알려 주고, 늦으면 건너뛰어도 되는 쪽을 권합니다. 질문 · 결정 사항도 적을 수 있습니다."),
+                    ("지난 발표에서 배운 대로 맞추기", self.apply_learned, "발표 화면에서 잰 쪽별 시간 · 건너뛴 쪽 · 질문이 나온 쪽을 장의 성격별로 기억해 두었다가, 지금 자료에 미리 반영합니다.\n자주 건너뛴 성격의 장은 줄이고, 질문이 나왔던 성격의 장에는 준비 메모를 붙입니다."),
                     ("후속 조치 문서 만들기", self.follow_up, "발표에서 적은 질문 · 결정 사항 · 할 일을 담당 · 기한과 함께 워드 문서로 만듭니다."))),
             ("자료", (("슬라이드 은행", self.open_bank, "전에 만든 장을 찾아 지금 작업에 넣습니다."),
                     ("엑셀로 대시보드 만들기", self.excel_dashboard, "엑셀 파일을 고르면 시트마다 숫자를 읽어 지표 카드와 그래프를 한 장에 모은 대시보드 장을 만듭니다.\n그래프 종류는 숫자 모양을 보고 알아서 고릅니다. (시트 4개 · 항목 8개까지)"),
@@ -3338,6 +3393,240 @@ class Main(QMainWindow):
         if label:
             self.statusBar().showMessage(f"'{label.split('  (')[0]}' 순서를 마쳤습니다:  {describe_steps(steps)}")
 
+    # ── 5.6: 숫자 계보 · 근거 추적 · 일관 가명 · 발표 실측 되먹임 · 발표 환경 재조판
+    def follow_numbers(self, quiet=False):
+        """숫자 따라 고치기: 원본(표 · 차트)의 숫자가 바뀐 것을 찾아, 옮겨 쓴 곳까지 한 번에 고친다. → 결과 dict 또는 None"""
+        if not self.need_slides():
+            return None
+        self.snap(); xl = 0
+        for sl in self.slides:                              # 엑셀과 묶인 표는 엑셀부터 다시 읽는다
+            if sl.get("_xl") and os.path.exists(sl["_xl"]):
+                try:
+                    before = sl["body"]; self.set_rows(sl, grid_from_file(sl["_xl"])); xl += sl["body"] != before
+                except Exception:
+                    pass
+        if not self.ledger:
+            self.ledger = lineage.snapshot(self.slides)
+        chs = lineage.changes(self.slides, self.ledger)
+        if not chs:
+            self.undo.pop()
+            if not quiet:
+                QMessageBox.information(self, APP, f"원본 숫자가 바뀐 곳이 없습니다.\n\n지금 기억하고 있는 원본 숫자는 {len(self.ledger)}개입니다. 표나 차트의 숫자를 고친 뒤 다시 누르면,\n그 숫자를 옮겨 쓴 다른 장 · 그래프 · 해석 문장 · 제목까지 한 번에 따라 고칩니다.")
+            return dict(fixed=[], differ=[], redone=0, titles=0, changed=[])
+        rep_ = lineage.propagate(self.slides, chs); rep_["changed"] = chs
+        if any(x.get("_sum") for x in self.slides):
+            keep = self.replaying; self.replaying = True
+            try:
+                self.make_summary(); self.undo.pop()
+            finally:
+                self.replaying = keep
+        for j in {j for j, *_ in rep_["fixed"]}:
+            self.slides[j]["_mark"] = "갱신"
+        self.ledger = lineage.snapshot(self.slides)
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        if not quiet:
+            show = lambda v, u: numcheck.show(v, u)
+            lines = [f"· {c['title'][:12]} · {c['row']}{' ' + c['col'] if c['col'] else ''}:  {show(c['old'], c['unit'])} → {show(c['new'], c['unit'])}" for c in chs[:8]]
+            where = sorted({j + 1 for j, *_ in rep_["fixed"]})
+            msg = f"원본 숫자 {len(chs)}개가 바뀌었습니다.\n\n" + "\n".join(lines) + (f"\n… 외 {len(chs) - 8}개" if len(chs) > 8 else "")
+            msg += f"\n\n따라 고친 곳: {len(rep_['fixed'])}군데" + (f"  ({', '.join(f'{n}장' for n in where[:10])})" if where else "")
+            msg += f"\n다시 쓴 해석: {rep_['redone']}장 · 다시 쓴 결론형 제목: {rep_['titles']}개" + (f" · 엑셀에서 다시 읽은 표: {xl}장" if xl else "")
+            if rep_["differ"]:
+                msg += "\n\n원본과 다른 숫자가 적힌 곳 (고치지 않았습니다. 확인해 주세요)\n" + "\n".join(f"· {j + 1:02d}장  {t[:40]}" for j, t in rep_["differ"][:6])
+            QMessageBox.information(self, APP, msg + "\n\n[되돌리기]로 돌아갈 수 있습니다.")
+        return rep_
+
+    def trace_evidence(self, mode=None):
+        """근거 추적. mode: 'memo'(메모에 달기) · 'docx'(대조표 저장) · 'clear'(단 것 지우기)"""
+        if not self.need_slides():
+            return None
+        for sl in self.slides:
+            evidence.clear(sl)
+        rows = evidence.trace(self.slides, self.split_text or self.src.toPlainText())
+        counts = {st: sum(1 for r in rows if r["state"] == st) for st in evidence.STATES}
+        if mode is None:
+            none = [r for r in rows if r["state"] == evidence.STATES[3]]
+            text = "슬라이드의 문장 " + str(len(rows)) + "개를 원문과 맞춰 봤습니다.\n\n" + "\n".join(f"· {k}: {v}개" for k, v in counts.items())
+            if none:
+                text += "\n\n원문에서 찾지 못한 문장\n" + "\n".join(f"· {r['slide'] + 1:02d}장  {r['text'][:44]}" for r in none[:6]) + (f"\n… 외 {len(none) - 6}개" if len(none) > 6 else "")
+            box = QMessageBox(QMessageBox.Question, APP, text, parent=self)
+            b1 = box.addButton("발표자 메모에 근거 달기", QMessageBox.AcceptRole); b2 = box.addButton("근거 대조표 저장 (워드)", QMessageBox.AcceptRole)
+            b3 = box.addButton("달아 둔 근거 지우기", QMessageBox.DestructiveRole); box.addButton("닫기", QMessageBox.RejectRole); box.exec()
+            mode = {b1: "memo", b2: "docx", b3: "clear"}.get(box.clickedButton())
+        if mode == "memo":
+            self.snap(); n = evidence.annotate(self.slides, rows)
+            self.statusBar().showMessage(f"{n}장의 발표자 메모에 근거를 달았습니다. 원문에 없는 문장 {counts[evidence.STATES[3]]}개는 '[근거 없음]'으로 표시했습니다.")
+        elif mode == "docx":
+            path = self.export_path("근거 대조표 저장", " 근거 대조표.docx", "워드 (*.docx)")
+            if path:
+                try:
+                    evidence.to_docx(path, self.slides, rows, self.safe_name()); self.statusBar().showMessage(f"근거 대조표를 만들었습니다: {path}")
+                except Exception as e:
+                    QMessageBox.warning(self, APP, f"근거 대조표를 만들지 못했습니다.\n\n{e}")
+        elif mode == "clear":
+            self.snap(); self.statusBar().showMessage("달아 둔 근거 메모를 지웠습니다.")
+        if mode in ("memo", "clear"):
+            self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        return rows
+
+    def alias_path(self):
+        d = os.path.join(data_dir(), "가명 대응표"); os.makedirs(d, exist_ok=True)
+        return os.path.join(d, self.safe_name() + ".json")
+
+    def pseudonymize(self, extra=None, quiet=False):
+        """환자 이름과 등록번호를, 같은 사람은 같은 가명으로 바꾼다. 대응표는 이 PC에만 둔다. → 대응표"""
+        if not self.need_slides():
+            return None
+        known = load_json(os.path.join("가명 대응표", self.safe_name() + ".json"), {}) if os.path.exists(self.alias_path()) else {}
+        if extra is None:
+            found = privacy.people(self.slides)
+            text, ok = QInputDialog.getText(self, "환자 이름을 가명으로", f"알아본 이름: {', '.join(n for _, n in found) or '없음'}\n\n프로그램은 '환자명: 홍길동', '홍길동(남/54세)'처럼 적힌 이름만 알아봅니다.\n더 바꿀 이름이 있으면 쉼표로 나눠 적어 주세요. (없으면 비워 두고 확인)")
+            if not ok:
+                return None
+            extra = [x for x in re.split(r"[,，\s]+", text) if x.strip()]
+        table = privacy.alias_table(self.slides, extra, known)
+        used = {k: v for k, v in table.items() if any(k in (x.get("title", "") + x.get("body", "")) for x in self.slides)}
+        if not used:
+            if not quiet:
+                QMessageBox.information(self, APP, "가명으로 바꿀 이름이나 등록번호를 찾지 못했습니다.")
+            return {}
+        self.snap(); n = privacy.pseudonymize(self.slides, table)
+        src = self.src.toPlainText(); holder = [dict(title="", body=src), dict(title="", body=self.split_text)]; privacy.pseudonymize(holder, table)
+        self.loading = True; self.src.setPlainText(holder[0]["body"]); self.loading = False; self.split_text = holder[1]["body"]
+        fl = [dict(title="", body=json.dumps(self.followups, ensure_ascii=False))]; privacy.pseudonymize(fl, table); self.followups = json.loads(fl[0]["body"])
+        try:
+            json.dump(table, open(self.alias_path(), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        except Exception:
+            pass
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        if not quiet:
+            lines = "\n".join(f"· {k[0]}{'○' * (len(k) - 1) if not k.isdigit() else '*' * (len(k) - 1)}  →  {v}" for k, v in list(used.items())[:10])
+            QMessageBox.information(self, APP, f"{len(used)}명(건)을 가명으로 바꿨습니다. 모두 {n}곳.\n\n{lines}\n\n같은 사람은 모든 장에서 같은 가명입니다. 왼쪽 원문 칸도 함께 바꿨습니다.\n"
+                                               f"대응표(실제 이름 ↔ 가명)는 이 PC에만 있고 PPT에는 들어가지 않습니다.\n{self.alias_path()}\n\n이름 꼴이 아닌 식별 정보(주소 · 병실 · 날짜 조합 등)는 직접 확인해 주세요.")
+        return used
+
+    def record_talk(self, d):
+        """발표 화면에서 잰 것을 장의 성격별로 적어 둔다."""
+        try:
+            d.stamp()
+        except Exception:
+            pass
+        if sum(d.spent) < 20:                               # 넘겨 보기만 한 것은 배우지 않는다
+            return 0
+        asked = {n.get("slide") for n in d.notes if "질문" in str(n.get("kind", ""))}
+        rows, seen = [], {}
+        for j, (idx, pg) in enumerate(d.pages):
+            if not (0 <= idx < len(self.slides)) or self.slides[idx].get("kind") in ("표지", "간지", "맺음") or getattr(pg, "appendix", False):
+                continue
+            r = seen.setdefault(idx, dict(role=feedback.role_of(self.slides[idx]), plan=0.0, spent=0.0, skipped=True, asked=(idx + 1) in asked))
+            r["plan"] += d.plan[j] if j < len(d.plan) else 0; r["spent"] += d.spent[j]; r["skipped"] = r["skipped"] and (j in d.skipped or d.spent[j] < 1.5)
+        rows = list(seen.values()); n = self.talks.record(rows)
+        ROLE_PACE.clear(); ROLE_PACE.update(self.talks.paces())
+        if n:
+            self.statusBar().showMessage(f"이번 발표에서 장의 성격 {n}가지를 배웠습니다. 다음 자료에서 [도구] → 발표 → 지난 발표에서 배운 대로 맞추기로 씁니다.")
+        return n
+
+    def apply_learned(self, quiet=False):
+        """지난 발표에서 배운 것을 지금 자료에 미리 반영한다. → dict(cut=줄인 장, ask=준비 메모를 단 장)"""
+        if not self.need_slides():
+            return None
+        L = self.talks.learned()
+        if not L:
+            if not quiet:
+                QMessageBox.information(self, APP, "아직 배운 것이 없습니다.\n\n[도구] → 발표 → 발표 화면으로 발표(또는 연습)를 한 번 하면, 쪽마다 걸린 시간 · 건너뛴 쪽 · 질문이 나온 쪽을\n장의 성격(배경 · 현황 · 문제 · 방안 · 일정 · 효과 등)별로 기억합니다.")
+            return dict(cut=[], ask=[])
+        skip = {r for r, v in L.items() if v["skip"] >= 0.5}; ask = {r for r, v in L.items() if v["ask"] >= 0.3}
+        lines = [f"· {r}: 발표 {v['n']}번" + (f" · 어림보다 {v['pace']:.1f}배 걸림" if abs(v["pace"] - 1) >= 0.15 else "") + (f" · {v['skip'] * 100:.0f}% 건너뜀" if v["skip"] else "") + (f" · {v['ask'] * 100:.0f}% 질문 나옴" if v["ask"] else "") for r, v in L.items()]
+        if not quiet and QMessageBox.question(self, APP, "지난 발표에서 배운 것\n\n" + "\n".join(lines[:12]) + "\n\n지금 자료에 반영할까요?\n· 자주 건너뛴 성격의 장 → 장마다 3줄로 줄임 (줄인 줄은 메모로)\n· 질문이 나왔던 성격의 장 → 준비 메모와 예상 질문을 붙임\n· 발표 시간 어림은 이미 성격별 빠르기로 셈하고 있습니다.") != QMessageBox.Yes:
+            return None
+        self.snap(); cut, asked = [], []
+        TAGQ = "메모: [예상 질문] "
+        for i, sl in enumerate(self.slides):
+            if sl.get("kind") in ("표지", "간지", "맺음"):
+                continue
+            role = feedback.role_of(sl)
+            if role in skip and summarize.can_cut(sl, 3) and summarize.cut_rule(sl, 3):
+                cut.append(i)
+            if role in ask and not any(l.startswith(TAGQ + "지난 발표") for l in sl.get("body", "").splitlines()):
+                sl["body"] = sl.get("body", "").rstrip("\n") + f"\n{TAGQ}지난 발표에서 '{role}' 장에서 질문이 나왔습니다. 근거 숫자와 출처, 다음 조치를 미리 준비하세요."; asked.append(i)
+        if asked:
+            found = questions.find(self.slides)
+            if found:
+                self.slides = questions.apply(self.slides, found)
+        if not cut and not asked:
+            self.undo.pop()
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        self.statusBar().showMessage(f"배운 대로 맞췄습니다: 줄인 장 {len(cut)}장 · 질문 준비 메모 {len(asked)}장. 발표 시간 어림도 성격별 빠르기를 따릅니다.")
+        return dict(cut=cut, ask=asked)
+
+    def reflow(self, env=None):
+        """발표 환경에 맞게 다시 짜기. env: dict(name, dist, screen, ratio, mono) → 한 일 목록"""
+        if not self.need_slides():
+            return None
+        if env is None:
+            d = EnvDialog(self)
+            if d.exec() != QDialog.Accepted:
+                return None
+            env = d.value()
+        self.snap(); did = []; keep_replay = self.replaying
+        if env.get("name"):
+            self.cfg.setdefault("envs", {})[env["name"]] = {k: env[k] for k in ("dist", "screen", "ratio", "mono")}; self.cfg["env_last"] = env["name"]
+        self.cfg["room"] = dict(on=True, dist=env["dist"], screen=env["screen"], auto=False); save_json("config.json", self.cfg)
+        if self.opt.get("ratio") != env["ratio"]:
+            self.opt["ratio"] = env["ratio"]; did.append(f"화면 비율을 {env['ratio']}로 바꿈")
+        if env.get("mono"):
+            i = next((k for k, t in enumerate(engine.THEMES) if t["name"] == "흑백 굵은 글씨"), None)
+            if i is not None and self.designs.currentRow() != i:
+                self.designs.blockSignals(True); self.designs.setCurrentRow(i); self.designs.blockSignals(False); self.last_design = i; did.append("서식을 '흑백 굵은 글씨'로 바꿈")
+            n = 0
+            for sl in self.slides:
+                if sl.get("kind") in ("차트", "대시보드"):
+                    new = re.sub(r"^(\s*)\[(?:원|도넛)\]", r"\1[가로막대]", sl["body"], flags=re.M); new = re.sub(r"^(\s*)\[누적\]", r"\1[막대]", new, flags=re.M)
+                    if new != sl["body"]:
+                        sl["body"] = new; n += 1
+            if n:
+                did.append(f"색으로만 구분되는 그래프 {n}장을 막대로 바꿈")
+        self.opt_changed()
+        self.replaying = True
+        try:
+            was = self.opt["scale"]; self.fit_distance(quiet=True)
+            if abs(self.opt["scale"] - was) > 0.001:
+                did.append(f"글자 크기를 {round(was * 100)}% → {round(self.opt['scale'] * 100)}%로 맞춤")
+            need = self.need_pt(); small = [n - 1 for n in self.small_tables(self.pages, need)]; charted = split2 = 0
+            for i in sorted(set(small), reverse=True):
+                sl = self.slides[i]
+                if sl.get("kind") != "표":
+                    continue
+                rows = engine.parse_rows([l for l in engine.body_lines(sl.get("body", "")) if "|" in l or "\t" in l])
+                memo = [l for l in sl["body"].splitlines() if engine.MEMO.match(l)]
+                cats, ser, timed = insight.series_of(sl, other=True)
+                if 2 <= len(cats) <= 10 and ser and len(ser) <= 3 and not env.get("keep_tables"):
+                    kind, _ = insight.chart_type(cats, ser, timed)
+                    if env.get("mono") and kind in ("도넛", "원", "누적"):
+                        kind = "가로막대"
+                    sl["kind"] = "차트"; sl["body"] = "\n".join([insight.chart_body(cats, ser, kind)] + memo + ["메모: [원문 표] " + " | ".join(r) for r in rows]); charted += 1
+                elif rows and len(rows[0]) >= 4:
+                    nc = len(rows[0]); mid = 1 + (nc - 1 + 1) // 2
+                    a = [" | ".join(r[:mid]) for r in rows]; b = [" | ".join([r[0]] + r[mid:]) for r in rows if len(r) > mid or r is rows[0]]
+                    t = sl.get("title", "")
+                    self.slides[i:i + 1] = [dict(sl, title=f"{t} (1)", body="\n".join(a + memo)), dict(kind="표", title=f"{t} (2)", body="\n".join(b))]; split2 += 1
+            if charted:
+                did.append(f"뒷자리에서 읽기 어려운 표 {charted}장을 그래프로 바꿈 (원래 표는 발표자 메모에 둠)")
+            if split2:
+                did.append(f"칸이 많은 표 {split2}장을 두 장으로 나눔")
+            self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+            left = [n for n in self.small_tables(self.pages, need) if self.slides[n - 1].get("kind") == "표"]
+        finally:
+            self.replaying = keep_replay
+        if not did:
+            did.append("바꿀 것이 없습니다. 지금 모습이 이 환경에 맞습니다.")
+        if left:
+            did.append(f"아직 글자가 작은 표: {', '.join(f'{n}장' for n in left[:8])}  (나누거나 그래프로 바꿀 수 없는 표입니다. 줄이나 칸을 줄여 주세요)")
+        if not keep_replay:
+            QMessageBox.information(self, APP, f"{(env.get('name') or '이 환경')}  ·  맨 뒷자리 {env['dist']:g}m · 화면 {env['screen']:g}m · {env['ratio']}" + (" · 흑백 인쇄" if env.get("mono") else "")
+                                    + f"\n필요한 글자 크기: {need:.0f}pt 이상\n\n" + "\n".join("· " + x for x in did) + "\n\n[되돌리기]로 돌아갈 수 있습니다.")
+        return did
+
     # ── 5.5: 길잡이 · 화면에 알맞은 글자 크기
     def open_coach(self):
         if not self.need_slides():
@@ -3469,6 +3758,10 @@ class Main(QMainWindow):
                 nums = len(numcheck.find(m.slides))
             except Exception:
                 nums = 0
+            moved = len(lineage.changes(m.slides, m.ledger)) if m.ledger else 0
+            if moved:
+                return (f"표 · 차트의 원본 숫자 {moved}개가 처음과 달라졌습니다. 그 숫자를 옮겨 쓴 다른 장도 함께 고쳐야 합니다.",
+                        [("숫자 따라 고치기", m.follow_numbers, "바뀐 원본 숫자를 옮겨 쓴 다른 장 · 그래프 · 해석 문장 · 제목까지 한 번에 고칩니다."), ("근거 추적", m.trace_evidence, "문장마다 원문 근거를 찾아 메모에 답니다.")])
             text = f"확인할 곳 {n}장 · 숫자가 어긋나 보이는 곳 {nums}건"
             if n:
                 return text + "\n저장하기 전에 고쳐 두면 좋습니다.", [("모두 알아서 고치기", lambda: m.auto_fix_all(quiet=True), "프로그램이 고칠 수 있는 것을 한꺼번에 고칩니다."), ("맞춤법 점검", m.spell_check, "틀리기 쉬운 맞춤법과 띄어쓰기를 찾습니다.")]
@@ -4034,6 +4327,7 @@ class Main(QMainWindow):
             return
         self.cfg["talk"] = want; save_json("config.json", self.cfg)
         d = PresentDialog(self, want); d.exec()
+        self.record_talk(d)
         if d.notes:
             self.followups += d.notes; self.touch()
             if QMessageBox.question(self, APP, f"질문 · 결정 사항 {len(d.notes)}건을 적었습니다.\n지금 후속 조치 문서를 만들까요?") == QMessageBox.Yes:
@@ -5054,7 +5348,7 @@ class Main(QMainWindow):
     # ── 작업 상태 · 자동 저장
     def state(self):
         return dict(version=VERSION, slides=self.slides, opt=self.opt, design=self.designs.currentRow(), followups=self.followups,
-                    src_files=self.src_files, split_text=self.split_text,
+                    src_files=self.src_files, split_text=self.split_text, ledger=self.ledger,
                     template=self.template, source=self.src.toPlainText())
 
     def set_state(self, st):
@@ -5065,6 +5359,7 @@ class Main(QMainWindow):
         engine.set_opt(self.opt)
         self.src_files = [list(x) for x in st.get("src_files", []) if isinstance(x, (list, tuple)) and len(x) == 2]
         self.split_text = st.get("split_text", st.get("source", ""))
+        self.ledger = {str(k): [float(v[0]), str(v[1])] for k, v in (st.get("ledger") or {}).items() if isinstance(v, (list, tuple)) and len(v) == 2} or lineage.snapshot(self.slides)
         self.src.setPlainText(st.get("source", "")); self.followups = [n for n in st.get("followups", []) if isinstance(n, dict)]
         self.template = st.get("template", "") if os.path.exists(st.get("template", "") or "") else ""
         self.b_tpl.setText(f"내 양식: {os.path.basename(self.template)}  (끄려면 디자인을 고르세요)" if self.template else "내 양식 불러오기 (.pptx)")
@@ -5213,7 +5508,7 @@ class Main(QMainWindow):
             return
         self.snap()
         self.slides = outline.parse_outline(text); self.split_text = text
-        done = self.finalize(self.slides)
+        done = self.finalize(self.slides); self.ledger = lineage.snapshot(self.slides)
         self.refresh_list(0); self.rebuild(); self.touch()
         tip = "  ·  순서 제안이 있습니다. (둘째 줄 [다음 할 일])" if any("차근차근" in o[0] for o in flow.suggestions(self.slides)) else ""
         self.statusBar().showMessage(f"슬라이드 {len(self.slides)}장으로 나눴습니다." + (f"  전에 고친 것 {len(done)}곳을 먼저 적용했습니다. (목록의 '기억' 표시)" if done else "") + tip)
@@ -5328,6 +5623,8 @@ class Main(QMainWindow):
         self.shape.setCurrentIndex(("기본", "2열", "카드").index(sh) + 1 if sh in ("기본", "2열", "카드") else 0)
         self.loading = False
         self.edit_snapped = False
+        for k_, v_ in lineage.snapshot(self.slides).items():          # 새로 생긴 표 · 차트의 숫자를 원본으로 적어 둔다 (이미 적은 값은 건드리지 않는다)
+            self.ledger.setdefault(k_, v_)
         self.show_hint(s); self.goto_slide(r)
 
     def show_hint(self, s):
@@ -5786,6 +6083,29 @@ def main():
             assert ds_["kind"] == "대시보드" and len(kp_) == 2 and len(ch_) == 2 and "| 92 |" in ds_["body"] and engine.save_pptx(w.slides, engine.THEMES[0], out) and engine.save_pptx(w.slides, engine.THEMES[-1], out), "엑셀 대시보드 실패"
             ov_ = OverviewDialog(w, w.pages, 0); assert ov_.lst.count() == len(w.pages) and w.size_line(w.pages[1]), "전체 미리보기·글자 크기 알림 실패"
             w.slides = keep_sl_; w.undo.clear(); w.refresh_list(0); w.rebuild()
+            # 5.6: 숫자 계보 · 근거 추적 · 일관 가명 · 발표 실측 되먹임 · 발표 환경 재조판
+            keep_sl_ = w.slides; keep_src_ = w.src.toPlainText(); keep_st_ = w.split_text
+            w.slides = [dict(kind="표지", title="가", body=""), dict(kind="표", title="민원 현황", body="월 | 건수\n1월 | 12\n2월 | 15\n3월 | 19"),
+                        dict(kind="목록", title="민원 현황 요약", body="- 3월 민원 건수는 19건으로 가장 많음\n- 환자명: 김철수\n- 김철수씨에게 설명함", _src="민원 현황 요약\n- 3월 민원 건수는 19건으로 가장 많습니다.\n- 환자명: 김철수"),
+                        dict(kind="표", title="부서별", body="부서 | 접수 | 처리 | 미처리 | 처리율\n외래 | 120 | 114 | 6 | 95%\n입원 | 98 | 89 | 9 | 91%")]
+            w.refresh_list(0); w.rebuild(); w.auto_charts("add"); w.ledger = lineage.snapshot(w.slides)
+            w.slides[1]["body"] = w.slides[1]["body"].replace("3월 | 19", "3월 | 27"); fn_ = w.follow_numbers(quiet=True)
+            assert len(fn_["changed"]) == 1 and "27건" in w.slides[3]["body"] and "3월 | 27" in w.slides[2]["body"] and not w.follow_numbers(quiet=True)["changed"], "숫자 계보 실패"
+            ev_ = w.trace_evidence("memo"); assert {r["state"] for r in ev_} >= {evidence.STATES[1], evidence.STATES[3]} and "[근거]" in w.slides[3]["body"] and "[근거 없음]" in w.slides[3]["body"], "근거 추적 실패"
+            evidence.to_docx(os.path.join(os.path.dirname(out), "근거.docx"), w.slides, ev_); w.trace_evidence("clear"); assert "[근거" not in w.slides[3]["body"]
+            al_ = w.pseudonymize(extra=[], quiet=True); assert al_ == {"김철수": "환자 A"} and "환자 A씨에게" in w.slides[3]["body"] and "김철수" not in json.dumps(w.state(), ensure_ascii=False) and os.path.exists(w.alias_path()), "일관 가명 실패"
+            os.remove(w.alias_path())
+            class Talk_: pass
+            tk_ = Talk_(); tk_.pages = w.pages; tk_.plan = est_list(w.pages, w.slides); tk_.spent = [p * 2 for p in tk_.plan]; tk_.skipped = set(); tk_.notes = [dict(slide=4, kind="질문", text="가")]; tk_.stamp = lambda: None
+            keep_talk_ = w.talks; w.talks = feedback.Store(os.path.join(os.path.dirname(out), "발표기록.json")); w.talks.clear()
+            assert w.record_talk(tk_) >= 1 and ROLE_PACE and w.apply_learned(quiet=True)["ask"], "발표 실측 되먹임 실패"
+            w.talks = keep_talk_; ROLE_PACE.clear(); ROLE_PACE.update(w.talks.paces())
+            keep_cfg_ = (dict(w.cfg.get("room", {})), dict(w.cfg.get("envs", {})), w.cfg.get("env_last"), dict(w.opt), w.designs.currentRow())
+            w.replaying = True; rf_ = w.reflow(dict(name="", dist=25, screen=4, ratio="4:3", mono=True)); w.replaying = False
+            assert w.opt["ratio"] == "4:3" and w.theme()["name"] == "흑백 굵은 글씨" and any("그래프로" in x or "두 장" in x for x in rf_) and engine.save_pptx(w.slides, w.theme(), out), "발표 환경 재조판 실패"
+            assert EnvDialog(w).value()["dist"] == 25
+            w.cfg["room"], w.cfg["envs"], w.cfg["env_last"] = keep_cfg_[0], keep_cfg_[1], keep_cfg_[2]; w.opt.clear(); w.opt.update(keep_cfg_[3]); engine.set_opt(w.opt); w.designs.setCurrentRow(keep_cfg_[4]); save_json("config.json", w.cfg)
+            w.slides = keep_sl_; w.loading = True; w.src.setPlainText(keep_src_); w.loading = False; w.split_text = keep_st_; w.ledger = lineage.snapshot(w.slides); w.undo.clear(); w.refresh_list(0); w.rebuild()
             op_ = os.path.join(os.path.dirname(out), "한 장 요약.pdf"); w.onepage_to(op_); assert os.path.getsize(op_) > 1000 and export.onepage(w.slides)["groups"], "한 장 요약본 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"

@@ -169,7 +169,7 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py", "lineage.py", "evidence.py", "feedback.py"))
 # 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
 import fixes
 import learn
@@ -233,3 +233,24 @@ assert insight.chart_type(["가", "나", "다"], [("건수", [5, 3, 2], "")], Fa
 engine.set_opt(dict(title_bold="off", body_bold="on")); _pg = engine.build_pages([dict(kind="목록", title="가", body="- 나")], engine.THEMES[0])[0][1]
 assert not any(o["bold"] for o in _pg.ops if o["op"] == "text" and o["role"] == "title") and all(o["bold"] for o in _pg.ops if o["op"] == "text" and o["role"] == ""); engine.set_opt()
 print("5.5 일터별 서식 · 대시보드 · 그래프 추천 · 굵기 확인 통과")
+
+# 5.6: 숫자 계보 · 근거 추적 · 일관 가명 · 발표 실측 되먹임
+import lineage, evidence, feedback, privacy
+_S = [dict(kind="표", title="민원 현황", body="월 | 건수\n1월 | 1,200\n2월 | 15\n3월 | 19"), dict(kind="차트", title="민원 현황 (그래프)", body="[막대]\n구분 | 건수\n1월 | 1200\n2월 | 15\n3월 | 19"),
+      dict(kind="목록", title="민원 현황 요약", body="- 3월 민원 건수는 19건으로 가장 많음\n- 1월: 1,200건\n- 2월: 14건"), dict(kind="목록", title="추진 일정", body="- 3월 19일 회의")]
+_led = lineage.snapshot(_S); assert len(_led) == 3
+_S[0]["body"] = _S[0]["body"].replace("3월 | 19", "3월 | 24").replace("1,200", "1,350").replace("2월 | 15", "2월 | 16")
+_ch = lineage.changes(_S, _led); assert [(c["row"], c["old"], c["new"]) for c in _ch] == [("1월", 1200.0, 1350.0), ("2월", 15.0, 16.0), ("3월", 19.0, 24.0)], _ch
+_rp = lineage.propagate(_S, _ch)
+assert "24건" in _S[2]["body"] and "1,350건" in _S[2]["body"] and "1월 | 1350" in _S[1]["body"] and "3월 | 24" in _S[1]["body"] and _S[3]["body"] == "- 3월 19일 회의", (_S, _rp)
+assert _rp["differ"] == [(2, "2월: 14건")] and not lineage.changes(_S, lineage.snapshot(_S))
+_E = [dict(kind="목록", title="배경", body="- 민원이 계속 늘고 있음\n- 응대 기준이 부서마다 다름\n- 새 시스템 도입이 필요함", _src="배경\n- 민원이 계속 늘고 있습니다.\n- 응대 기준이 부서마다 다름")]
+_rw = evidence.trace(_E, ""); assert [r["state"] for r in _rw] == [evidence.STATES[1], evidence.STATES[0], evidence.STATES[3]], _rw
+assert evidence.annotate(_E, _rw) == 1 and "[근거 없음] 새 시스템" in _E[0]["body"]; evidence.clear(_E[0]); assert "근거" not in _E[0]["body"]
+_P = [dict(kind="목록", title="사례", body="- 환자명: 김철수\n- 보호자: 박영희\n- 등록번호 12345678", _auto=["목록", "사례", "- 환자명: 김철수"]), dict(kind="목록", title="경과", body="- 이민호(남/54세) 낙상\n- 김철수씨에게 설명함\n- 김철수의 보호자 박영희가 민원 제기")]
+_tb = privacy.alias_table(_P); assert _tb == {"김철수": "환자 A", "박영희": "보호자 A", "이민호": "환자 B", "12345678": "번호-A"}, _tb
+assert privacy.pseudonymize(_P, _tb) == 7 and _P[1]["body"] == "- 환자 B(남/54세) 낙상\n- 환자 A씨에게 설명함\n- 환자 A의 보호자 보호자 A가 민원 제기" and "김철수" not in str(_P)
+assert privacy.alias_table([dict(title="", body="- 환자명: 최영수")], known=_tb)["최영수"] == "환자 C"
+_fs = feedback.Store(""); _fs.record([dict(role="현황", plan=30, spent=60, skipped=False, asked=True), dict(role="배경", plan=30, spent=0, skipped=True, asked=False)])
+_L = _fs.learned(); assert _L["현황"]["pace"] == 2.0 and _L["현황"]["ask"] == 1.0 and _L["배경"]["skip"] == 1.0 and _fs.paces() == {"현황": 2.0}
+print("5.6 숫자 계보 · 근거 추적 · 일관 가명 · 발표 되먹임 확인 통과")
