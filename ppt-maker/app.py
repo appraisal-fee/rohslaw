@@ -3351,7 +3351,8 @@ class Main(QMainWindow):
             return ""
         if self.changed_files():
             return "파일"
-        return "글" if self.src.toPlainText().strip() and self.src.toPlainText().strip() != self.split_text.strip() else ""
+        norm = lambda t: "\n".join(l.rstrip() for l in t.strip().splitlines())      # 줄 끝 표시(CR/LF)만 다른 것은 같은 글이다
+        return "글" if self.src.toPlainText().strip() and norm(self.src.toPlainText()) != norm(self.split_text) else ""
 
     def paint_refresh(self):
         why = self.content_changed()
@@ -3373,7 +3374,7 @@ class Main(QMainWindow):
             QMessageBox.information(self, APP, "원문과 묶인 슬라이드가 없어 바뀐 곳만 고칠 수 없습니다.\n왼쪽의 [슬라이드로 나누기]로 다시 나눠 주세요."); return
         text = self.src.toPlainText()
         if why == "파일":
-            if self.src.toPlainText().strip() != self.split_text.strip() and QMessageBox.question(
+            if "\n".join(self.src.toPlainText().split()) != "\n".join(self.split_text.split()) and QMessageBox.question(
                     self, APP, "불러온 파일이 바뀌었습니다. 파일을 다시 읽어 반영할까요?\n\n왼쪽 칸에서 직접 고친 글은 파일 내용으로 바뀝니다.\n('아니요'를 누르면 파일은 두고 왼쪽 글로 반영합니다)") != QMessageBox.Yes:
                 pass
             else:
@@ -3928,6 +3929,7 @@ class Main(QMainWindow):
         for s in self.slides:
             if s.get("_mark") in ("갱신", "새로"):
                 s.pop("_mark")
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
         self.slides, rep = sync.merge(self.slides, text, self.finalize); self.split_text = text
         if self.src.toPlainText() != text:
             self.loading = True; self.set_source(text); self.loading = False
