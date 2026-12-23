@@ -253,8 +253,8 @@ class CaptureWindow:
         self.busy = False
         if not self.win.winfo_exists():
             return
-        no_ko = not any(str(l).lower().startswith("ko") for l in langs)
-        if no_ko and langs:
+        no_ko = bool(langs) and not any(str(l).lower().startswith("ko") for l in langs)
+        if no_ko:
             self.ko_btn.grid(row=0, column=0, sticky="w")
         if err:
             self._say(err + (" 아래 '한국어 글자 인식 설치'를 눌러 설치할 수 있습니다." if no_ko else ""))

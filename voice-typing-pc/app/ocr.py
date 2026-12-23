@@ -30,7 +30,7 @@ function Await($op, [Type]$t) {
     $task.Result
 }
 $langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.LanguageTag })
-if ($path -eq '--langs') { @{ langs = $langs } | ConvertTo-Json -Compress; exit 0 }
+if ($path -eq 'LANGS') { @{ langs = $langs } | ConvertTo-Json -Compress; exit 0 }
 $engine = $null
 $used = ''
 if ($lang) {
@@ -96,7 +96,7 @@ def _run(args, timeout=60):
 
 def languages():
     """윈도우에 깔린 글자 인식 언어 (예: ['ko', 'en-US'])."""
-    return list(_run(["--langs"], 30).get("langs") or [])
+    return list(_run(["LANGS"], 30).get("langs") or [])
 
 
 def has_korean():
