@@ -98,6 +98,18 @@ def selftest(out_path):
             lines.append("글자 인식(포장 후): 언어 %r, 쓴 언어 %s, 결과 %r" % (langs, used, ocr.to_text(got)))
         except Exception as e:  # noqa: BLE001
             lines.append("글자 인식(포장 후) 오류: %r" % e)
+        try:
+            import numpy as np
+            import camin
+            import camin_ui  # noqa: F401
+            rec = camin.new_recognizer(video=False)
+            g = camin.recognize_image(rec, np.full((240, 320, 3), 200, np.uint8))
+            rec.close()
+            lines.append("손짓 알아보기(포장 후): 모델 있음 %r, 빈 화면 결과 %r" % (camin.has_model(), g[0] or "손 없음"))
+            ok = ok and camin.has_model()
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            lines.append("손짓 알아보기(포장 후) 오류: %r" % e)
         import medterms
         d = medterms.diseases()
         lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
@@ -664,6 +676,59 @@ def uishot(out_dir):
     except Exception as e:  # noqa: BLE001
         import traceback
         report.append("글자 읽기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+
+    # 카메라 입력: 손짓 알아보기 (시험 사진) · 종이 키보드 (가상 카메라 화면) · 창
+    try:
+        import numpy as np
+        import cv2
+        import camin
+        from PIL import Image
+        report.append("손짓 모델: %r" % camin.has_model())
+        rec = camin.new_recognizer(video=False)
+        sample = None
+        for name in ("thumb_up", "pointing_up", "victory", "fist", "open_palm"):
+            path = os.path.join("testimg", name + ".jpg")
+            if not os.path.exists(path):
+                continue
+            rgb = np.array(Image.open(path).convert("RGB"))
+            g, sc, pts = camin.recognize_image(rec, rgb)
+            report.append("손짓 사진 %s → %s (%.2f), 손 마디 %s개, 명령 %s" % (
+                name, g, sc, len(pts) if pts else 0, camin.GESTURES.get(g, ("", "없음"))[1]))
+            if pts and sample is None:
+                sample = (rgb, pts, camin.GESTURES.get(g, ("손이 보입니다",))[0])
+        rec.close()
+        camw = app.open_camera()
+        pump(0.5)
+        if sample:
+            camw.handle("frame", sample)
+        pump(0.4)
+        shot("9n-camera-gesture")
+        sheet = os.path.join(out_dir, "paper.png")
+        camin.make_sheet(sheet)
+        img = cv2.imread(sheet)
+        h, w = img.shape[:2]
+        M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]),
+                                        np.float32([[180, 60], [800, 90], [900, 500], [60, 470]]))
+        cam = cv2.warpPerspective(img, M, (960, 540), borderValue=(90, 90, 90))
+        pk = camin.PaperKeyboard()
+        found = pk.find_sheet(cv2.cvtColor(cam, cv2.COLOR_BGR2GRAY), 0.0)
+        hits = []
+        for b in pk.boxes:
+            c = M @ np.array([(b[2] + b[4]) / 4, (b[3] + b[5]) / 4, 1.0])
+            got = pk.key_at(*pk.to_sheet(c[0] / c[2], c[1] / c[2]))
+            hits.append(got is b)
+        report.append("종이 키보드: 표식 찾음 %r, 키 %d개 중 %d개 맞음" % (found, len(hits), sum(hits)))
+        camw.v_mode.set("paper")
+        camw._mode_changed()
+        camw.handle("frame", (cv2.cvtColor(cam, cv2.COLOR_BGR2RGB), None, "종이를 찾았습니다 · 손가락을 키 위에 잠깐 멈추세요"))
+        pump(0.4)
+        shot("9o-camera-paper")
+        camw.close()
+        app._camin("command", "enter")
+        report.append("손짓 명령 처리(줄 바꾸기): 오류 없음")
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("카메라 입력 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))

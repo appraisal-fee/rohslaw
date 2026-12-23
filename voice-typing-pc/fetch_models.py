@@ -8,6 +8,8 @@ import urllib.request
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
 SPEAKER_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
                "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
+GESTURE_URL = ("https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/"
+               "float16/1/gesture_recognizer.task")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "models")
 TMP = os.path.join(HERE, "_download")
@@ -51,6 +53,8 @@ def main():
     get(BASE + "silero_vad.onnx", os.path.join(OUT, "silero_vad.onnx"))
     # 화자 구분(누가 말했는지): 3D-Speaker CAM++ 목소리 특징 모델 (Apache-2.0)
     get(SPEAKER_URL, os.path.join(OUT, "speaker.onnx"))
+    # 카메라 입력(손짓 명령·종이 키보드): MediaPipe Gesture Recognizer (Google, Apache-2.0)
+    get(GESTURE_URL, os.path.join(OUT, "gesture_recognizer.task"))
     if "--speaker-only" in sys.argv:
         return 0
     fw = os.path.join(OUT, "fw-turbo")

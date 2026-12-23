@@ -51,6 +51,7 @@ BAR_BUTTONS = {
     "register": ("등록", "고른 글을 사전에 등록 (Ctrl+Alt+R과 같음)", 5),
     "redo": ("다시", "방금 넣은 말을 지우고 바로 다시 듣기 (Ctrl+Alt+D와 같음)", 5),
     "capture": ("읽기", "화면·그림의 글자를 읽어 넣기 (Ctrl+Alt+O와 같음)", 5),
+    "camera": ("카메라", "카메라 입력 창 열기 (손짓 명령·종이 키보드)", 6),
 }
 PRESETS = {
     "내과": {
@@ -260,7 +261,7 @@ class App:
          "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
          "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo,
-         "capture": lambda: self.open_capture(), "hide": lambda: self.set_bar_visible(False) if self.tray is not None
+         "capture": lambda: self.open_capture(), "camera": lambda: self.open_camera(), "hide": lambda: self.set_bar_visible(False) if self.tray is not None
          else self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")}[key]()
 
     def _bar_soap(self):
@@ -545,6 +546,8 @@ class App:
             self.redo()
         elif kind == "capture":
             self.open_capture(region=True)
+        elif kind == "camin":
+            self._camin(*value)
         elif kind == "mic_lost":
             self.mic_lost = True
             self._status("마이크 연결이 끊겼습니다 · 다시 잇는 중…", DOT_IDLE)
@@ -675,6 +678,46 @@ class App:
         if region:
             win.pick_region()
         return win
+
+    def open_camera(self):
+        """카메라 입력 창 (손짓 명령 · 종이 키보드)."""
+        self._note_target()
+        import camin_ui
+        win = getattr(self, "camera_win", None)
+        if win is None or not win.win.winfo_exists():
+            win = self.camera_win = camin_ui.CameraWindow(self)
+        else:
+            win.show()
+        return win
+
+    def _camin(self, kind, value):
+        win = getattr(self, "camera_win", None)
+        if kind == "command":
+            self._notice("손짓: " + __import__("camin").COMMAND_NAMES.get(value, value), 2000)
+            if value == "listen":
+                self.toggle_listen()
+            elif value == "stop":
+                if self.dictation.is_listening():
+                    self.toggle_listen()
+            elif value == "enter":
+                winio.press(winio.VK_RETURN)
+                self._after_keys()
+            elif value == "undo":
+                self._undo_last()
+            elif value == "redo":
+                self.redo()
+        elif kind == "key":
+            label, vk = value
+            if vk == winio.VK_SHIFT:
+                self._paper_shift = not getattr(self, "_paper_shift", False)
+                self._notice("종이 키보드: Shift %s" % ("켬" if self._paper_shift else "끔"), 1500)
+                return
+            winio.press(vk, shift=getattr(self, "_paper_shift", False))
+            self._paper_shift = False
+            self._after_keys()
+            self._notice("종이 키보드: " + label, 1200)
+        elif win is not None and win.win.winfo_exists():
+            win.handle(kind, value)
 
     def put_captured(self, text):
         """읽은 글을 기억해 둔 창의 커서 자리에 붙여 넣는다 (여러 줄도 그대로)."""
@@ -1627,6 +1670,8 @@ class App:
             self.toggle_log()
         elif action == "capture":
             self.open_capture()
+        elif action == "camera":
+            self.open_camera()
         elif action == "settings":
             self.open_settings()
         elif action == "quit":

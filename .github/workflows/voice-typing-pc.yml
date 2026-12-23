@@ -35,6 +35,13 @@ jobs:
         run: |
           Add-WindowsCapability -Online -Name "Language.OCR~~~ko-KR~0.0.1.0" | Out-String
           Get-WindowsCapability -Online -Name "Language.OCR~~~ko-KR*" | Out-String
+      - name: 손짓 시험 사진 받기 (MediaPipe 공개 시험 자료, 없어도 계속)
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force testimg | Out-Null
+          foreach ($n in "thumb_up","pointing_up","victory","fist","open_palm") {
+            try { Invoke-WebRequest "https://storage.googleapis.com/mediapipe-assets/$n.jpg" -OutFile "testimg\$n.jpg"; "받음 $n" } catch { "없음 $n" }
+          }
       - name: 화면·글자 넣기·단축키 시험
         run: python app/main.py --uishot shots
       - run: Get-Content shots/report.txt -Encoding utf8
@@ -62,7 +69,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: voice-typing-pc/models
-          key: voice-typing-models-v6
+          key: voice-typing-models-v7
       - name: 인식 모델 받기
         run: python fetch_models.py
       - name: 실행 파일 만들기
