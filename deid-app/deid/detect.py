@@ -9,6 +9,7 @@ CATEGORIES = [
     "환자 이름",
     "보호자 이름",
     "당사자 이름",
+    "제3자 이름",
     "의료인 이름",
     "주민등록번호",
     "생년월일",
@@ -28,6 +29,10 @@ NAME_STYLES = ["홍○동(남/40대)", "환자A(남/40대)", "40대 남성 환�
 
 
 REL_DATE = "경과일로"  # 날짜 항목에만: 가장 이른 날을 D+0으로 둔 경과일(간격은 유지)
+YM_DATE = "연·월만"  # 날짜·생년월일: 일(日)만 가리고 연·월은 남김
+PERSON_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "제3자 이름")  # 사람 이름(의료인 제외)
+LEVELS = ("확실", "의심", "확인함")
+OFF_REASONS = ["의학용어 오탐", "기관·장소 이름", "필수 맥락 유지", "이미 공개된 정보", "본인 동의", "기타"]
 
 
 def methods_for(category: str) -> list:
@@ -35,11 +40,13 @@ def methods_for(category: str) -> list:
     if category in ("환자 이름", "보호자 이름", "당사자 이름"):
         extra = [DEMO_METHOD]
     elif category == "날짜":
-        extra = [REL_DATE]
+        extra = [REL_DATE, YM_DATE]
+    elif category == "생년월일":
+        extra = [YM_DATE]
     return METHODS + extra
 DEFAULT_METHOD = {"날짜": "가리지 않음", "사건번호": "가리지 않음", "생년월일": "부분 가림", "나이": "부분 가림",
                   "의료인 이름": "가리지 않음", "계좌·카드번호": "전체 가림"}
-NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어", "의료인 이름")  # 항목을 새로 넣었을 때 기본 방식
+NAME_CATS = ("환자 이름", "보호자 이름", "당사자 이름", "기타 단어", "의료인 이름", "제3자 이름")  # 항목을 새로 넣었을 때 기본 방식
 
 
 def default_method(category: str) -> str:
@@ -48,6 +55,7 @@ PSEUDO_PREFIX = {
     "환자 이름": "환자",
     "보호자 이름": "보호자",
     "당사자 이름": "당사자",
+    "제3자 이름": "인물",
     "사건번호": "사건",
     "의료인 이름": "의료인",
     "계좌·카드번호": "계좌",
@@ -128,7 +136,7 @@ RE_PARTY = re.compile(
 )
 RE_LATIN_AFTER = re.compile(r"\(\s*(?P<v>[A-Z][A-Za-z]+(?:[ ,.'-]+[A-Za-z]+){0,4})\s*\)")
 RE_NAME_LATIN = re.compile(r"(?<![가-힣])(?P<k>[가-힣]{2,4})\s?\(\s*(?P<e>[A-Z]{2,}(?:[ ,.'-]+[A-Z]{2,}){1,3})\s*\)")
-RE_CASE = re.compile(r"(?<![\d가-힣])(?P<v>(?:19|20)\d{2}\s?[가-힣]{1,4}\s?\d{1,7})(?![\d])")
+RE_CASE = re.compile(r"(?<![\d가-힣])(?P<v>(?:19|20)\d{2}\s?(?![년월일])[가-힣]{1,4}\s?\d{1,7})(?![\d])")
 RE_RRN = re.compile(
     r"(?<![\d])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\s?[-–‐]?\s?([1-8])(\d{6})(?![\d])"
 )
@@ -177,6 +185,9 @@ class Finding:
     sex: str = ""  # 남 / 여 / "" (모름)
     age: int | None = None  # 나이(만)
     demo_src: str = ""  # 자동 / 직접
+    level: str = "확실"  # 확실 / 의심(검토 필요) / 확인함
+    why: str = ""  # 의심인 까닭 또는 찾은 근거
+    off_note: str = ""  # 자동 가림을 끈 사유
 
     @property
     def masked(self):
@@ -197,7 +208,7 @@ def _clean_name(v: str) -> str | None:
     if len(compact) >= 3 and compact[-1] in "님씨군양":
         compact = compact[:-1]
         v = compact
-    if len(compact) < 2 or compact in NAME_STOP:
+    if len(compact) < 2 or compact in NAME_STOP or compact in _MED_STOP:
         return None
     if any(compact.startswith(s) and len(s) >= 2 for s in ("환자", "보호자", "등록", "주민", "생년")):
         return None
@@ -211,15 +222,40 @@ RE_DATE = re.compile(
 
 
 def _trim_addr(v: str) -> str | None:
-    v = v.strip(" ,:;·")
+    v = re.sub(r"^(?:는|은|가|이|:)\s+", "", v.strip(" ,:;·")).strip(" ,:;·.")
     if len(v) < 6 or not RE_ADDR_OK.search(v):
         return None
     return v
 
 
-def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
-    """글에서 (항목, 값) 목록을 찾는다. rules: 사용자가 가르친 규칙(compile_rules 결과)"""
+def rrn_ok(v: str) -> bool:
+    """주민등록번호 검증 자리(끝자리)가 맞는지"""
+    d = [int(c) for c in re.sub(r"\D", "", v)]
+    if len(d) != 13:
+        return False
+    w = [2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5]
+    return (11 - sum(a * b for a, b in zip(d, w)) % 11) % 10 == d[12]
+
+
+def luhn_ok(v: str) -> bool:
+    """카드번호 검증 자리(룬 공식)가 맞는지"""
+    d = [int(c) for c in re.sub(r"\D", "", v)]
+    if not 13 <= len(d) <= 19:
+        return False
+    tot = 0
+    for i, x in enumerate(reversed(d)):
+        if i % 2:
+            x *= 2
+            x -= 9 if x > 9 else 0
+        tot += x
+    return tot % 10 == 0
+
+
+def detect_text(text: str, rules=None, weak=None) -> list[tuple[str, str]]:
+    """글에서 (항목, 값) 목록을 찾는다. rules: 사용자가 가르친 규칙(compile_rules 결과)
+    weak: 넘겨주면 (항목, 값) → 의심 까닭 을 채운다(번호 검증 실패, 이름표 없는 주소 등)"""
     out: list[tuple[str, str]] = []
+    weak = weak if weak is not None else {}
     for cat, rx in rules or []:
         for m in rx.finditer(text):
             v = m.group("v").strip()
@@ -273,7 +309,10 @@ def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
     for m in RE_CASE.finditer(text):
         out.append(("사건번호", m.group("v")))
     for m in RE_RRN.finditer(text):
-        out.append(("주민등록번호", m.group(0)))
+        v = m.group(0)
+        out.append(("주민등록번호", v))
+        if not rrn_ok(v):
+            weak[("주민등록번호", v)] = "검증 자리 불일치(2020.10 이후 발급 번호이거나 다른 번호일 수 있음)"
     for m in RE_REGNO.finditer(text):
         v = m.group("v")
         if RE_RRN.fullmatch(v):
@@ -293,6 +332,8 @@ def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
             v = m.group("v")
             if not RE_RRN.fullmatch(v):
                 out.append(("계좌·카드번호", v))
+                if rx is RE_CARD and not luhn_ok(v):
+                    weak[("계좌·카드번호", v)] = "카드 검증 자리 불일치(다른 번호일 수 있음)"
     for m in RE_STAFF.finditer(text):  # 주치의·간호사·작성자 등 의료인 이름
         v = m.group("v") or m.group("w")
         v = _clean_name(v) if v else None
@@ -305,6 +346,83 @@ def detect_text(text: str, rules=None) -> list[tuple[str, str]]:
             v = _trim_addr(m.group("v"))
             if v:
                 out.append(("주소", v))
+                if rx is RE_ADDR_FREE:
+                    weak.setdefault(("주소", v), "'주소' 이름표 없이 찾음")
+    return out
+
+
+# ── 인공지능이 찾은 사람 이름의 역할 고르기 ──────────────
+_KOR_SURNAMES = set(
+    "김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예경봉사부가복태목형피두감음빈동온호범좌갈시시"
+)
+_MED_STOP = {
+    "정상", "이상", "신경", "조영", "고열", "유방", "전신", "안정", "한쪽", "양측", "우측", "좌측", "장기", "장애",
+    "진료", "진단", "진통", "진정", "지속", "지혈", "기관", "기침", "기도", "소변", "소견", "석회", "염증", "임상",
+    "임신", "하지", "상지", "하복부", "상복부", "복부", "심장", "심박", "혈압", "내원", "회진", "협진", "경과", "수술",
+    "입원", "퇴원", "외래", "응급", "병동", "처치", "투약", "주사", "검사", "판독", "결과", "의뢰", "동의", "설명",
+    "보호", "보호자", "간호", "간병", "환자", "가족", "남편", "아내", "주치", "전원", "전과", "호흡", "호전", "악화",
+    "통증", "구토", "오심", "발열", "부종", "출혈", "감염", "고혈압", "당뇨", "신부전", "간경화", "폐렴", "골절",
+    "방문", "면회", "식사", "수면", "배변", "배뇨", "체온", "맥박", "의식", "명료", "기면", "혼미", "인지", "우울",
+    "모니터", "산소", "공급", "유지", "중단", "시행", "예정", "확인", "관찰", "교육", "상담", "연락", "통화",
+    "주호소", "현병력", "과거력", "가족력", "사회력", "진단명", "수술명", "처방", "신체검사", "계통문진", "활력징후",
+    "전신상태", "주증상", "부작용", "기왕력", "문진", "청진", "촉진", "시진", "타진", "영상", "초음파", "내시경",
+    "조직검사", "병리", "혈액", "소변검사", "약물", "항생제", "진통제", "수액", "정맥", "동맥", "신장", "간장",
+    "위장", "대장", "소장", "방광", "전립선", "자궁", "난소", "갑상선", "부신", "하대정맥", "구강", "비강",
+}
+_CTX_STAFF = re.compile(r"(?:주\s*치\s*의|담\s*당\s*의|교\s*수|간\s*호\s*사|전\s*공\s*의|의\s*사|작\s*성\s*자|판\s*독\s*의|집\s*도\s*의|마\s*취\s*의|Dr\.?|선생님?)[\s:：]*$")
+_CTX_STAFF_AFTER = re.compile(r"^\s*(?:교수|간호사|선생님|전공의|원장|과장|레지던트|인턴|의사|RN|MD)")
+_CTX_GUARD = re.compile(r"(?:보\s*호\s*자|배우자|남편|아내|부인|딸|아들|며느리|사위|손자|손녀|어머니|아버지|모친|부친|엄마|아빠|형|누나|언니|오빠|동생|자녀|가족|대리인)[\s:：(]*$")
+_CTX_GUARD_AFTER = re.compile(r"^\s*\(\s*(?:처|부|모|배우자|남편|아내|딸|아들|자|녀|며느리|사위|손자|손녀|형제|자매|보호자)")
+_CTX_PATIENT = re.compile(r"(?:환\s*자(?:\s*명|\s*성\s*명)?|성\s*명|이\s*름|수\s*진\s*자)[\s:：]*$")
+_CTX_PARTY = re.compile(r"(?:원\s?고|피\s?고|신\s?청\s?인|고\s?소\s?인|피\s?의\s?자|피\s?해\s?자)[\s:：]*$")
+
+
+def person_role(text: str, v: str, start: int) -> str | None:
+    """인공지능이 찾은 이름의 앞뒤 글로 항목을 고른다. 이름 같지 않으면 None."""
+    c = v.replace(" ", "")
+    if re.fullmatch(r"[가-힣]+", c):
+        if c in NAME_STOP or c in _MED_STOP or c[0] not in _KOR_SURNAMES:
+            return None
+    before = text[max(0, start - 14):start]
+    after = text[start + len(v):start + len(v) + 10]
+    if _CTX_STAFF.search(before) or _CTX_STAFF_AFTER.search(after):
+        return "의료인 이름"
+    if _CTX_PARTY.search(before):
+        return "당사자 이름"
+    if _CTX_PATIENT.search(before):
+        return "환자 이름"
+    if _CTX_GUARD.search(before) or _CTX_GUARD_AFTER.search(after):
+        return "보호자 이름"
+    return "제3자 이름"
+
+
+def ner_items(text: str, raw) -> list[tuple[str, str, float]]:
+    """ner.find 결과 → [(항목, 값, 점수)] (역할·모양을 거른 것)"""
+    out = []
+    for cat, v, sc, start in raw:
+        if cat == "인물":
+            cat = person_role(text, v, start)
+            if not cat:
+                continue
+        elif cat == "주소":
+            if not (RE_ADDR_OK.search(v) and (re.match(rf"(?:{_PROVINCES})", v) or len(v) >= 10)):
+                continue
+        elif cat in ("전화번호",):
+            if len(re.sub(r"\D", "", v)) < 9:
+                continue
+        elif cat in ("계좌·카드번호", "등록번호"):
+            if len(re.sub(r"\D", "", v)) < 8:
+                continue
+        elif cat == "주민등록번호":
+            if len(re.sub(r"\D", "", v)) != 13:
+                continue
+        elif cat == "생년월일":
+            if not RE_DATE.search(v) and not re.fullmatch(r"(?:19|20)\d{6}", v):
+                continue
+        elif cat == "이메일":
+            if not RE_EMAIL.fullmatch(v):
+                continue
+        out.append((cat, v, sc))
     return out
 
 
@@ -471,7 +589,7 @@ def count_in(text: str, value: str) -> int:
 # ── 바꿀 내용 만들기 ─────────────────────────────────
 def _partial(category: str, v: str) -> str:
     c = compact(v)
-    if category in ("환자 이름", "보호자 이름", "당사자 이름"):
+    if category in PERSON_CATS:
         if len(c) == 2:
             return c[0] + MASK
         return c[0] + MASK * (len(c) - 2) + c[-1]
@@ -527,6 +645,18 @@ def _date_mask(v: str, keep_year: bool) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+def _date_ym(v: str) -> str:
+    """2024-03-05 → 2024-03-○○, 2024년 3월 5일 → 2024년 3월 ○일, 20240305 → 202403○○"""
+    ms = list(re.finditer(r"\d+", v))
+    if len(ms) >= 3:
+        m = ms[2]
+        return v[:m.start()] + "○" * len(m.group(0)) + v[m.end():]
+    if len(ms) == 1 and len(ms[0].group(0)) == 8:
+        m = ms[0]
+        return v[:m.start() + 6] + "○○" + v[m.end():]
+    return _date_mask(v, keep_year=True)
 
 
 def _full(category: str, v: str) -> str:
@@ -600,6 +730,8 @@ def build_mapping(findings: list[Finding], methods: dict[str, str], name_style: 
         if m == REL_DATE and f.category == "날짜":
             d = _parse_date(f.value)
             rep = f"D+{(d - d0).days}" if d and d0 else _date_mask(f.value, keep_year=False)
+        elif m == YM_DATE and f.category in ("날짜", "생년월일"):
+            rep = _date_ym(f.value)
         elif m == DEMO_METHOD and f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
             book = pseudo_idx.setdefault(f.category, {})
             book.setdefault(compact(f.value), len(book))
@@ -613,7 +745,7 @@ def build_mapping(findings: list[Finding], methods: dict[str, str], name_style: 
                 book[key] = len(book)
             i = book[key]
             pre = PSEUDO_PREFIX[f.category]
-            if f.category in ("환자 이름", "보호자 이름", "당사자 이름"):
+            if f.category in PERSON_CATS:
                 rep = pre + _letters(i)
             else:
                 rep = f"[{pre}-{i + 1}]"
@@ -698,14 +830,37 @@ class Collector:
             f.excluded, f.excl, f.excl_note = True, "늘 제외", note
         return f
 
-    def add_text(self, path: str, text: str):
+    def add_text(self, path: str, text: str, ner_found=None):
+        """ner_found: 인공지능이 찾은 [(항목, 값, 점수)] (ner_items 결과)"""
         self.texts[path] = self.texts.get(path, "") + "\n" + text
         for m in RE_SPECIAL.finditer(text):
             k = m.group(0)
             self.special.setdefault(k, {})
             self.special[k][path] = self.special[k].get(path, 0) + 1
-        for cat, v in detect_text(text, self.rules):
-            self._mark(self.items.setdefault((cat, v), Finding(cat, v, "자동")))
+        weak = {}
+        for cat, v in detect_text(text, self.rules, weak):
+            f = self.items.get((cat, v))
+            if f is None:
+                f = self.items[(cat, v)] = Finding(cat, v, "자동")
+                if (cat, v) in weak:
+                    f.level, f.why = "의심", weak[(cat, v)]
+            elif f.source == "인공지능":  # 규칙으로도 찾으면 확실
+                f.source, f.level, f.why = "자동", "확실", "규칙·인공지능 모두 찾음"
+            self._mark(f)
+        known = {compact(v) for (_, v) in self.items}
+        longs = "\x00".join(k for k in known if len(k) >= 6)  # 규칙이 길게 찾은 값(주소 등)
+        for cat, v, sc in ner_found or []:
+            cv = compact(v)
+            if cv not in known and cv in longs:
+                continue  # 규칙이 더 길게 찾은 값의 일부
+            if cv in known:
+                f = self.items.get((cat, v))
+                if f and f.source == "자동" and f.level == "의심" and not f.why.startswith("검증"):
+                    f.level, f.why = "확실", "규칙·인공지능 모두 찾음"
+                continue
+            f = self.items.setdefault((cat, v), Finding(cat, v, "인공지능", level="의심",
+                                                         why=f"인공지능이 문맥으로 찾음({round(sc * 100)}%)"))
+            self._mark(f)
         for cat, w in self.always:
             if w and count_in(text, w):
                 self.items.setdefault((cat, w), Finding(cat, w, "단어장"))

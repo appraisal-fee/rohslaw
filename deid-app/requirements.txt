@@ -4,6 +4,8 @@ lxml>=5.0
 pillow>=10.0
 numpy>=1.26
 cryptography>=42
+onnxruntime>=1.17
+tokenizers>=0.19,<1
 pywin32>=306; sys_platform == "win32"
 winrt-runtime>=2.0; sys_platform == "win32"
 winrt-Windows.Foundation>=2.0; sys_platform == "win32"

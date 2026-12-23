@@ -88,10 +88,10 @@ def make_report(path: str, job: dict):
         ("처리 후 재검사", "사용" if job.get("recheck") else "사용 안 함"),
         ("가명 대응표", "비밀번호로 잠가 따로 저장" if job.get("map_saved") else "저장 안 함"),
         ("제외 지정(가리지 않음)", "{}개 · {}곳".format(*job.get("excluded", (0, 0)))),
-    ]
+    ] + list(job.get("extra", []))
     for k, v in info:
         w.text(L, k, 10, (0.35, 0.38, 0.45))
-        w.text(L + 170, v, 10)
+        w.text(L + 170, w.fit(str(v), R - L - 170, 10), 10)
         w.y += 18
     w.y += 10
     w.text(L, "1. 항목별 처리 방식과 건수", 12, (0.12, 0.2, 0.42))

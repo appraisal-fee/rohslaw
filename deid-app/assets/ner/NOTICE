@@ -1,0 +1,25 @@
+KoMask — Korean PII KoELECTRA-small NER (korean-pii-koelectra-small-ner-komask)
+Copyright (c) 2026 ChungRyeung (https://github.com/ChungRyeung/korean-pii-redactor-komask)
+Licensed under the Apache License, Version 2.0.
+
+REQUIRED ATTRIBUTION NOTICE (Apache License 2.0, Section 4(c)-(d)):
+This work or derivative work includes model weights and/or code derived from
+KoMask (korean-pii-koelectra-small-ner-komask) developed by ChungRyeung.
+- Hugging Face: https://huggingface.co/chungryeung/korean-pii-koelectra-small-ner-komask
+- GitHub: https://github.com/ChungRyeung/korean-pii-redactor-komask
+Any redistribution or derivative work MUST retain this NOTICE file and
+clearly attribute ChungRyeung (KoMask) as well as the upstream authors below.
+
+Modifications from Upstream:
+- Fine-tuned for 39-BIO Korean PII token classification using clean-room synthetic data.
+- Distilled via token-level KL-divergence from a fine-tuned KoELECTRA-base-v3 teacher.
+- Exported to eager-attention FP32 ONNX and QInt8 Dynamic ONNX for CPU inference.
+
+Upstream Pretrained Checkpoints & References:
+- monologg/koelectra-small-v3-discriminator (Apache-2.0, Jangwon Park)
+  https://huggingface.co/monologg/koelectra-small-v3-discriminator
+  https://github.com/monologg/KoELECTRA
+- monologg/koelectra-base-v3-discriminator (Apache-2.0, distillation teacher)
+  https://huggingface.co/monologg/koelectra-base-v3-discriminator
+- RapidOCR / PP-OCRv5_mobile (Apache-2.0, used for offline OCR noise simulation)
+  https://github.com/RapidAI/RapidOCR

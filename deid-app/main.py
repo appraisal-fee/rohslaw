@@ -126,7 +126,55 @@ def selftest(out_path: str) -> int:
         engine.shutdown()
         return f"코어 {engine.workers()}개, {time.time() - t:.1f}초"
 
-    for name, fn in (("찾기·바꾸기", t_detect), ("병렬 처리", t_pool), ("PDF 처리", t_pdf), ("글자 인식", t_ocr),
+    def t_ner():
+        from deid import ner
+        from deid.detect import ner_items
+
+        if not ner.available():
+            raise RuntimeError("인공지능 모델을 불러올 수 없음")
+        t = "환자는 딸 김민지와 함께 내원함. 목격자 최강민 씨 진술에 따르면 넘어졌다고 함."
+        items = ner_items(t, ner.find(t))
+        got = {v for _, v, _ in items}
+        assert {"김민지", "최강민"} <= got, (items, ner.last_error())
+        return ", ".join(f"{c}:{v}" for c, v, _ in items)
+
+    def t_meta_audit():
+        import zipfile
+
+        from deid import audit
+        from deid.detect import Collector, build_mapping
+        from deid.handlers import meta_left, open_document
+
+        p = os.path.join(tmp, "m.docx")
+        core = ('<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/'
+                'package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>작성자이름'
+                '</dc:creator><cp:lastModifiedBy>수정자이름</cp:lastModifiedBy></cp:coreProperties>')
+        doc = ('<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+               'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>환자명: 홍길동</w:t></w:r></w:p></w:body></w:document>')
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+            z.writestr("word/document.xml", doc)
+            z.writestr("docProps/core.xml", core)
+        d = open_document(p)
+        d.load({})
+        c = Collector([], [])
+        c.add_text(p, d.text)
+        fs = c.findings()
+        mp = build_mapping(fs, {"환자 이름": "전체 가림"})
+        o = os.path.join(tmp, "m_out.docx")
+        d.save(mp, o, {"scrub_meta": True})
+        assert not meta_left(o), meta_left(o)
+        with zipfile.ZipFile(o) as z:
+            body = z.read("word/document.xml").decode()
+            assert "홍길동" not in body and "작성자이름" not in z.read("docProps/core.xml").decode()
+        import datetime as dt
+
+        data = audit.build({"time": dt.datetime.now(), "files": [{"src_path": p, "out": o}], "findings": fs})
+        lp = audit.save(tmp, data, "test")
+        assert audit.verify(lp) and "홍길동" not in open(lp, encoding="utf-8").read()
+        return "문서 속성 지움 · 작업 기록 확인"
+
+    for name, fn in (("찾기·바꾸기", t_detect), ("인공지능 이름 찾기", t_ner), ("문서 속성·작업 기록", t_meta_audit), ("병렬 처리", t_pool), ("PDF 처리", t_pdf), ("글자 인식", t_ocr),
                      ("대응표 잠금", t_crypto), ("보고서", t_report), ("화면", t_qt)):
         check(name, fn)
     with open(out_path, "w", encoding="utf-8") as f:

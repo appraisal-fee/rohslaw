@@ -755,6 +755,46 @@ MEDIA_RE = re.compile(r"^(word/media|ppt/media|xl/media|BinData)/.+\.(png|jpe?g|
 THUMB_RE = re.compile(r"^(docProps/thumbnail\.(jpe?g|png)|Preview/PrvImage\.(png|jpe?g|bmp))$", re.I)
 
 
+_META_TEXT = {  # 지울 문서 속성(글)
+    "docProps/core.xml": {"creator", "lastModifiedBy", "title", "subject", "keywords", "description", "category",
+                          "contentStatus", "lastPrinted", "revision", "identifier"},
+    "docProps/app.xml": {"Company", "Manager", "HyperlinkBase"},
+}
+_META_ATTR = {"author", "initials", "userName", "name"}  # 고친 사람·메모 작성자 등
+
+
+def _scrub_meta(name: str, root) -> int:
+    """문서 속성(작성자·수정자·회사·제목 등)과 메모·변경 내용 작성자 이름을 지운다. 지운 개수"""
+    n = 0
+    low = name.lower()
+    tags = _META_TEXT.get(name)
+    for el in root.iter():
+        if not isinstance(el.tag, str):
+            continue
+        tag = _local(el.tag)
+        if tags and tag in tags and (el.text or "").strip():
+            el.text, n = "", n + 1
+        elif name == "docProps/custom.xml" and len(el) == 0 and (el.text or "").strip():
+            el.text, n = "", n + 1
+        elif low.endswith(".hpf") and ((tag == "meta" and (el.get("name") or "").lower() in
+                                         ("creator", "lastsaveby", "subject", "description", "keyword", "date"))
+                                        or tag == "title") and (el.text or "").strip():
+            el.text, n = "", n + 1
+        elif "comments" in low and tag == "author" and (el.text or "").strip():  # 엑셀 메모 작성자
+            el.text, n = "작성자", n + 1
+        for k in list(el.attrib):
+            lk = _local(k)
+            if lk not in _META_ATTR or not el.get(k):
+                continue
+            if lk == "name" and not ("commentauthors" in low or "people.xml" in low):
+                continue  # 다른 'name' 속성(글꼴·스타일 이름)은 그대로
+            if lk == "userName" and not low.endswith("workbook.xml"):
+                continue
+            el.set(k, "작성자" if lk != "initials" else "-")
+            n += 1
+    return n
+
+
 def _local(tag):
     return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
 
@@ -959,6 +999,8 @@ class ZipXmlDocument(Document):
         data = self.data
         newdata = dict(data)
         handled = set(self._xml_parts())
+        scrub = opts.get("scrub_meta", True)
+        self.meta_cleared = 0
         for name in handled:
             raw = data[name]
             try:
@@ -968,7 +1010,9 @@ class ZipXmlDocument(Document):
             k = self._replace_groups(root, name, mapping)
             if name.startswith("xl/worksheets/"):
                 k += self._xlsx_numbers(root, mapping)
-            if k:
+            mk = _scrub_meta(name, root) if scrub else 0
+            self.meta_cleared += mk
+            if k or mk:
                 n += k
                 newdata[name] = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
         # 나머지 XML(문서 정보 등)은 글자 마디마다 바꾼다
@@ -987,7 +1031,11 @@ class ZipXmlDocument(Document):
                     t, k = replace_text(el.text, mapping)
                     if k:
                         el.text, changed, n = t, True, n + k
-            if name == "docProps/core.xml":
+            if scrub:
+                mk = _scrub_meta(name, root)
+                self.meta_cleared += mk
+                changed = changed or bool(mk)
+            elif name == "docProps/core.xml":
                 for el in root.iter():
                     if _local(el.tag) in ("creator", "lastModifiedBy") and el.text:
                         el.text, changed = "", True
@@ -1032,6 +1080,8 @@ class ZipXmlDocument(Document):
                 zi.compress_type = info.compress_type
                 zi.external_attr = info.external_attr
                 z.writestr(zi, newdata[info.filename], compresslevel=1 if info.compress_type == zipfile.ZIP_DEFLATED else None)
+        if self.meta_cleared:
+            self.notes.append(f"문서 속성·작성자 정보 {self.meta_cleared}곳을 지웠습니다.")
         return n
 
 
@@ -1155,6 +1205,36 @@ def load_whole(path, opts):
     return d
 
 
+def meta_left(path: str) -> list[str]:
+    """만든 파일에 작성자 등 문서 속성이 남았는지"""
+    out = []
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext == ".pdf":
+            with pymupdf.open(path) as d:
+                md = d.metadata or {}
+                left = [k for k in ("author", "title", "subject", "keywords") if (md.get(k) or "").strip()]
+                if left:
+                    out.append("문서 속성 남음 · PDF " + ", ".join(left))
+        elif ext in (".docx", ".xlsx", ".pptx", ".hwpx"):
+            with zipfile.ZipFile(path) as z:
+                names = set(z.namelist())
+                for name in ("docProps/core.xml", "Contents/content.hpf"):
+                    if name not in names:
+                        continue
+                    root = etree.fromstring(z.read(name))
+                    for el in root.iter():
+                        if not isinstance(el.tag, str):
+                            continue
+                        tag = _local(el.tag)
+                        key = (el.get("name") or "").lower() if tag == "meta" else tag
+                        if key in ("creator", "lastModifiedBy", "lastsaveby") and (el.text or "").strip():
+                            out.append(f"문서 속성 남음 · {key}")
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def recheck(out_path: str, findings, mapping, never_words, opts, keep_text: str = "") -> list[str]:
     """만든 파일을 다시 열어 남은 개인정보가 있는지 본다. (빠르게: 글자 층만 본다)"""
     from .detect import Collector
@@ -1169,7 +1249,7 @@ def recheck(out_path: str, findings, mapping, never_words, opts, keep_text: str 
     d.load(o)
     text = d.text
     d.release()
-    warns = []
+    warns = meta_left(out_path) if opts.get("scrub_meta", True) else []
     for f in findings:
         if f.masked and f.value in mapping and f.value in text:
             # 가리지 않기로 한 쪽(법원 서류 등)에 원래 있던 만큼은 괜찮다

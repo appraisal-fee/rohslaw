@@ -19,6 +19,14 @@ out = replace_text(t, mp)[0]
 print(out)
 assert "홍길동" not in out and "1234567" not in out and "010-1234" not in out
 
+from deid import ner  # noqa: E402
+from deid.detect import ner_items  # noqa: E402
+
+nt = "환자는 딸 김민지와 함께 내원함. 목격자 최강민 씨 진술에 따르면 넘어졌다고 함."
+ni = ner_items(nt, ner.find(nt))
+print("인공지능 찾기:", ni, ner.last_error())
+assert {"김민지", "최강민"} <= {v for _, v, _ in ni}
+
 print("OCR 사용 가능:", ocr.available(), ocr.error())
 if sys.platform == "win32" and ocr.available():
     im = Image.new("RGB", (900, 200), "white")
