@@ -15,6 +15,18 @@ NUMHEAD = re.compile(r"^\s*(?:\d{1,2}\.|[IVXⅠ-Ⅹ]{1,4}\.|제\s*\d+\s*[장절]
 CLOSE = re.compile(r"^(감사합니다|고맙습니다|끝|질의\s*응답|Q\s*&\s*A)", re.I)
 
 
+TBL = "[표]"                                   # 파일에서 읽은 표가 시작되는 자리 (붙어 있는 두 표를 가르는 데 씀)
+NOTHEAD = re.compile(r"(것|다)\s*[.。]?\s*$")      # '~할 것', '~한다.'로 끝나는 번호 줄은 제목이 아니라 조문·항목이다
+
+
+def is_numhead(l):
+    return bool(NUMHEAD.match(l)) and len(l) < 45 and not NOTHEAD.search(l)
+
+
+def is_row(l):
+    return "\t" in l or l.count("|") >= 2
+
+
 def split_blocks(text):
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks, cur = [], []
@@ -26,6 +38,8 @@ def split_blocks(text):
             if cur:
                 blocks.append(cur)
             cur = [HEAD.sub("", l).strip()]
+        elif l.strip() == TBL and not cur:
+            continue                              # 제목 자리에 표 표시가 오면 버린다 (제목을 표 안에 쓴 문서)
         else:
             cur.append(l.rstrip())
     if cur:
@@ -33,10 +47,10 @@ def split_blocks(text):
     # 빈 줄 없이 길게 이어진 글은 '1. 제목' 같은 번호 줄에서 나눈다
     out = []
     for b in blocks:
-        if len(b) > 9 and sum(1 for l in b[1:] if NUMHEAD.match(l) and len(l) < 45) >= 2:
+        if len(b) > 9 and sum(1 for l in b[1:] if is_numhead(l)) >= 2:
             cur = [b[0]]
             for l in b[1:]:
-                if NUMHEAD.match(l) and len(l) < 45:
+                if is_numhead(l):
                     out.append(cur); cur = [l.strip()]
                 else:
                     cur.append(l)
@@ -64,11 +78,93 @@ def guess_kind(body):
     return "목록"
 
 
+def runs_of(body):
+    """내용 줄을 차례대로 글 묶음('글', 줄들)과 표 묶음('표', 줄들)으로 가른다."""
+    runs, fresh = [], False
+    for l in body:
+        if l.strip() == TBL:
+            fresh = True; continue
+        if is_row(l):
+            if runs and runs[-1][0] == "표" and not fresh:
+                runs[-1][1].append(l)
+            else:
+                runs.append(["표", [l]])
+        else:
+            if runs and runs[-1][0] == "글":
+                runs[-1][1].append(l)
+            else:
+                runs.append(["글", [l]])
+        fresh = False
+    cells = lambda l: len(l.split("\t")) if "\t" in l else len(l.strip().strip("|").split("|"))
+    joined = []
+    for k, ls in runs:                           # 글 없이 바로 이어진 두 표가 칸 수가 같으면 쪽이 넘어가며 갈린 한 표로 본다
+        if joined and k == "표" and joined[-1][0] == "표" and max(map(cells, joined[-1][1])) == max(map(cells, ls)) and ls[0] != joined[-1][1][0]:
+            joined[-1][1] += ls
+        else:
+            joined.append([k, ls])
+    runs = joined
+    for r in runs:                               # 한 줄짜리 '표'는 그냥 글이다
+        if r[0] == "표" and len(r[1]) < 2:
+            r[0] = "글"
+    merged = []
+    for k, ls in runs:
+        if merged and merged[-1][0] == "글" and k == "글":
+            merged[-1][1] += ls
+        else:
+            merged.append([k, list(ls)])
+    return merged
+
+
+INTRO = re.compile(r"같음|같다|다음|아래|현황|결과|정리|비교")
+NOTE = re.compile(r"^\s*(?:[-–—○·]\s*)?[※*]")
+
+
+def split_mixed(title, body):
+    """글과 표가 섞인 묶음을, 쓰인 순서대로 여러 장으로 나눈다. → [(종류, 제목, 내용 줄들)] 섞이지 않았으면 None
+
+    표 바로 앞의 짧은 안내 글은 표 위에, 바로 뒤의 ※ 붙임 글은 표 아래에 놓는다.
+    """
+    if any(CHART.match(l) or PIC.match(l) for l in body):
+        return None
+    runs = runs_of(body)
+    tables = [r for r in runs if r[0] == "표"]
+    if not tables or (len(runs) == 1):
+        return None
+    mark = lambda l: KEEP.sub('', l, 1).strip() if KEEP.match(l) else l.strip()
+    out, pend = [], []
+    def flush():
+        nonlocal pend
+        if pend:
+            out.append((guess_kind(pend), pend)); pend = []
+    i = 0
+    while i < len(runs):
+        kind, ls = runs[i]
+        if kind == "글":
+            pend += ls; i += 1; continue
+        lead = []
+        if pend and len(pend) <= 2 and sum(len(mark(l)) for l in pend) <= 170:
+            lead, pend = pend, []
+        elif pend and len(mark(pend[-1])) <= 110 and INTRO.search(pend[-1]):
+            lead, pend = [pend[-1]], pend[:-1]
+        flush()
+        foot = []
+        if i + 1 < len(runs) and runs[i + 1][0] == "글":
+            nxt = runs[i + 1][1]
+            if len(nxt) <= 2 and sum(len(mark(l)) for l in nxt) <= 200 and (i + 2 >= len(runs)):
+                foot = list(nxt); del nxt[:]                             # 표 뒤에 짧은 글만 남았으면 표 아래에 붙인다
+            while nxt and len(foot) < 2 and NOTE.match(nxt[0]) and len(nxt[0]) <= 160:
+                foot.append(nxt.pop(0))
+        out.append(("표", ls + ["[위] " + mark(l) for l in lead] + ["[아래] " + mark(l) for l in foot]))
+        i += 1
+    flush()
+    return [(k, title if n == 0 else f"{title} ({n + 1})", ls) for n, (k, ls) in enumerate(out)]
+
+
 def parse_outline(text):
     """붙여넣은 글을 슬라이드 목록으로 바꾼다.
 
     규칙: 빈 줄마다 새 슬라이드, 묶음의 첫 줄이 제목, 나머지가 내용.
-    첫 묶음은 표지, 제목만 있는 묶음은 간지.
+    첫 묶음은 표지, 제목만 있는 묶음은 간지. 글과 표가 섞인 묶음은 쓰인 순서대로 여러 장으로 나눈다.
     """
     slides = []
     blocks = split_blocks(text)
@@ -79,8 +175,15 @@ def parse_outline(text):
         elif i == len(blocks) - 1 and CLOSE.match(title):
             kind = "맺음"
         else:
+            parts = split_mixed(title, body)
+            if parts and len(parts) > 1 or (parts and parts[0][2] != body):
+                for k, tt, ls in parts:
+                    slides.append(dict(kind=k, title=tt, body="\n".join(ls), _src="\n".join([tt] + ls)))
+                continue
+            body = [l for l in body if l.strip() != TBL]
             kind = guess_kind(body)
-        slides.append(dict(kind=kind, title=title, body="\n".join(body), _src="\n".join(b)))
+        body = [l for l in body if l.strip() != TBL]
+        slides.append(dict(kind=kind, title=title, body="\n".join(body), _src="\n".join([title] + body)))
     return slides
 
 
@@ -121,6 +224,7 @@ def read_docx(path):
                 lv = re.search(r"(\d)\s*$", style) if "list" in style.lower() or "목록" in style else None
                 out.append("  " * (int(lv.group(1)) - 1 if lv else 0) + (t if KEEP.match(t) else "- " + t))
         elif tag == "tbl":
+            out.append(TBL)
             for row in Table(el, d).rows:
                 seen, cells = set(), []
                 for c in row.cells:
@@ -221,6 +325,7 @@ def read_hwpx(path):
         for c in e:
             k = tag(c)
             if k == "tbl":
+                out.append(TBL)
                 for tr in c.iter():
                     if tag(tr) == "tr":
                         cells = [words(tc).replace("\n", " ") for tc in tr if tag(tc) == "tc"]
@@ -264,6 +369,7 @@ def read_hwp(path):
                 if table and table["cells"]:
                     nr = max(r for r, _ in table["cells"]) + 1; nc = max(c for _, c in table["cells"]) + 1
                     if nr * nc <= 400:
+                        out.append(TBL)
                         for r in range(nr):
                             row = [table["cells"].get((r, c), "").strip() for c in range(nc)]
                             if any(row):
@@ -414,7 +520,9 @@ def _plain(paras, short_heads=False):
             and not engine_mark(t)
         if i == 0:
             out.append(t)
-        elif (NUMHEAD.match(t) and len(t) < 45) or short:
+        elif t == TBL:
+            out.append(t)
+        elif is_numhead(t) or short:
             out += ["", t]
         elif "\t" in t:
             out.append(t)

@@ -167,18 +167,53 @@ NUMCELL = re.compile(r"^\s*[-+]?[\d,.]+\s*(%|퍼센트|건|명|원|일|개|회|�
 TOTAL = re.compile(r"^\s*(합계|총계|소계|계|평균|총합)\s*$")
 
 
-def table(s, x, y, w, h, rows, t, size):
+def col_widths(rows, w, size):
+    """내용 길이에 맞춘 칸 너비. 짧은 칸은 필요한 만큼만, 긴 칸은 남은 폭을 글 길이에 따라 나눠 갖는다."""
+    nc = len(rows[0]); pad = 0.42
+    need = [max(text_w(r[c], size) for r in rows) + pad for c in range(nc)]
+    floor = min(w / nc, text_w("가나다라", size) + pad)              # 아무리 좁아도 네 글자는 한 줄에
+    if sum(need) <= w:
+        extra = (w - sum(need)) / nc
+        return [v + extra for v in need]
+    widths = [None] * nc; left = w; open_ = list(range(nc))
+    while open_:                                                  # 고르게 나눈 몫보다 덜 필요한 칸부터 확정
+        share = left / len(open_)
+        small = [c for c in open_ if need[c] <= share]
+        if not small:
+            break
+        for c in small:
+            widths[c] = need[c]; left -= need[c]; open_.remove(c)
+    if open_:
+        weight = [max(floor, need[c]) ** 0.6 for c in open_]       # 긴 칸끼리는 글 길이에 따라 (너무 쏠리지 않게)
+        for c, wt in zip(open_, weight):
+            widths[c] = max(floor, left * wt / sum(weight))
+        k = w / sum(widths)
+        widths = [v * k for v in widths]
+    return widths
+
+
+def row_heights(rows, widths, size):
+    """글이 몇 줄로 접히는지에 맞춘 줄 높이"""
+    line = size / 72 * 1.28
+    out = []
+    for r in rows:
+        n = max(nlines(c, size, max(0.3, widths[j] - 0.36)) for j, c in enumerate(r))
+        out.append(max(0.44, n * line + 0.2))
+    return out
+
+
+def table(s, x, y, w, h, rows, t, size, widths=None, heights=None):
     dark = t["layout"] == "dark"
     nc = len(rows[0])
-    want = [min(w * 0.5, max(0.9, max(text_w(r[c], size) for r in rows) + 0.45)) for c in range(nc)]
-    widths = [w * v / sum(want) for v in want]                    # 내용 길이에 맞춘 칸 너비
+    widths = widths or col_widths(rows, w, size)
+    extra = dict(heights=heights) if heights else {}
     body = rows[1:] or rows
     aligns = []
     for c in range(nc):
         cells = [r[c] for r in body if r[c].strip()]
         num = sum(1 for v in cells if NUMCELL.match(v))
         aligns.append("r" if cells and num >= len(cells) * 0.7 else "l")
-    s.ops.append(dict(op="table", x=x, y=y, w=w, h=h, rows=rows, size=size, widths=widths, aligns=aligns,
+    s.ops.append(dict(extra, op="table", x=x, y=y, w=w, h=h, rows=rows, size=size, widths=widths, aligns=aligns,
                       bold_rows=[i for i, r in enumerate(rows) if i and TOTAL.match(r[0])],
                       head_fill=t["accent"] if dark else t["primary"],
                       head_color=t["bg"] if dark else t["on_primary"],
@@ -636,21 +671,72 @@ def side_text(s, t, side, area):
     return (x + lw + 0.45, y, w - lw - 0.45, h)
 
 
-def table_pages(t, title, rows, n, per=7, side=()):
+def table_pages(t, title, rows, n, per=7, side=(), lead=(), foot=()):
+    """표 슬라이드. lead: 표 위에 놓는 글 · foot: 표 아래에 놓는 글 · side: 표 왼쪽에 놓는 설명
+
+    줄 높이는 글이 접히는 줄 수에 맞추고, 높이가 넘치면 다음 쪽으로 넘긴다. (머리글은 쪽마다 되풀이)
+    """
+    lead, foot, side = list(lead), list(foot), list(side)
     if not rows:
-        return bullets_pages(t, title, list(side), n)
+        return bullets_pages(t, title, lead + side + foot, n)
     cols = max(len(r) for r in rows)
     rows = [r + [""] * (cols - len(r)) for r in rows]
     head, body = rows[0], rows[1:] or [[""] * cols]
+    long_cells = max(wlen(c) for r in rows for c in r) > 26
+    if side and (cols >= 4 or lead or long_cells):            # 칸이 많거나 글이 긴 표는 옆 설명을 두지 않는다 (표가 좁아져 글자가 세로로 쪼개짐)
+        foot = side + foot; side = []
+    _, area, _ = content_frame(t, title, n)
+    base = {1: 16, 2: 16, 3: 16, 4: 14, 5: 13}.get(cols, 12)
+    tw = area[2] - (area[2] * 0.36 + 0.45 if side else 0)
+    lsize = S(15)
+    def block_h(lines, w):
+        return sum(nlines(l, lsize, w) * lsize / 72 * 1.3 + 0.08 for l in lines) + (0.12 if lines else 0)
+    lead_h = block_h(lead, area[2]); foot_h = block_h(foot, area[2])
+    plan = None
+    for size in dict.fromkeys(S(v) for v in range(16, 10, -1)):  # 한 쪽에 다 들어가는 가장 큰 글자를 고른다
+        widths = col_widths(rows, tw, size); hs = row_heights(rows, widths, size)
+        if sum(hs) + lead_h <= area[3]:
+            plan = (size, widths, hs); break
+    if plan is None:                                           # 한 쪽에 안 들어가면: 칸 수에 맞는 크기에서, 한 줄이 쪽 높이의 절반을 넘지 않을 때까지 줄인다
+        for size in dict.fromkeys(S(v) for v in range(base, 10, -1)):
+            widths = col_widths(rows, tw, size); hs = row_heights(rows, widths, size)
+            plan = (size, widths, hs)
+            if max(hs[1:] or hs) <= area[3] * 0.5:
+                break
+    size, widths, hs = plan
+    # 쪽 나누기
+    chunks, cur, used = [], [], 0.0
+    for r, h in zip(body, hs[1:] or [0.44]):
+        room = area[3] - hs[0] - (lead_h if not chunks else 0)
+        if cur and used + h > room:
+            chunks.append(cur); cur, used = [], 0.0
+        cur.append((r, h)); used += h
+    chunks.append(cur)
     out = []
-    chunks = [body[i:i + per] for i in range(0, len(body), per)]
     for i, ch in enumerate(chunks):
         tt = title if i == 0 else f"{title} (계속)"
         s, area, _ = content_frame(t, tt, n + i)
         x, y, w, h = side_text(s, t, side if i == 0 else (), area)
-        rh = min(0.72, h / (len(ch) + 1))
-        table(s, x, y, w, rh * (len(ch) + 1), [head] + ch, t, S(16 if cols <= 4 else 14))
+        if i == 0 and lead:
+            yy = y
+            for l in lead:
+                k = nlines(l, lsize, w)
+                text(s, x, yy, w, k * lsize / 72 * 1.3, l, lsize, t["text"], spacing=1.2); yy += k * lsize / 72 * 1.3 + 0.08
+            y += lead_h; h -= lead_h
+        heights = [hs[0]] + [hh for _, hh in ch]
+        scale = min(1.0, h / sum(heights))                       # 한 줄이 쪽보다 큰 드문 경우에만 줄인다
+        heights = [v * scale for v in heights]
+        table(s, x, y, w, sum(heights), [head] + [r for r, _ in ch], t, size, widths=widths, heights=heights)
+        if i == len(chunks) - 1 and foot:
+            if sum(heights) + foot_h <= h:
+                yy = y + sum(heights) + 0.14
+                for l in foot:
+                    k = nlines(l, lsize, w)
+                    text(s, x, yy, w, k * lsize / 72 * 1.3, l, lsize, t["muted"] if l.lstrip().startswith(("※", "*")) else t["text"], spacing=1.2); yy += k * lsize / 72 * 1.3 + 0.08
+                foot = []
         out.append(s)
+    if foot:                                                    # 표 아래에 자리가 없으면 다음 쪽에 목록으로
+        out += bullets_pages(t, f"{title} (계속)", foot, n + len(out))
     return out
 
 
@@ -923,10 +1009,16 @@ def parse_cards(lines):
     return [(a, b) for a, b in cards]
 
 
+LEAD = re.compile(r"^\s*\[위\]\s*(.*)$")          # 표 위에 놓는 글
+FOOT = re.compile(r"^\s*\[아래\]\s*(.*)$")       # 표 아래에 놓는 글
+ROMAN = re.compile(r"^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ]+|[IVX]{1,4})\s*[.．]\s*\S")
+PART = re.compile(r"\s*\(\d+\)$")                # 한 묶음을 여러 장으로 나눴을 때 붙는 (2) (3)
+
+
 def parse_rows(lines):
     rows = []
     for l in lines:
-        if set(l.strip()) <= set("|-: "):
+        if set(l.strip()) <= set("|-: ") or LEAD.match(l) or FOOT.match(l):
             continue
         if "\t" in l:
             cells = l.split("\t")
@@ -980,15 +1072,22 @@ def build_pages(slides, t):
     global XF
     XF = 0.75 if OPT["ratio"] == "4:3" else 1.0
     t = themed(t)
-    out = []; sec = 0; last_shape = ""; hidden = []; sec_at = []
+    out = []; sec = 0; last_shape = ""; hidden = []; sec_at = {}
     CUR["sec"] = ""
     sections = [sl.get("title", "").strip() for sl in slides if sl.get("kind") == "간지" and sl.get("title", "").strip()]
+    roman = list(dict.fromkeys(sl.get("title", "").strip() for sl in slides if sl.get("kind") not in ("표지", "맺음")
+                               and ROMAN.match(sl.get("title", "")) and not PART.search(sl.get("title", ""))))
+    by_roman = len(roman) >= 3                 # 'Ⅰ. Ⅱ. Ⅲ.'으로 짠 문서는 간지가 아니어도 그 제목들을 목차로 삼는다
+    if by_roman:
+        sections = roman
     toc_done = not (OPT["toc"] and len(sections) >= 2)
     for idx, sl in enumerate(slides):
         kind = sl.get("kind", "목록"); title = sl.get("title", "").strip()
         ls, notes = body_lines(sl.get("body", ""), True)
         n = len(out) + 1
         shape = ""
+        if by_roman and title in sections and sections.index(title) not in sec_at and kind != "표지":
+            sec_at[sections.index(title)] = len(out); CUR["sec"] = title
         if kind == "표지":
             ls = [fmt_date(strip_mark(l)) for l in ls]
             pic = choose_art(sl, OPT["deco_art"]) or ("발표" if OPT["deco_art"] and slide_art(sl.get("body", "")) is None else "")
@@ -997,9 +1096,10 @@ def build_pages(slides, t):
                 pages.append(toc_page(t, sections, n + 1)); toc_done = True
         elif kind == "간지":
             sec += 1; CUR["sec"] = title
-            if title:
-                sec_at.append(len(out))
-            pages = [section_page(t, title, f"{sec:02d}", ls[0] if ls else "", choose_art(sl, OPT["deco_art"]))]
+            if title and not by_roman:
+                sec_at[len(sec_at)] = len(out)
+            label = sections.index(title) + 1 if by_roman and title in sections else sec
+            pages = [section_page(t, title, "" if by_roman and title not in sections else f"{label:02d}", ls[0] if ls else "", choose_art(sl, OPT["deco_art"]))]
         elif kind == "맺음":
             pages = [section_page(t, title or "감사합니다", "", ls[0] if ls else "", choose_art(sl, False))]
         elif kind == "2단 카드":
@@ -1008,7 +1108,8 @@ def build_pages(slides, t):
         elif kind == "표":
             side = [strip_mark(l) for l in ls if DASH.match(l) and "|" not in l and "\t" not in l]
             rows = parse_rows([l for l in ls if not (DASH.match(l) and "|" not in l and "\t" not in l)])
-            pages = table_pages(t, title, rows, n, side=side)
+            pages = table_pages(t, title, rows, n, side=side, lead=[LEAD.match(l).group(1) for l in ls if LEAD.match(l)],
+                                foot=[FOOT.match(l).group(1) for l in ls if FOOT.match(l)])
         elif kind == "차트":
             pages = chart_pages(t, title, ls, n)
         elif kind == "절차":
@@ -1057,7 +1158,7 @@ def build_pages(slides, t):
         out += [(idx, p) for p in pages]
     for _, p in out:                            # 목차의 장 이름을 누르면 그 장으로 건너간다
         for o in p.ops:
-            if "toc" in o and o["toc"] < len(sec_at):
+            if "toc" in o and o["toc"] in sec_at:
                 o["link"] = sec_at[o["toc"]]
     if OPT["progress"] and len(out) > 2:        # 진행 막대
         for i, (idx, p) in enumerate(out):
@@ -1300,8 +1401,9 @@ def render_pptx(prs, page, links=None):
                 tblPr.set(a, "0")
             for c in range(nc):
                 tbl.columns[c].width = Inches(o["widths"][c])
+            hts = o.get("heights")
             for r in range(nr):
-                tbl.rows[r].height = int(g[3] / nr)
+                tbl.rows[r].height = Inches(hts[r]) if hts else int(g[3] / nr)
                 for c in range(nc):
                     cell = tbl.cell(r, c)
                     cell.fill.solid()

@@ -152,7 +152,9 @@ def apply(slides, facts=True, speech=False, on_slide=True):
         found = describe({**sl, "body": "\n".join(lines)}) if sl.get("kind") in ("표", "차트") else []
         if facts and found:
             has_side = any(engine.DASH.match(l) and "|" not in l and "\t" not in l for l in lines)
-            if on_slide and not has_side:                 # 내가 쓴 옆 설명이 있으면 건드리지 않는다
+            wide = sl.get("kind") == "표" and (any(engine.LEAD.match(l) or engine.FOOT.match(l) for l in lines)
+                                              or max((len(r) for r in engine.parse_rows([l for l in lines if "|" in l or "\t" in l])), default=0) >= 4)
+            if on_slide and not has_side and not wide:    # 내가 쓴 옆 설명이 있으면 건드리지 않는다. 넓은 표는 옆에 두지 않고 메모에만 넣는다
                 ins = ["- " + f for f in found]; lines += ins; sl["_ins"] = ins
             if not speech:                                # 발표 말을 넣을 때는 그 안에 해석이 들어간다
                 lines += [NOTE_TAG + f for f in found]

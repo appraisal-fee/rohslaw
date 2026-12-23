@@ -40,7 +40,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.8"
+VERSION = "4.9"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -49,7 +49,7 @@ HINTS = {
     "간지": "제목 칸에 장 이름을 씁니다. 내용 1째 줄은 짧은 설명입니다. (비워도 됩니다)",
     "목록": "한 줄이 항목 하나입니다. □ ○ - 처럼 기호를 달리하거나 들여쓰면 단계가 됩니다. **낱말** 처럼 감싸면 강조됩니다.",
     "2단 카드": "카드 제목은 그냥 쓰고, 그 아래 내용은 '-'로 시작합니다. 카드는 2~4개까지 놓입니다.",
-    "표": "한 줄이 표의 한 줄입니다. 칸은 Tab 또는 | 로 나눕니다. '-'로 시작하는 줄은 표 옆 설명이 됩니다.",
+    "표": "한 줄이 표의 한 줄입니다. 칸은 Tab 또는 | 로 나눕니다. '[위] 글'은 표 위에, '[아래] 글'은 표 아래에, '-'로 시작하는 줄은 표 옆에 놓입니다.",
     "차트": "'항목 | 숫자'를 씁니다. 맨 위에 [막대] [가로막대] [누적] [꺾은선] [원] [도넛]. [단위] 건, [강조] 항목 이름도 됩니다. 둘을 쓰면 나란히 놓입니다.",
     "절차": "한 줄이 한 단계입니다. '단계 이름: 설명'처럼 쓰면 이름과 설명이 나뉩니다. (8단계까지)",
     "일정": "한 줄에 '시기 | 할 일'을 씁니다. 예) 1분기 | 서식 조사",
@@ -590,16 +590,20 @@ def paint_page(p, frame, page):
             draw_chart(p, r, o, k)
         elif o["op"] == "table":
             rows = o["rows"]; nr, nc = len(rows), len(rows[0])
-            ch = r.height() / nr
+            hts = [v * k for v in o["heights"]] if o.get("heights") else [r.height() / nr] * nr
+            ys = [r.y()]
+            for hv in hts:
+                ys.append(ys[-1] + hv)
             xs = [r.x()]
             for wv in o["widths"]:
                 xs.append(xs[-1] + wv * k)
             for i in range(nr):
+                ch = hts[i]
                 fill = o["head_fill"] if i == 0 else (o["fill_a"] if i % 2 else o["fill_b"])
                 p.setPen(Qt.NoPen); p.setBrush(QColor("#" + fill))
-                p.drawRect(QRectF(r.x(), r.y() + ch * i, r.width(), ch))
+                p.drawRect(QRectF(r.x(), ys[i], r.width(), ch))
                 for j in range(nc):
-                    cell = QRectF(xs[j] + 0.18 * k, r.y() + ch * i, xs[j + 1] - xs[j] - 0.36 * k, ch)
+                    cell = QRectF(xs[j] + 0.18 * k, ys[i], xs[j + 1] - xs[j] - 0.36 * k, ch)
                     al = "c" if i == 0 and o["aligns"][j] == "r" else o["aligns"][j]
                     draw_text(p, cell, engine.plain(rows[i][j]), o["size"], o["head_color"] if i == 0 else o["color"], i == 0 or i in o["bold_rows"], al, "m", k)
     p.restore()
@@ -840,7 +844,8 @@ class GridDialog(QDialog):
 
     def load(self, sl):
         ls = engine.body_lines(sl.get("body", "")); self.title.setText(sl.get("title", ""))
-        self.extra = [l for l in sl.get("body", "").splitlines() if engine.MEMO.match(l) or (engine.DASH.match(l) and "|" not in l and "\t" not in l)]
+        self.extra = [l for l in sl.get("body", "").splitlines() if engine.MEMO.match(l) or engine.LEAD.match(l) or engine.FOOT.match(l)
+                      or (engine.DASH.match(l) and "|" not in l and "\t" not in l)]
         if sl["kind"] == "차트":
             groups, _ = engine.chart_groups(ls); g = groups[0] if groups else []
             c = engine.parse_chart(g)
