@@ -1,5 +1,5 @@
-// 자료 검색 - 서비스 워커: 화면은 최신 우선, 끊기면 저장본
-const CACHE = 'ccg-v1';
+// 임상의료윤리 - 서비스 워커: 화면은 최신 우선, 끊기면 저장본
+const CACHE = 'ccg-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

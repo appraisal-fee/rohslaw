@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>자료 검색</title>
+<title>임상의료윤리</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#2c4ba0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -43,7 +43,7 @@ mark{background:var(--mark);color:var(--mark-ink);border-radius:2px;padding:0 1p
 </style>
 <header class="top">
   <div class="top-in">
-    <h1 id="h1">자료 검색</h1>
+    <h1 id="h1">임상의료윤리</h1>
     <p id="sub">비밀번호를 넣으면 열립니다</p>
   </div>
 </header>
@@ -484,8 +484,8 @@ async function openWith(key){
   const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: raw.slice(16, 28)}, key, raw.slice(28));
   const text = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   PAGES = JSON.parse(text); PAGES.forEach(prep); READY = true;
-  document.title = "가톨릭 임상의료윤리 가이드 검색";
-  $("h1").textContent = "가톨릭 임상의료윤리 가이드 검색";
+  document.title = "임상의료윤리";
+  $("h1").textContent = "임상의료윤리";
   $("sub").textContent = "「(개정판) 사례 중심으로 본 가톨릭 임상의료윤리 가이드」 본문 " + PAGES.length + "쪽에서 찾습니다";
   $("lock").hidden = true; $("app").hidden = false;
   run(""); $("q").focus();
