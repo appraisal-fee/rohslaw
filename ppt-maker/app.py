@@ -6266,7 +6266,7 @@ class Main(QMainWindow):
                               QMessageBox.Yes | QMessageBox.No, self)
             box.button(QMessageBox.Yes).setText("그대로 저장"); box.button(QMessageBox.No).setText("돌아가서 고치기")
             if box.exec() != QMessageBox.Yes:
-                self.lst.setCurrentRow(min(issues)); return
+                self.lst.setCurrentRow(min(issues)) if issues else None; return
         start = self.last_ppt or os.path.join(self.cfg.get("out", os.path.expanduser("~")), self.safe_name() + ".pptx")
         path, _ = QFileDialog.getSaveFileName(self, "PPT로 저장", start, "파워포인트 (*.pptx)")
         if not path:
