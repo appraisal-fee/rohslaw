@@ -25,6 +25,7 @@ def start(put):
         item("작성 모드 / 대화 모드", "mode"),
         item("막대 보이기 / 숨기기", "bar"),
         item("오늘 넣은 글", "log"),
+        item("글자 읽어 넣기 (화면·그림)", "capture"),
         item("설정", "settings"),
         pystray.Menu.SEPARATOR,
         item("끝내기", "quit"),

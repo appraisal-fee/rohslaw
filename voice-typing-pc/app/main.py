@@ -87,6 +87,17 @@ def selftest(out_path):
         else:
             lines.append("화자 구분 모델: 없음")
             ok = False
+        try:
+            import ocr
+            import capture_ui  # noqa: F401
+            from PIL import Image, ImageDraw, ImageFont
+            img = Image.new("RGB", (700, 120), "white")
+            ImageDraw.Draw(img).text((20, 30), "Hello 2026 voice keyboard", fill="black",
+                                     font=ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", 36))
+            got, used, langs = ocr.recognize(img, "ko")
+            lines.append("글자 인식(포장 후): 언어 %r, 쓴 언어 %s, 결과 %r" % (langs, used, ocr.to_text(got)))
+        except Exception as e:  # noqa: BLE001
+            lines.append("글자 인식(포장 후) 오류: %r" % e)
         import medterms
         d = medterms.diseases()
         lines.append("질병명 %d개, 바로잡기 시험: %r" % (d.count(), medterms.Pack().apply("급성 위장엄으로 내원, 상기도감엄 의심")))
@@ -614,6 +625,45 @@ def uishot(out_dir):
     long_ = wiggle(3.0)
     report.append("마우스 움직임 감지: 1초 움직임 %r, 3초 움직임에서 처음 센 때 %r초" % (short, long_ and round(long_, 1)))
     win.destroy()
+
+    # 📷 글자 읽어 넣기: 글자 그림을 만들어 윈도우 글자 인식으로 읽어 본다.
+    try:
+        import ocr
+        from PIL import Image, ImageDraw, ImageFont
+        langs = ocr.languages()
+        report.append("글자 인식 언어: %r" % (langs,))
+        samples = [("en", r"C:\Windows\Fonts\arial.ttf", ["Blood pressure 120/80 mmHg,", "pulse 72, temperature 36.5 C.",
+                                                              "", "Follow up in two weeks."])]
+        if ocr.has_korean():
+            for font in (r"C:\Windows\Fonts\malgun.ttf", r"C:\Windows\Fonts\gulim.ttc"):
+                if os.path.exists(font):
+                    samples.append(("ko", font, ["혈압 120/80, 맥박 72회로 측정되었고", "다음 주에 다시 내원하기로 함.",
+                                                 "", "타이레놀 500밀리그램 처방."]))
+                    break
+        cw = None
+        for lang, font, rows in samples:
+            img = Image.new("RGB", (900, 260), "white")
+            dr = ImageDraw.Draw(img)
+            f = ImageFont.truetype(font, 30)
+            for i, row in enumerate(rows):
+                dr.text((30, 25 + i * 52), row, fill="black", font=f)
+            t = time.time()
+            lines, used, _l = ocr.recognize(img, lang)
+            report.append("글자 읽기(%s, %s): %.1f초, 줄 %d개" % (lang, used, time.time() - t, len(lines)))
+            report.append("  합친 글: %r" % ocr.to_text(lines, True))
+            report.append("  줄 그대로: %r" % ocr.to_text(lines, False))
+        cw = app.open_capture()
+        pump(0.5)
+        cw._done(lines, used, langs, None)
+        pump(0.5)
+        shot("9m-capture")
+        report.append("글자 읽기 창 글: %r" % cw.text.get("1.0", "end").strip())
+        cw.close()
+        app.cfg["hotkey_capture"] = app.cfg.get("hotkey_capture")
+        report.append("글자 읽기 단축키: %r" % (app.cfg.get("hotkey_capture"),))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("글자 읽기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))

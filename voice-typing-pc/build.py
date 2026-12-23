@@ -112,7 +112,7 @@ def main():
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
         "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "tokenizers", "--collect-all", "av",
-        "--hidden-import", "pystray._win32", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
+        "--hidden-import", "pystray._win32", "--hidden-import", "capture_ui", "--hidden-import", "ocr", "--hidden-import", "PIL.ImageTk", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
         os.path.join("app", "main.py"),
     ], cwd=HERE)
     # 음성 모델은 프로그램 옆 models 폴더에 둔다: 작은 업데이트(프로그램만)로 바꿔도 모델은 그대로 쓴다.

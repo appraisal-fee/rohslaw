@@ -50,6 +50,7 @@ BAR_BUTTONS = {
     "hide": ("숨기기", "막대 숨기기 (알림 영역 아이콘으로 다시 보이기)", 5),
     "register": ("등록", "고른 글을 사전에 등록 (Ctrl+Alt+R과 같음)", 5),
     "redo": ("다시", "방금 넣은 말을 지우고 바로 다시 듣기 (Ctrl+Alt+D와 같음)", 5),
+    "capture": ("읽기", "화면·그림의 글자를 읽어 넣기 (Ctrl+Alt+O와 같음)", 5),
 }
 PRESETS = {
     "내과": {
@@ -194,7 +195,7 @@ class App:
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
                                      self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
-                                     self.cfg.get("hotkey_redo"))
+                                     self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -258,7 +259,8 @@ class App:
          "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
          "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
-         "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo, "hide": lambda: self.set_bar_visible(False) if self.tray is not None
+         "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo,
+         "capture": lambda: self.open_capture(), "hide": lambda: self.set_bar_visible(False) if self.tray is not None
          else self._notice("알림 영역 아이콘이 없어 숨길 수 없습니다")}[key]()
 
     def _bar_soap(self):
@@ -541,6 +543,8 @@ class App:
             self.register_selection()
         elif kind == "redo":
             self.redo()
+        elif kind == "capture":
+            self.open_capture(region=True)
         elif kind == "mic_lost":
             self.mic_lost = True
             self._status("마이크 연결이 끊겼습니다 · 다시 잇는 중…", DOT_IDLE)
@@ -656,6 +660,29 @@ class App:
             self._status("키보드·마우스 사용 중 · 말은 모아 둡니다", DOT_PAUSE)
         else:
             self._status("잠시 멈춤 · 손 떼면 %s초 뒤 다시 들음" % self.cfg.get("pause_secs", 2), DOT_PAUSE)
+
+    # ───────────────────────── 글자 읽어 넣기 ─────────────────────────
+
+    def open_capture(self, region=False):
+        """📷 글자 읽어 넣기 창을 연다. region이면 바로 화면에서 고르기를 시작한다 (단축키)."""
+        self._note_target()
+        import capture_ui
+        win = getattr(self, "capture_win", None)
+        if win is None or not win.win.winfo_exists():
+            win = self.capture_win = capture_ui.CaptureWindow(self)
+        else:
+            win.show()
+        if region:
+            win.pick_region()
+        return win
+
+    def put_captured(self, text):
+        """읽은 글을 기억해 둔 창의 커서 자리에 붙여 넣는다 (여러 줄도 그대로)."""
+        target = self.target
+        if target:
+            self.root.after(10, lambda: winio.focus_window(target))
+        self.root.after(250, lambda: (self._paste_text(text), self._record(text)))
+        self._after_keys()
 
     def _note_target(self):
         """글자를 넣을 창(이 프로그램의 창이 아닌 맨 앞 창)을 기억한다. 창이 바뀌면 고치기 기록을 비운다."""
@@ -1598,6 +1625,8 @@ class App:
             self.toggle_mode()
         elif action == "log":
             self.toggle_log()
+        elif action == "capture":
+            self.open_capture()
         elif action == "settings":
             self.open_settings()
         elif action == "quit":
@@ -1886,7 +1915,8 @@ class App:
 
     def _warn_hotkeys(self, failed):
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
-                 "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키"}
+                 "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키",
+                 "capture": "글자 읽어 넣기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -3066,7 +3096,8 @@ class SettingsWindow(tk.Toplevel):
     HOTKEYS = (("hotkey_check", "맞춤법 검사", "K", "고른 글의 맞춤법을 다듬어 그 자리에 바꿔 넣기"),
                ("hotkey_lookup", "의학용어 찾기", "M", "고른 낱말을 KMLE에서 찾기"),
                ("hotkey_register", "사전 등록", "R", "잘못 적힌 글을 고르고 바꿀 말을 적어 등록"),
-               ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"))
+               ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"),
+               ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
 
     def _tab_keys(self, book):

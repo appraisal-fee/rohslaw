@@ -32,6 +32,7 @@ DEFAULTS = {
     "clip_private": True,       # 클립보드에 넣는 글을 윈도우 클립보드 기록에 남기지 않기
     "clip_clear": 30,           # 이 프로그램이 복사해 준 글을 지우기까지 (초, 0 = 지우지 않음)
     "hotkey_redo": {"mods": ["ctrl", "alt"], "key": "D"},   # 다시 말하기
+    "hotkey_capture": {"mods": ["ctrl", "alt"], "key": "O"},   # 화면에서 골라 글자 읽어 넣기
     "my_name": "",              # 문구·서식의 {내 이름}
     "side_button": "",          # 마우스 옆 단추로 켜고 끄기: "" / x1 / x2
     "ui_scale": "보통",         # 작게 / 보통 / 크게 / 아주 크게
