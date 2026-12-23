@@ -14,6 +14,7 @@ class CameraWindow:
     def __init__(self, app):
         self.app = app
         self.photo = None
+        self.pw, self.ph = PREV_W, PREV_H
         cfg = app.cfg
         win = tk.Toplevel(app.root)
         win.title("카메라 입력")
@@ -93,7 +94,7 @@ class CameraWindow:
             self.app.cam.preview = bool(self.v_prev.get())
         if not running:
             self.canvas.delete("all")
-            self.canvas.create_text(PREV_W // 2, PREV_H // 2, text="'시작'을 누르면 카메라 화면이 여기에 나옵니다",
+            self.canvas.create_text(self.pw // 2, self.ph // 2, text="'시작'을 누르면 카메라 화면이 여기에 나옵니다",
                                     fill="#A9B0BC", font=("맑은 고딕", 10))
 
     def _save(self):
@@ -116,6 +117,9 @@ class CameraWindow:
         cfg = self.app.cfg
         mode = self.v_mode.get()
         h = self.help
+        # 손짓 설정이 길어서, 그때는 카메라 화면을 줄여 작은 모니터에서도 창이 다 보이게 한다
+        self.pw, self.ph = (320, 180) if mode == "gesture" else (PREV_W, PREV_H)
+        self.canvas.configure(width=self.pw, height=self.ph)
         h.columnconfigure(0, minsize=150)
         h.columnconfigure(1, weight=1)
         if mode == "gesture":
@@ -125,10 +129,10 @@ class CameraWindow:
             names = [camin.COMMAND_NAMES[k] for k in CMD_KEYS]
             self.v_cmds = {}
             for i, (g, (label, _d)) in enumerate(camin.GESTURES.items(), 1):
-                ttk.Label(h, text=label).grid(row=i, column=0, sticky="w", pady=1)
+                ttk.Label(h, text=label).grid(row=i, column=0, sticky="w", pady=0)
                 v = tk.StringVar(value=camin.COMMAND_NAMES[mapping[g]])
                 cb = ttk.Combobox(h, textvariable=v, values=names, state="readonly", width=30)
-                cb.grid(row=i, column=1, sticky="w", pady=1)
+                cb.grid(row=i, column=1, sticky="w", pady=0)
                 cb.bind("<<ComboboxSelected>>", lambda e: self._save())
                 self.v_cmds[g] = v
             r = len(camin.GESTURES) + 1
@@ -155,10 +159,8 @@ class CameraWindow:
             self.v_resume = tk.BooleanVar(value=bool(cfg.get("cam_away_resume", False)))
             ttk.Checkbutton(away_row, text="돌아오면 다시 켜기", variable=self.v_resume, command=self._save).pack(
                 side="left", padx=(12, 0))
-            ttk.Label(h, foreground=HINT, wraplength=470, justify="left",
-                      text="사람(얼굴·손)이 정한 시간 동안 안 보이면 말하기를 멈춥니다. 자리를 비운 사이 옆 대화가 "
-                           "들어가지 않게 해 줍니다. 명령은 지금 커서가 있는 프로그램에 갑니다.").grid(
-                row=r + 2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            ttk.Label(h, foreground=HINT, text="자리 비움: 사람(얼굴·손)이 정한 시간 동안 안 보이면 말하기를 멈춥니다.").grid(
+                row=r + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
             self.sheet_btn.state(["disabled"])
         elif mode == "board":
             board = cfg.get("paper_board") or []
@@ -190,13 +192,24 @@ class CameraWindow:
                 row=0, column=0, columnspan=2, sticky="w")
             self.sheet_btn.state(["!disabled"])
         self._save()
+        self._refresh_state()
+        self._keep_on_screen()
+
+    def _keep_on_screen(self):
+        """방식을 바꿔 창 높이가 달라지면 화면 밖으로 나가지 않게 올린다."""
+        win = self.win
+        win.update_idletasks()
+        y, h = win.winfo_y(), win.winfo_reqheight()
+        bottom = win.winfo_screenheight() - 48       # 작업 표시줄 자리
+        if y + h > bottom:
+            win.geometry("+%d+%d" % (win.winfo_x(), max(0, bottom - h)))
 
     def _prev_changed(self):
         if self.app.cam is not None:
             self.app.cam.preview = bool(self.v_prev.get())
         if not self.v_prev.get():
             self.canvas.delete("all")
-            self.canvas.create_text(PREV_W // 2, PREV_H // 2, text="카메라 화면을 숨겼습니다 (계속 돌고 있습니다)",
+            self.canvas.create_text(self.pw // 2, self.ph // 2, text="카메라 화면을 숨겼습니다 (계속 돌고 있습니다)",
                                     fill="#A9B0BC", font=("맑은 고딕", 10))
 
     def toggle(self):
@@ -257,13 +270,13 @@ class CameraWindow:
 
     def _draw(self, rgb, pts):
         from PIL import Image, ImageTk
-        img = Image.fromarray(rgb).resize((PREV_W, PREV_H))
+        img = Image.fromarray(rgb).resize((self.pw, self.ph))
         self.photo = ImageTk.PhotoImage(img)
         c = self.canvas
         c.delete("all")
         c.create_image(0, 0, image=self.photo, anchor="nw")
         if pts:
-            xy = [(x * PREV_W, y * PREV_H) for x, y in pts]
+            xy = [(x * self.pw, y * self.ph) for x, y in pts]
             for a, b in ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11),
                          (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)):
                 c.create_line(*xy[a], *xy[b], fill="#22C55E", width=2)
