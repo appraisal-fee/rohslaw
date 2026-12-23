@@ -452,6 +452,16 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             if (!wantListening) showIdle(null);
             scheduleAfterInput();
         }
+        // 📷 찍어서 넣기에서 '넣기'를 누르고 돌아왔으면 읽은 글을 넣는다 (10분 안에만)
+        if (CaptureActivity.pending != null) {
+            String t = CaptureActivity.pending;
+            CaptureActivity.pending = null;
+            InputConnection pic = getCurrentInputConnection();
+            if (pic != null && System.currentTimeMillis() - CaptureActivity.pendingAt < 600000) {
+                commitAll();
+                pic.commitText(t, 1);
+            }
+        }
         micOnlyKeys = false;
         returnArmed = false;
         handler.removeCallbacks(goBack);
@@ -909,6 +919,22 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             addTool("😊 이모티콘", PAGE_EMOJI);
             addTool("📋 클립보드", PAGE_CLIP);
             addTool("✎ 편집", PAGE_EDIT);
+            middleRow.addView(chip("📷 찍어서 넣기", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    toolsShowing = false;
+                    commitAll();
+                    showMiddle();
+                    if (secureMode) {
+                        showIdle("보안 모드에서는 쓸 수 없습니다");
+                        return;
+                    }
+                    Intent intent = new Intent(VoiceKeyboardService.this, CaptureActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                }
+            }));
             middleRow.addView(chip("🧮 계산기", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
