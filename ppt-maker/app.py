@@ -44,7 +44,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.6"
+VERSION = "5.7"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -273,6 +273,9 @@ HELP = """[쓰는 순서]
 """ + "\n".join(f"· {k:　<6}{v}" for k, v in HINTS.items()) + """
 
 · '메모: '로 시작하는 줄은 발표자 메모로 들어갑니다.
+· 글 안에서 **굵게**, __밑줄__, ==형광펜== 처럼 감싸면 그 낱말에 효과가 들어갑니다.
+· [일괄 설정]: 화면 전환(알아서 · 서서히 · 밀기 등 8가지), 목록을 누를 때마다 한 줄씩 나타내기, 제목 그림자, 줄 간격(기본은 발표용 110%).
+· 목록에서 마우스 오른쪽 단추 → 이 장 숨기기: PPT에는 들어가지만 슬라이드 쇼에서는 건너뜁니다.
 · 그림은 [그림 모음]에서 고르거나, 제목 낱말에 맞춰 자동으로 들어갑니다.
 · 목록의 단계: □ ○ - 처럼 기호를 달리하거나 줄 앞을 띄우면 2~3단계로 나뉩니다.
 · 강조: **낱말** 처럼 별표 두 개로 감싸면 굵은 강조색이 됩니다.
@@ -478,11 +481,18 @@ def big_style(on):
     return re.sub(r"font-size: (\d+)pt", lambda m: f"font-size: {round(int(m.group(1)) * 1.2)}pt", STYLE) if on else STYLE
 
 
-def draw_text(p, r, value, size, color, bold, align, anchor, k, em="", font=""):
+def draw_text(p, r, value, size, color, bold, align, anchor, k, em="", font="", shadow=False):
     f = QFont(font or engine.OPT["font"]); f.setPixelSize(max(1, round(size / 72 * k))); f.setBold(bold)
-    if "**" in value:                       # 글 안 강조
+    if shadow:                              # 제목 그림자: 옅은 글자를 살짝 어긋나게 한 번 더 그린다
+        d = max(1.0, size / 72 * k * 0.045)
+        draw_text(p, r.translated(d, d), engine.plain(value), size, engine.mix(color, "FFFFFF", 0.72) if color.upper() != "FFFFFF" else "000000", bold, align, anchor, k, "", font)
+    if "**" in value or "__" in value or "==" in value:                       # 글 안 강조 · 밑줄 · 형광펜
         doc = QTextDocument(); doc.setDefaultFont(f); doc.setDocumentMargin(0)
-        body = "<br>".join(engine.EM.sub(lambda m: f"<b style='color:#{em or color}'>{m.group(1)}</b>", html.escape(l)) for l in value.split("\n"))
+        def rich(l):
+            l = engine.EM.sub(lambda m: f"<b style='color:#{em or color}'>{m.group(1)}</b>", html.escape(l))
+            l = engine.UL.sub(lambda m: f"<u>{m.group(1)}</u>", l)
+            return engine.HL.sub(lambda m: f"<span style='background-color:#{engine.HL_COLOR}; color:#222222'>{m.group(1)}</span>", l)
+        body = "<br>".join(rich(l) for l in value.split("\n"))
         doc.setHtml(f"<div align='{dict(l='left', c='center', r='right')[align]}' style='color:#{color}'>{body}</div>")
         doc.setTextWidth(r.width())
         hgt = doc.size().height()
@@ -605,7 +615,7 @@ def paint_page(p, frame, page):
             else:
                 p.drawRect(r)
         elif o["op"] == "text":
-            draw_text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k, o.get("em", ""), o.get("font", ""))
+            draw_text(p, r, "\n".join(o["lines"]), o["size"], o["color"], o["bold"], o["align"], o["anchor"], k, o.get("em", ""), o.get("font", ""), bool(o.get("shadow")))
         elif o["op"] == "pic":
             pm = PIX.get(o["path"])
             if pm is None:
@@ -1108,7 +1118,7 @@ class SlideList(QTreeWidget):
     def fill(self, slides, issues):
         self.clear()
         for i, s in enumerate(slides):
-            it = QTreeWidgetItem([f"{i + 1:02d}", s["kind"], s["title"] or "(제목 없음)", ""])
+            it = QTreeWidgetItem([f"{i + 1:02d}", s["kind"], ("(숨김) " if s.get("_hide") else "") + (s["title"] or "(제목 없음)"), ""])
             it.setData(0, Qt.UserRole, i)
             it.setFlags(it.flags() & ~Qt.ItemIsDropEnabled)
             it.setTextAlignment(3, Qt.AlignCenter)
@@ -1118,7 +1128,7 @@ class SlideList(QTreeWidget):
     def set_row(self, r, s):
         it = self.topLevelItem(r)
         if it:
-            it.setText(1, s["kind"]); it.setText(2, s["title"] or "(제목 없음)")
+            it.setText(1, s["kind"]); it.setText(2, ("(숨김) " if s.get("_hide") else "") + (s["title"] or "(제목 없음)"))
 
     MARKS = {"충돌": ("충돌", "#B91C1C", "원문도 바뀌고 내가 손본 것도 있습니다. 아래 안내 단추를 눌러 고르세요."),
              "갱신": ("갱신", "#1D4ED8", "개정본에서 바뀐 내용으로 새로 고쳤습니다."),
@@ -1242,11 +1252,13 @@ class Settings(QDialog):
     SIZES = [("아주 작게 (80%)", 0.8), ("작게 (90%)", 0.9), ("보통 (100%)", 1.0), ("조금 크게 (106%)", 1.06), ("크게 (112%)", 1.12), ("크게 (118%)", 1.18),
              ("더 크게 (125%)", 1.25), ("더 크게 (132%)", 1.32), ("아주 크게 (140%)", 1.4), ("아주 크게 (150%)", 1.5), ("아주 크게 (160%)", 1.6)]
     BOLDS = [("서식대로", ""), ("진하게", "on"), ("보통 굵기", "off")]
-    SPACES = [("좁게", 0.9), ("보통", 1.0), ("넓게", 1.2)]
+    SPACES = [("좁게 (90%)", 0.9), ("보통 (100%)", 1.0), ("발표용 (110%)", 1.1), ("넓게 (120%)", 1.2), ("아주 넓게 (135%)", 1.35), ("가장 넓게 (150%)", 1.5)]
+    ANIMS = [("없음", ""), ("누를 때마다 한 줄씩 서서히", "fade"), ("누를 때마다 한 줄씩 바로", "appear")]
     ALIGNS = [("왼쪽", "l"), ("가운데", "c")]
     MARKS = [("디자인 기본", ""), ("네모", "square"), ("동그라미", "dot"), ("번호", "num"), ("줄표", "dash")]
     RATIOS = [("16:9 (넓은 화면)", "16:9"), ("4:3 (옛 화면·빔 프로젝터)", "4:3")]
-    MOVES = [("없음", ""), ("서서히 나타나기", "fade"), ("옆으로 밀기", "push"), ("닦아 내기", "wipe")]
+    MOVES = [("없음", ""), ("알아서 (장의 성격에 맞게)", "auto"), ("서서히 나타나기", "fade"), ("옆으로 밀기", "push"), ("닦아 내기", "wipe"),
+             ("가운데서 갈라지기", "split"), ("덮어 오기", "cover"), ("흩어지며 나타나기", "dissolve"), ("확대되며 나타나기", "zoom")]
 
     def __init__(self, parent, opt, cfg):
         super().__init__(parent)
@@ -1283,6 +1295,7 @@ class Settings(QDialog):
                 ("글머리표", self.mark), ("주색", self.c1), ("강조색", self.c2), ("", reset), ("강조", self.emph)]
 
         self.ratio = self.combo(self.RATIOS, opt["ratio"]); self.move_ = self.combo(self.MOVES, opt["transition"])
+        self.anim = self.combo(self.ANIMS, opt.get("animate", "")); self.shadow = QCheckBox("제목 글자에 옅은 그림자 넣기"); self.shadow.setChecked(bool(opt.get("title_shadow")))
         self.logo = QPushButton(); self.logo.clicked.connect(self.pick_logo)
         self.logo_x = QPushButton("로고 빼기"); self.logo_x.clicked.connect(lambda: self.set_logo(""))
         self.footer = QLineEdit(opt["footer"]); self.footer.setPlaceholderText("예) 가톨릭대학교 부천성모병원 원무팀")
@@ -1293,7 +1306,7 @@ class Settings(QDialog):
         self.auto = QCheckBox("목록에 내용에 맞는 그림 자동으로 채우기"); self.auto.setChecked(opt["auto_art"])
         self.vary = QCheckBox("목록이 이어지면 카드 모양을 섞어 단조롭지 않게"); self.vary.setChecked(opt["vary"])
         self.pdf = QCheckBox("저장할 때 PDF도 함께 만들기 (파워포인트 필요)"); self.pdf.setChecked(opt["pdf"])
-        right = [("화면 비율", self.ratio), ("화면 전환", self.move_), ("기관 로고", self.logo), ("", self.logo_x), ("바닥글", self.footer),
+        right = [("화면 비율", self.ratio), ("화면 전환", self.move_), ("목록 나타내기", self.anim), ("글자 효과", self.shadow), ("기관 로고", self.logo), ("", self.logo_x), ("바닥글", self.footer),
                  ("구성", self.toc), ("", self.sec), ("", self.no), ("그림·모양", self.deco), ("", self.auto), ("", self.vary), ("기타", self.pdf)]
 
         for title, rows in (("글자 · 정렬 · 색", left), ("구성 · 그림 · 기타", right)):
@@ -1329,7 +1342,7 @@ class Settings(QDialog):
 
         tips = {self.font: "본문 글꼴입니다. 이 PC에 설치된 한글 글꼴이 나옵니다.\n다른 PC에서 열 때는 그 PC에도 같은 글꼴이 있어야 합니다.",
                 self.size: "본문 글자 크기를 한꺼번에 키우거나 줄입니다.",
-                self.space: "본문의 줄과 줄 사이 간격입니다.",
+                self.space: "본문의 줄과 줄 사이 간격입니다. 기본은 발표용(110%)으로, 멀리서도 줄이 붙어 보이지 않는 간격입니다.",
                 self.t_font: "슬라이드 제목(표지·간지 제목 포함)의 글꼴입니다.", self.t_size: "제목 글자 크기입니다. 길면 한 줄에 들어가도록 자동으로 줄어듭니다.",
                 self.t_space: "제목이 두 줄 이상일 때의 줄 간격입니다.",
                 self.s_font: "소제목(카드 제목, 절차 이름, 일정의 시기 등)의 글꼴입니다.", self.s_size: "소제목 글자 크기입니다.",
@@ -1347,7 +1360,9 @@ class Settings(QDialog):
                 reset: "주색과 강조색을 디자인에 원래 정해진 색으로 되돌립니다.",
                 self.emph: "목록 안의 숫자(30%, 120건 등)를 굵은 강조색으로 보여 줍니다.\n낱말을 직접 강조하려면 **낱말** 처럼 별표 두 개로 감싸세요.",
                 self.ratio: "슬라이드의 가로세로 비율입니다. 옛 빔 프로젝터나 4:3 화면에는 4:3을 고르세요.",
-                self.move_: "슬라이드가 넘어갈 때의 화면 효과입니다.",
+                self.move_: "슬라이드가 넘어갈 때의 화면 효과입니다. '알아서'는 표지 · 맺음은 천천히 서서히, 간지는 옆으로 밀기, 내용은 빠르게 서서히 넘깁니다.\n저장한 PPT의 슬라이드 쇼에서 보입니다. (미리보기에는 나오지 않습니다)",
+                self.anim: "목록 장에서 누를 때마다 큰 항목이 하나씩 나타나게 합니다. 아래 단계 항목은 큰 항목과 함께 나타납니다.\n저장한 PPT의 슬라이드 쇼에서 보입니다. 표 · 차트 · 카드 모양에는 넣지 않습니다.",
+                self.shadow: "모든 슬라이드의 제목 글자에 옅은 그림자를 넣어 또렷하게 합니다.\n글 안에서는 **굵게**, __밑줄__, ==형광펜== 처럼 감싸면 그 낱말에 효과가 들어갑니다.",
                 self.logo: "기관 로고 그림을 고르면 표지와 모든 내용 슬라이드에 자동으로 들어갑니다.",
                 self.logo_x: "넣어 둔 로고를 뺍니다.",
                 self.footer: "모든 내용 슬라이드 아래에 작게 들어가는 글입니다. 비우면 나오지 않습니다.",
@@ -1367,11 +1382,11 @@ class Settings(QDialog):
         self.paint_colors(); self.paint_misc()
         for w in (self.font, self.t_font, self.s_font):
             w.currentFontChanged.connect(self.apply)
-        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_, self.t_size, self.t_space, self.s_size, self.s_space, self.t_bold, self.s_bold, self.b_bold):
+        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_, self.t_size, self.t_space, self.s_size, self.s_space, self.t_bold, self.s_bold, self.b_bold, self.anim):
             w.currentIndexChanged.connect(self.apply)
         self.same.toggled.connect(self.same_toggled)
         self.footer.textEdited.connect(self.apply)
-        for w in (self.no, self.pdf, self.deco, self.auto, self.emph, self.toc, self.sec, self.vary):
+        for w in (self.no, self.pdf, self.deco, self.auto, self.emph, self.toc, self.sec, self.vary, self.shadow):
             w.toggled.connect(self.apply)
         self.big.toggled.connect(self.set_big)
 
@@ -1476,7 +1491,7 @@ class Settings(QDialog):
                         footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked(),
                         deco_art=self.deco.isChecked(), auto_art=self.auto.isChecked(), emph_num=self.emph.isChecked(),
                         toc=self.toc.isChecked(), show_sec=self.sec.isChecked(), vary=self.vary.isChecked(),
-                        ratio=self.ratio.currentData(), transition=self.move_.currentData())
+                        ratio=self.ratio.currentData(), transition=self.move_.currentData(), animate=self.anim.currentData(), title_shadow=self.shadow.isChecked())
         self.changed.emit()
 
     def keep(self):
@@ -2326,7 +2341,7 @@ def est_list(pages, slides):
 
 def est_seconds(pages, slides, pace=1.0):
     # 부록 쪽은 물어볼 때만 여는 쪽이라 발표 시간에 넣지 않는다
-    return sum(sec for sec, (_, pg) in zip(est_list(pages, slides), pages) if not getattr(pg, "appendix", False)) * pace
+    return sum(sec for sec, (_, pg) in zip(est_list(pages, slides), pages) if not getattr(pg, "appendix", False) and not getattr(pg, "hidden", False)) * pace
 
 
 def clock(sec):
@@ -5274,11 +5289,26 @@ class Main(QMainWindow):
         for name, fn in (("위로  (Alt+↑)", lambda: self.move(-1)), ("아래로  (Alt+↓)", lambda: self.move(1)), ("추가  (Insert)", self.add),
                          ("복제  (Ctrl+D)", self.clone), ("삭제  (Delete)", self.delete)):
             m.addAction(name, fn)
+        hid = self.slides[self.cur()].get("_hide")
+        m.addAction("숨김 풀기" if hid else "이 장 숨기기  (슬라이드 쇼에서 건너뛰기)", self.toggle_hide)
         m.addSeparator()
         sub = m.addMenu("종류 바꾸기")
         for k in engine.KINDS:
             sub.addAction(k, lambda k=k: self.kind.setCurrentText(k))
         m.exec(self.lst.viewport().mapToGlobal(pos))
+
+    def toggle_hide(self):
+        """이 장을 숨긴다: PPT에는 들어가지만 슬라이드 쇼에서는 건너뛴다. (파워포인트의 '슬라이드 숨기기')"""
+        r = self.cur()
+        if r < 0:
+            return
+        self.snap(); sl = self.slides[r]
+        if sl.get("_hide"):
+            sl.pop("_hide")
+        else:
+            sl["_hide"] = True
+        self.lst.set_row(r, sl); self.rebuild(); self.touch()
+        self.statusBar().showMessage("이 장을 숨겼습니다. 저장한 PPT에는 들어 있지만 슬라이드 쇼에서는 건너뜁니다. 발표 시간에도 넣지 않습니다." if sl.get("_hide") else "숨김을 풀었습니다.")
 
     def find_replace(self):
         if not self.slides:
@@ -6106,6 +6136,14 @@ def main():
             assert EnvDialog(w).value()["dist"] == 25
             w.cfg["room"], w.cfg["envs"], w.cfg["env_last"] = keep_cfg_[0], keep_cfg_[1], keep_cfg_[2]; w.opt.clear(); w.opt.update(keep_cfg_[3]); engine.set_opt(w.opt); w.designs.setCurrentRow(keep_cfg_[4]); save_json("config.json", w.cfg)
             w.slides = keep_sl_; w.loading = True; w.src.setPlainText(keep_src_); w.loading = False; w.split_text = keep_st_; w.ledger = lineage.snapshot(w.slides); w.undo.clear(); w.refresh_list(0); w.rebuild()
+            # 5.7: 줄 간격 기본 · 글자 효과 · 화면 전환 · 한 줄씩 나타내기 · 장 숨기기
+            assert engine.DEFAULT_OPT["spacing"] == 1.1 and engine.plain("가 **나** __다__ ==라==") == "가 나 다 라"
+            fx_ = [dict(kind="표지", title="가", body=""), dict(kind="간지", title="나", body=""), dict(kind="목록", title="__밑줄__ 제목", body="□ **굵게** 하나\n  ○ ==형광== 둘\n□ __밑줄__ 셋\n□ 넷"), dict(kind="목록", title="숨김", body="- 가", _hide=True)]
+            engine.set_opt(dict(w.opt, animate="fade", transition="auto", title_shadow=True)); engine.save_pptx(fx_, engine.THEMES[0], out)
+            import zipfile; zx_ = zipfile.ZipFile(out); x3_ = zx_.read("ppt/slides/slide3.xml").decode("utf-8"); x4_ = zx_.read("ppt/slides/slide4.xml").decode("utf-8"); x2_ = zx_.read("ppt/slides/slide2.xml").decode("utf-8"); zx_.close()
+            assert x3_.count("clickEffect") == 3 and "<a:highlight>" in x3_ and 'u="sng"' in x3_ and "<a:outerShdw" in x3_ and "<p:fade/>" in x3_ and "<p:push" in x2_ and 'show="0"' in x4_ and x3_.index("<p:transition") < x3_.index("<p:timing"), "글자 효과·화면 전환·나타내기 실패"
+            pm_ = QPixmap(400, 225); pp_ = QPainter(pm_); paint_page(pp_, QRectF(0, 0, 400, 225), engine.build_pages(fx_, engine.THEMES[0])[2][1]); pp_.end()
+            engine.set_opt(w.opt); sg2_ = Settings(w, w.opt, w.cfg); assert sg2_.move_.count() == 9 and sg2_.anim.count() == 3 and sg2_.space.count() >= 6
             op_ = os.path.join(os.path.dirname(out), "한 장 요약.pdf"); w.onepage_to(op_); assert os.path.getsize(op_) > 1000 and export.onepage(w.slides)["groups"], "한 장 요약본 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"

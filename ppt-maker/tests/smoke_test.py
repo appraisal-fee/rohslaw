@@ -254,3 +254,20 @@ assert privacy.alias_table([dict(title="", body="- 환자명: 최영수")], know
 _fs = feedback.Store(""); _fs.record([dict(role="현황", plan=30, spent=60, skipped=False, asked=True), dict(role="배경", plan=30, spent=0, skipped=True, asked=False)])
 _L = _fs.learned(); assert _L["현황"]["pace"] == 2.0 and _L["현황"]["ask"] == 1.0 and _L["배경"]["skip"] == 1.0 and _fs.paces() == {"현황": 2.0}
 print("5.6 숫자 계보 · 근거 추적 · 일관 가명 · 발표 되먹임 확인 통과")
+
+# 5.7: 줄 간격 기본 · 글자 효과 · 화면 전환 · 한 줄씩 나타내기 · 장 숨기기
+import zipfile, tempfile
+assert engine.DEFAULT_OPT["spacing"] == 1.1 and engine.plain("가 **나** __다__ ==라==") == "가 나 다 라"
+_fx = [dict(kind="표지", title="가", body=""), dict(kind="간지", title="나", body=""), dict(kind="목록", title="__밑줄__ 제목", body="□ **굵게** 하나\n  ○ ==형광== 둘\n□ __밑줄__ 셋\n□ 넷"), dict(kind="목록", title="숨김", body="- 가", _hide=True)]
+_out = os.path.join(tempfile.mkdtemp(), "fx.pptx")
+for _mv in list(engine.TRANSITIONS) + ["auto", ""]:
+    for _an in ("fade", "appear", ""):
+        engine.set_opt(dict(animate=_an, transition=_mv, title_shadow=True)); assert engine.save_pptx(_fx, engine.THEMES[0], _out) == 4
+engine.set_opt(dict(animate="fade", transition="auto", title_shadow=True)); engine.save_pptx(_fx, engine.THEMES[0], _out)
+_z = zipfile.ZipFile(_out); _x3 = _z.read("ppt/slides/slide3.xml").decode("utf-8"); _x4 = _z.read("ppt/slides/slide4.xml").decode("utf-8"); _x2 = _z.read("ppt/slides/slide2.xml").decode("utf-8"); _z.close()
+assert _x3.count("clickEffect") == 3 and "<a:highlight>" in _x3 and 'u="sng"' in _x3 and "<a:outerShdw" in _x3 and "<p:push" in _x2 and 'show="0"' in _x4
+assert _x3.index("<p:clrMapOvr") < _x3.index("<p:transition") < _x3.index("<p:timing"), "화면 전환과 움직임의 차례가 틀림"
+import re as _re
+_ids = [int(v) for v in _re.findall(r'<p:cTn id="(\d+)"', _x3)]; assert _ids == sorted(_ids) and len(set(_ids)) == len(_ids), _ids
+engine.set_opt()
+print("5.7 글자 효과 · 화면 전환 · 한 줄씩 나타내기 · 장 숨기기 확인 통과")

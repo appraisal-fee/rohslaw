@@ -16,7 +16,10 @@ FONT = "맑은 고딕"
 KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "대시보드", "절차", "일정", "숫자", "그림", "맺음"]
 
 # 일괄 설정 (모든 슬라이드에 한꺼번에 적용)
-DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l", body_align="l", marker="",
+DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.1, title_align="l", body_align="l", marker="",
+                   # spacing: 본문 줄 간격 — 기본은 발표용(조금 넓게)
+                   animate="",            # 목록을 누를 때마다 한 줄씩: "" 없음 · "fade" 서서히 · "appear" 바로
+                   title_shadow=False,    # 제목 글자에 옅은 그림자
                    primary="", accent="", footer="", show_no=True, pdf=False,
                    deco_art=True, auto_art=True, toc=True, show_sec=False, logo="", ratio="16:9", emph_num=False,
                    vary=True, transition="",
@@ -224,6 +227,8 @@ def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", s
         bold = weight == "on"
     s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size, font=font,
                       color=color, bold=bold, align=align, anchor=anchor, spacing=spacing, role=role, em=em))
+    if role == "title" and OPT.get("title_shadow"):
+        s.ops[-1]["shadow"] = True
 
 
 def jump_button(s, t, label, target, x=None):
@@ -329,10 +334,14 @@ MEASURE = None      # (글, 글꼴) → 글자 크기 100pt일 때의 폭(pt). �
 XF = 1.0            # 4:3 비율일 때 가로 줄임 비율
 _wcache = {}
 EM = re.compile(r"\*\*(.+?)\*\*")       # **강조**
+UL = re.compile(r"__(.+?)__")             # __밑줄__
+HL = re.compile(r"==(.+?)==")             # ==형광펜==
+MARKS = re.compile(r"(\*\*.+?\*\*|__.+?__|==.+?==)")
+HL_COLOR = "FFF176"
 
 
 def plain(s):
-    return EM.sub(r"\1", s)
+    return HL.sub(r"\1", UL.sub(r"\1", EM.sub(r"\1", s)))
 
 
 def wlen(s):
@@ -674,9 +683,11 @@ def draw_bullets(s, t, rows, size, area, start=1, center=False):
         extra = min(0.3, (h * 0.8 - total) / len(tops))
         rows = [(l, it, hh + (extra if l == 0 else 0)) for l, it, hh in rows]; total = sum(r[2] for r in rows)
     cy = y + (h - total) / 2 if center else y
-    sp = 1.15 * OPT["spacing"]; num = start
+    sp = 1.15 * OPT["spacing"]; num = start; step = -1
     for lvl, it, hh in rows:
-        sz = lsize(size, lvl)
+        sz = lsize(size, lvl); at = len(s.ops)
+        if lvl == 0 or OPT["body_align"] == "c" or step < 0:
+            step += 1
         if OPT["body_align"] == "c":
             text(s, x, cy, w, hh, it, sz, t["text"], bold=False, align="c", anchor="m", spacing=sp, em=emc(t))
         elif lvl == 0:
@@ -690,6 +701,8 @@ def draw_bullets(s, t, rows, size, area, start=1, center=False):
             else:
                 box(s, ix - 0.26, first - 0.035, 0.07, 0.07, t["muted"], "oval")
             text(s, ix, cy, w - 0.75 - 0.5 * lvl, hh, it, sz, t["text"] if lvl == 1 else mix(t["text"], t["bg"], 0.25), anchor="m", spacing=sp, em=emc(t))
+        for o in s.ops[at:]:
+            o["step"] = step                   # 같이 나타날 묶음 (큰 항목과 그 아래 항목)
         cy += hh
 
 
@@ -1384,6 +1397,8 @@ def build_pages(slides, t):
     if XF != 1.0:
         for _, p in out:
             fit_ratio(p, XF)
+    for idx, p in out:
+        p.kind = slides[idx].get("kind", "목록"); p.hidden = bool(slides[idx].get("_hide"))
     return out
 
 
@@ -1556,17 +1571,60 @@ def _chart(s, o, g):
         ch.category_axis.format.line.color.rgb = RGBColor.from_string(o["grid"])
 
 
+def _after_fill(rPr, el):
+    """글자 속성에서 채우기 다음, 글꼴 이름 앞 자리에 넣는다. (순서가 틀리면 파워포인트가 파일을 고치려 든다)"""
+    from pptx.oxml.ns import qn
+    for tag in ("a:effectDag", "a:effectLst", "a:pattFill", "a:gradFill", "a:solidFill", "a:noFill", "a:ln"):
+        prev = rPr.find(qn(tag))
+        if prev is not None:
+            prev.addnext(el); return
+    rPr.insert(0, el)
+
+
 def _runs(p, line, o, color=None, bold=None):
-    """**강조** 표시를 굵은 글씨와 강조색으로 바꿔 넣는다."""
-    parts = EM.split(line)
-    for k, part in enumerate(parts):
+    """**강조**는 굵은 강조색, __밑줄__은 밑줄, ==형광펜==은 노란 바탕으로 바꿔 넣는다."""
+    from pptx.oxml import parse_xml
+    from pptx.oxml.ns import nsdecls
+    for part in MARKS.split(line):
         if not part:
             continue
-        r = p.add_run(); r.text = part
-        em = k % 2 == 1
-        _font(r, o["size"], (o.get("em") or color or o["color"]) if em else (color or o["color"]), True if em else (o["bold"] if bold is None else bold), o.get("font"))
+        kind = "em" if EM.fullmatch(part) else "ul" if UL.fullmatch(part) else "hl" if HL.fullmatch(part) else ""
+        r = p.add_run(); r.text = part[2:-2] if kind else part
+        em = kind == "em"
+        _font(r, o["size"], (o.get("em") or color or o["color"]) if em else ("222222" if kind == "hl" else (color or o["color"])), True if em else (o["bold"] if bold is None else bold), o.get("font"))
+        rPr = r._r.get_or_add_rPr()
+        if kind == "ul":
+            r.font.underline = True
+        if kind == "hl":
+            _after_fill(rPr, parse_xml('<a:highlight %s><a:srgbClr val="%s"/></a:highlight>' % (nsdecls("a"), HL_COLOR)))
+        if o.get("shadow"):
+            _after_fill(rPr, parse_xml('<a:effectLst %s><a:outerShdw blurRad="38100" dist="25400" dir="2700000" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="35000"/></a:srgbClr></a:outerShdw></a:effectLst>' % nsdecls("a")))
     if not p.runs:
         _font(p.add_run(), o["size"], color or o["color"], False, o.get("font"))
+
+
+def _timing(groups, effect):
+    """누를 때마다 한 묶음씩 나타나게 하는 움직임 정보. groups: [[도형 번호…]…]"""
+    n = [2]
+    def nid():
+        n[0] += 1; return n[0]
+    clicks = []
+    for g in groups:
+        kids = []; o1, o2 = nid(), nid()          # 번호는 문서에 나오는 차례대로 매긴다
+        for k, spid in enumerate(g):
+            a, b_ = nid(), nid()
+            body = ('<p:set><p:cBhvr><p:cTn id="%d" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="%d"/></p:tgtEl>'
+                    '<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>' % (b_, spid))
+            if effect == "fade":
+                body += '<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="%d" dur="500"/><p:tgtEl><p:spTgt spid="%d"/></p:tgtEl></p:cBhvr></p:animEffect>' % (nid(), spid)
+            kids.append('<p:par><p:cTn id="%d" presetID="%d" presetClass="entr" presetSubtype="0" fill="hold" nodeType="%s"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>%s</p:childTnLst></p:cTn></p:par>'
+                        % (a, 10 if effect == "fade" else 1, "clickEffect" if k == 0 else "withEffect", body))
+        clicks.append('<p:par><p:cTn id="%d" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="%d" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+                      '<p:childTnLst>%s</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>' % (o1, o2, "".join(kids)))
+    return ('<p:timing %s><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek">'
+            '<p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>%s</p:childTnLst></p:cTn>'
+            '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+            '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>') % ("%s", "".join(clicks))
 
 
 def render_pptx(prs, page, links=None):
@@ -1583,10 +1641,13 @@ def render_pptx(prs, page, links=None):
     s = prs.slides.add_slide(prs.slide_layouts[5 if has_title else 6])       # 5: 제목만 있는 틀
     title_ph = s.shapes.title if has_title else None
     bg = s.background.fill; bg.solid(); bg.fore_color.rgb = RGBColor.from_string(page.bg)
+    steps = {}
     for o in page.ops:
         g = [Inches(o[k]) for k in ("x", "y", "w", "h")]
         if o["op"] == "box":
             sh = s.shapes.add_shape(SH[o["kind"]], *g)
+            if "step" in o:
+                steps.setdefault(o["step"], []).append(sh.shape_id)
             sh.fill.solid(); sh.fill.fore_color.rgb = RGBColor.from_string(o["fill"])
             sh.line.fill.background(); sh.shadow.inherit = False
             if o["kind"] == "round":
@@ -1612,6 +1673,8 @@ def render_pptx(prs, page, links=None):
                 p.alignment = AL[o["align"]]; p.line_spacing = o["spacing"]
                 p.space_before = Pt(o["size"] * 0.45 if i else 0)
                 _runs(p, line, o)
+            if "step" in o:
+                steps.setdefault(o["step"], []).append(tb.shape_id)
             if links is not None and "link" in o:
                 links.append((tb, o["link"]))
         elif o["op"] == "pic":
@@ -1643,15 +1706,29 @@ def render_pptx(prs, page, links=None):
         title_ph._element.getparent().remove(title_ph._element)
     if page.notes:
         s.notes_slide.notes_text_frame.text = page.notes
-    if OPT["transition"] in TRANSITIONS:
-        from pptx.oxml import parse_xml
-        from pptx.oxml.ns import nsdecls
-        el = parse_xml('<p:transition %s spd="med">%s</p:transition>' % (nsdecls("p"), TRANSITIONS[OPT["transition"]]))
-        s._element.find(qn("p:clrMapOvr")).addnext(el) if s._element.find(qn("p:clrMapOvr")) is not None else s._element.append(el)
+    from pptx.oxml import parse_xml
+    from pptx.oxml.ns import nsdecls
+    def put(el):                                   # 슬라이드 정보 뒤, 정해진 차례(화면 전환 → 움직임)대로 넣는다
+        anchor = s._element.find(qn("p:clrMapOvr"))
+        anchor = anchor if anchor is not None else s._element.find(qn("p:cSld"))
+        anchor.addnext(el)
+    if OPT.get("animate") in ("fade", "appear") and len(steps) >= 2:
+        put(parse_xml(_timing([steps[k] for k in sorted(steps)], OPT["animate"]) % nsdecls("p")))
+    kind = getattr(page, "kind", "")
+    move = OPT["transition"]
+    if move == "auto":                             # 장의 성격에 맞게: 표지 · 맺음은 서서히, 간지는 밀기, 내용은 빠르게 서서히
+        move, spd = ("push", "med") if kind == "간지" else ("fade", "slow") if kind in ("표지", "맺음") else ("fade", "fast")
+    else:
+        spd = "med"
+    if move in TRANSITIONS:
+        put(parse_xml('<p:transition %s spd="%s">%s</p:transition>' % (nsdecls("p"), spd, TRANSITIONS[move])))
+    if getattr(page, "hidden", False):
+        s._element.set("show", "0")                # 숨긴 장: 파일에는 있지만 슬라이드 쇼에서는 건너뛴다
     return s
 
 
-TRANSITIONS = {"fade": "<p:fade/>", "push": '<p:push dir="l"/>', "wipe": '<p:wipe dir="r"/>'}      # 화면 전환
+TRANSITIONS = {"fade": "<p:fade/>", "push": '<p:push dir="l"/>', "wipe": '<p:wipe dir="r"/>', "split": '<p:split orient="vert" dir="out"/>',
+               "cover": '<p:cover dir="l"/>', "dissolve": "<p:dissolve/>", "zoom": '<p:zoom dir="in"/>'}      # 화면 전환
 WORK_PART = "/customXml/pptmaker.xml"
 
 
