@@ -575,6 +575,14 @@ th,td{border-color:var(--line)}
         <textarea id="bkPasteTxt" placeholder="동화책 글을 여기에 붙여 넣으세요" style="min-height:110px;margin:0"></textarea>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button id="bkClip" style="width:100%;min-height:46px">📋 복사한 글 붙여넣기</button><button class="p" id="bkPasteAdd" style="width:100%;min-height:46px">➕ 책에 넣기</button></div>
       </div>
+      <div class="form" style="grid-template-columns:110px minmax(0,1fr);margin-top:12px">
+        <label>사진 보고 설정</label><div><label style="font-weight:normal"><input type="checkbox" id="gmOn"> 🤖 사진을 보고 누가 말하는지·인물 목소리를 자동으로 정하기</label>
+          <div class="note" style="margin:4px 0 0" id="gmState"></div></div>
+      </div>
+      <details style="margin-top:6px" id="gmBox"><summary class="note" style="cursor:pointer">🔑 Gemini 키 넣기 (사진 보고 설정에 필요)</summary>
+        <div class="note" style="margin:6px 0">① <b>aistudio.google.com/apikey</b> 에서 Google 계정으로 로그인 → [API 키 만들기] → 키 복사 ② 아래에 붙여 넣고 [저장]. 무료로 쓸 수 있어요.</div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px"><input type="password" id="gmKey" placeholder="AIza로 시작하는 Gemini 키"><button id="gmSave">저장</button><button class="s d" id="gmDel">지우기</button></div>
+      </details>
       <div id="bkState" class="note" style="margin:10px 0 0">책을 펴서 글자가 잘 보이게, 그림자 없이 찍어 주세요. 사진 고르기는 여러 장을 한꺼번에 골라도 돼요.</div>
     </div>
     <div class="card">
@@ -588,6 +596,8 @@ th,td{border-color:var(--line)}
       <div id="bkCastBox" style="margin-top:10px">
         <div class="note" style="margin:0 0 6px">🎭 등장인물 목소리 — 앱이 찾은 인물이에요. 틀리면 바꾸세요. 대사 앞에 <b>[이름]</b>을 쓰면 그 인물로 읽어요. 예: [홍비] "배고파!"</div>
         <div id="bkCast"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button id="gmAuto" style="width:100%;min-height:44px">🤖 인물·대사 자동 설정</button><button id="bkLinesBtn" style="width:100%;min-height:44px">🎭 대사마다 인물 정하기</button></div>
+        <div id="bkLines" style="display:none;margin-top:8px"></div>
       </div>
       <div class="bkSpk" id="bkSpk"></div>
       <div class="bkNow" id="bkNow" style="margin-top:4px">사진을 찍으면 여기에 읽는 문장이 크게 나와요</div>
@@ -2216,7 +2226,7 @@ function bkGuess(n){
   return null}
 function bkParts(text){ // [{d:0|1,t,sp}]
   const out=[];const re=/(?:\[([가-힣A-Za-z0-9 ]{1,10})\]\s*)?(?:[“"]([^”"]+)[”"]|[‘']([^’']{2,})[’']|「([^」]+)」|『([^』]+)』)/g;let last=0,m;
-  while((m=re.exec(text))){if(m.index>last)out.push({d:0,t:text.slice(last,m.index)});out.push({d:1,t:(m[2]||m[3]||m[4]||m[5]||'').trim(),force:m[1]?m[1].trim():null});last=re.lastIndex}
+  while((m=re.exec(text))){if(m.index>last)out.push({d:0,t:text.slice(last,m.index)});out.push({d:1,t:(m[2]||m[3]||m[4]||m[5]||'').trim(),force:m[1]?m[1].trim():null,s0:m.index,s1:re.lastIndex,q:m[0].replace(/^\[[^\]]*\]\s*/,'')});last=re.lastIndex}
   if(last<text.length)out.push({d:0,t:text.slice(last)});
   let prevSp=null;
   out.forEach((p,k)=>{if(!p.d)return;
@@ -2232,7 +2242,7 @@ function bkCastScan(){
   BOOK.cast=BOOK.cast||{};const names=[];
   BOOK.pages.forEach(pg=>bkParts(pg.t).forEach(p=>{if(p.d&&p.sp&&!names.includes(p.sp))names.push(p.sp)}));
   let alt=0;names.forEach(n=>{if(!BOOK.cast[n])BOOK.cast[n]=bkGuess(n)||(alt++%2?'boy':'girl')});
-  Object.keys(BOOK.cast).forEach(n=>{if(!names.includes(n)&&n!=='?'&&n!=='@nar')delete BOOK.cast[n]});
+  Object.keys(BOOK.cast).forEach(n=>{if(!names.includes(n)&&n!=='?'&&!n.startsWith('@'))delete BOOK.cast[n]});
   if(!BOOK.cast['?'])BOOK.cast['?']='dlg';if(!BOOK.cast['@nar'])BOOK.cast['@nar']=store.get('bkNarDef','storyF');
   return names}
 function bkCastRender(){
@@ -2243,7 +2253,7 @@ function bkCastRender(){
     const key=v==='?k'?'?':fixed?'@nar':n;const val=BOOK.cast[key];
     d.innerHTML='<b></b><select></select><button class="s" title="들어보기">▶</button>';d.querySelector('b').textContent=(fixed?'📖 ':v==='?k'?'❔ ':'🗣 ')+n;
     const sel=d.querySelector('select');const grp={};Object.entries(VP).forEach(([k,[lb,,g]])=>{if(!fixed&&k==='nar')return;if(!grp[g]){grp[g]=document.createElement('optgroup');grp[g].label=g;sel.appendChild(grp[g])}const o=document.createElement('option');o.value=k;o.textContent=lb;grp[g].appendChild(o)});
-    sel.value=val;sel.onchange=()=>{BOOK.cast[key]=sel.value;if(fixed)store.set('bkNarDef',sel.value);bkDraftSave();bkAutoSave()};
+    sel.value=val;sel.onchange=()=>{BOOK.cast[key]=sel.value;BOOK.cast['@u:'+key]=1;if(fixed)store.set('bkNarDef',sel.value);bkDraftSave();bkAutoSave()};
     d.querySelector('button').onclick=()=>{const vk=BOOK.cast[key];speakSegs([{t:fixed?'옛날 옛날에, 작은 마을이 있었어요.':(key==='?'?'안녕, 반가워!':'안녕, 나는 '+n+'야.'),voice:VP[vk][1]}],{label:'목소리 들어보기'})};
     box.appendChild(d)});
 }
@@ -2370,7 +2380,9 @@ async function bkAdd(files){
   files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!files.length)return;
   for(let i=0;i<files.length;i++){
     bkSet('사진 '+(i+1)+'/'+files.length+' 읽는 중…');
-    try{const c=await bkImg(files[i],2600);const r=await bkOCR(c);const t=bkClean(r.t);
+    try{const c=await bkImg(files[i],2600);let r=null;
+      if($('gmOn').checked&&gmKey()){try{bkSet('🤖 사진 '+(i+1)+'/'+files.length+' 그림을 보고 읽는 중…');r=await gmPage(c)}catch(e){toast(e.message+' → 글자만 읽어요')}}
+      if(!r||!r.t)r=await bkOCR(c);const t=r.by==='Gemini'?r.t:bkClean(r.t);
       if(r.title&&!$('bkTitle').value.trim()&&!BOOK.pages.length){$('bkTitle').value=r.title;toast('📖 책 제목을 「'+r.title+'」로 넣었어요')}
       BOOK.pages.push({img:bkThumb(c),t,t0:t,drop:r.drop||[]});bkRender();
       bkSet((t?'✔ '+BOOK.pages.length+'쪽 글자를 읽었습니다':'⚠ 글자를 찾지 못했습니다. 더 가까이, 밝게 찍어 보세요')+' ('+r.by+')'+((r.drop||[]).length?' · 그림 속 글자 등 '+r.drop.length+'개는 뺐어요':''))}
@@ -2379,7 +2391,7 @@ async function bkAdd(files){
   bkDraftSave();bkAutoSave();
 }
 function bkRender(){
-  const box=$('bkPages');box.innerHTML='';setTimeout(bkCastRender,0);
+  const box=$('bkPages');box.innerHTML='';setTimeout(()=>{bkCastRender();bkLinesRender()},0);
   BOOK.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='bkPage';
     d.innerHTML='<img alt=""><div><div class="pn">'+(i+1)+'쪽</div><textarea></textarea><div class="bkDrop"></div><div class="bkLearn"></div></div><button class="s d" title="이 쪽 지우기">✕</button>';
     d.querySelector('img').src=p.img;const ta=d.querySelector('textarea');ta.value=p.t;
@@ -2483,6 +2495,78 @@ function vpGallery(){const box=$('vpGal');if(!box)return;box.innerHTML='';const 
   Object.entries(VP).forEach(([k,[lb,v,g]])=>{if(k==='nar'||k==='dlg')return;(groups[g]=groups[g]||[]).push([k,lb,v])});
   Object.entries(groups).forEach(([g,list])=>{const h=document.createElement('div');h.className='vpG';h.textContent=g;box.appendChild(h);const row=document.createElement('div');row.className='vpRow';
     list.forEach(([k,lb,v])=>{const b=document.createElement('button');b.textContent='▶ '+lb;b.onclick=()=>{let t=VP_SAMPLE[g]||'안녕하세요.';if(/할아버지/.test(lb))t='허허, 우리 손주 왔구나. 할아버지가 재미있는 이야기 해 주마.';speakSegs([{t,voice:v}],{label:lb+' 목소리'})};row.appendChild(b)});box.appendChild(row)})}
+
+/* ---------- 🤖 사진 보고 인물·대사 자동 설정 (Gemini) ---------- */
+const GM_KIND={girl:'girl',boy:'boy',woman:'woman',mother:'mom',man:'man',father:'dad',grandma:'grandma2',grandpa:'grandpa2',baby:'baby',small_animal:'mid',big_animal:'low',monster:'low',fairy:'fairy',robot:'robot',royal_f:'princess',royal_m:'prince',other:'dlg'};
+const GM_KINDS=Object.keys(GM_KIND).join('|');
+function gmKey(){return store.get('gmKey','')}
+function gmStateRender(){if(!$('gmState'))return;const k=gmKey();$('gmOn').disabled=!k;if(!k)$('gmOn').checked=false;
+  $('gmState').innerHTML=k?(($('gmOn').checked?'● 켜짐':'○ 꺼짐')+' — 사진마다 그림을 보고 대사의 주인과 인물 성별·나이를 정해요.'):'Gemini 키가 없어서 쓸 수 없어요. 아래 [🔑 Gemini 키 넣기]를 눌러 주세요.'}
+async function gmModel(){let m=store.get('gmModel','');if(m)return m;
+  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(gmKey()));const j=await r.json();
+    const c=(j.models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')).map(x=>x.name).filter(n=>/gemini-\d+(\.\d+)?-flash(-preview)?(-\d+)?$/.test(n)&&!/lite|image|tts|live|thinking/.test(n))
+      .sort((a,b)=>{const v=n=>parseFloat((n.match(/gemini-(\d+(\.\d+)?)/)||[0,0])[1]);return v(b)-v(a)||(/preview/.test(a)-/preview/.test(b))});
+    m=c[0]||'models/gemini-2.5-flash'}catch(e){m='models/gemini-2.5-flash'}
+  store.set('gmModel',m);return m}
+async function gmCall(parts){
+  const key=gmKey();if(!key)throw new Error('Gemini 키가 없어요');
+  for(let tryN=0;tryN<2;tryN++){const model=await gmModel();
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){if(r.status===404&&!tryN){store.set('gmModel','');continue}throw new Error('Gemini 오류: '+((j.error&&j.error.message)||r.status))}
+    const txt=(((j.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
+    try{return JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('Gemini 답을 읽지 못했어요')}}
+}
+function gmKnown(){const info=BOOK.cast&&BOOK.cast['@info']||{};return Object.entries(info).map(([n,v])=>n+'('+v.kind+(v.desc?', '+v.desc:'')+')').join(', ')||'아직 없음'}
+function gmApplyChars(chars){BOOK.cast=BOOK.cast||{};const info=BOOK.cast['@info']=BOOK.cast['@info']||{};
+  (chars||[]).forEach(c=>{const n=String(c.name||'').replace(/[\[\]]/g,'').trim().slice(0,10);if(!n)return;
+    info[n]={kind:c.kind||'other',desc:String(c.desc||'').slice(0,30)};
+    if(!BOOK.cast['@u:'+n]){const g=bkGuess(n);BOOK.cast[n]=(g&&/grandma|grandpa|mom|dad|princess|prince|king|witch|fairy|robot|ghost|teacher/.test(g))?g:(GM_KIND[c.kind]||g||'dlg')}})}
+async function gmPage(c){
+  const b64=c.toDataURL('image/jpeg',0.85).split(',')[1];
+  const prompt=`이 사진은 어린이 그림책의 한 쪽입니다. 아래 규칙대로 JSON만 답하세요.
+1) 책의 본문 글자만 위에서 아래로 읽는 순서대로 lines에 넣으세요. 글자를 고치거나 지어내지 마세요.
+2) 그림 속 글자(간판·상자·효과음), 쪽 번호, 글·그림·출판사 표시, 사진 배경의 글자, 뒷장이 비친 글자는 lines에 넣지 말고 ignored에 넣으세요.
+3) 각 줄은 type을 "narration"(해설) 또는 "dialogue"(대사)로 정하세요. 따옴표 대사가 여러 줄로 나뉘었으면 한 줄로 합치세요.
+4) dialogue는 그림(누가 입을 벌리고 있는지, 말풍선 위치, 글자와 가까운 인물)과 문맥을 보고 말하는 인물 이름을 speaker에 적으세요. 이름을 모르면 그림 속 모습으로 짧게(예: 회색 고양이) 적으세요.
+5) 이 쪽에 나오는 인물을 characters에 넣으세요. kind는 ${GM_KINDS} 중 하나, desc는 그림 속 모습 한마디.
+6) 이미 나온 인물: ${gmKnown()}. 같은 인물이면 같은 이름을 쓰세요.
+7) 책 표지라면 title에 책 제목을 넣으세요.
+형식: {"title":"","lines":[{"type":"narration|dialogue","text":"","speaker":""}],"characters":[{"name":"","kind":"","desc":""}],"ignored":[""]}`;
+  const j=await gmCall([{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]);
+  const lines=(j.lines||[]).map(l=>{let t=String(l.text||'').trim();if(!t)return '';
+    if(l.type==='dialogue'){t=t.replace(/^[“"]|[”"]$/g,'');const sp=String(l.speaker||'').replace(/[\[\]]/g,'').trim().slice(0,10);return (sp?'['+sp+'] ':'')+'“'+t+'”'}return t}).filter(Boolean);
+  gmApplyChars(j.characters);
+  return {t:lines.join('\n'),drop:(j.ignored||[]).filter(Boolean).map(x=>({t:String(x),why:'그림 속 글자'})),title:j.title||'',by:'Gemini'};
+}
+async function gmBookText(){ // 사진 없이 글만으로 다시 정하기 (저장된 책·붙여 넣은 글)
+  if(!BOOK.pages.length)return toast('먼저 책을 찍거나 열어 주세요');
+  const pages=BOOK.pages.map(p=>bkParts(p.t));const body=BOOK.pages.map((p,i)=>'['+(i+1)+'쪽]\n'+p.t.replace(/\[[^\]]{1,10}\]\s*/g,'')).join('\n\n');
+  const nd=pages.map(ps=>ps.filter(x=>x.d).length);
+  const prompt=`다음은 어린이 그림책의 글입니다. 쪽마다 따옴표 대사가 차례로 있습니다(대사 수: ${nd.map((n,i)=>(i+1)+'쪽 '+n+'개').join(', ')}).
+문맥을 보고 각 대사를 누가 말했는지 정하고, 등장인물의 kind(${GM_KINDS})를 정하세요. 이미 나온 인물: ${gmKnown()}.
+JSON만 답하세요: {"pages":[{"speakers":["대사1 말한 인물","대사2 말한 인물"]}],"characters":[{"name":"","kind":"","desc":""}]}
+${body}`;
+  bkSet('🤖 인물과 대사를 살펴보는 중…');
+  const j=await gmCall([{text:prompt}]);gmApplyChars(j.characters);
+  let n=0;(j.pages||[]).forEach((pg,i)=>{const P=BOOK.pages[i];if(!P)return;let t=P.t;const ds=bkParts(t).filter(x=>x.d);
+    for(let k=ds.length-1;k>=0;k--){const sp=String((pg.speakers||[])[k]||'').replace(/[\[\]]/g,'').trim().slice(0,10);const d=ds[k];if(!sp||d.force)continue;t=t.slice(0,d.s0)+'['+sp+'] '+d.q+t.slice(d.s1);n++}
+    P.t=t});
+  bkRender();bkDraftSave();bkAutoSave();bkSet('✔ 대사 '+n+'개의 주인을 정했어요. 틀린 곳은 🎭 대사마다 인물 정하기에서 고치세요.');
+}
+/* ---------- 🎭 대사마다 인물 정하기 ---------- */
+function bkLinesRender(){const box=$('bkLines');if(!box||box.style.display==='none')return;box.innerHTML='';
+  const names=bkCastScan();let cnt=0;
+  BOOK.pages.forEach((P,pi)=>{const ds=bkParts(P.t).filter(x=>x.d);ds.forEach((d,k)=>{cnt++;const row=document.createElement('div');row.className='bkCastRow';row.style.gridTemplateColumns='minmax(0,1fr) 150px';
+    row.innerHTML='<span></span><select></select>';row.querySelector('span').textContent=(pi+1)+'쪽 “'+d.t.slice(0,24)+(d.t.length>24?'…':'')+'”';
+    const sel=row.querySelector('select');const opt=(v,l)=>{const o=document.createElement('option');o.value=v;o.textContent=l;sel.appendChild(o)};
+    opt('','자동'+(d.force?'':' ('+(d.sp||'모름')+')'));names.forEach(n=>opt(n,'🗣 '+n));opt('+','＋ 새 인물…');
+    sel.value=d.force&&names.includes(d.force)?d.force:'';
+    sel.onchange=()=>{let v=sel.value;if(v==='+'){v=(prompt('인물 이름을 적어 주세요 (10글자까지)')||'').replace(/[\[\]]/g,'').trim().slice(0,10);if(!v){sel.value='';return}}
+      const cur=bkParts(P.t).filter(x=>x.d)[k];P.t=P.t.slice(0,cur.s0)+(v?'['+v+'] ':'')+cur.q+P.t.slice(cur.s1);bkRender();bkDraftSave();bkAutoSave()};
+    box.appendChild(row)})});
+  if(!cnt)box.innerHTML='<div class="note" style="margin:0">따옴표(“ ”)로 된 대사가 없어요.</div>'}
 function initBook(){
   if(!$('p-book'))return;if(ED.id!=='d'){$('p-book').remove();$('tabBook')&&$('tabBook').remove();return}
   $('bkEng').value=store.get('bkEng','auto');$('bkEng').onchange=()=>store.set('bkEng',$('bkEng').value);
@@ -2494,6 +2578,13 @@ function initBook(){
   $('bkPlay').onclick=()=>bkRead(0);$('bkResume').onclick=()=>bkRead(store.get('bkPos',0));
   $('bkPause').onclick=()=>{togglePause();$('bkPause').textContent=paused?'▶ 다시 읽기':'⏸ 일시정지'};$('bkStop').onclick=()=>{bkQStop();stopAll();$('bkPause').textContent='⏸ 일시정지'};
   $('bkSave').onclick=bkSave;
+  $('gmOn').checked=!!gmKey()&&store.get('gmOn',true);$('gmOn').onchange=()=>{store.set('gmOn',$('gmOn').checked);gmStateRender()};
+  $('gmSave').onclick=()=>{const v=$('gmKey').value.trim();if(v.length<30)return toast('키가 너무 짧아요');store.set('gmKey',v);store.set('gmModel','');$('gmKey').value='';$('gmOn').checked=true;store.set('gmOn',true);gmStateRender();
+    gmModel().then(m=>toast('🤖 Gemini를 연결했어요 ('+m.replace('models/','')+')')).catch(()=>{})};
+  $('gmDel').onclick=()=>{store.set('gmKey','');store.set('gmModel','');gmStateRender()};
+  $('gmAuto').onclick=()=>{if(!gmKey()){$('gmBox').open=true;$('gmBox').scrollIntoView({behavior:'smooth'});return toast('먼저 Gemini 키를 넣어 주세요')}gmBookText().catch(e=>bkSet('⚠ '+e.message))};
+  $('bkLinesBtn').onclick=()=>{const b=$('bkLines');b.style.display=b.style.display==='none'?'':'none';bkLinesRender()};
+  gmStateRender();
   vpGallery();
   $('bkQRep').checked=store.get('bkQRep',false);$('bkQRep').onchange=()=>store.set('bkQRep',$('bkQRep').checked);
   $('bkQPlay').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});bkQPlay(0)};$('bkQFrom').onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});bkQPlay(store.get('bkQPos',0))};
@@ -2633,6 +2724,7 @@ async function startV5(){
   initSong();
   initBook();
   initClone();
+  try{const g=location.hash.match(/^#gm=([A-Za-z0-9_\-]{30,})$/);if(g){store.set('gmKey',g[1]);store.set('gmModel','');store.set('gmOn',true);history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>{toast('🤖 Gemini 키를 이 기기에 저장했어요');try{$('gmOn').checked=true;gmStateRender()}catch(e){}},900)}}catch(e){}
   try{const m=location.hash.match(/^#gk=([A-Za-z0-9_\-]{30,})$/);if(m){store.set('gkey',m[1]);store.set('engine','google');$('engine').value='google';history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('🔌 Google 키를 이 기기에 저장했습니다. 이제 AI 음성으로 읽습니다.'),800);try{gkStatus()}catch(e){}}}catch(e){}
   if(!ED.emergencies.length){document.querySelector('#tabs [data-t="emer"]')?.remove();$('p-emer')?.remove()}
   if(ED.id==='d'){const b=document.querySelector('#tabs [data-t="ann"]');if(b)b.textContent='💌 오빠가 하는 말'}
