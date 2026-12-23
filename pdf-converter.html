@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- PDF 만능 도구 v3.4 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-24 -->
+<!-- PDF 만능 도구 v3.5 (개발자 노상엽) | 개발자: 노상엽 | 개발일자: 2026-10-16 | 수정일자: 2026-12-24 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF 만능 도구 v3.4 (개발자 노상엽)</title>
+<title>PDF 만능 도구 v3.5 (개발자 노상엽)</title>
 <style>
 /* 레이아웃: 상단 작업대(불러오기·설정·실행) + 아래 쪽 순서 격자 */
 :root{
@@ -480,12 +480,22 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
 .hstab tr.hit td{background:rgba(30,160,70,.10)}
 .ckhist{margin-top:6px;border-top:1px solid var(--line);padding-top:12px}
 .hiwrap{overflow:auto;max-height:60vh}
+/* v3.5 다 만든 뒤 정리하기 */
+.fingrid{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;align-items:center;gap:8px 10px}
+#finAct{grid-column:2/-1}
+.fingrid .full{grid-column:1/-1;margin:0}
+.finl{color:var(--muted);font-size:13px}
+.findest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.finres{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:grid;gap:4px;font-size:13px}
+.finres b{font-weight:700}
+.finres .bad{color:var(--danger,#c8231d)}
+.finres ul{margin:2px 0 0 18px;padding:0;max-height:140px;overflow:auto}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>PDF 만능 도구 <span class="hver">v3.4</span> <span class="hdev">(개발자 노상엽)</span></h1>
+    <h1>PDF 만능 도구 <span class="hver">v3.5</span> <span class="hdev">(개발자 노상엽)</span></h1>
     <span class="sub">이미지를 이 PC 안에서만 처리합니다. 인터넷 연결이 없어도 동작하며 파일이 외부로 전송되지 않습니다.</span>
   </header>
   <div class="updbar" id="updBar" role="status" hidden></div>
@@ -616,6 +626,14 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
         </div>
         <div class="field full estbox" id="imgEstBox" hidden>
           <div class="estline"><span class="estl">예상 PDF 용량</span><b id="imgEst">—</b><span class="note" id="imgEstNote"></span></div>
+        </div>
+      </div>
+      <div class="stampbox finbox" id="finBox">
+        <label class="check"><input type="checkbox" id="finOn"> <b>다 만든 뒤 정리하기</b> <span class="note">PDF를 정해 둔 폴더에 바로 저장하고 원래 이미지 폴더를 비웁니다</span></label>
+        <div class="fingrid" id="finBody" hidden>
+          <span class="finl">PDF 저장 폴더</span><b class="findest" id="finDest">아직 고르지 않음</b><button type="button" id="finPick">폴더 고르기</button>
+          <span class="finl">원래 이미지</span><select id="finAct" aria-label="원래 이미지 정리 방법"><option value="move">'변환완료' 폴더로 옮기기</option><option value="recycle">휴지통으로 옮기기</option><option value="keep">그대로 두기</option></select>
+          <p class="note full" id="finNote"></p>
         </div>
       </div>
       <div class="stampbox pibox2" id="piBox">
@@ -1346,6 +1364,7 @@ kbd{font:12.5px var(--mono);padding:2px 6px;border:1px solid var(--line);border-
         <ul>
           <li>사진·스캔 이미지를 수백 장씩 한 번에 PDF로 만듭니다. 폴더째 끌어 놓아도 됩니다.</li>
           <li><b>폴더마다 따로 PDF</b>: 여러 폴더를 한꺼번에 끌어다 놓거나 상위 폴더를 '폴더 선택'으로 고른 뒤 켜면, 폴더 하나가 PDF 하나가 되고 PDF 이름은 폴더 이름이 됩니다.</li>
+          <li><b>다 만든 뒤 정리하기</b>: PDF를 정해 둔 폴더(예: 바탕화면)에 바로 저장하고, 다 써진 것을 확인한 뒤 원래 이미지를 그 폴더 안 '변환완료' 폴더로 옮겨 폴더를 비웁니다. EXE 판에서는 휴지통으로 옮길 수도 있습니다. 크롬·엣지에서 처음 한 번 폴더를 고르고 '파일 수정 허용'을 눌러 주세요.</li>
           <li><b>예상 PDF 용량</b>: 이미지를 넣거나 화질을 바꾸면 만들어질 PDF의 예상 용량이 바로 나옵니다.</li>
           <li>쪽 순서는 카드를 끌거나, 골라서(Shift·Ctrl) '맨 앞으로'·'○번째로' 단추로 바꿉니다.</li>
           <li><b>스캔 정리</b>: 비뚤어진 장 반듯하게, 검은 테두리 지우기, 옆으로 눕거나 거꾸로 된 장 바로 돌리기, 빈 장 빼기, 흑백 선명하게·순수 흑백(용량 최소).</li>
@@ -3659,6 +3678,7 @@ function progress(box){
 function saveBlob(blob, name){
   const url = URL.createObjectURL(blob); outUrls.push(url);
   if(window.SAVE_QUIET) return url;                        // 작업 순서 중간 단계: 내려받지 않고 다음 단계로 넘긴다
+  if(window.SAVE_TO){ SAVE_TO.jobs.push(SAVE_TO.write(blob, name)); return url; }   // 정해 둔 폴더에 바로 쓴다(이미지 → PDF '다 만든 뒤 정리')
   const a = document.createElement("a"); a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   return url;
@@ -3677,7 +3697,7 @@ async function deliver(box, outs, base){
     const a = row.querySelector("a"); a.href = url; a.download = o.name;
     return row;
   });
-  if(outs.length > 3){
+  if(outs.length > 3 && !window.NO_ZIP){
     const kind = outs.every(o => /\.pdf$/i.test(o.name)) ? "PDF" : outs.every(o => /\.(jpe?g|png)$/i.test(o.name)) ? "그림" : "파일";
     const zip = await makeZip(outs);
     const zname = `${base}.zip`;
@@ -3692,7 +3712,7 @@ async function deliver(box, outs, base){
     else { const p = document.createElement("p"); p.className = "note"; p.textContent = `ZIP 안에 ${kind} ${outs.length.toLocaleString("ko-KR")}개가 들어 있습니다.`; box.appendChild(p); }
   } else {
     rows.forEach(r => box.appendChild(r));
-    for(let k = 0, d = 0; k < outs.length; k++){ if(outs[k].noDownload) continue; if(d++) await sleep(400); saveBlob(outs[k].blob, outs[k].name); }
+    for(let k = 0, d = 0; k < outs.length; k++){ if(outs[k].noDownload) continue; if(d++ && !window.SAVE_TO) await sleep(window.NO_ZIP ? 150 : 400); saveBlob(outs[k].blob, outs[k].name); }
   }
 }
 
@@ -4429,7 +4449,7 @@ document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () =>
    (보내는 정보 없음, 인터넷이 안 되거나 막혀 있으면 조용히 넘어감)
    version.json 예: {"version":"1.1","date":"2026-11-02","notes":["…"],"download":"https://…/index.html"}
    ========================================================= */
-const APP_VERSION = "3.4", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
+const APP_VERSION = "3.5", APP_NAME = "PDF 만능 도구", appFileName = v => `${APP_NAME} v${v} (개발자 노상엽).html`, APP_FILE = appFileName(APP_VERSION);
 const UPDATE_URL = "https://appraisal-fee.github.io/rohslaw/pdf-converter-version.json";
 $("appVer").textContent = "v" + APP_VERSION;
 const updUrl = () => { try{ return localStorage.getItem("i2p.updUrl") || UPDATE_URL; }catch(_){ return UPDATE_URL; } };
@@ -9663,7 +9683,7 @@ const EST = {t:null, gen:0, cache:new Map()};
 function imgEstSoon(){ clearTimeout(EST.t); EST.t = setTimeout(imgEstimate, 700); }
 function folderNote(){
   const n = items.length ? folderGroups().length : 0, on = $("byFolder").checked;
-  $("byFolderNote").textContent = !items.length ? "" : n > 1 ? `넣은 이미지가 폴더 ${n}개에 나뉘어 있습니다` + (on ? ` → PDF ${n}개 (4개 이상이면 ZIP 하나로 내려받음)` : " · 켜면 폴더마다 PDF를 하나씩 만듭니다")
+  $("byFolderNote").textContent = !items.length ? "" : n > 1 ? `넣은 이미지가 폴더 ${n}개에 나뉘어 있습니다` + (on ? ` → PDF ${n}개` + (typeof FIN !== "undefined" && FIN.on ? " (저장 폴더에 하나씩 저장)" : " (4개 이상이면 ZIP 하나로 내려받음)") : " · 켜면 폴더마다 PDF를 하나씩 만듭니다")
     : on ? "넣은 이미지가 한 폴더에만 있어 PDF 하나로 만듭니다. 폴더 여러 개를 한꺼번에 끌어다 놓거나, 그 폴더들이 든 상위 폴더를 '폴더 선택'으로 고르세요." : "";
 }
 async function imgEstimate(){
@@ -10772,6 +10792,361 @@ CK.tools.hash = (() => {
   resetters.check = () => CK.tools[CK.cur].reset();
   hasWork.check = () => false;
   CK.pick = pick;
+}
+</script>
+
+<script>
+/* =========================================================
+   v3.5 이미지 → PDF '다 만든 뒤 정리하기'
+   - PDF를 정해 둔 폴더(바탕화면 등)에 바로 저장하고, 제대로 써진 것을 확인한 뒤
+     원래 이미지를 '변환완료' 폴더로 옮기거나(브라우저·EXE) 휴지통으로 옮긴다(EXE).
+   - EXE 판(윈도우 프로그램)에서는 프로그램 쪽(호스트)과 메시지로 주고받는다.
+   ========================================================= */
+const FIN_HOST = !!(window.PDFTOOL_HOST && window.chrome && window.chrome.webview);
+const FIN_FS = !!window.showDirectoryPicker;
+const FIN = {on:false, act:FIN_HOST ? "recycle" : "move"};
+try{ Object.assign(FIN, JSON.parse(localStorage.getItem("i2p.fin") || "{}")); }catch(_){}
+if(!FIN_HOST && FIN.act === "recycle") FIN.act = "move";
+const finSaveCfg = () => { try{ localStorage.setItem("i2p.fin", JSON.stringify({on:FIN.on, act:FIN.act})); }catch(_){} };
+let finDest = null;            // 브라우저: 폴더 핸들 · EXE: 폴더 경로
+const finTops = new Map();     // 끌어다 놓거나 골라 넣은 맨 위 항목 이름 → 핸들(파일 또는 폴더)
+const finParents = new Map();  // 원래 폴더를 따로 찾은 이미지: 목록 이름 → {dir, name}
+const FIN_DONE_DIR = "변환완료";
+
+/* ---------- EXE 판: 프로그램과 주고받기 ---------- */
+const HOST = {
+  seq:0, wait:new Map(), info:null,
+  send(msg, objs){
+    return new Promise(res => {
+      const id = ++this.seq; this.wait.set(id, res); msg.id = id;
+      try{
+        if(objs && objs.length && chrome.webview.postMessageWithAdditionalObjects) chrome.webview.postMessageWithAdditionalObjects(msg, objs);
+        else chrome.webview.postMessage(msg);
+      }catch(e){ this.wait.delete(id); res({error:String(e && e.message || e)}); }
+    });
+  }
+};
+if(FIN_HOST){
+  chrome.webview.addEventListener("message", e => {
+    const d = e.data || {};
+    if(d.id && HOST.wait.has(d.id)){ const f = HOST.wait.get(d.id); HOST.wait.delete(d.id); f(d); return; }
+    if(d.cmd === "saved" && d.path && !finBusy) toast(`저장했습니다: ${d.path}`);
+    if(d.cmd === "saveFailed") toast(`저장하지 못했습니다: ${d.name || ""}`);
+  });
+}
+
+/* ---------- 화면 ---------- */
+function finUI(){
+  const on = $("finOn"), sel = $("finAct");
+  const can = FIN_HOST || FIN_FS;
+  on.disabled = !can; on.checked = can && FIN.on; $("finBody").hidden = !on.checked;
+  [...sel.options].forEach(o => { if(o.value === "recycle") o.hidden = o.disabled = !FIN_HOST; });
+  sel.value = FIN.act;
+  const dn = $("finDest");
+  dn.textContent = finDest ? (typeof finDest === "string" ? finDest : finDest.name) : "아직 고르지 않음";
+  dn.title = dn.textContent;
+  $("finPick").textContent = finDest ? "바꾸기" : "폴더 고르기";
+  $("finNote").textContent = !can ? "이 기능은 크롬·엣지에서만 쓸 수 있습니다." :
+    FIN_HOST ? (FIN.act === "recycle" ? "PDF가 저장 폴더에 다 써진 것을 확인한 뒤 원래 이미지를 휴지통으로 옮깁니다. 잘못 옮겼으면 휴지통에서 '복원'하면 됩니다." :
+                FIN.act === "move" ? `PDF가 저장 폴더에 다 써진 것을 확인한 뒤 원래 이미지를 그 폴더 안의 '${FIN_DONE_DIR}' 폴더로 옮깁니다.` : "PDF만 저장 폴더에 저장하고 이미지는 그대로 둡니다.") :
+    FIN.act === "move" ? `PDF가 저장 폴더에 다 써진 것을 확인한 뒤 원래 이미지를 그 폴더 안의 '${FIN_DONE_DIR}' 폴더로 옮깁니다. 확인한 뒤 그 폴더를 휴지통에 버리면 됩니다. 처음 실행할 때 '파일 수정 허용'을 물으면 허용을 눌러 주세요. 폴더째 끌어다 놓거나 '폴더 선택'으로 넣은 이미지는 바로 옮기고, 파일만 넣었으면 원래 폴더를 한 번 골라 달라고 묻습니다.` :
+    "PDF만 저장 폴더에 저장하고 이미지는 그대로 둡니다.";
+}
+$("finOn").onchange = () => { FIN.on = $("finOn").checked; finSaveCfg(); finUI(); try{ folderNote(); }catch(_){} if(FIN.on && !finDest) finPickDest(); };
+$("finAct").onchange = () => { FIN.act = $("finAct").value; finSaveCfg(); finUI(); };
+$("finPick").onclick = () => finPickDest();
+
+async function finPickDest(){
+  if(FIN_HOST){
+    const r = await HOST.send({cmd:"pickFolder", purpose:"finDest", start:finDest || ""});
+    if(r && r.path){ finDest = r.path; finUI(); }
+    return !!finDest;
+  }
+  if(!FIN_FS) return false;
+  try{
+    const h = await showDirectoryPicker({id:"i2p-findest", mode:"readwrite", startIn:finDest || "desktop"});
+    finDest = h; try{ await DB.set("finDest", h); }catch(_){}
+    finUI(); return true;
+  }catch(e){
+    if(e && e.name !== "AbortError") toast("그 폴더는 고를 수 없습니다. 바탕화면에 폴더를 하나 만들어 고르거나 다른 폴더를 골라 주세요.");
+    return false;
+  }
+}
+(async () => {
+  if(FIN_HOST){
+    const r = await HOST.send({cmd:"info"});
+    HOST.info = r || {};
+    finDest = (r && (r.finDest || r.desktop)) || null;
+  } else if(FIN_FS){
+    try{ const h = await DB.get("finDest"); if(h && h.kind === "directory") finDest = h; }catch(_){}
+  }
+  finUI();
+})();
+finUI();
+
+/* ---------- 원래 이미지의 자리(브라우저) ---------- */
+const FIN_IMG = /\.(jpe?g|jfif|png|gif|bmp|webp|tiff?|heic|heif)$/i;
+// 끌어다 놓을 때 맨 위 항목의 핸들을 붙잡아 둔다(폴더째 놓으면 그 폴더, 파일이면 그 파일)
+window.addEventListener("drop", e => {
+  if(FIN_HOST || !FIN_FS || activeTab !== "img" || !e.dataTransfer || !e.dataTransfer.items) return;
+  for(const it of e.dataTransfer.items){
+    if(it.kind !== "file" || !it.getAsFileSystemHandle) continue;
+    try{ it.getAsFileSystemHandle().then(h => { if(h) finTops.set(h.name, h); }).catch(() => {}); }catch(_){}
+  }
+}, true);
+async function finWalk(dir, prefix, out){
+  for await (const [name, h] of dir.entries()){
+    if(h.kind === "file"){ if(!FIN_IMG.test(name)) continue; const f = await h.getFile(); try{ f._rel = prefix + name; }catch(_){} out.push(f); }
+    else if(name !== FIN_DONE_DIR) await finWalk(h, prefix + name + "/", out);
+  }
+}
+// 정리하기를 켜 두면 '파일 선택'·'폴더 선택'도 자리를 알 수 있는 방식으로 고른다
+document.addEventListener("click", async e => {
+  const btn = e.target.closest && e.target.closest("#pickFiles, #pickFolder");
+  if(!btn || FIN_HOST || !FIN_FS || !FIN.on || FIN.act !== "move" || running) return;
+  e.stopPropagation(); e.preventDefault();
+  try{
+    const files = [];
+    if(btn.id === "pickFolder"){
+      const d = await showDirectoryPicker({id:"i2p-src", mode:"readwrite"});
+      finTops.set(d.name, d);
+      $("pText").textContent = "폴더를 읽는 중…"; $("prog").hidden = false;
+      await finWalk(d, d.name + "/", files);
+      $("prog").hidden = true;
+    } else {
+      const hs = await showOpenFilePicker({id:"i2p-src", multiple:true, types:[{description:"이미지", accept:{"image/*":[".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"]}}]});
+      for(const h of hs){ finTops.set(h.name, h); files.push(await h.getFile()); }
+    }
+    if(files.length) dropHandlers.img(files); else toast("넣을 수 있는 이미지가 없습니다.");
+  }catch(err){ if(err && err.name !== "AbortError"){ console.error(err); toast("파일을 고르지 못했습니다."); } }
+}, true);
+
+// 목록 이름(폴더/하위폴더/파일)으로 원래 폴더 핸들과 파일 이름을 찾는다
+async function finSource(it){
+  if(finParents.has(it.name)) return finParents.get(it.name);
+  const parts = it.name.split("/");
+  if(parts.length < 2) return null;
+  const top = finTops.get(parts[0]);
+  if(!top || top.kind !== "directory") return null;
+  let dir = top;
+  for(const seg of parts.slice(1, -1)) dir = await dir.getDirectoryHandle(seg);
+  return {dir, name:parts[parts.length - 1]};
+}
+const finKnown = it => finParents.has(it.name) || (() => { const p = it.name.split("/"), t = finTops.get(p[0]); return p.length > 1 && t && t.kind === "directory"; })();
+const finSame = (f, it) => f.size === it.file.size && Math.abs(f.lastModified - it.file.lastModified) < 2000;
+// 고른 폴더에서 자리를 모르는 이미지를 찾는다(그 폴더 바로 안 · 목록 이름의 하위 경로 · 끌어다 놓은 파일 핸들의 위치)
+async function finMatch(root, list){
+  let n = 0;
+  for(const it of list){
+    try{
+      const fh = finTops.get(it.name);
+      if(fh && fh.kind === "file" && root.resolve){
+        const path = await root.resolve(fh);
+        if(path){ let d = root; for(const seg of path.slice(0, -1)) d = await d.getDirectoryHandle(seg); finParents.set(it.name, {dir:d, name:path[path.length - 1]}); n++; continue; }
+      }
+      const parts = it.name.split("/");
+      const tries = [parts, parts[0] === root.name ? parts.slice(1) : null, parts.slice(-1)].filter(p => p && p.length);
+      for(const p of tries){
+        try{
+          let d = root; for(const seg of p.slice(0, -1)) d = await d.getDirectoryHandle(seg);
+          const f = await (await d.getFileHandle(p[p.length - 1])).getFile();
+          if(finSame(f, it)){ finParents.set(it.name, {dir:d, name:p[p.length - 1]}); n++; break; }
+        }catch(_){}
+      }
+    }catch(_){}
+  }
+  return n;
+}
+
+/* ---------- 묻는 창 ---------- */
+function finAsk(msg, yes, no){
+  return new Promise(res => {
+    const wrap = document.createElement("div"); wrap.className = "pimodal";
+    wrap.innerHTML = `<div class="pipanel memodlg" role="dialog" aria-modal="true" aria-label="다 만든 뒤 정리하기">
+      <div class="pihead"><b>다 만든 뒤 정리하기</b></div><p></p>
+      <div class="row"><button type="button" class="primary" data-a="ok"></button><button type="button" data-a="no"></button></div></div>`;
+    wrap.querySelector("p").textContent = msg;
+    wrap.querySelector("[data-a=ok]").textContent = yes; wrap.querySelector("[data-a=no]").textContent = no || "닫기";
+    document.body.appendChild(wrap);
+    const done = v => { wrap.remove(); res(v); };
+    wrap.addEventListener("click", e => { const a = e.target.dataset && e.target.dataset.a; if(e.target === wrap || a === "no") done(false); else if(a === "ok") done(true); });
+    wrap.addEventListener("keydown", e => { if(e.key === "Escape") done(false); });
+    wrap.querySelector("[data-a=ok]").focus();
+  });
+}
+async function finPerm(h){
+  const q = async () => { try{ return (await h.queryPermission({mode:"readwrite"})) === "granted"; }catch(_){ return false; } };
+  if(await q()) return true;
+  try{ if((await h.requestPermission({mode:"readwrite"})) === "granted") return true; }
+  catch(_){ if(await finAsk(`'${h.name}' 폴더에 파일을 쓰고 옮기려면 허용이 필요합니다.`, "허용하기", "취소")){ try{ return (await h.requestPermission({mode:"readwrite"})) === "granted"; }catch(_){} } }
+  return false;
+}
+
+/* ---------- 'PDF 만들기'를 누르면: 저장 폴더·옮길 폴더의 허용을 먼저 받는다 ---------- */
+let finPlan = null, finBusy = false;
+async function finPrepare(){
+  finPlan = null;
+  if(!finDest && !(await finPickDest())){ toast("PDF를 저장할 폴더를 골라야 정리할 수 있습니다."); return false; }
+  if(FIN_HOST){ finPlan = {act:FIN.act}; return true; }
+  if(!(await finPerm(finDest))){ toast("저장 폴더에 쓸 수 있도록 허용해야 합니다."); return false; }
+  const plan = {act:FIN.act};
+  if(FIN.act === "move"){
+    const tops = new Set(items.map(it => it.name.split("/")[0]).filter(n => finTops.get(n) && finTops.get(n).kind === "directory"));
+    for(const n of tops) await finPerm(finTops.get(n));
+    let unknown = items.filter(it => !finKnown(it));
+    if(unknown.length){
+      const go = await finAsk(`원래 폴더를 알 수 없는 이미지가 ${unknown.length.toLocaleString("ko-KR")}개 있습니다(파일만 골라 넣은 경우). 그 이미지가 들어 있는 폴더를 골라 주세요. 여러 폴더면 그 위 폴더를 고르면 됩니다.`, "폴더 고르기", "옮기지 않고 만들기");
+      if(go){
+        try{
+          const fh = unknown.map(it => finTops.get(it.name)).find(h => h && h.kind === "file");
+          const d = await showDirectoryPicker({id:"i2p-src", mode:"readwrite", ...(fh ? {startIn:fh} : {})});
+          await finPerm(d);
+          await finMatch(d, unknown);
+          unknown = items.filter(it => !finKnown(it));
+        }catch(e){ if(e && e.name !== "AbortError") console.error(e); }
+      }
+    }
+    plan.unknown = unknown.length;
+  }
+  finPlan = plan;
+  return true;
+}
+let finGo = false;
+document.addEventListener("click", e => {
+  if(!e.target.closest || !e.target.closest("#runBtn") || finGo || !FIN.on || running || window.SAVE_QUIET) return;
+  if(typeof PIPE !== "undefined" && PIPE && PIPE.busy) return;
+  if(!(FIN_HOST || FIN_FS) || !items.length) return;
+  e.stopPropagation(); e.preventDefault();
+  finPrepare().then(ok => { if(!ok) return; finGo = true; try{ $("runBtn").click(); }finally{ finGo = false; } });
+}, true);
+
+/* ---------- 저장 ---------- */
+async function finUnique(dir, name){
+  const m = name.match(/^(.*?)(\.[^.]+)?$/); let n = name, k = 2;
+  for(;;){
+    try{ await dir.getFileHandle(n); n = `${m[1]}_${k++}${m[2] || ""}`; }
+    catch(e){ if(e && e.name === "TypeMismatchError"){ n = `${m[1]}_${k++}${m[2] || ""}`; continue; } if(e && e.name === "NotFoundError") return n; throw e; }
+  }
+}
+async function finWrite(dir, blob, name){
+  try{
+    const n = await finUnique(dir, name), fh = await dir.getFileHandle(n, {create:true});
+    const w = await fh.createWritable(); await w.write(blob); await w.close();
+    const f = await fh.getFile();
+    return {name:n, ok:f.size === blob.size, size:f.size};
+  }catch(e){ console.error(e); return {name, ok:false, err:e && e.name}; }
+}
+async function finMove(it){
+  const src = await finSource(it); if(!src) return "자리를 모름";
+  const fh = await src.dir.getFileHandle(src.name), f = await fh.getFile();
+  if(!finSame(f, it)) return "넣은 뒤에 바뀐 파일";
+  const done = await src.dir.getDirectoryHandle(FIN_DONE_DIR, {create:true}), nn = await finUnique(done, src.name);
+  if(fh.move){ try{ await fh.move(done, nn); return ""; }catch(_){} }
+  const t = await done.getFileHandle(nn, {create:true}), w = await t.createWritable();
+  await w.write(f); await w.close();
+  if((await t.getFile()).size !== f.size){ try{ await done.removeEntry(nn); }catch(_){} return "옮겨 쓰지 못함"; }
+  await src.dir.removeEntry(src.name);
+  return "";
+}
+
+/* ---------- 결과를 내놓을 때(이미지 → PDF 결과 칸) ---------- */
+{
+  const _d = deliver;
+  deliver = async (box, outs, base) => {
+    if(!FIN.on || !finPlan || box.id !== "results" || window.SAVE_QUIET || !finDest) return _d(box, outs, base);
+    const plan = finPlan; finPlan = null; finBusy = true;
+    const written = []; let r, n = 0;
+    const where = typeof finDest === "string" ? finDest : finDest.name;
+    try{
+      $("pText").textContent = "PDF를 저장 폴더에 쓰는 중…";
+      if(FIN_HOST){
+        await HOST.send({cmd:"target", path:finDest});
+        window.NO_ZIP = true;
+        window.SAVE_TO = {jobs:[], write:(blob, name) => { n++; const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return Promise.resolve(); }};
+        try{ r = await _d(box, outs, base); }finally{ window.SAVE_TO = null; window.NO_ZIP = false; }
+        const fl = await HOST.send({cmd:"flush", count:n});
+        await HOST.send({cmd:"target", path:null});
+        (fl.saved || []).forEach(x => written.push({name:x.name, path:x.path, ok:true, size:x.size}));
+        for(let k = 0; k < (fl.failed || 0); k++) written.push({name:"", ok:false});
+        if(written.length < n) for(let k = written.length; k < n; k++) written.push({name:"", ok:false});
+      } else {
+        window.NO_ZIP = true;
+        window.SAVE_TO = {jobs:[], write:(blob, name) => finWrite(finDest, blob, name).then(x => { written.push(x); return x; })};
+        try{ r = await _d(box, outs, base); await Promise.allSettled(window.SAVE_TO.jobs); }finally{ window.SAVE_TO = null; window.NO_ZIP = false; }
+      }
+      await finAfter(box, plan, written, where);
+    }catch(e){ console.error(e); toast("정리하는 중 문제가 생겼습니다. 원래 이미지는 그대로 두었습니다."); }
+    finally{ finBusy = false; }
+    return r;
+  };
+}
+async function finAfter(box, plan, written, where){
+  const res = document.createElement("div"); res.className = "finres";
+  const line = (html, bad) => { const p = document.createElement("div"); if(bad) p.className = "bad"; p.innerHTML = html; res.appendChild(p); };
+  const good = written.filter(w => w.ok), bad = written.filter(w => !w.ok);
+  line(`<b>저장 폴더</b> ${escH(where)} · PDF ${good.length.toLocaleString("ko-KR")}개 저장`);
+  if(FIN_HOST && good.length) { const b = document.createElement("button"); b.type = "button"; b.className = "mini"; b.textContent = "저장 폴더 열기"; b.onclick = () => HOST.send({cmd:"openFolder", path:good[0].path || where}); res.lastChild.append(" ", b); }
+  box.appendChild(res);
+  if(!written.length || bad.length){
+    line(`PDF ${bad.length || "일부"}개를 저장 폴더에 쓰지 못해 원래 이미지는 그대로 두었습니다. 위 '다시 저장'으로 직접 저장해 주세요.`, true);
+    $("pText").textContent += " · 저장 폴더에 쓰지 못한 PDF가 있어 이미지는 옮기지 않았습니다";
+    return;
+  }
+  if(plan.act === "keep") return;
+  const list = items.filter(it => !it.err && !(window.SCAN && SCAN.skip(it)));
+  const left = items.length - list.length;
+  let moved = 0; const fails = [];
+  $("pText").textContent = plan.act === "recycle" ? "원래 이미지를 휴지통으로 옮기는 중…" : `원래 이미지를 '${FIN_DONE_DIR}' 폴더로 옮기는 중…`;
+  if(FIN_HOST){
+    const rr = await HOST.send({cmd:plan.act === "recycle" ? "recycle" : "moveDone", dirName:FIN_DONE_DIR,
+      sizes:list.map(it => it.file.size), mtimes:list.map(it => it.file.lastModified), names:list.map(it => it.name)}, list.map(it => it.file));
+    moved = rr.ok || 0; (rr.failed || []).forEach(x => fails.push(x));
+    if(rr.error) fails.push(`프로그램 오류: ${rr.error}`);
+  } else {
+    for(let k = 0; k < list.length; k++){
+      const it = list[k];
+      if(k % 20 === 0){ $("pText").textContent = `원래 이미지를 '${FIN_DONE_DIR}' 폴더로 옮기는 중… (${k}/${list.length})`; await sleep(0); }
+      try{ const why = await finMove(it); if(why) fails.push(`${it.name} — ${why}`); else moved++; }
+      catch(e){ fails.push(`${it.name} — ${e && e.name === "NotFoundError" ? "파일을 찾지 못함" : "옮기지 못함"}`); }
+    }
+  }
+  const what = plan.act === "recycle" ? "휴지통으로" : `'${FIN_DONE_DIR}' 폴더로`;
+  line(`<b>원래 이미지</b> ${moved.toLocaleString("ko-KR")}개를 ${what} 옮겼습니다` + (left ? ` · 빈 장으로 빼거나 열 수 없던 ${left}개는 그대로 두었습니다` : ""));
+  if(fails.length){
+    line(`옮기지 못한 이미지 ${fails.length.toLocaleString("ko-KR")}개 — 그대로 두었습니다.`, true);
+    const ul = document.createElement("ul"); fails.slice(0, 200).forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }); res.appendChild(ul);
+  }
+  $("pText").textContent += ` · 이미지 ${moved.toLocaleString("ko-KR")}개를 ${what} 옮김`;
+  if(moved && !fails.length && !left){ items.length = 0; sel.clear(); render(); line("옮긴 이미지는 목록에서도 비웠습니다."); }
+  toast(`PDF ${good.length}개를 저장하고 원래 이미지 ${moved}개를 ${what} 옮겼습니다.`);
+}
+
+/* ---------- EXE 판 전용: 저장 폴더 설정 · 새 버전 바로 바꾸기 ---------- */
+if(FIN_HOST){
+  const f = document.createElement("div"); f.className = "field";
+  f.innerHTML = `<label>저장 폴더 (다른 탭의 결과 파일)</label><div class="row"><b class="findest" id="soHostDir" style="flex:1"></b><button type="button" id="soHostPick">바꾸기</button><button type="button" id="soHostOpen">열기</button></div>`;
+  $("soMaxOn").closest(".field").before(f);
+  const show = () => { const p = (HOST.info && HOST.info.saveDir) || ""; $("soHostDir").textContent = p; $("soHostDir").title = p; };
+  setTimeout(show, 800);
+  $("soHostPick").onclick = async () => { const r = await HOST.send({cmd:"pickFolder", purpose:"saveDir", start:(HOST.info && HOST.info.saveDir) || ""}); if(r && r.path){ HOST.info.saveDir = r.path; show(); } };
+  $("soHostOpen").onclick = () => HOST.send({cmd:"openFolder", path:(HOST.info && HOST.info.saveDir) || ""});
+  document.addEventListener("click", async e => {
+    const b = e.target.closest && e.target.closest("#updGet"); if(!b) return;
+    e.stopPropagation(); e.preventDefault();
+    b.disabled = true; b.textContent = "바꾸는 중…";
+    try{
+      const url = updUrl(), info = await (await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), {cache:"no-store"})).json();
+      const r = await fetch(info.download + (info.download.includes("?") ? "&" : "?") + "t=" + Date.now(), {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      let html = await r.text();
+      if(!/<html/i.test(html) || !html.includes("PDF 만능 도구")) throw new Error("형식");
+      if(EMBED_RAW.trim() !== "null"){ const re = /(<script type="application\/json" id="embeddedLib">)[\s\S]*?(<\/script>)/; if(re.test(html)) html = html.replace(re, (m, a, c) => a + EMBED_RAW + c); }
+      const res = await HOST.send({cmd:"installUpdate", html, version:info.version});
+      if(!res || !res.ok) throw new Error((res && res.error) || "설치");
+      b.textContent = "바꿨습니다";
+    }catch(err){ console.error(err); b.disabled = false; b.textContent = "받기"; toast("새 버전으로 바꾸지 못했습니다. 인터넷 연결을 확인하거나 새 zip을 받아 주세요."); }
+  }, true);
+  const t = $("updBar"); if(t) new MutationObserver(() => { const sm = t.querySelector(".txt small:last-child"); if(sm && /다운로드 폴더/.test(sm.textContent)) sm.textContent = "받기를 누르면 프로그램이 새 버전으로 바로 바뀝니다. 등록한 도장과 설정은 그대로 남습니다."; }).observe(t, {childList:true, subtree:true});
 }
 </script>
 
