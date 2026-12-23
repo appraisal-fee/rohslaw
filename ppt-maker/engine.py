@@ -13,7 +13,7 @@ import art
 
 W, H = 13.333, 7.5
 FONT = "맑은 고딕"
-KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "절차", "일정", "숫자", "그림", "맺음"]
+KINDS = ["표지", "간지", "목록", "2단 카드", "표", "차트", "대시보드", "절차", "일정", "숫자", "그림", "맺음"]
 
 # 일괄 설정 (모든 슬라이드에 한꺼번에 적용)
 DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l", body_align="l", marker="",
@@ -24,6 +24,7 @@ DEFAULT_OPT = dict(font="맑은 고딕", scale=1.0, spacing=1.0, title_align="l"
                    progress=False,     # 쪽마다 맨 아래에 '지금 어디쯤인지' 보여 주는 진행 막대
                    appendix=True,      # 상세도로 접은 내용을 부록 장으로 만들고, 본문↔부록을 오가는 단추를 단다
                    detail=2,           # 상세도: 2 모두 보임 · 1 큰·가운데 항목만 · 0 큰 항목만 (접은 내용은 발표자 메모로)
+                   title_bold="", sub_bold="", body_bold="",     # 굵기: "" 서식대로 · "on" 진하게 · "off" 보통 굵기
                    title_font="", sub_font="", title_scale=1.0, sub_scale=1.0, title_spacing=1.0, sub_spacing=1.0)
 OPT = dict(DEFAULT_OPT)
 
@@ -164,6 +165,15 @@ THEMES = [
     T("가을 단풍",      "nature",  "FFFCF9", "FAEDE3", "A6492B", "E58A3C", "843820", "3A2A23", "9A8378", marker="dash", deco="단풍"),
     # 5.2: 사진 서식 — 표지와 맺음에 사진을 쓴다. 사진은 [도구] → 서식 사진 넣기로 넣는다 (없으면 색 면으로 대신한다)
     T("병원 보고",      "photo",   "FFFFFF", "F2F2F2", "1F5F9E", "5B9BD5", "1F5F9E", "222222", "7F7F7F", marker="square"),
+    # 5.5: 일터별 서식 (장식은 프로그램이 직접 그린다)
+    T("의료 진료",      "nature",  "FBFEFE", "E6F4F4", "0E7C86", "E4572E", "0A5C63", "22343A", "71898F", marker="square", deco="심전도"),
+    T("간호 돌봄",      "nature",  "FFFBFB", "FBEDEF", "C2506B", "5BA8A0", "97384F", "3A2B30", "9A868C", marker="dot", deco="돌봄"),
+    T("금융 재무",      "nature",  "FFFFFF", "EAF0F7", "12355B", "C9A227", "12355B", "222B36", "76859A", marker="square", deco="오름"),
+    T("교육 연수",      "nature",  "FFFEFA", "FCF1DE", "B5651D", "2E86AB", "8A4B12", "372D22", "968A7A", marker="num", deco="책"),
+    T("연구 학술",      "nature",  "FDFCFF", "EFEBF8", "4A3B8F", "2FA39A", "382B70", "2B2840", "8480A0", marker="num", deco="분자"),
+    T("법무 감사",      "nature",  "FFFFFF", "F4ECEC", "6E1F2A", "B08D3C", "6E1F2A", "30252A", "8C7A7E", marker="dash", deco="저울"),
+    T("행정 총무",      "panel",   "FFFFFF", "EDF0F3", "37474F", "00897B", "37474F", "263238", "78868C", marker="square"),
+    T("홍보 행사",      "band",    "FFFFFF", "FFF0EA", "E4572E", "17BEBB", "FFFFFF", "33272A", "8C7B78", marker="dot"),
 ]
 
 
@@ -209,6 +219,9 @@ def text(s, x, y, w, h, value, size, color, bold=False, align="l", anchor="t", s
         size = max(10, round(size * OPT["title_scale"])); spacing *= OPT["title_spacing"]; font = OPT["title_font"] or font
     elif role == "sub":
         size = max(9, round(size * OPT["sub_scale"])); spacing *= OPT["sub_spacing"]; font = OPT["sub_font"] or font
+    weight = OPT.get({"title": "title_bold", "sub": "sub_bold", "": "body_bold"}.get(role, ""), "")
+    if weight:
+        bold = weight == "on"
     s.ops.append(dict(op="text", x=x, y=y, w=w, h=h, lines=[str(v) for v in lines], size=size, font=font,
                       color=color, bold=bold, align=align, anchor=anchor, spacing=spacing, role=role, em=em))
 
@@ -235,7 +248,7 @@ def num_text(s, *a, **k):
         text(s, *a, **k)
 
 
-def chart(s, x, y, w, h, c, t):
+def chart(s, x, y, w, h, c, t, back=None):
     pie = c["ctype"] in ("원", "도넛")
     k = len(c["cats"]) if pie else len(c["series"])
     cols = palette(t, max(1, k))
@@ -243,7 +256,7 @@ def chart(s, x, y, w, h, c, t):
     if c["hi"] >= 0 and not pie and len(c["series"]) == 1:      # 한 항목만 강조
         base = mix(t["muted"], t["bg"], 0.45)
         points = [emc(t) if i == c["hi"] else base for i in range(len(c["cats"]))]
-    s.ops.append(dict(op="chart", x=x, y=y, w=w, h=h, ctype=c["ctype"], cats=c["cats"], series=c["series"], unit=c["unit"],
+    s.ops.append(dict(op="chart", back=back or t["bg"], x=x, y=y, w=w, h=h, ctype=c["ctype"], cats=c["cats"], series=c["series"], unit=c["unit"],
                       colors=cols, points=points, color=t["text"], grid=mix(t["muted"], t["bg"], 0.6), size=S(14)))
 
 
@@ -1072,6 +1085,71 @@ def numbers_pages(t, title, items, n):
     return [s]
 
 
+# ───────────────────────── 대시보드: 지표 카드 + 차트 여러 개를 한 장에 ─────────────────────────
+KPI = re.compile(r"^\s*\[지표\]\s*(.*)$")
+PANEL = re.compile(r"^\s*\[(막대|가로막대|누적|꺾은선|원|도넛)\]\s*(.*)$")
+
+
+def parse_dashboard(ls):
+    """→ ([(이름, 값, 덧말)…], [(차트 제목, 차트)…])   차트: parse_chart 결과"""
+    kpis, panels, cur = [], [], None
+    for l in ls:
+        if KPI.match(l):
+            p = [x.strip() for x in re.split(r"\s*(?:\||\t)\s*", KPI.match(l).group(1))]
+            if p and p[0]:
+                kpis.append((p[0], p[1] if len(p) > 1 else "", p[2] if len(p) > 2 else ""))
+            cur = None
+        elif PANEL.match(l):
+            m = PANEL.match(l); cur = [m.group(2).strip(), [f"[{m.group(1)}]"]]; panels.append(cur)
+        elif cur is not None:
+            cur[1].append(l)
+    charts = [(name, c) for name, c in ((name, parse_chart(rows)) for name, rows in panels) if c["cats"] and c["series"]]
+    return kpis, charts
+
+
+def dashboard_pages(t, title, ls, n):
+    kpis, charts = parse_dashboard(ls)
+    kpis = kpis[:4]; out = []
+    per = 3 if kpis else 4
+    chunks = [charts[i:i + per] for i in range(0, len(charts), per)] or [[]]
+    head = t["accent"] if t["layout"] == "dark" else t["primary"]
+    for pi, ch in enumerate(chunks[:3]):
+        s, (x, y, w, h), inner = content_frame(t, title if pi == 0 else f"{title} (계속)", n + pi)
+        s.ops = [o for o in s.ops if not (o["op"] == "pic" and o.get("role") == "art")]      # 차트를 가리지 않게 구석 장식은 뺀다
+        top = y
+        if kpis and pi == 0:
+            k = len(kpis); gap = 0.3; cw = (w - gap * (k - 1)) / k; kh = 1.3 if ch else min(3.0, h)
+            ky = y if ch else y + (h - kh) / 2
+            for i, (name, val, note) in enumerate(kpis):
+                cx = x + (cw + gap) * i
+                box(s, cx, ky, cw, kh, inner, "round", 0.06)
+                text(s, cx + 0.2, ky + 0.1, cw - 0.4, 0.34, name, 13, t["muted"], anchor="m")
+                big = 30 if kh < 2 else 44
+                vs = next((z for z in (big, big - 6, big - 10) if nlines(val, z, cw - 0.4) <= 1), big - 12)
+                text(s, cx + 0.2, ky + 0.42, cw - 0.4, kh - (0.82 if note else 0.52), val, vs, head, True, anchor="m")
+                if note:
+                    up = re.search(r"[+▲↑]|증가|늘", note); down = re.search(r"(?<![\d\w])-\s*\d|[▼↓]|감소|줄", note)
+                    text(s, cx + 0.2, ky + kh - 0.42, cw - 0.4, 0.32, note, 12, emc(t) if (up or down) else t["muted"], bool(up or down), anchor="m")
+            top = ky + kh + 0.25
+        if ch:
+            hh = y + h - top; m = len(ch)
+            cols = 2 if m == 4 else m; rows = 2 if m == 4 else 1
+            gap = 0.35; cw = (w - gap * (cols - 1)) / cols; chh = (hh - gap * (rows - 1)) / rows
+            for i, (name, c) in enumerate(ch):
+                r, col = divmod(i, cols); cx = x + (cw + gap) * col; cy = top + (chh + gap) * r
+                box(s, cx, cy, cw, chh, inner, "round", 0.04)
+                th = 0.4 if name else 0.08
+                if name:
+                    text(s, cx + 0.2, cy + 0.06, cw - 0.4, 0.36, name, 14, head, True, anchor="m", role="sub")
+                chart(s, cx + 0.12, cy + th, cw - 0.24, chh - th - 0.08, c, t, back=inner)
+                s.ops[-1]["size"] = min(s.ops[-1].get("size", 12), 10 if cols >= 3 else 12)        # 좁은 칸에서는 차트 글자를 줄인다
+        elif not kpis:
+            box(s, x, y, w, h, inner, "round", 0.04)
+            text(s, x, y, w, h, "[지표] 이름 | 값 | 덧말,  [막대] 차트 제목 처럼 적어 주세요", 16, t["muted"], align="c", anchor="m")
+        out.append(s)
+    return out
+
+
 # ───────────────────────── 내용 해석 ─────────────────────────
 MARK = re.compile(r"^\s*(?:[-•*·▪○●□■▶◆‣–—]|\d{1,2}[.)]|[①-⑳])\s*")
 DASH = re.compile(r"^\s*[-•*·▪○●□■▶◆‣–—]\s*")
@@ -1249,6 +1327,8 @@ def build_pages(slides, t):
                                 foot=[FOOT.match(l).group(1) for l in ls if FOOT.match(l)])
         elif kind == "차트":
             pages = chart_pages(t, title, ls, n)
+        elif kind == "대시보드":
+            pages = dashboard_pages(t, title, ls, n)
         elif kind == "절차":
             pages = steps_pages(t, title, [split_pair(l) for l in ls], n)
         elif kind == "일정":
@@ -1353,6 +1433,14 @@ def check(slides):
                 m.append("차트로 그릴 숫자가 없습니다")
             elif max(len(c["cats"]) for c in cs) > 10:
                 m.append("항목이 10개를 넘어 차트가 빽빽합니다")
+        elif kind == "대시보드":
+            kp, ch = parse_dashboard(ls)
+            if not kp and not ch:
+                m.append("대시보드에 놓을 지표나 차트가 없습니다")
+            elif len(kp) > 4:
+                m.append("지표 카드는 4개까지만 놓입니다")
+            elif any(len(c["cats"]) > 8 for _, c in ch):
+                m.append("항목이 8개를 넘는 차트는 대시보드에서 빽빽합니다")
         elif kind == "절차" and len(ls) > 8:
             m.append("절차는 8단계까지만 놓입니다")
         elif kind == "숫자" and len(ls) > 4:

@@ -3,6 +3,8 @@
 
 해석은 숫자에서 바로 확인되는 사실(가장 큰 값, 늘고 줄어든 정도, 합계, 비중)만 적는다. 좋다·나쁘다 같은 평가는 하지 않는다.
 """
+import re
+
 import engine
 import numcheck
 
@@ -25,8 +27,12 @@ def pct(a, b):
     return abs(b - a) / abs(a) * 100 if a else None
 
 
-def series_of(sl):
+OTHER_OK = re.compile(r"^\s*(합계|총계|총합|소계|계|평균|구분|항목)\s*$")
+
+
+def series_of(sl, other=False):
     """→ (항목 이름들, [(값 이름, 값들, 단위)], 시기 순서인가)"""
+    skip = OTHER_OK if other else numcheck.SKIP            # other: 그래프용 — '기타'도 한 항목으로 센다
     kind = sl.get("kind"); ls = engine.body_lines(sl.get("body", ""))
     if kind == "차트":
         groups, _ = engine.chart_groups(ls)
@@ -38,7 +44,7 @@ def series_of(sl):
         rows = engine.parse_rows([l for l in ls if not (engine.DASH.match(l) and "|" not in l and "\t" not in l)])
         if len(rows) < 3:
             return [], [], False
-        head, body = rows[0], [r for r in rows[1:] if r and not numcheck.SKIP.match(str(r[0]))]
+        head, body = rows[0], [r for r in rows[1:] if r and not skip.match(str(r[0]))]
         cats, ser = [r[0] for r in body], []
         for c in range(1, len(head)):
             vals = [numcheck.num(r[c]) if c < len(r) else None for r in body]
@@ -46,7 +52,7 @@ def series_of(sl):
                 ser.append((head[c], [v[0] for v in vals], vals[0][1]))
     else:
         return [], [], False
-    keep = [i for i, c in enumerate(cats) if not numcheck.SKIP.match(str(c))]
+    keep = [i for i, c in enumerate(cats) if not skip.match(str(c))]
     cats = [cats[i] for i in keep]; ser = [(n, [v[i] for i in keep if i < len(v)], u) for n, v, u in ser]
     ser = [s for s in ser if len(s[1]) == len(cats)]
     timed = len(cats) >= 2 and sum(1 for c in cats if engine.WHEN.match(str(c))) >= len(cats) * 0.7
@@ -197,3 +203,28 @@ def headline(sl):
     if unit not in ("%", "퍼센트") and total > 0 and all(v >= 0 for v in vals) and len(vals) >= 3:
         return f"{title}: {who}{cats[hi]}{josa(cats[hi], '이', '가')} {vals[hi] / total * 100:.0f}%로 가장 많음"
     return f"{title}: {who}{cats[hi]}{josa(cats[hi], '이', '가')} {fmt(vals[hi], unit)}로 가장 높음"
+
+
+def chart_type(cats, ser, timed):
+    """숫자 모양을 보고 어울리는 그래프를 고른다. → (종류, 까닭)"""
+    n = len(cats); vals = ser[0][1] if ser else []; unit = ser[0][2] if ser else ""
+    if timed:
+        return ("꺾은선", "시기 순서로 이어지는 숫자라 흐름이 보이는 꺾은선이 어울립니다.") if n >= 5 else ("막대", "시기가 몇 개뿐이라 크기를 견주기 쉬운 막대가 어울립니다.")
+    if len(ser) == 1 and 2 <= n <= 6 and all(v >= 0 for v in vals) and sum(vals) > 0 and (unit not in ("%", "퍼센트") or 98 <= sum(vals) <= 102):
+        return "도넛", "전체에서 차지하는 몫을 보여 주는 숫자라 도넛이 어울립니다."
+    if len(ser) > 1 and all(u == ser[0][2] for _, _, u in ser) and all(v >= 0 for _, vs, _ in ser for v in vs) and n <= 6:
+        return "누적", "여러 값이 한 항목을 이루고 있어 쌓아 보이는 누적 막대가 어울립니다."
+    if n > 6 or max((len(str(c)) for c in cats), default=0) > 6:
+        return "가로막대", "항목 이름이 길거나 많아 가로 막대가 읽기 좋습니다."
+    return "막대", "항목끼리 크기를 견주는 숫자라 막대가 어울립니다."
+
+
+def chart_body(cats, ser, ctype):
+    """차트 장의 내용 글을 만든다."""
+    g = lambda v: f"{v:g}"
+    unit = ser[0][2] if ser and all(u == ser[0][2] for _, _, u in ser) else ""
+    use = ser[:1] if ctype in ("원", "도넛") else ser[:4]
+    out = [f"[{ctype}]"] + ([f"[단위] {unit}"] if unit else [])
+    out.append(" | ".join(["구분"] + [n for n, _, _ in use]))
+    out += [" | ".join([str(c)] + [g(v[i]) for _, v, _ in use]) for i, c in enumerate(cats)]
+    return "\n".join(out)

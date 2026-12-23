@@ -47,7 +47,7 @@ tmp = tempfile.mkdtemp()
 for i, t in enumerate(engine.THEMES):
     n = engine.save_pptx(slides, t, os.path.join(tmp, f"d{i}.pptx"))
     assert n >= len(slides) + 1, (t["name"], n)      # 긴 목록은 다음 장으로 넘어가야 함
-assert len(engine.THEMES) == 35 and len({x['name'] for x in engine.THEMES}) == 35
+assert len(engine.THEMES) == 43 and len({x['name'] for x in engine.THEMES}) == 43
 
 from pptx import Presentation
 tpl = os.path.join(tmp, "tpl.pptx"); Presentation().save(tpl)
@@ -219,3 +219,17 @@ assert [n for n, _, _ in fixes.looks(dict(kind="목록", title="가", body="□ 
 _one = export.onepage([dict(kind="표지", title="보고", body="20261223\n원무팀"), dict(kind="간지", title="현황", body=""), dict(kind="목록", title="가", body="- 하나\n- 둘\n- 셋\n- 넷"), dict(kind="맺음", title="끝", body="")])
 assert _one["title"] == "보고" and _one["groups"] == [("현황", [("가", ["하나", "둘", "셋"])])] and _one["meta"][1] == "원무팀", _one
 print("5.4 서식 따오기 · 다른 모양 · 한 장 요약본 확인 통과")
+
+# 5.5: 일터별 서식 · 대시보드 · 그래프 추천 · 굵기
+import insight, art
+assert all(art.deco(n, "112233", "AABBCC", "DD3311", 200, 200) for n in art.DECOS) and len(art.DECOS) == 12
+_ds = dict(kind="대시보드", title="한눈에", body="[지표] 총 민원 | 46건 | 전월 대비 +4건\n[지표] 처리율 | 93%\n[막대] 월별\n구분|건수\n1월|12\n2월|15\n[도넛] 유형\n구분|건수\n진료|20\n수납|14")
+_kp, _ch = engine.parse_dashboard(engine.body_lines(_ds["body"])); assert len(_kp) == 2 and _kp[0] == ("총 민원", "46건", "전월 대비 +4건") and [c["ctype"] for _, c in _ch] == ["막대", "도넛"]
+for _t in engine.THEMES:
+    _pg = engine.build_pages([_ds], _t)[0][1]; assert sum(1 for o in _pg.ops if o["op"] == "chart") == 2, _t["name"]
+assert not engine.check([_ds]) and engine.check([dict(kind="대시보드", title="빈", body="")])
+assert insight.chart_type(["1월", "2월", "3월", "4월", "5월"], [("건수", [1, 2, 3, 4, 5], "")], True)[0] == "꺾은선"
+assert insight.chart_type(["가", "나", "다"], [("건수", [5, 3, 2], "")], False)[0] == "도넛" and insight.chart_type(["아주 긴 항목 이름 하나", "둘", "셋", "넷", "닷", "엿", "곱"], [("건수", [1] * 7, "")], False)[0] == "가로막대"
+engine.set_opt(dict(title_bold="off", body_bold="on")); _pg = engine.build_pages([dict(kind="목록", title="가", body="- 나")], engine.THEMES[0])[0][1]
+assert not any(o["bold"] for o in _pg.ops if o["op"] == "text" and o["role"] == "title") and all(o["bold"] for o in _pg.ops if o["op"] == "text" and o["role"] == ""); engine.set_opt()
+print("5.5 일터별 서식 · 대시보드 · 그래프 추천 · 굵기 확인 통과")

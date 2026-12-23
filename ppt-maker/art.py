@@ -353,9 +353,73 @@ def _draw_deco(name, im, c, t, a):
             _leaf(im, x, y, ln, ln * 0.55, ang, col)
             _leaf(im, x, y, ln * 0.8, ln * 0.4, ang + 55, col)
             _leaf(im, x, y, ln * 0.8, ln * 0.4, ang - 55, col)
+    elif name == "심전도":                                # 의료: 심장 박동 선과 십자
+        lw = int(w * 0.016); base = h * 0.62
+        pts = [(0, base), (w * 0.2, base), (w * 0.27, base - h * 0.05), (w * 0.33, base), (w * 0.4, base), (w * 0.46, base + h * 0.09), (w * 0.53, base - h * 0.36),
+               (w * 0.6, base + h * 0.16), (w * 0.66, base), (w * 0.76, base), (w * 0.83, base - h * 0.09), (w * 0.9, base), (w, base)]
+        d.line(pts, fill=C, width=lw, joint="curve")
+        cx, cy, r = w * 0.76, h * 0.24, w * 0.11
+        d.rounded_rectangle([cx - r, cy - r, cx + r, cy + r], radius=r * 0.3, fill=T)
+        d.rectangle([cx - r * 0.2, cy - r * 0.62, cx + r * 0.2, cy + r * 0.62], fill=A); d.rectangle([cx - r * 0.62, cy - r * 0.2, cx + r * 0.62, cy + r * 0.2], fill=A)
+        for x, y, q in ((0.16, 0.3, 0.03), (0.3, 0.84, 0.02), (0.9, 0.84, 0.026)):
+            d.ellipse([w * x - w * q, h * y - w * q, w * x + w * q, h * y + w * q], fill=T)
+    elif name == "돌봄":                                  # 간호: 큰 하트와 감싸는 손 모양 곡선, 작은 십자
+        def heart(cx, cy, r, col):
+            d.ellipse([cx - r, cy - r * 0.9, cx, cy + r * 0.1], fill=col); d.ellipse([cx, cy - r * 0.9, cx + r, cy + r * 0.1], fill=col)
+            d.polygon([(cx - r * 0.94, cy - r * 0.2), (cx + r * 0.94, cy - r * 0.2), (cx, cy + r * 1.0)], fill=col)
+        heart(w * 0.56, h * 0.42, w * 0.26, T); heart(w * 0.56, h * 0.42, w * 0.17, C)
+        cx, cy, r = w * 0.56, h * 0.4, w * 0.055
+        d.rectangle([cx - r * 0.28, cy - r, cx + r * 0.28, cy + r], fill=(255, 255, 255, 255)); d.rectangle([cx - r, cy - r * 0.28, cx + r, cy + r * 0.28], fill=(255, 255, 255, 255))
+        d.arc([w * 0.2, h * 0.36, w * 0.92, h * 0.98], 20, 160, fill=A, width=int(w * 0.02))
+        heart(w * 0.22, h * 0.26, w * 0.06, A); heart(w * 0.86, h * 0.2, w * 0.04, T)
+    elif name == "오름":                                  # 금융: 오르는 막대와 꺾은선, 동전
+        bw = w * 0.11
+        for k, top in enumerate((0.72, 0.6, 0.5, 0.36, 0.22)):
+            x = w * (0.14 + k * 0.16)
+            d.rounded_rectangle([x, h * top, x + bw, h * 0.9], radius=bw * 0.12, fill=T if k < 4 else C)
+        pts = [(w * (0.14 + k * 0.16) + bw / 2, h * (top - 0.1)) for k, top in enumerate((0.72, 0.6, 0.5, 0.36, 0.22))]
+        d.line(pts, fill=A, width=int(w * 0.014), joint="curve")
+        for x, y in pts:
+            d.ellipse([x - w * 0.018, y - w * 0.018, x + w * 0.018, y + w * 0.018], fill=A)
+        d.line([(w * 0.08, h * 0.9), (w * 0.96, h * 0.9)], fill=C, width=int(w * 0.01))
+        cx, cy, r = w * 0.24, h * 0.24, w * 0.085
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=A); d.ellipse([cx - r * 0.7, cy - r * 0.7, cx + r * 0.7, cy + r * 0.7], outline=(255, 255, 255, 230), width=int(w * 0.008))
+    elif name == "책":                                    # 교육: 펼친 책과 떠오르는 점
+        cx, top, bot = w * 0.55, h * 0.5, h * 0.84
+        d.polygon([(cx, top + h * 0.05), (w * 0.14, top - h * 0.03), (w * 0.14, bot - h * 0.06), (cx, bot)], fill=T)
+        d.polygon([(cx, top + h * 0.05), (w * 0.96, top - h * 0.03), (w * 0.96, bot - h * 0.06), (cx, bot)], fill=C)
+        for k in range(3):
+            y = top + h * (0.12 + k * 0.07)
+            d.line([(w * 0.22, y - h * 0.035), (cx - w * 0.05, y + h * 0.02)], fill=C, width=int(w * 0.008))
+            d.line([(cx + w * 0.05, y + h * 0.02), (w * 0.88, y - h * 0.035)], fill=T, width=int(w * 0.008))
+        for x, y, q, col in ((0.4, 0.3, 0.04, A), (0.56, 0.18, 0.055, A), (0.72, 0.32, 0.032, T), (0.3, 0.16, 0.024, T), (0.82, 0.14, 0.02, A)):
+            d.ellipse([w * x - w * q, h * y - w * q, w * x + w * q, h * y + w * q], fill=col)
+    elif name == "분자":                                  # 연구: 이어진 육각형
+        r = w * 0.13
+        def hexa(cx, cy, col, fill=False):
+            pts = [(cx + r * math.cos(math.radians(60 * k + 30)), cy + r * math.sin(math.radians(60 * k + 30))) for k in range(6)]
+            if fill:
+                d.polygon(pts, fill=col)
+            else:
+                d.line(pts + [pts[0]], fill=col, width=int(w * 0.012), joint="curve")
+            return pts
+        dx, dy = r * math.sqrt(3), r * 1.5
+        cells = ((0.5, 0.34, T, True), (0.5 + dx / w, 0.34, C, False), (0.5 + dx / w / 2, 0.34 + dy / h, C, True), (0.5 - dx / w / 2, 0.34 + dy / h, A, False),
+                 (0.5 + dx / w * 1.5, 0.34 + dy / h, T, True), (0.5, 0.34 + 2 * dy / h, T, False))
+        for fx, fy, col, fill in cells:
+            for x, y in hexa(w * fx, h * fy, col, fill)[::2]:
+                d.ellipse([x - w * 0.016, y - w * 0.016, x + w * 0.016, y + w * 0.016], fill=A)
+    elif name == "저울":                                  # 법무: 저울
+        cx = w * 0.55; lw = int(w * 0.016)
+        d.line([(cx, h * 0.16), (cx, h * 0.82)], fill=C, width=lw); d.rounded_rectangle([cx - w * 0.18, h * 0.82, cx + w * 0.18, h * 0.88], radius=w * 0.02, fill=C)
+        d.line([(w * 0.2, h * 0.28), (w * 0.9, h * 0.28)], fill=C, width=lw); d.ellipse([cx - w * 0.035, h * 0.16 - w * 0.035, cx + w * 0.035, h * 0.16 + w * 0.035], fill=A)
+        for px, col in ((0.2, T), (0.9, A)):
+            x = w * px
+            d.line([(x, h * 0.28), (x - w * 0.12, h * 0.56)], fill=C, width=int(w * 0.007)); d.line([(x, h * 0.28), (x + w * 0.12, h * 0.56)], fill=C, width=int(w * 0.007))
+            d.pieslice([x - w * 0.14, h * 0.44, x + w * 0.14, h * 0.68], 0, 180, fill=col)
 
 
-DECOS = ("벚꽃", "잎새", "산", "물결", "들꽃", "단풍")
+DECOS = ("벚꽃", "잎새", "산", "물결", "들꽃", "단풍", "심전도", "돌봄", "오름", "책", "분자", "저울")
 
 
 def deco(name, c, t, a, w=900, h=900):

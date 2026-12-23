@@ -41,7 +41,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.4"
+VERSION = "5.5"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -51,6 +51,7 @@ HINTS = {
     "목록": "한 줄이 항목 하나입니다. □ ○ - 처럼 기호를 달리하거나 들여쓰면 단계가 됩니다. **낱말** 처럼 감싸면 강조됩니다.",
     "2단 카드": "카드 제목은 그냥 쓰고, 그 아래 내용은 '-'로 시작합니다. 카드는 2~4개까지 놓입니다.",
     "표": "한 줄이 표의 한 줄입니다. 칸은 Tab 또는 | 로 나눕니다. '[위] 글'은 표 위에, '[아래] 글'은 표 아래에, '-'로 시작하는 줄은 표 옆에 놓입니다.",
+    "대시보드": "[지표] 이름 | 값 | 덧말 (4개까지). 차트는 [막대] 차트 제목 다음 줄부터 '항목 | 숫자'. [꺾은선] [도넛] 등도 됩니다. (지표가 있으면 차트 3개까지)",
     "차트": "'항목 | 숫자'를 씁니다. 맨 위에 [막대] [가로막대] [누적] [꺾은선] [원] [도넛]. [단위] 건, [강조] 항목 이름도 됩니다. 둘을 쓰면 나란히 놓입니다.",
     "절차": "한 줄이 한 단계입니다. '단계 이름: 설명'처럼 쓰면 이름과 설명이 나뉩니다. (8단계까지)",
     "일정": "한 줄에 '시기 | 할 일'을 씁니다. 예) 1분기 | 서식 조사",
@@ -333,6 +334,14 @@ HELP = """[쓰는 순서]
 · 다음 할 일 (둘째 줄의 큰 단추): 지금 가장 먼저 하면 좋은 일 하나를 보여 줍니다. Ctrl+Enter만 계속 눌러도 저장까지 갑니다.
 · '확인' 알림 글을 누르면 그 문제에 맞는 고침이 바로 열립니다. 목록의 점검 칸을 두 번 눌러도 됩니다.
 · 목적 고르기 (왼쪽 아래): '위원회 보고', '윗분 보고', '부서 교육', '회의 자료', '행사 · 안내' 가운데 하나만 누르면 서식 · 분량 · 글자 크기 · 시간을 맞추고 저장까지 합니다.
+· 길잡이 (위쪽): 파일을 넣으면 저절로 뜹니다. 내용 살피기 → 순서 → 분량과 시간 → 서식과 화면 비율 → 글자 크기 → 점검 → 저장을
+  한 단계씩 따라가며 왜 하는지 설명하고, 지금 자료에 맞는 제안을 합니다. [제안대로] 단추만 눌러 가도 저장까지 갑니다.
+· [일괄 설정]: 글꼴 · 크기 · 굵기(진하게) · 줄 간격을 제목 · 소제목 · 본문별로 한꺼번에 정합니다. 화면 비율(16:9 · 4:3)도 여기에 있습니다.
+  [화면에 알맞은 글자 크기 제안]은 글이 화면에서 차지하는 비중을 재어 알맞은 크기를 권합니다.
+· 미리보기 아래 한 줄: 지금 쪽의 글자가 맨 뒷자리에서 읽히는지 알려 줍니다. (초록 읽힘 · 주황 조금 작음 · 빨강 작음)
+· [전체 미리보기]: 만들어질 PPT의 모든 쪽을 한눈에 봅니다.
+· [도구] → 자동으로 만들기 → 그래프 자동 추천: 숫자가 든 표에 어울리는 그래프를 권하고 만들어 줍니다.
+· [도구] → 자료 → 엑셀로 대시보드 만들기: 엑셀 숫자로 지표 카드와 그래프를 한 장에 모읍니다.
 · 미리보기의 글을 누르면 그 자리에서 바로 고칩니다. [다른 모양 보기]는 같은 내용을 다른 모양 세 가지로 그려 보여 줍니다.
 · 디자인 목록 맨 끝의 [+ 서식 따오기]: 다른 PPT의 색 · 글꼴 · 표지 그림을 읽어 새 서식으로 넣습니다. (내용은 가져오지 않습니다)
 · 지난번처럼: PPT를 저장할 때 쓴 도구 순서 · 디자인 · 상세도를 기억했다가 그대로 되풀이합니다. 이름을 붙여 간직할 수도 있습니다.
@@ -491,9 +500,8 @@ def draw_chart(p, r, o, k):
             span = -round(v / tot * 360 * 16)
             p.setBrush(QColor("#" + cols[i])); p.drawPie(pie, a, span); a += span
         if ct == "도넛":
-            p.setCompositionMode(QPainter.CompositionMode_Clear); p.setBrush(Qt.black)
+            p.setBrush(QColor("#" + (o.get("back") or "FFFFFF")))
             p.drawEllipse(pie.adjusted(d * 0.27, d * 0.27, -d * 0.27, -d * 0.27))
-            p.setCompositionMode(QPainter.CompositionMode_SourceOver)
         lx = pie.right() + 0.4 * k; ly = r.center().y() - lab * len(cats) / 2
         for i, c in enumerate(cats):
             p.setPen(Qt.NoPen); p.setBrush(QColor("#" + cols[i]))
@@ -771,6 +779,36 @@ class BigPreview(QDialog):
             super().keyPressEvent(e)
 
 
+class OverviewDialog(QDialog):
+    """전체 미리보기: 만들어질 PPT의 모든 쪽을 한눈에 본다. 쪽을 누르면 그 쪽으로 간다."""
+    def __init__(self, main, pages, i, note=""):
+        super().__init__(main)
+        self.setWindowTitle(f"전체 미리보기 - 모두 {len(pages)}쪽"); self.resize(1120, 700); self.pages = pages; self.i = i; self.big = False
+        v = QVBoxLayout(self); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(8)
+        lab = QLabel(note or "저장하면 이 모습 그대로 PPT가 됩니다. 쪽을 두 번 누르면 그 쪽으로 갑니다.", objectName="hint"); lab.setWordWrap(True); v.addWidget(lab)
+        self.lst = QListWidget(); self.lst.setViewMode(QListView.IconMode); self.lst.setResizeMode(QListView.Adjust); self.lst.setMovement(QListView.Static)
+        cw = engine.canvas_w(); w = 250; h = round(w * engine.H / cw)
+        self.lst.setIconSize(QSize(w, h)); self.lst.setGridSize(QSize(w + 16, h + 34)); self.lst.setSpacing(4)
+        self.lst.setToolTip("모든 쪽의 실제 모습입니다. 한 번 누르면 고르고, 두 번 누르면 그 쪽으로 갑니다.")
+        for n, (_, pg) in enumerate(pages):
+            pm = QPixmap(w, h); pm.fill(Qt.white); p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.setRenderHint(QPainter.SmoothPixmapTransform)
+            paint_page(p, QRectF(0, 0, w, h), pg); p.setPen(QPen(QColor("#C5CCDA"), 1)); p.setBrush(Qt.NoBrush); p.drawRect(0, 0, w - 1, h - 1); p.end()
+            ic = QIcon(); ic.addPixmap(pm, QIcon.Normal); ic.addPixmap(pm, QIcon.Selected)
+            it = QListWidgetItem(ic, f"{n + 1:02d}  {page_title(pg)[:16]}"); it.setTextAlignment(Qt.AlignHCenter); self.lst.addItem(it)
+        self.lst.setCurrentRow(i); self.lst.itemDoubleClicked.connect(lambda _: self.take(False)); v.addWidget(self.lst, 1)
+        row = QHBoxLayout(); row.setSpacing(6)
+        b1 = QPushButton("이 쪽으로 가기", objectName="primary"); b1.setToolTip("고른 쪽을 가운데 편집 칸과 미리보기에 엽니다."); b1.clicked.connect(lambda: self.take(False))
+        b2 = QPushButton("이 쪽 크게 보기"); b2.setToolTip("고른 쪽을 화면 가득 크게 봅니다. ← → 로 넘길 수 있습니다."); b2.clicked.connect(lambda: self.take(True))
+        b3 = QPushButton("닫기"); b3.setToolTip("창을 닫습니다."); b3.clicked.connect(self.reject)
+        row.addStretch(1)
+        for b in (b1, b2, b3):
+            b.setFixedWidth(150); row.addWidget(b)
+        v.addLayout(row)
+
+    def take(self, big):
+        self.i = max(0, self.lst.currentRow()); self.big = big; self.accept()
+
+
 class PasteEdit(QPlainTextEdit):
     """그림(캡처)을 붙여넣으면 그림 슬라이드로 넘겨 주는 글 칸"""
     imagePasted = Signal(object)
@@ -786,6 +824,26 @@ class PasteEdit(QPlainTextEdit):
             super().insertFromMimeData(src)
             if src.hasText():
                 self.textPasted.emit(src.text())
+
+
+def grids_from_file(path):
+    """엑셀의 시트들(4개까지) 또는 CSV를 [(시트 이름, 줄·칸)]로 읽는다. 시트마다 30줄 × 8칸까지"""
+    if path.lower().endswith(".csv"):
+        return [(os.path.splitext(os.path.basename(path))[0], grid_from_file(path))]
+    import openpyxl
+    wb = openpyxl.load_workbook(path, data_only=True, read_only=True); out = []
+    for ws in wb.worksheets[:8]:
+        rows = []
+        for r in ws.iter_rows(values_only=True):
+            rows.append(["" if v is None else (f"{v:,.2f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v)) for v in r])
+            if len(rows) > 200:
+                break
+        rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)][:30]
+        keep = [j for j in range(max((len(r) for r in rows), default=0)) if any(j < len(r) and r[j] for r in rows)][:8]
+        rows = [[r[j] if j < len(r) else "" for j in keep] for r in rows]
+        if len(rows) >= 3:
+            out.append((ws.title, rows))
+    return out[:4]
 
 
 def grid_from_file(path):
@@ -1173,7 +1231,9 @@ class Gallery(QDialog):
 class Settings(QDialog):
     changed = Signal()
 
-    SIZES = [("작게", 0.9), ("보통", 1.0), ("크게", 1.12), ("아주 크게", 1.25)]
+    SIZES = [("아주 작게 (80%)", 0.8), ("작게 (90%)", 0.9), ("보통 (100%)", 1.0), ("조금 크게 (106%)", 1.06), ("크게 (112%)", 1.12), ("크게 (118%)", 1.18),
+             ("더 크게 (125%)", 1.25), ("더 크게 (132%)", 1.32), ("아주 크게 (140%)", 1.4), ("아주 크게 (150%)", 1.5), ("아주 크게 (160%)", 1.6)]
+    BOLDS = [("서식대로", ""), ("진하게", "on"), ("보통 굵기", "off")]
     SPACES = [("좁게", 0.9), ("보통", 1.0), ("넓게", 1.2)]
     ALIGNS = [("왼쪽", "l"), ("가운데", "c")]
     MARKS = [("디자인 기본", ""), ("네모", "square"), ("동그라미", "dot"), ("번호", "num"), ("줄표", "dash")]
@@ -1196,12 +1256,15 @@ class Settings(QDialog):
         self.same = QCheckBox("제목 · 소제목 글꼴을 본문과 같게"); self.same.setChecked(not (opt["title_font"] or opt["sub_font"]))
         self.t_font.setEnabled(not self.same.isChecked()); self.s_font.setEnabled(not self.same.isChecked())
         roles = QWidget(); rg = QGridLayout(roles); rg.setContentsMargins(0, 0, 0, 0); rg.setHorizontalSpacing(6); rg.setVerticalSpacing(6)
-        for c, name in enumerate(("글꼴", "크기", "줄 간격"), 1):
+        self.t_bold = self.combo(self.BOLDS, opt.get("title_bold", "")); self.s_bold = self.combo(self.BOLDS, opt.get("sub_bold", "")); self.b_bold = self.combo(self.BOLDS, opt.get("body_bold", ""))
+        for c, name in enumerate(("글꼴", "크기", "굵기", "줄 간격"), 1):
             rg.addWidget(QLabel(name, objectName="hint"), 0, c)
-        for r_, (name, f_, z_, p_) in enumerate((("제목", self.t_font, self.t_size, self.t_space), ("소제목", self.s_font, self.s_size, self.s_space),
-                                                 ("본문", self.font, self.size, self.space)), 1):
-            rg.addWidget(QLabel(name, objectName="field"), r_, 0); rg.addWidget(f_, r_, 1); rg.addWidget(z_, r_, 2); rg.addWidget(p_, r_, 3)
-        rg.addWidget(self.same, 4, 1, 1, 3); rg.setColumnStretch(1, 3); rg.setColumnStretch(2, 2); rg.setColumnStretch(3, 2)
+        for r_, (name, f_, z_, w_, p_) in enumerate((("제목", self.t_font, self.t_size, self.t_bold, self.t_space), ("소제목", self.s_font, self.s_size, self.s_bold, self.s_space),
+                                                     ("본문", self.font, self.size, self.b_bold, self.space)), 1):
+            rg.addWidget(QLabel(name, objectName="field"), r_, 0); rg.addWidget(f_, r_, 1); rg.addWidget(z_, r_, 2); rg.addWidget(w_, r_, 3); rg.addWidget(p_, r_, 4)
+        self.b_sugsize = QPushButton("화면에 알맞은 글자 크기 제안"); self.b_sugsize.clicked.connect(self.suggest_size)
+        rg.addWidget(self.same, 4, 1, 1, 2); rg.addWidget(self.b_sugsize, 4, 3, 1, 2)
+        rg.setColumnStretch(1, 4); rg.setColumnStretch(2, 3); rg.setColumnStretch(3, 2); rg.setColumnStretch(4, 2)
         self.t_al = self.combo(self.ALIGNS, opt["title_align"]); self.b_al = self.combo(self.ALIGNS, opt["body_align"])
         self.mark = self.combo(self.MARKS, opt["marker"])
         self.c1 = QPushButton(); self.c2 = QPushButton()
@@ -1264,6 +1327,10 @@ class Settings(QDialog):
                 self.s_font: "소제목(카드 제목, 절차 이름, 일정의 시기 등)의 글꼴입니다.", self.s_size: "소제목 글자 크기입니다.",
                 self.s_space: "소제목의 줄 간격입니다.",
                 self.same: "켜 두면 제목과 소제목도 본문 글꼴을 따릅니다. 끄면 따로 고를 수 있습니다.",
+                self.t_bold: "모든 슬라이드의 제목 굵기를 한꺼번에 정합니다. '서식대로'는 서식에 정해진 굵기입니다.",
+                self.s_bold: "모든 소제목(카드 제목, 절차 이름 등)의 굵기를 한꺼번에 정합니다.",
+                self.b_bold: "모든 본문 글의 굵기를 한꺼번에 정합니다. '진하게'로 하면 멀리서 더 잘 보이지만 강조한 낱말이 덜 눈에 띕니다.",
+                self.b_sugsize: "지금 슬라이드의 글이 화면에서 차지하는 비중을 재어, 쪽이 늘지 않으면서 화면을 알맞게 채우는 본문 글자 크기를 제안합니다.\n글자가 화면을 덮는 넓이가 평균 10~15%일 때 읽기 좋습니다.",
                 self.t_al: "슬라이드 제목을 왼쪽 또는 가운데에 맞춥니다.",
                 self.b_al: "내용 글을 왼쪽 또는 가운데에 맞춥니다. 가운데로 하면 글머리표가 빠집니다.",
                 self.mark: "목록 앞에 붙는 표시를 고릅니다. '디자인 기본'은 디자인마다 정해진 모양입니다.",
@@ -1292,7 +1359,7 @@ class Settings(QDialog):
         self.paint_colors(); self.paint_misc()
         for w in (self.font, self.t_font, self.s_font):
             w.currentFontChanged.connect(self.apply)
-        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_, self.t_size, self.t_space, self.s_size, self.s_space):
+        for w in (self.size, self.space, self.t_al, self.b_al, self.mark, self.ratio, self.move_, self.t_size, self.t_space, self.s_size, self.s_space, self.t_bold, self.s_bold, self.b_bold):
             w.currentIndexChanged.connect(self.apply)
         self.same.toggled.connect(self.same_toggled)
         self.footer.textEdited.connect(self.apply)
@@ -1309,6 +1376,17 @@ class Settings(QDialog):
             c.addItem(f"거리에 맞춤 (×{value:.2f})", value); c.setCurrentIndex(c.count() - 1); return c
         c.setCurrentIndex(max(0, [v for _, v in pairs].index(value) if value in [v for _, v in pairs] else 0))
         return c
+
+    def suggest_size(self):
+        main = self.parent()
+        got = main.suggest_size() if hasattr(main, "suggest_size") else None
+        if got is None:
+            return
+        c = self.size; c.blockSignals(True)
+        i = next((k for k in range(c.count()) if abs(c.itemData(k) - got) < 0.001), -1)
+        if i < 0:
+            c.addItem(f"제안 크기 (×{got:.2f})", got); i = c.count() - 1
+        c.setCurrentIndex(i); c.blockSignals(False)
 
     def paint_colors(self):
         for b, key in ((self.c1, "primary"), (self.c2, "accent")):
@@ -1383,7 +1461,8 @@ class Settings(QDialog):
         same = self.same.isChecked()
         self.opt.update(title_font="" if same else self.t_font.currentFont().family(), sub_font="" if same else self.s_font.currentFont().family(),
                         title_scale=self.t_size.currentData(), sub_scale=self.s_size.currentData(),
-                        title_spacing=self.t_space.currentData(), sub_spacing=self.s_space.currentData())
+                        title_spacing=self.t_space.currentData(), sub_spacing=self.s_space.currentData(),
+                        title_bold=self.t_bold.currentData(), sub_bold=self.s_bold.currentData(), body_bold=self.b_bold.currentData())
         self.opt.update(font=self.font.currentFont().family(), scale=self.size.currentData(), spacing=self.space.currentData(),
                         title_align=self.t_al.currentData(), body_align=self.b_al.currentData(), marker=self.mark.currentData(),
                         footer=self.footer.text().strip(), show_no=self.no.isChecked(), pdf=self.pdf.isChecked(),
@@ -1960,6 +2039,78 @@ class PurposeDialog(QDialog):
         self.label, self.steps = name, steps; self.accept()
 
 
+class CoachDialog(QDialog):
+    """길잡이: 파일을 넣은 뒤 PPT가 될 때까지, 순서대로 '왜 하는지'를 설명하고 지금 자료에 맞는 제안을 한다."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.setWindowTitle("길잡이 - 순서대로 따라가며 만들기"); self.main = main; self.i = 0; self.passed = set()
+        self.setWindowFlag(Qt.Tool, True); self.resize(640, 430)
+        h = QHBoxLayout(self); h.setContentsMargins(14, 12, 14, 12); h.setSpacing(12)
+        self.steps = main.coach_steps()
+        self.lst = QListWidget(); self.lst.setFixedWidth(170); self.lst.setToolTip("만드는 순서입니다. 눌러서 그 단계로 바로 갈 수 있습니다. 마친 단계에는 ✓가 붙습니다.")
+        self.lst.currentRowChanged.connect(self.go); h.addWidget(self.lst)
+        v = QVBoxLayout(); v.setSpacing(8); h.addLayout(v, 1)
+        self.head = QLabel(""); f = self.head.font(); f.setBold(True); f.setPointSizeF(f.pointSizeF() + 3); self.head.setFont(f); v.addWidget(self.head)
+        v.addWidget(QLabel("왜 하나요 · 어떻게 하면 좋은가요", objectName="field"))
+        self.why = QLabel("", objectName="hint"); self.why.setWordWrap(True); self.why.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.why.setMinimumHeight(96); v.addWidget(self.why)
+        v.addWidget(QLabel("지금 자료를 보고 드리는 제안", objectName="field"))
+        self.sug = QLabel(""); self.sug.setWordWrap(True); self.sug.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.sug.setMinimumHeight(96); self.sug.setTextFormat(Qt.PlainText); v.addWidget(self.sug, 1)
+        row = QHBoxLayout(); row.setSpacing(6)
+        self.b_do = QPushButton("", objectName="primary"); self.b_do.clicked.connect(lambda: self.act(0))
+        self.b_more = QPushButton(""); self.b_more.clicked.connect(lambda: self.act(1))
+        row.addWidget(self.b_do, 3); row.addWidget(self.b_more, 2); v.addLayout(row)
+        row = QHBoxLayout(); row.setSpacing(6)
+        b1 = QPushButton("◀ 이전 단계"); b1.setToolTip("앞 단계로 돌아갑니다."); b1.clicked.connect(lambda: self.lst.setCurrentRow(max(0, self.i - 1)))
+        self.b_next = QPushButton("다음 단계 ▶"); self.b_next.setToolTip("이 단계는 그대로 두고 다음 단계로 넘어갑니다."); self.b_next.clicked.connect(self.skip)
+        b3 = QPushButton("닫기"); b3.setToolTip("길잡이를 닫습니다. 위쪽 [길잡이] 단추로 언제든 다시 열 수 있습니다."); b3.clicked.connect(self.close)
+        row.addWidget(b1, 1); row.addWidget(self.b_next, 1); row.addWidget(b3, 1); v.addLayout(row)
+        self.auto = QCheckBox("파일을 넣을 때마다 길잡이 열기"); self.auto.setChecked(main.cfg.get("coach", True))
+        self.auto.setToolTip("끄면 파일을 넣어도 길잡이가 저절로 뜨지 않습니다. 위쪽 [길잡이] 단추로는 언제든 열 수 있습니다.")
+        self.auto.toggled.connect(lambda on: (main.cfg.__setitem__("coach", on), save_json("config.json", main.cfg))); v.addWidget(self.auto)
+        self.fill(); self.go(0)
+
+    def fill(self):
+        self.lst.blockSignals(True); self.lst.clear()
+        for k, st in enumerate(self.steps):
+            self.lst.addItem(("✓ " if k in self.passed else f"{k + 1}. ") + st["name"])
+        self.lst.setCurrentRow(self.i); self.lst.blockSignals(False)
+
+    def go(self, i):
+        if not (0 <= i < len(self.steps)):
+            return
+        self.i = i; st = self.steps[i]
+        self.head.setText(f"{i + 1}단계  {st['name']}"); self.why.setText(st["why"])
+        try:
+            text, acts = st["suggest"]()
+        except Exception as e:
+            text, acts = f"이 단계의 제안을 만들지 못했습니다. ({e})", []
+        self.acts = acts; self.sug.setText(text)
+        for b, a in zip((self.b_do, self.b_more), list(acts) + [None, None]):
+            b.setVisible(a is not None)
+            if a:
+                b.setText(a[0]); b.setToolTip(a[2] if len(a) > 2 else a[0])
+        self.b_next.setText("다음 단계 ▶" if i < len(self.steps) - 1 else "마침")
+
+    def act(self, k):
+        if k >= len(self.acts):
+            return
+        self.acts[k][1]()
+        if k == 0:
+            self.passed.add(self.i)
+        self.fill()
+        if k == 0 and self.i < len(self.steps) - 1:
+            self.lst.setCurrentRow(self.i + 1)
+        else:
+            self.go(self.i)
+
+    def skip(self):
+        self.passed.add(self.i); self.fill()
+        if self.i < len(self.steps) - 1:
+            self.lst.setCurrentRow(self.i + 1)
+        else:
+            self.close()
+
+
 class OrderDialog(QDialog):
     """순서 제안: 지금 순서와 제안하는 순서를 나란히 보여 주고 고르게 한다."""
     def __init__(self, main, options):
@@ -2087,7 +2238,10 @@ class SetupDialog(QDialog):
         self.t_font.setToolTip("제목과 소제목에 쓸 기본 글꼴입니다.")
         self.same = QCheckBox("제목 글꼴을 본문과 같게"); self.same.setChecked(not main.opt.get("title_font")); self.same.setToolTip("켜면 제목과 소제목도 본문 글꼴을 씁니다.")
         self.same.toggled.connect(lambda on: self.t_font.setEnabled(not on)); self.t_font.setEnabled(not self.same.isChecked())
-        rows = (("본문 글꼴", self.font), ("제목 글꼴", self.t_font), ("", self.same), ("소속 (바닥글)", self.org), ("평소 발표 시간", self.talk))
+        self.ratio = Combo(); self.ratio.addItem("16:9 (넓은 화면 · 요즘 모니터와 TV)", "16:9"); self.ratio.addItem("4:3 (옛 화면 · 빔 프로젝터)", "4:3")
+        self.ratio.setCurrentIndex(1 if main.opt.get("ratio") == "4:3" else 0)
+        self.ratio.setToolTip("슬라이드의 가로세로 비율입니다. 발표하는 곳의 화면에 맞춰 고르세요. [일괄 설정]에서 언제든 바꿀 수 있습니다.")
+        rows = (("본문 글꼴", self.font), ("제목 글꼴", self.t_font), ("", self.same), ("화면 비율", self.ratio), ("소속 (바닥글)", self.org), ("평소 발표 시간", self.talk))
         for r, (name, wdg) in enumerate(rows):
             if name:
                 g.addWidget(QLabel(name, objectName="field"), r, 0)
@@ -2475,6 +2629,8 @@ class Main(QMainWindow):
             b = QPushButton(""); b.clicked.connect(lambda _=False, b=b: self.run_cmd(b.property("cmd"))); self.quick.append(b); bar.addWidget(b, 2)
         b_cmd = QPushButton("명령 칸"); b_cmd.setFixedWidth(104); b_cmd.clicked.connect(self.command_box)
         b_cmd.setToolTip("하고 싶은 일을 낱말로 치면 그 기능을 바로 실행합니다. (Ctrl+K)\n예) 요약, 질문, 흑백, 엑셀, 발표"); bar.addWidget(b_cmd)
+        b_coach = QPushButton("길잡이"); b_coach.setFixedWidth(104); b_coach.clicked.connect(self.open_coach); self.coach = None
+        b_coach.setToolTip("PPT를 만드는 순서를 한 단계씩 따라가며, 왜 하는지 설명하고 지금 자료에 맞는 제안을 합니다.\n내용 살피기 → 순서 → 분량과 시간 → 서식과 화면 비율 → 글자 크기 → 점검 → 저장"); bar.addWidget(b_coach)
         col.addLayout(bar)
         row = QHBoxLayout(); row.setSpacing(12)
         row.addWidget(self._left(), 29); row.addWidget(self._middle(), 35); row.addWidget(self._right(), 36)
@@ -2534,6 +2690,7 @@ class Main(QMainWindow):
                     ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                     ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."))),
             ("자동으로 만들기", (("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
+                          ("그래프 자동 추천  (표 → 그래프)", self.auto_charts, "숫자가 든 표를 찾아 어울리는 그래프(막대 · 꺾은선 · 도넛 · 가로 막대 · 누적)를 권하고, 누르면 만들어 줍니다.\n시기 순서면 꺾은선, 몫을 나타내면 도넛, 이름이 길면 가로 막대를 고릅니다."),
                           ("내용 줄이기  (요약)", self.shorten, "장마다 중요한 줄만 남기고, 줄인 줄은 발표자 메모로 옮깁니다. 규칙으로 바로 줄이거나, 따로 넣은 AI 엔진으로 간추립니다.\n언제든 줄이기 전으로 되돌릴 수 있습니다."),
                           ("결론형 제목 제안", self.suggest_titles, "'민원 현황' 같은 제목을 '민원 현황: 1월 대비 4월 25% 증가'처럼 핵심이 담긴 제목으로 바꿔 제안합니다. (표 · 차트 · 숫자 장)"),
                           ("한 장 요약 만들기", self.make_summary, "모든 장의 제목과 첫 항목을 모아 '핵심 요약' 한 장을 표지 다음에 만듭니다."),
@@ -2547,6 +2704,7 @@ class Main(QMainWindow):
                     ("발표 화면  (시간 따라잡기)", self.present, "발표 시간을 넣고 시작하면 늦는지 알려 주고, 늦으면 건너뛰어도 되는 쪽을 권합니다. 질문 · 결정 사항도 적을 수 있습니다."),
                     ("후속 조치 문서 만들기", self.follow_up, "발표에서 적은 질문 · 결정 사항 · 할 일을 담당 · 기한과 함께 워드 문서로 만듭니다."))),
             ("자료", (("슬라이드 은행", self.open_bank, "전에 만든 장을 찾아 지금 작업에 넣습니다."),
+                    ("엑셀로 대시보드 만들기", self.excel_dashboard, "엑셀 파일을 고르면 시트마다 숫자를 읽어 지표 카드와 그래프를 한 장에 모은 대시보드 장을 만듭니다.\n그래프 종류는 숫자 모양을 보고 알아서 고릅니다. (시트 4개 · 항목 8개까지)"),
                     ("엑셀 숫자 새로 고침", self.refresh_excel, "엑셀 파일에서 가져온 표 · 차트를, 엑셀이 바뀐 대로 다시 읽어 그 장만 고칩니다."))),
         )
         for gname, items in groups:
@@ -2667,8 +2825,13 @@ class Main(QMainWindow):
         b1 = QPushButton("◀ 앞 장"); b1.clicked.connect(lambda: self.flip(-1))
         b2 = QPushButton("뒷 장 ▶"); b2.clicked.connect(lambda: self.flip(1))
         self.pos = QLabel("", alignment=Qt.AlignCenter)
-        h.addWidget(b1, 1); h.addWidget(self.pos, 1); h.addWidget(b2, 1)
+        b_all = QPushButton("전체 미리보기"); b_all.clicked.connect(self.overview)
+        b_all.setToolTip("만들어질 PPT의 모든 쪽을 한눈에 봅니다. 저장하기 전에 전체 모습을 확인하세요.")
+        h.addWidget(b1, 2); h.addWidget(self.pos, 3); h.addWidget(b2, 2); h.addWidget(b_all, 3)
         v.addLayout(h)
+        self.size_note = QLabel("", alignment=Qt.AlignCenter); self.size_note.setTextFormat(Qt.RichText)
+        self.size_note.setToolTip("지금 보는 쪽의 글자가 맨 뒷자리에서 읽히는지 알려 줍니다.\n기준: 화면에 비친 글자 높이가 거리의 200분의 1 이상 (20m면 10cm). 거리는 [도구] → 점검 → 거리에 맞춘 글자 크기에서 바꿉니다.\n빨간 글씨면 그 쪽의 글자가 작다는 뜻입니다.")
+        v.addWidget(self.size_note)
         hd = QHBoxLayout(); hd.setSpacing(6)
         self.detail = Combo(); self.detail.addItems(["상세도: 모두 보이기", "상세도: 가운데 항목까지", "상세도: 큰 항목만"])
         self.detail.setToolTip("목록을 얼마나 자세히 보여 줄지 고릅니다.\n접은 아래 단계는 지우지 않고 그 장의 발표자 메모로 옮깁니다.")
@@ -3175,6 +3338,156 @@ class Main(QMainWindow):
         if label:
             self.statusBar().showMessage(f"'{label.split('  (')[0]}' 순서를 마쳤습니다:  {describe_steps(steps)}")
 
+    # ── 5.5: 길잡이 · 화면에 알맞은 글자 크기
+    def open_coach(self):
+        if not self.need_slides():
+            return None
+        if self.coach is not None:
+            self.coach.close()
+        self.coach = CoachDialog(self); self.coach.show(); self.coach.raise_()
+        return self.coach
+
+    def density(self, pages=None):
+        """쪽마다 글(과 표 · 차트)이 화면에서 차지하는 비중(0~1). 표지 · 간지 · 맺음 · 부록 쪽은 뺀다. → [(쪽 번호, 비중)]"""
+        pages = self.pages if pages is None else pages
+        area = engine.canvas_w() * engine.H; out = []
+        for n, (idx, pg) in enumerate(pages):
+            if not (0 <= idx < len(self.slides)) or self.slides[idx].get("kind") in ("표지", "간지", "맺음") or getattr(pg, "appendix", False):
+                continue
+            ink = 0.0
+            for o in pg.ops:
+                if o["op"] == "text" and o.get("role") in ("", "sub") and o.get("size", 0) >= 12:
+                    lh = o["size"] / 72 * 1.25
+                    for l in o.get("lines", []):
+                        if str(l).strip():
+                            ink += lh * measure(engine.plain(str(l)), o.get("font") or engine.OPT["font"]) / 100 * o["size"] / 72
+                elif o["op"] in ("table", "chart"):
+                    ink += o["w"] * o["h"] * 0.5
+            out.append((n, min(1.0, ink / area)))
+        return out
+
+    def size_advice(self):
+        """글이 화면에서 차지하는 비중을 보고 본문 글자 크기 배율을 제안한다.
+        → dict(now=지금 배율, pick=제안 배율, rows=[(배율, 쪽수, 평균 비중, 가장 빽빽한 쪽 비중)], base=보통 크기일 때 쪽수, crowded=가장 빽빽한 장 제목)"""
+        keep = dict(engine.OPT); rows = []
+        try:
+            for sc in (0.9, 1.0, 1.06, 1.12, 1.18, 1.25, 1.32, 1.4):
+                engine.set_opt(dict(self.opt, scale=sc)); pg = engine.build_pages(self.slides, self.theme()); d = [v for _, v in self.density(pg)]
+                rows.append((sc, len(pg), sum(d) / len(d) if d else 0.0, max(d) if d else 0.0))
+        finally:
+            engine.set_opt(keep)
+        base = min(n for sc, n, _, _ in rows if sc <= 1.0)
+        ok = [r for r in rows if r[1] <= base and r[2] <= 0.15 and r[3] <= 0.24]      # 글자가 덮는 넓이 기준: 평균 15% · 가장 빽빽한 장 24%까지
+        pick = max(ok, key=lambda r: r[0])[0] if ok else min((r for r in rows if r[1] <= base), key=lambda r: r[3])[0]
+        cur = self.density(); worst = max(cur, key=lambda x: x[1]) if cur else None
+        return dict(now=self.opt["scale"], pick=pick, rows=rows, base=base, mean=sum(v for _, v in cur) / len(cur) if cur else 0.0,
+                    worst=worst[1] if worst else 0.0, crowded=self.slides[self.pages[worst[0]][0]].get("title", "") if worst else "", tight=not ok)
+
+    def set_scale(self, sc):
+        self.snap(); self.opt["scale"] = sc; self.opt_changed()
+        self.statusBar().showMessage(f"본문 글자 크기를 {round(sc * 100)}%로 맞췄습니다. [일괄 설정]에서 언제든 바꿀 수 있습니다.")
+
+    def size_text(self, a):
+        pct = lambda v: f"{round(v * 100)}%"
+        lines = [f"지금: 글자 크기 {pct(a['now'])} · 글이 화면의 평균 {pct(a['mean'])}, 가장 빽빽한 장('{a['crowded'][:14]}') {pct(a['worst'])}"]
+        row = next(r for r in a["rows"] if r[0] == a["pick"])
+        if abs(a["pick"] - a["now"]) < 0.001:
+            lines.append("제안: 지금 크기가 알맞습니다.")
+        else:
+            lines.append(f"제안: {pct(a['pick'])}  → 평균 {pct(row[2])}, 가장 빽빽한 장 {pct(row[3])}, 모두 {row[1]}쪽 (쪽이 늘지 않는 가장 큰 크기)")
+        if a["tight"]:
+            lines.append("글이 많은 장이 있습니다. 글자를 줄이기보다 [내용 줄이기]나 [고칠 방법 보기]로 나누는 편이 좋습니다.")
+        need = self.need_pt() if self.cfg.get("room", {}).get("on") else 0
+        if need:
+            lines.append(f"맨 뒷자리 기준으로는 본문이 {need:.0f}pt 이상이어야 합니다. 거리가 먼 곳이면 [거리에 맞춘 글자 크기]를 쓰세요.")
+        return "\n".join(lines)
+
+    def suggest_size(self):
+        """화면에 알맞은 글자 크기 제안 → 적용한 배율 (그대로 두면 None)"""
+        if not self.need_slides():
+            return None
+        a = self.size_advice(); text = self.size_text(a)
+        table = "\n".join(f"· {round(sc * 100):>3}%   {n}쪽   평균 {round(m * 100)}%   가장 빽빽한 장 {round(w * 100)}%" + ("   ← 제안" if sc == a["pick"] else "") for sc, n, m, w in a["rows"])
+        note = "\n\n(비중은 글자가 화면을 덮는 넓이입니다. 평균 10~15%일 때 읽기 좋고, 한 장이 24%를 넘으면 빽빽해 보입니다. 제안은 140%까지 합니다)"
+        if abs(a["pick"] - a["now"]) < 0.001:
+            QMessageBox.information(self, APP, text + "\n\n" + table + note); return None
+        if QMessageBox.question(self, APP, text + "\n\n" + table + note + f"\n\n본문 글자 크기를 {round(a['pick'] * 100)}%로 바꿀까요?") != QMessageBox.Yes:
+            return None
+        self.set_scale(a["pick"]); return a["pick"]
+
+    def coach_steps(self):
+        m = self
+        def look():
+            kinds = {}
+            for x in m.slides:
+                kinds[x["kind"]] = kinds.get(x["kind"], 0) + 1
+            issues = m.check(); n = len(issues); adv = m.chart_advice()
+            text = f"모두 {len(m.slides)}장으로 나눴습니다.  (" + " · ".join(f"{k} {v}" for k, v in kinds.items()) + ")"
+            if adv:
+                text += f"\n그래프로 보여 주면 좋은 표가 {len(adv)}개 있습니다. 예) '{m.slides[adv[0][0]]['title'][:14]}' → {adv[0][1]} 그래프"
+            graph = ("그래프 추천대로 넣기", lambda: m.auto_charts("add"), "숫자가 든 표 다음에 어울리는 그래프 장을 넣습니다.") if adv else ("표 · 차트 해석 넣기", lambda: m.add_insight("facts"), "표와 차트의 숫자를 읽어 해석 문장을 넣습니다.")
+            if n:
+                first = sorted(issues.items())[0]
+                text += f"\n확인할 곳이 {n}장 있습니다. 예) {first[0] + 1:02d}장: {first[1][0][:60]}"
+                return text, [("모두 알아서 고치기", lambda: m.auto_fix_all(quiet=True), "넘치는 장을 나누고 긴 문장을 다듬는 등, 프로그램이 고칠 수 있는 것을 한꺼번에 고칩니다."), graph]
+            return text + "\n손볼 곳이 없습니다. 가운데 목록에서 장 제목이 그 장의 내용을 잘 말해 주는지만 훑어보세요.", \
+                [("그대로 두고 다음으로", lambda: None, "바꾸지 않고 다음 단계로 갑니다."), graph]
+        def order():
+            opts = flow.suggestions(m.slides)
+            now = " → ".join(x["title"][:8] for x in m.slides if x["kind"] not in ("표지", "맺음"))[:110]
+            if not opts:
+                return f"지금: {now}\n지금 순서가 자연스럽습니다. (또는 장 제목만으로는 역할을 짐작하지 못했습니다)", [("그대로 두고 다음으로", lambda: None, "순서를 바꾸지 않습니다.")]
+            name, why, new = opts[0]
+            def take():
+                m.snap(); m.slides = list(new); m.ack_order = [id(x) for x in m.slides]; m.refresh_list(0); m.rebuild(); m.touch()
+            text = f"지금: {now}\n제안 '{name}': " + " → ".join(x["title"][:8] for x in new if x["kind"] not in ("표지", "맺음"))[:110] + f"\n{why}"
+            return text, [(f"'{name}'로 바꾸기", take, why), ("다른 순서도 보기", m.suggest_order, "차근차근 설명하는 순서와 결론부터 말하는 순서를 나란히 보여 줍니다.")]
+        def amount():
+            mins = m.talk_minutes(); want = m.cfg.get("talk", 10); body = [x for x in m.slides if x["kind"] == "목록"]
+            long = sum(1 for x in body if len(engine.body_lines(x.get("body", ""))) > 6)
+            text = f"지금 분량: {len(m.pages)}쪽 · 발표 약 {mins}분  (평소 발표 시간 {want}분)" + (f"\n7줄이 넘는 장이 {long}장 있습니다." if long else "")
+            if mins > want:
+                return text + f"\n{want}분에 맞추려면 내용을 접거나 줄여야 합니다. 줄인 내용은 발표자 메모에 남습니다.", \
+                    [(f"{want}분에 맞추기", lambda: (m.snap(), m.fit_to(want)), "먼저 상세도를 낮추고, 그래도 넘치면 장마다 줄 수를 줄입니다."), ("다른 시간으로 맞추기", m.fit_time, "발표 시간을 직접 넣어 맞춥니다.")]
+            return text + "\n시간 안에 들어옵니다.", [("그대로 두고 다음으로", lambda: None, "분량을 바꾸지 않습니다."), ("다른 시간으로 맞추기", m.fit_time, "발표 시간을 직접 넣어 맞춥니다.")]
+        def style():
+            r = m.opt.get("ratio", "16:9"); other = "4:3" if r == "16:9" else "16:9"
+            def flip():
+                m.opt["ratio"] = other; m.opt_changed()
+            return (f"지금 서식: {m.theme()['name']}   ·   화면 비율: {r}\n발표하는 곳의 화면이 {other}이면 비율을 바꾸세요. 비율이 맞지 않으면 화면 양옆이나 위아래가 비어 보입니다.",
+                    [("서식 견주어 고르기", m.compare_designs, "지금 장을 모든 서식으로 그려 나란히 보여 줍니다. 마음에 드는 것을 누르면 바뀝니다."),
+                     (f"화면 비율을 {other}로 바꾸기", flip, "16:9는 요즘 모니터와 TV, 4:3은 옛 화면과 빔 프로젝터에 맞습니다.")])
+        def size():
+            a = m.size_advice(); text = m.size_text(a)
+            if abs(a["pick"] - a["now"]) < 0.001:
+                return text, [("그대로 두고 다음으로", lambda: None, "글자 크기를 바꾸지 않습니다."), ("거리로 맞추기", m.room_check, "맨 뒷자리까지의 거리를 넣어 필요한 글자 크기를 셈합니다.")]
+            return text, [(f"글자 크기 {round(a['pick'] * 100)}%로 맞추기", lambda: m.set_scale(a["pick"]), "쪽이 늘지 않으면서 화면을 알맞게 채우는 크기입니다."),
+                          ("거리로 맞추기", m.room_check, "맨 뒷자리까지의 거리를 넣어 필요한 글자 크기를 셈합니다.")]
+        def final():
+            n = len(m.check())
+            try:
+                nums = len(numcheck.find(m.slides))
+            except Exception:
+                nums = 0
+            text = f"확인할 곳 {n}장 · 숫자가 어긋나 보이는 곳 {nums}건"
+            if n:
+                return text + "\n저장하기 전에 고쳐 두면 좋습니다.", [("모두 알아서 고치기", lambda: m.auto_fix_all(quiet=True), "프로그램이 고칠 수 있는 것을 한꺼번에 고칩니다."), ("맞춤법 점검", m.spell_check, "틀리기 쉬운 맞춤법과 띄어쓰기를 찾습니다.")]
+            if nums:
+                return text + "\n같은 항목의 숫자가 장마다 다르거나 합계가 맞지 않는 곳이 있습니다.", [("숫자 어긋남 살피기", m.show_numbers, "어긋난 숫자를 보여 줍니다."), ("맞춤법 점검", m.spell_check, "틀리기 쉬운 맞춤법과 띄어쓰기를 찾습니다.")]
+            return text + "\n걸리는 곳이 없습니다.", [("그대로 두고 다음으로", lambda: None, "다음 단계로 갑니다."), ("맞춤법 점검", m.spell_check, "틀리기 쉬운 맞춤법과 띄어쓰기를 찾습니다.")]
+        def keep():
+            return (f"'{m.theme()['name']}' 서식 · {len(m.pages)}쪽 · 발표 약 {m.talk_minutes()}분으로 저장합니다.\n말할 내용은 발표자 메모에 들어 있습니다.",
+                    [("PPT로 저장", m.save, "PPT 파일로 저장합니다."), ("한꺼번에 모두 만들기", m.save_bundle, "발표용 · 요약판 · 유인물 · 원고 · 요약 문서 · 한 장 요약본을 한 폴더에 만듭니다.")])
+        return [
+            dict(name="내용 살피기", suggest=look, why="한 장에는 한 가지 이야기만 담습니다. 장 제목만 읽어도 무슨 말인지 알 수 있어야 합니다.\n넣은 글을 프로그램이 장으로 나눴으니, 잘못 나뉜 곳이나 넘치는 장이 없는지 먼저 봅니다."),
+            dict(name="순서 잡기", suggest=order, why="듣는 사람이 따라오기 쉬운 순서가 있습니다. 처음 듣는 사람에게는 배경 → 현황 → 문제 → 방안 → 일정 → 효과,\n윗분 보고에는 결론과 방안을 먼저 말하는 순서가 맞습니다."),
+            dict(name="분량과 시간", suggest=amount, why="한 쪽에 1분 30초에서 2분쯤이 알맞습니다. 한 장에는 다섯 줄 안팎이 읽기 좋습니다.\n화면에는 핵심만 두고, 자세한 말은 발표자 메모로 옮겨 말로 풉니다."),
+            dict(name="서식과 화면 비율", suggest=style, why="서식은 내용보다 튀지 않는 것이 좋습니다. 병원 보고에는 '병원 보고'나 차분한 색의 서식이 무난합니다.\n화면 비율은 발표하는 곳의 화면에 맞춥니다. 요즘 모니터와 TV는 16:9, 옛 빔 프로젝터는 4:3입니다."),
+            dict(name="글자 크기", suggest=size, why="글자는 클수록 잘 보이지만, 글이 화면을 너무 많이 덮으면 빽빽해 보입니다.\n글자가 화면을 덮는 넓이가 평균 10~15%이고 쪽이 늘지 않는 가장 큰 크기가 알맞습니다. 먼 자리까지 보여야 하면 거리로 맞춥니다."),
+            dict(name="마지막 점검", suggest=final, why="틀린 숫자 하나가 발표 전체의 믿음을 깎습니다. 장마다 숫자가 서로 맞는지, 넘치는 글이 없는지,\n환자 이름 같은 개인정보가 남아 있지 않은지 봅니다. 저장할 때 개인정보는 한 번 더 검사합니다."),
+            dict(name="저장", suggest=keep, why="저장한 PPT는 파워포인트에서 그대로 열어 고칠 수 있습니다.\n미리 돌릴 자료가 필요하면 한 장 요약본이나 유인물을 함께 만듭니다."),
+        ]
+
     def pick_purpose(self):
         d = PurposeDialog(self)
         if d.exec() == QDialog.Accepted and d.steps:
@@ -3239,8 +3552,8 @@ class Main(QMainWindow):
             self.cfg["talk"] = d.talk.value(); self.cfg["room"] = dict(on=d.on.isChecked(), dist=d.dist.value(), screen=d.screen.value(), auto=False)
             self.opt["footer"] = d.org.text().strip(); self.opt["font"] = d.font.currentFont().family()
             tf = "" if d.same.isChecked() else d.t_font.currentFont().family()
-            self.opt["title_font"] = tf; self.opt["sub_font"] = tf
-            save_json("기본설정.json", dict(load_json("기본설정.json", {}), footer=self.opt["footer"], font=self.opt["font"], title_font=tf, sub_font=tf))
+            self.opt["title_font"] = tf; self.opt["sub_font"] = tf; self.opt["ratio"] = d.ratio.currentData()
+            save_json("기본설정.json", dict(load_json("기본설정.json", {}), footer=self.opt["footer"], font=self.opt["font"], title_font=tf, sub_font=tf, ratio=self.opt["ratio"]))
             self.opt_changed()
         self.cfg["setup"] = True; save_json("config.json", self.cfg)
 
@@ -4531,6 +4844,130 @@ class Main(QMainWindow):
         b = QPushButton("닫기", objectName="primary"); b.clicked.connect(d.accept); v.addWidget(b)
         d.exec()
 
+    def size_line(self, page):
+        """지금 쪽의 글자 크기가 뒷자리에서 읽히는지 한 줄로 알려 준다."""
+        idx, pg = page
+        if not (0 <= idx < len(self.slides)) or self.slides[idx].get("kind") in ("표지", "간지", "맺음"):
+            return ""
+        need = self.need_pt(); dist = self.cfg.get("room", {}).get("dist", 20)
+        main = self.page_main(pg); sizes = self.page_sizes(pg)
+        if not sizes:
+            return ""
+        small = min(sizes); what = f"본문 글자 {main:g}pt" if main else f"표 · 차트 글자 {small:g}pt"
+        got = main or small
+        if got + 0.5 >= need:
+            verdict, col = "읽힙니다", "#15803D"
+        elif got >= need * 0.8:
+            verdict, col = "조금 작습니다", "#B45309"
+        else:
+            verdict, col = "작습니다", "#B91C1C"
+        tail = f" · 가장 작은 글자 {small:g}pt" if main and small < main else ""
+        return f"<span style='color:{col}'>이 쪽 {what}{tail}  ·  맨 뒷자리({dist:g}m) 기준 {need:.0f}pt 이상  →  <b>{verdict}</b></span>"
+
+    def overview(self):
+        """전체 미리보기"""
+        if not self.pages:
+            return
+        d = OverviewDialog(self, self.pages, self.page_i, "" if self.slides else "아직 내용이 없어 견본을 보여 줍니다.")
+        if d.exec() == QDialog.Accepted:
+            self.page_i = min(d.i, len(self.pages) - 1); idx = self.pages[self.page_i][0]
+            if self.slides and 0 <= idx < len(self.slides) and self.cur() != idx:
+                keep = self.page_i; self.lst.setCurrentRow(idx); self.page_i = keep
+            self.show_page()
+            if d.big:
+                self.big_preview()
+
+    # ── 5.5: 그래프 자동 추천 · 엑셀 대시보드
+    def chart_advice(self):
+        """그래프로 보여 주면 좋은 표 → [(장 번호, 그래프 종류, 까닭, 차트 내용 글)]"""
+        out = []
+        for r, sl in enumerate(self.slides):
+            if sl.get("kind") != "표":
+                continue
+            cats, ser, timed = insight.series_of(sl, other=True)
+            if not (2 <= len(cats) <= 10) or not ser:
+                continue
+            nxt = self.slides[r + 1] if r + 1 < len(self.slides) else None
+            if nxt is not None and nxt.get("kind") in ("차트", "대시보드") and nxt.get("title", "").startswith(sl.get("title", "")[:6]):
+                continue
+            kind, why = insight.chart_type(cats, ser, timed)
+            out.append((r, kind, why, insight.chart_body(cats, ser, kind)))
+        return out
+
+    def auto_charts(self, mode=None):
+        """그래프 자동 추천: 숫자가 든 표를 찾아 어울리는 그래프를 권하고 만들어 준다. mode: 'add'(표 옆에 넣기) · 'swap'(표를 바꾸기)"""
+        if not self.need_slides():
+            return 0
+        adv = self.chart_advice()
+        if not adv:
+            if mode is None:
+                QMessageBox.information(self, APP, "그래프로 바꿀 만한 표가 없습니다.\n\n숫자가 든 표(항목 2~10개)가 있으면 어울리는 그래프를 권해 드립니다.\n엑셀 숫자는 [표 · 차트 넣기]나 [엑셀로 대시보드 만들기]로 넣을 수 있습니다.")
+            return 0
+        if mode is None:
+            lines = "\n".join(f"· {r + 1:02d}장 '{self.slides[r]['title'][:16]}'  →  {k} 그래프\n   {why}" for r, k, why, _ in adv[:8])
+            box = QMessageBox(QMessageBox.Question, APP, f"그래프로 보여 주면 좋은 표가 {len(adv)}개 있습니다.\n\n{lines}", parent=self)
+            b1 = box.addButton("표 다음에 그래프 장 넣기", QMessageBox.AcceptRole); b2 = box.addButton("표를 그래프로 바꾸기", QMessageBox.AcceptRole); box.addButton("닫기", QMessageBox.RejectRole)
+            box.exec(); mode = {b1: "add", b2: "swap"}.get(box.clickedButton())
+            if not mode:
+                return 0
+        self.snap()
+        for r, kind, why, body in reversed(adv):
+            sl = self.slides[r]
+            if mode == "swap":
+                keep = [l for l in sl.get("body", "").splitlines() if engine.MEMO.match(l)]
+                sl["kind"] = "차트"; sl["body"] = "\n".join([body] + keep)
+            else:
+                self.slides.insert(r + 1, dict(kind="차트", title=sl.get("title", "") + " (그래프)", body=body))
+        self.refresh_list(adv[0][0] + (1 if mode == "add" else 0)); self.rebuild(); self.touch()
+        self.statusBar().showMessage(f"그래프 {len(adv)}개를 만들었습니다. 종류는 그 장의 내용 첫 줄([막대] · [꺾은선] · [도넛] 등)을 바꾸면 달라집니다. [되돌리기]로 돌아갑니다.")
+        return len(adv)
+
+    def excel_dashboard(self, path=""):
+        """엑셀 파일의 시트들을 읽어 지표 카드와 그래프를 한 장에 모은 대시보드 장을 만든다."""
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, "대시보드로 만들 엑셀 고르기", self.cfg.get("dir", ""), "엑셀 · CSV (*.xlsx *.xlsm *.csv)")
+        if not path:
+            return None
+        self.busy(True)
+        try:
+            grids = grids_from_file(path)
+        except Exception as e:
+            self.busy(False); QMessageBox.warning(self, APP, f"엑셀을 읽지 못했습니다.\n\n{e}"); return None
+        self.busy(False)
+        kpis, panels = [], []
+        for name, rows in grids:
+            sl = dict(kind="표", title=name, body="\n".join(" | ".join(r) for r in rows))
+            cats, ser, timed = insight.series_of(sl, other=True)
+            if len(cats) < 2 or not ser:
+                continue
+            cats, ser = cats[:8], [(n, v[:8], u) for n, v, u in ser]
+            kind, _ = insight.chart_type(cats, ser, timed)
+            panels.append(f"[{kind}] {name}\n" + "\n".join(insight.chart_body(cats, ser, kind).splitlines()[1:]))
+            n, vals, unit = ser[0]; label = name if len(grids) > 1 else n
+            best = cats[max(range(len(vals)), key=lambda i: vals[i])]
+            if len(kpis) >= 4:
+                continue
+            if timed:
+                a, b = vals[0], vals[-1]; p = insight.pct(a, b)
+                move = (f"{cats[0]} 대비 " + (f"{abs(p):.0f}% " if p is not None and unit not in ("%", "퍼센트") else insight.fmt(abs(b - a), "%p" if unit in ("%", "퍼센트") else unit) + " ") + ("증가" if b > a else "감소")) if a != b else "변동 없음"
+                kpis.append(f"[지표] {label} ({cats[-1]}) | {insight.fmt(b, unit)} | {move}")
+            elif unit in ("%", "퍼센트"):
+                kpis.append(f"[지표] {label} 평균 | {insight.fmt(round(sum(vals) / len(vals), 1), unit)} | 가장 높은 항목: {best}")
+            else:
+                kpis.append(f"[지표] {label} 합계 | {insight.fmt(sum(vals), unit)} | 가장 많은 항목: {best}")
+        if not panels:
+            QMessageBox.information(self, APP, "이 엑셀에서는 그래프로 그릴 숫자 표를 찾지 못했습니다.\n\n시트마다 첫 줄은 제목 줄, 첫 칸은 항목 이름, 나머지 칸은 숫자인 표여야 합니다. (시트 4개 · 항목 8개까지)")
+            return None
+        if len(kpis) < 2:
+            kpis = kpis[:1]
+        title = os.path.splitext(os.path.basename(path))[0][:24] + " 한눈에"
+        sl = dict(kind="대시보드", title=title, body="\n".join(kpis + panels[:3 if kpis else 4]), _xl_dash=path)
+        self.cfg["dir"] = os.path.dirname(path); save_json("config.json", self.cfg)
+        self.insert_slide(sl)
+        more = len(panels) - (3 if kpis else 4)
+        self.statusBar().showMessage(f"대시보드 장을 만들었습니다: 지표 {len(kpis)}개 · 그래프 {min(len(panels), 3 if kpis else 4)}개" + (f"  (시트가 많아 {more}개는 넣지 않았습니다)" if more > 0 else "") + "  내용 칸에서 숫자와 이름을 고칠 수 있습니다.")
+        return sl
+
     def big_preview(self):
         if self.pages:
             d = BigPreview(self, self.pages, self.page_i); d.exec()
@@ -4600,6 +5037,8 @@ class Main(QMainWindow):
             return
         if mode == "replace":
             self.set_source(text); self.split(force=True)
+            if self.slides and self.cfg.get("coach", True) and not self.replaying:
+                QTimer.singleShot(0, self.open_coach)
         else:
             self.snap()
             new = outline.parse_outline(text)
@@ -5104,6 +5543,7 @@ class Main(QMainWindow):
         self.prev.show_page(tint_page(pg, self.view_mode) if self.view_mode else pg)
         self.pos.setText(f"{self.page_i + 1} / {len(self.pages)} 장" + (f"  ·  발표 약 {self.talk_minutes()}분" if self.slides else "  (견본)"))
         self.pos.setToolTip("발표 시간은 한 쪽에 20초와 화면의 글·발표자 메모 읽는 시간으로 어림한 값입니다.\n[도구] → 예행연습을 하면 내 말 빠르기에 맞춰집니다.")
+        self.size_note.setText(self.size_line(self.pages[self.page_i]) if self.slides else "")
 
     # ── 저장
     def save(self):
@@ -5329,6 +5769,23 @@ def main():
             w.slides.pop(); w.slides.append(dict(kind="목록", title="긴 장", body="\n".join(f"- 항목 {i} 조금 긴 설명이 붙은 줄" for i in range(9)))); w.refresh_list(0); w.rebuild()
             m0_ = w.minutes_at(0); w.fit_to(0.2); assert w.fit_cut and w.minutes_at(0) < m0_, "시간 맞추기(줄 수 줄이기) 실패"
             w.undo_last(); w.slides.pop(); w.detail.setCurrentIndex(0); w.refresh_list(0); w.rebuild()
+            # 5.5: 길잡이 · 굵기 일괄 설정 · 화면에 알맞은 글자 크기
+            co_ = w.open_coach(); assert co_ and len(co_.steps) == 7 and co_.head.text() and co_.sug.text() and co_.b_do.text(), "길잡이 실패"
+            for i_ in range(7):
+                co_.lst.setCurrentRow(i_); assert co_.sug.text() and "만들지 못했습니다" not in co_.sug.text(), f"길잡이 {i_ + 1}단계 실패"
+            co_.close(); adv_ = w.size_advice(); assert adv_["pick"] in [r[0] for r in adv_["rows"]] and w.size_text(adv_) and w.density() is not None, "글자 크기 제안 실패"
+            w.opt.update(title_bold="off", body_bold="on"); engine.set_opt(w.opt); pb_ = engine.build_pages([dict(kind="목록", title="가", body="- 나")], engine.THEMES[0])[0][1]
+            assert [o["bold"] for o in pb_.ops if o["op"] == "text" and o["role"] == "title"] == [False] and any(o["bold"] for o in pb_.ops if o["op"] == "text" and o["role"] == ""), "굵기 일괄 설정 실패"
+            w.opt.update(title_bold="", body_bold=""); engine.set_opt(w.opt); sg_ = Settings(w, w.opt, w.cfg); assert sg_.t_bold.count() == 3 and sg_.ratio.count() == 2 and SetupDialog(w).ratio.count() == 2, "설정 칸 실패"
+            ws_ = [dict(kind="표지", title="가", body=""), dict(kind="표", title="월별 건수", body="월 | 건수\n1월 | 12\n2월 | 15\n3월 | 19\n4월 | 17\n5월 | 23"), dict(kind="표", title="유형", body="유형 | 건수\n진료 | 48\n수납 | 31\n기타 | 13")]
+            keep_sl_ = w.slides; w.slides = ws_; w.refresh_list(0); w.rebuild(); ad_ = w.chart_advice()
+            assert [k for _, k, _, _ in ad_] == ["꺾은선", "도넛"] and "기타" in ad_[1][3] and w.auto_charts("add") == 2 and [x["kind"] for x in w.slides] == ["표지", "표", "차트", "표", "차트"], "그래프 자동 추천 실패"
+            import openpyxl; xb_ = openpyxl.Workbook(); xs_ = xb_.active; xs_.title = "월별"; [xs_.append(r) for r in (["월", "건수"], ["1월", 12], ["2월", 15], ["3월", 19])]
+            xs_ = xb_.create_sheet("유형"); [xs_.append(r) for r in (["유형", "건수"], ["진료", 48], ["수납", 31], ["기타", 13])]; xp_ = os.path.join(os.path.dirname(out), "통계.xlsx"); xb_.save(xp_)
+            ds_ = w.excel_dashboard(xp_); kp_, ch_ = engine.parse_dashboard(engine.body_lines(ds_["body"]))
+            assert ds_["kind"] == "대시보드" and len(kp_) == 2 and len(ch_) == 2 and "| 92 |" in ds_["body"] and engine.save_pptx(w.slides, engine.THEMES[0], out) and engine.save_pptx(w.slides, engine.THEMES[-1], out), "엑셀 대시보드 실패"
+            ov_ = OverviewDialog(w, w.pages, 0); assert ov_.lst.count() == len(w.pages) and w.size_line(w.pages[1]), "전체 미리보기·글자 크기 알림 실패"
+            w.slides = keep_sl_; w.undo.clear(); w.refresh_list(0); w.rebuild()
             op_ = os.path.join(os.path.dirname(out), "한 장 요약.pdf"); w.onepage_to(op_); assert os.path.getsize(op_) > 1000 and export.onepage(w.slides)["groups"], "한 장 요약본 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
