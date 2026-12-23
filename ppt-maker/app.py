@@ -40,7 +40,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "4.9"
+VERSION = "5.0"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -362,7 +362,8 @@ HELP = """[쓰는 순서]
 
 [도구]  맨 위
 · 숫자 어긋남 살피기: 같은 항목의 숫자가 장마다 다르거나, 합계가 틀리거나, 비율 합이 100%가 아니면 알려 줍니다. (목록의 '확인'에도 나옵니다)
-· 맨 뒷자리 검사: 회의실 길이와 화면 너비를 넣으면 맨 뒷자리에서 읽기 어려운 글자를 찾아 줍니다. (글자 높이가 거리의 200분의 1보다 작으면 알림)
+· 거리에 맞춘 글자 크기: 맨 뒷자리까지의 거리(기본 20m)를 넣으면 필요한 글자 크기를 알려 주고, [글자 크기 맞추기]로 모든 슬라이드의 글자를 한꺼번에 키웁니다.
+  화면 너비를 모르면 거리의 4분의 1로 어림합니다. (어림 기준: 글자 높이 ≥ 거리 ÷ 200)
 · 예상 질문 만들기: 출처·단위·비교 기준이 없는 숫자, 풀이 없는 줄임말, 두루뭉술한 말, 기한 없는 계획을 찾아 질문으로 바꿔 메모와 답변 준비 장에 넣습니다.
 · 환자 정보 검사: 주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다. PPT로 저장할 때도 한 번 더 물어봅니다. 모든 개인정보를 잡아내지는 못합니다.
 · 예행연습: 장을 넘기며 말해 보면 걸린 시간을 재어 내 말 빠르기를 익히고, 다음부터 발표 시간 어림에 씁니다.
@@ -1231,6 +1232,8 @@ class Settings(QDialog):
         c = Combo()
         for name, v in pairs:
             c.addItem(name, v)
+        if isinstance(value, float) and value not in [v for _, v in pairs]:       # [거리에 맞춘 글자 크기]로 정한 값
+            c.addItem(f"거리에 맞춤 (×{value:.2f})", value); c.setCurrentIndex(c.count() - 1); return c
         c.setCurrentIndex(max(0, [v for _, v in pairs].index(value) if value in [v for _, v in pairs] else 0))
         return c
 
@@ -1956,8 +1959,8 @@ class SetupDialog(QDialog):
         self.talk = QSpinBox(); self.talk.setRange(1, 180); self.talk.setSuffix(" 분"); self.talk.setValue(main.cfg.get("talk", 10))
         self.talk.setToolTip("평소 발표 시간입니다. [시간 맞추기]와 [발표 화면]에서 이 값으로 시작합니다.")
         self.on = QCheckBox("맨 뒷자리에서 읽기 어려운 글자를 늘 알려 주기"); self.on.setChecked(room.get("on", False)); self.on.setToolTip("켜면 아래 회의실 크기로 늘 검사합니다.")
-        self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 8)); self.dist.setToolTip("화면에서 맨 뒷자리까지의 거리입니다.")
-        self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", 2.4)); self.screen.setToolTip("화면의 가로 너비입니다.")
+        self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 20)); self.dist.setToolTip("화면에서 맨 뒷자리까지의 거리입니다. 모르면 넉넉하게 잡으세요. (기본 20m)")
+        self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", room.get("dist", 20) / 4)); self.screen.setToolTip("화면의 가로 너비입니다. 모르면 거리의 4분의 1쯤으로 넣으세요.")
         for r, (name, wdg) in enumerate((("소속 (바닥글)", self.org), ("평소 발표 시간", self.talk))):
             g.addWidget(QLabel(name, objectName="field"), r, 0); g.addWidget(wdg, r, 1)
         g.addWidget(self.on, 2, 0, 1, 2)
@@ -2116,26 +2119,55 @@ class BankDialog(QDialog):
 
 
 class RoomDialog(QDialog):
-    """맨 뒷자리 검사 설정"""
-    def __init__(self, parent, room):
-        super().__init__(parent)
-        self.setWindowTitle("맨 뒷자리 검사")
+    """거리에 맞춘 글자 크기: 맨 뒷자리까지의 거리로 필요한 글자 크기를 셈해 제안한다."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main; self.mode = ""
+        room = main.cfg.get("room", {})
+        self.setWindowTitle("거리에 맞춘 글자 크기")
         g = QGridLayout(self); g.setContentsMargins(16, 14, 16, 14); g.setHorizontalSpacing(10); g.setVerticalSpacing(8)
-        self.on = QCheckBox("맨 뒷자리에서 읽기 어려운 글자를 알려 주기"); self.on.setChecked(room.get("on", True))
-        self.on.setToolTip("켜면 목록의 '확인'과 저장 전 점검에 함께 나옵니다.")
-        self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 8))
-        self.dist.setToolTip("화면에서 맨 뒷자리까지의 거리입니다.")
-        self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", 2.4))
+        self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 20))
+        self.dist.setToolTip("화면에서 맨 뒷자리 청중까지의 거리입니다. 모르면 넉넉하게 잡으세요. (기본 20m)")
+        self.auto = QCheckBox("화면 크기를 모름  (거리의 4분의 1로 어림)"); self.auto.setChecked(room.get("auto", "screen" not in room))
+        self.auto.setToolTip("회의실은 보통 뒷자리가 멀수록 화면도 큽니다. 화면 너비를 모르면 거리의 4분의 1로 어림합니다.\n화면이 그보다 작으면 글자가 더 커야 하니, 아는 경우에는 끄고 직접 넣으세요.")
+        self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", room.get("dist", 20) / 4))
         self.screen.setToolTip("빔 프로젝터 화면이나 모니터의 가로 너비입니다. (100인치 화면은 약 2.2m, 65인치 TV는 약 1.4m)")
-        g.addWidget(self.on, 0, 0, 1, 2)
-        g.addWidget(QLabel("맨 뒷자리까지 거리", objectName="field"), 1, 0); g.addWidget(self.dist, 1, 1)
-        g.addWidget(QLabel("화면 가로 너비", objectName="field"), 2, 0); g.addWidget(self.screen, 2, 1)
-        lab = QLabel("글자 높이가 보는 거리의 200분의 1보다 작으면 읽기 어렵다고 보는 어림 기준입니다.", objectName="hint"); lab.setWordWrap(True)
-        g.addWidget(lab, 3, 0, 1, 2)
-        ok = QPushButton("검사하기", objectName="primary"); ok.setToolTip("이 값으로 모든 슬라이드를 검사합니다."); ok.clicked.connect(self.accept); g.addWidget(ok, 4, 0, 1, 2)
+        self.all = Combo(); self.all.addItems(["본문의 큰 항목이 읽히게  (권장)", "표와 아래 단계의 작은 글자까지 읽히게  (쪽수가 많이 늘어남)"])
+        self.all.setCurrentIndex(1 if room.get("all") else 0)
+        self.all.setToolTip("권장: 목록의 큰 항목과 본문 글이 맨 뒷자리에서 읽히게 맞춥니다. 표와 아래 단계 글자는 그보다 작을 수 있습니다.\n작은 글자까지: 표 칸과 아래 단계까지 모두 읽히게 맞춥니다. 한 장에 담기는 내용이 크게 줄어 쪽수가 많이 늘어납니다.")
+        self.on = QCheckBox("앞으로도 이 거리에서 읽기 어려운 글자를 늘 알려 주기"); self.on.setChecked(room.get("on", True))
+        self.on.setToolTip("켜면 목록의 '확인'과 [다음 할 일]에 함께 나옵니다.")
+        self.info = QLabel("", objectName="hint"); self.info.setWordWrap(True); self.info.setMinimumWidth(500); self.info.setMinimumHeight(86); self.info.setTextFormat(Qt.RichText)
+        g.addWidget(QLabel("맨 뒷자리까지 거리", objectName="field"), 0, 0); g.addWidget(self.dist, 0, 1)
+        g.addWidget(QLabel("화면 가로 너비", objectName="field"), 1, 0); g.addWidget(self.screen, 1, 1)
+        g.addWidget(self.auto, 2, 1); g.addWidget(QLabel("맞추는 기준", objectName="field"), 3, 0); g.addWidget(self.all, 3, 1)
+        g.addWidget(self.on, 4, 0, 1, 2); g.addWidget(self.info, 5, 0, 1, 2)
+        h = QHBoxLayout(); h.setSpacing(6)
+        for name, mode, tip, obj in (("글자 크기 맞추기", "fit", "맨 뒷자리에서 가장 작은 글자까지 읽히도록 모든 슬라이드의 글자 크기를 한꺼번에 키웁니다. [일괄 설정]에서 되돌릴 수 있습니다.", "primary"),
+                                     ("검사만 하기", "check", "글자 크기는 그대로 두고, 읽기 어려운 장만 알려 줍니다.", ""),
+                                     ("닫기", "", "바꾸지 않고 닫습니다.", "")):
+            b = QPushButton(name, objectName=obj); b.setToolTip(tip); b.clicked.connect(lambda _=False, m=mode: self.done_with(m)); h.addWidget(b, 1)
+        g.addLayout(h, 6, 0, 1, 2)
+        self.dist.valueChanged.connect(self.paint); self.screen.valueChanged.connect(self.paint); self.auto.toggled.connect(self.paint); self.all.currentIndexChanged.connect(self.paint); self.paint()
 
     def value(self):
-        return dict(on=self.on.isChecked(), dist=self.dist.value(), screen=self.screen.value())
+        return dict(on=self.on.isChecked(), dist=self.dist.value(), screen=self.screen.value(), auto=self.auto.isChecked(), all=self.all.currentIndex() == 1)
+
+    def paint(self, *_):
+        if self.auto.isChecked():
+            self.screen.blockSignals(True); self.screen.setValue(round(self.dist.value() / 4, 1)); self.screen.blockSignals(False)
+        self.screen.setEnabled(not self.auto.isChecked())
+        need = self.main.need_pt(self.value()); every = self.all.currentIndex() == 1
+        now = self.main.low_pt(self.main.pages, every) if self.main.slides else 0
+        txt = f"이 자리에서 읽히려면 글자가 <b>{need:.0f}pt 이상</b>이어야 합니다.  (어림 기준: 글자 높이 ≥ 거리 ÷ 200)"
+        if now:
+            txt += f"<br>지금 {'가장 작은 글자' if every else '본문 큰 항목 가운데 가장 작은 글자'}는 {now:g}pt입니다. " + ("이미 읽힙니다." if now >= need - 0.5 else "<span style='color:#C2410C; font-weight:bold'>키워야 합니다.</span>")
+        if need > 30:
+            txt += "<br><span style='color:#C2410C'>이 거리와 화면에서는 글자를 아주 크게 해야 해서 한 장에 담기는 내용이 크게 줄어듭니다. 화면이 더 크지 않은지 확인하거나, 상세도를 낮추는 편이 좋습니다.</span>"
+        self.info.setText(txt)
+
+    def done_with(self, mode):
+        self.mode = mode; self.accept() if mode else self.reject()
 
 
 def pages_pixmap(slides, theme, w=250, limit=2):
@@ -2365,7 +2397,7 @@ class Main(QMainWindow):
             ("점검", (("숫자 어긋남 살피기", self.show_numbers, "같은 항목의 숫자가 장마다 다르거나, 합계가 틀리거나, 비율 합이 100%가 아닌 곳을 찾습니다."),
                     ("논리 흐름 점검", self.check_flow, "배경 · 현황 · 문제 · 대책 · 일정 · 효과 가운데 빠진 고리를 찾습니다. 빠진 장의 틀을 넣어 줄 수도 있습니다."),
                     ("원문 대조 보기", self.show_source, "슬라이드의 글이 원문 어디에서 왔는지 나란히 보여 줍니다. 빠지거나 바뀐 줄에 색을 칠합니다."),
-                    ("맨 뒷자리 검사", self.room_check, "회의실 길이와 화면 너비를 넣으면 맨 뒷자리에서 읽기 어려운 글자를 찾습니다."),
+                    ("거리에 맞춘 글자 크기  (맨 뒷자리 검사)", self.room_check, "맨 뒷자리까지의 거리(기본 20m)를 넣으면 필요한 글자 크기를 셈해 알려 주고, 누르면 모든 슬라이드의 글자를 그에 맞게 키웁니다."),
                     ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                     ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."))),
             ("자동으로 만들기", (("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
@@ -2814,6 +2846,11 @@ class Main(QMainWindow):
             opts = flow.suggestions(self.slides)
             if any("차근차근" in o[0] for o in opts):          # 흐름이 어긋나 보일 때만 먼저 권한다
                 return "장 순서를 바꾸면 흐름이 더 자연스럽습니다 → 순서 제안 보기", self.suggest_order
+        if self.cfg.get("room", {}).get("on"):
+            far = self.backseat()
+            if far and getattr(self, "ack_room", None) != (sorted(far), self.opt["scale"]):
+                return (f"맨 뒷자리({self.cfg['room'].get('dist', 20):g}m)에서 읽기 어려운 장 {len(far)}장 → 글자 크기 맞추기",
+                        lambda: (setattr(self, "ack_room", (sorted(far), self.opt["scale"])), self.room_check()))
         nums = numcheck.find(self.slides)
         if nums and getattr(self, "ack_nums", None) != repr(sorted(nums.items())):
             return f"숫자가 어긋난 곳 {len(nums)}장 → 살펴보기", lambda: (setattr(self, "ack_nums", repr(sorted(nums.items()))), self.show_numbers())
@@ -3026,7 +3063,7 @@ class Main(QMainWindow):
     def first_setup(self):
         d = SetupDialog(self)
         if d.exec() == QDialog.Accepted:
-            self.cfg["talk"] = d.talk.value(); self.cfg["room"] = dict(on=d.on.isChecked(), dist=d.dist.value(), screen=d.screen.value())
+            self.cfg["talk"] = d.talk.value(); self.cfg["room"] = dict(on=d.on.isChecked(), dist=d.dist.value(), screen=d.screen.value(), auto=False)
             self.opt["footer"] = d.org.text().strip(); save_json("기본설정.json", dict(load_json("기본설정.json", {}), footer=self.opt["footer"]))
             self.opt_changed()
         self.cfg["setup"] = True; save_json("config.json", self.cfg)
@@ -3482,19 +3519,66 @@ class Main(QMainWindow):
             pass
         return out
 
-    def need_pt(self):
-        """맨 뒷자리에서 읽히는 가장 작은 글자 크기(pt): 글자 높이 ≥ 거리 ÷ 200"""
-        room = self.cfg.get("room", {})
-        return room.get("dist", 8) / 200 / (0.8 * room.get("screen", 2.4) / (engine.canvas_w() * 72))
+    def need_pt(self, room=None):
+        """맨 뒷자리에서 읽히는 가장 작은 글자 크기(pt): 글자 높이 ≥ 거리 ÷ 200. 화면 너비를 모르면 거리의 4분의 1로 어림한다."""
+        room = self.cfg.get("room", {}) if room is None else room
+        dist = room.get("dist", 20)
+        screen = dist / 4 if room.get("auto", "screen" not in room) else room.get("screen", dist / 4)
+        return dist / 200 / (0.8 * screen / (engine.canvas_w() * 72))
+
+    @staticmethod
+    def page_sizes(pg):
+        sizes = [o["size"] for o in pg.ops if o["op"] == "text" and o.get("role") in ("", "sub") and o["y"] < engine.H - 0.8
+                 and len("".join(o["lines"]).strip()) >= 2 and not "".join(o["lines"]).strip().isdigit()]
+        return sizes + [o["size"] for o in pg.ops if o["op"] in ("table", "chart") and o.get("size")]
+
+    def min_body_pt(self, pages):
+        return min((v for _, pg in pages for v in self.page_sizes(pg)), default=0)
+
+    @staticmethod
+    def page_main(pg):
+        """그 쪽 본문의 큰 항목 글자 크기. 표·차트가 주인 쪽은 None (칸 수 때문에 글자를 마음대로 키울 수 없다)"""
+        if any(o["op"] in ("table", "chart") for o in pg.ops):
+            return None
+        sizes = [o["size"] for o in pg.ops if o["op"] == "text" and o.get("role") == "" and o["y"] < engine.H - 0.8
+                 and len("".join(o["lines"]).strip()) >= 2 and not "".join(o["lines"]).strip().isdigit()]
+        return max(sizes) if sizes else None
+
+    def low_pt(self, pages, every=False):
+        """맞추는 기준이 되는 글자 크기: every면 가장 작은 글자, 아니면 쪽마다 큰 항목 가운데 가장 작은 것"""
+        pages = [(i, pg) for i, pg in pages if self.is_body(i)]          # 표지 · 간지 · 맺음은 제목이 주인 쪽이라 뺀다
+        if every:
+            return self.min_body_pt(pages)
+        return min(self.slide_mains(pages).values(), default=0)
+
+    def slide_mains(self, pages):
+        """장마다 본문 큰 항목의 글자 크기 (한 장이 여러 쪽으로 나뉘면 그 가운데 가장 큰 것: 이어지는 쪽에는 아래 단계만 있을 수 있다)"""
+        out = {}
+        for idx, pg in pages:
+            v = self.page_main(pg)
+            if v and self.is_body(idx):
+                out[idx] = max(out.get(idx, 0), v)
+        return out
+
+    def is_body(self, idx):
+        return 0 <= idx < len(self.slides) and self.slides[idx].get("kind") not in ("표지", "간지", "맺음")
+
+    def small_tables(self, pages, need):
+        return sorted({idx + 1 for idx, pg in pages for o in pg.ops if o["op"] in ("table", "chart") and o.get("size", 99) < need - 0.5})
 
     def backseat(self):
-        need = self.need_pt(); out = {}
-        for idx, pg in self.pages:
-            sizes = [o["size"] for o in pg.ops if o["op"] == "text" and o.get("role") in ("", "sub") and o["y"] < engine.H - 0.8
-                     and len("".join(o["lines"]).strip()) >= 2 and not "".join(o["lines"]).strip().isdigit()]
-            sizes += [o["size"] for o in pg.ops if o["op"] in ("table", "chart") and o.get("size")]
-            if sizes and min(sizes) < need - 0.5 and 0 <= idx < len(self.slides):
-                out[idx] = f"맨 뒷자리({self.cfg['room']['dist']:g}m)에서 읽기 어렵습니다: 가장 작은 글자 {min(sizes):g}pt, 필요 {need:.0f}pt"
+        need = self.need_pt(); out = {}; every = self.cfg.get("room", {}).get("all", False)
+        if every:
+            lows = {}
+            for idx, pg in self.pages:
+                sizes = self.page_sizes(pg)
+                if sizes and self.is_body(idx):
+                    lows[idx] = min(lows.get(idx, 999), min(sizes))
+        else:
+            lows = self.slide_mains(self.pages)
+        for idx, low in lows.items():
+            if low < need - 0.5:
+                out[idx] = f"맨 뒷자리({self.cfg['room'].get('dist', 20):g}m)에서 읽기 어렵습니다: {'가장 작은 글자' if every else '큰 항목 글자'} {low:g}pt, 필요 {need:.0f}pt"
         return out
 
     # ── 도구
@@ -3515,22 +3599,61 @@ class Main(QMainWindow):
         self.lst.setCurrentRow(min(found))
 
     def room_check(self):
-        d = RoomDialog(self, self.cfg.get("room", {}))
+        d = RoomDialog(self)
         if d.exec() != QDialog.Accepted:
             return
         self.cfg["room"] = d.value(); save_json("config.json", self.cfg)
+        if d.mode == "fit":
+            return self.fit_distance()
         self.rebuild()
-        if not self.cfg["room"]["on"]:
-            self.statusBar().showMessage("맨 뒷자리 검사를 껐습니다."); return
         if not self.slides:
-            QMessageBox.information(self, APP, f"이 회의실에서는 글자가 {self.need_pt():.0f}pt 이상이어야 맨 뒷자리에서 읽힙니다."); return
+            QMessageBox.information(self, APP, f"이 자리에서는 글자가 {self.need_pt():.0f}pt 이상이어야 맨 뒷자리에서 읽힙니다."); return
         bad = self.backseat()
         if bad:
-            QMessageBox.warning(self, APP, f"이 회의실에서는 글자가 {self.need_pt():.0f}pt 이상이어야 맨 뒷자리에서 읽힙니다.\n\n읽기 어려운 장: {len(bad)}장  (목록에 '확인'으로 표시했습니다)\n\n"
-                                "고치는 방법: [일괄 설정]에서 글자 크기를 키우거나, 상세도를 낮추거나, 그 장에서 [고칠 방법 보기]로 나눠 주세요.")
+            QMessageBox.warning(self, APP, f"글자가 {self.need_pt():.0f}pt 이상이어야 맨 뒷자리에서 읽힙니다.\n\n읽기 어려운 장: {len(bad)}장  (목록에 '확인'으로 표시했습니다)\n\n"
+                                "같은 창의 [글자 크기 맞추기]를 누르면 한꺼번에 키웁니다.")
             self.lst.setCurrentRow(min(bad))
         else:
             QMessageBox.information(self, APP, f"모든 장이 맨 뒷자리에서 읽힙니다.  (필요한 글자 크기 {self.need_pt():.0f}pt 이상)")
+
+    def fit_distance(self, quiet=False):
+        """맨 뒷자리에서 가장 작은 글자까지 읽히는 가장 작은 '글자 크기' 배율을 찾아 적용한다."""
+        if not self.need_slides():
+            return
+        need = self.need_pt(); before = len(self.pages); was = self.opt["scale"]; every = self.cfg.get("room", {}).get("all", False)
+        keep = dict(engine.OPT); pick = None
+        steps = (1.0, 1.06, 1.12, 1.18, 1.25, 1.32, 1.4, 1.5, 1.6) + ((1.75, 1.9) if every else ())
+        self.busy(True)
+        try:
+            for sc in steps:
+                engine.set_opt(dict(self.opt, scale=sc))
+                if self.low_pt(engine.build_pages(self.slides, self.theme()), every) >= need - 0.5:
+                    pick = sc; break
+        finally:
+            engine.set_opt(keep); self.busy(False)
+        short = pick is None
+        self.opt["scale"] = pick or steps[-1]
+        self.opt_changed()
+        after = len(self.pages); now = self.low_pt(self.pages, every); what = "가장 작은 글자" if every else "본문 큰 항목"
+        self.ack_room = None
+        msg = (f"맨 뒷자리({self.cfg['room'].get('dist', 20):g}m)에서 읽히도록 글자를 맞췄습니다.\n\n· 필요한 글자: {need:.0f}pt 이상\n· {what}: {now:g}pt\n· 글자 크기 배율: {was:g} → {self.opt['scale']:g}\n· 쪽수: {before}쪽 → {after}쪽"
+               if self.opt["scale"] != was else f"지금 글자 크기로 이미 맨 뒷자리에서 읽힙니다.  (필요 {need:.0f}pt, {what} {now:g}pt)")
+        if short:
+            msg += f"\n\n가장 크게 키워도 {now:g}pt여서 {need:.0f}pt에 못 미칩니다. 화면이 더 크지 않은지 확인하거나, 내용을 줄여야 합니다."
+        small = self.small_tables(self.pages, need)
+        if small and not every:
+            msg += f"\n\n표 · 차트가 있는 {len(small)}장은 칸 수 때문에 글자가 {need:.0f}pt보다 작습니다. (장 번호: {', '.join(map(str, small[:12]))})\n맨 뒷자리에서는 표의 세부 글자가 안 보일 수 있으니, 핵심 숫자는 말로 짚거나 표를 나눠 주세요."
+        self.statusBar().showMessage(msg.replace("\n\n", "  ").replace("\n", "  "))
+        if quiet:
+            return self.opt["scale"]
+        if (after > before * 1.3 or short) and self.opt.get("detail", 2) > 0:
+            box = QMessageBox(QMessageBox.Information, APP, msg + "\n\n글자가 커져 쪽수가 많이 늘었습니다. 아래 단계를 접어(상세도 낮추기) 쪽수를 줄일까요?\n접은 내용은 발표자 메모와 부록 장으로 옮겨집니다.", parent=self)
+            b_yes = box.addButton("큰 항목만 보이기", QMessageBox.AcceptRole); box.addButton("그대로 두기", QMessageBox.RejectRole); box.exec()
+            if box.clickedButton() is b_yes:
+                self.detail.setCurrentIndex(2)
+        else:
+            QMessageBox.information(self, APP, msg + ("\n\n[일괄 설정]의 글자 크기에서 되돌릴 수 있습니다." if self.opt["scale"] != was else ""))
+        return self.opt["scale"]
 
     def make_questions(self):
         if not self.need_slides():
@@ -4616,7 +4739,9 @@ def main():
             assert terms.find([dict(kind="목록", title="가", body="- 환자 안전 강화\n- 환자안전 교육")]), "용어 통일 실패"
             keep_ = copy.deepcopy(w.slides); w.auto_fix(); w.slides = keep_
             w.bank = bank.Bank(os.path.join(os.path.dirname(out), "은행.json")); assert w.bank.add_deck("시험", w.slides) and w.bank.search(w.slides[1]["title"]), "슬라이드 은행 실패"
-            w.cfg["room"] = dict(on=True, dist=30, screen=1.0); assert w.check() is not None and w.need_pt() > 20, "맨 뒷자리 검사 실패"; w.cfg.pop("room")
+            w.cfg["room"] = dict(on=True, dist=30, screen=1.0, auto=False); assert w.check() is not None and w.need_pt() > 20, "맨 뒷자리 검사 실패"
+            w.cfg["room"] = dict(on=True, dist=20, auto=True); sc_ = w.fit_distance(quiet=True); assert sc_ >= 1.0 and w.low_pt(w.pages) >= w.need_pt() - 0.5, "거리에 맞춘 글자 크기 실패"
+            w.opt["scale"] = 1.0; w.opt_changed(); w.cfg.pop("room")
             w.opt.update(detail=0); engine.set_opt(w.opt); engine.save_pptx([dict(kind="목록", title="가", body="□ 큰\n○ 작은")], engine.THEMES[0], out)
             from pptx import Presentation
             assert len(Presentation(out).slides) == 2, "숨은 부록 실패"
