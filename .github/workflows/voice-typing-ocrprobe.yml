@@ -1,0 +1,51 @@
+name: 말로 쓰는 키보드 PC 한국어 글자 읽기 시험
+
+on:
+  push:
+    branches: [voice-typing-pc]
+    paths:
+      - '.github/workflows/voice-typing-ocrprobe.yml'
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: voice-typing-pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - name: 한국어 글자 인식 설치
+        timeout-minutes: 25
+        run: |
+          Add-WindowsCapability -Online -Name "Language.OCR~~~ko-KR~0.0.1.0" | Out-String
+          Get-WindowsCapability -Online -Name "Language.OCR~~~ko-KR*" | Out-String
+      - name: 한국어 그림 읽기
+        env:
+          PYTHONUTF8: 1
+        run: |
+          python -c @"
+          import sys, time, os
+          sys.path.insert(0, 'app')
+          import ocr
+          from PIL import Image, ImageDraw, ImageFont
+          print('langs', ocr.languages(), 'has_korean', ocr.has_korean())
+          font = next(f for f in (r'C:\Windows\Fonts\malgun.ttf', r'C:\Windows\Fonts\gulim.ttc', r'C:\Windows\Fonts\batang.ttc') if os.path.exists(f))
+          print('font', font)
+          rows = ['혈압 120/80, 맥박 72회로 측정되었고', '다음 주에 다시 내원하기로 함.', '', '타이레놀 500밀리그램 처방.']
+          for size in (30, 18):
+              img = Image.new('RGB', (900, 40 + size * 2 * len(rows)), 'white')
+              d = ImageDraw.Draw(img)
+              f = ImageFont.truetype(font, size)
+              for i, r in enumerate(rows):
+                  d.text((30, 20 + i * size * 2), r, fill='black', font=f)
+              t = time.time()
+              lines, used, langs = ocr.recognize(img, 'ko')
+              print(size, 'px', used, round(time.time() - t, 1), 's')
+              print('  join :', repr(ocr.to_text(lines, True)))
+              print('  lines:', repr(ocr.to_text(lines, False)))
+          "@
