@@ -796,7 +796,7 @@ def uishot(out_dir):
         app._remember_mode("message")
         r2 = app.rule()["input_mode"]
         report.append("넣는 방식 규칙: %s → %s, 받아쓰기 설정 refine=%r mic_warm=%r, 성능 좋은 PC=%r" % (
-            r1, r2, app.dictation.opts.get("refine"), app.dictation.opts.get("mic_warm"), engine.strong_pc()))
+            r1, r2, app.dictation.opts.get("refine"), app.dictation.opts.get("mic_warm"), __import__("engine").strong_pc()))
         app.cfg["app_rules"] = [x for x in app.cfg["app_rules"] if x[0] != "testmessenger.exe"]
     except Exception as e:  # noqa: BLE001
         import traceback
