@@ -333,6 +333,8 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:16px 0 30px}
     <div class="row" style="margin-top:12px">
       <button class="btn" id="btnCheck">점검하기</button>
       <button class="btn sub" id="btnSample">예시 문구 넣기</button>
+      <button class="btn sub" id="btnNotice" title="매체·진료에 맞는 고지문 예시를 문구 아래에 넣습니다">고지문 넣기</button>
+      <button class="btn sub" id="btnMask" title="사진 속 얼굴·이름·번호 가리기">이미지 가리기</button>
       <button class="btn sub" id="btnClear">지우기</button>
       <button class="btn sub" id="btnUndo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
       <button class="btn sub" id="btnTidy" title="빈 줄·화면 부속 문구 정리">글 정리</button>
@@ -656,6 +658,28 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:16px 0 30px}
   <h2 id="rpTitle">회신문</h2>
   <div class="field"><label>회신문 (필요하면 고쳐 쓰세요)</label><textarea id="rpText" style="min-height:300px"></textarea></div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sub" id="rpClose">닫기</button><button class="btn sub" id="rpDl">txt로 저장</button><button class="btn" id="rpCopy">복사</button></div>
+</div></div>
+<div id="apprModal" class="modal" role="dialog" aria-modal="true"><div class="box" style="max-width:900px">
+  <h2 id="apTitle">승인본 · 게재본 대조</h2><div id="apBody"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="apClose">닫기</button></div>
+</div></div>
+<div id="pkgModal" class="modal" role="dialog" aria-modal="true"><div class="box" style="max-width:900px">
+  <h2 id="pkTitle">심의 제출 묶음</h2><div id="pkBody"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sub" id="pkMask">이미지 가리기</button><button class="btn sub" id="pkPrint">인쇄·PDF</button><button class="btn" id="pkZip">묶음(zip) 내려받기</button><button class="btn sub" id="pkClose">닫기</button></div>
+</div></div>
+<div id="maskModal" class="modal" role="dialog" aria-modal="true"><div class="box" style="max-width:960px">
+  <h2>이미지 가리기 (비실명화)</h2>
+  <p class="muted" style="margin:0 0 8px">이미지를 끌어놓거나 Ctrl+V로 붙여넣고, 가릴 곳을 끌어서 선택하세요. 원본 파일은 바뀌지 않고, 저장하는 PNG는 촬영 정보(위치 등)가 없는 새 파일입니다. 모자이크는 복원될 수 있으니 얼굴·이름은 「검정 칠」을 권합니다.</p>
+  <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input type="file" id="mzFile" accept="image/*"><label><input type="radio" name="mzMode" value="black" checked> 검정 칠</label><label><input type="radio" name="mzMode" value="mosaic"> 모자이크</label><button class="btn sub sm" id="mzUndo">되돌리기</button><button class="btn sm" id="mzSave">PNG로 저장</button></div>
+  <div id="mzDrop" class="drop" style="margin-top:8px;padding:8px;text-align:center">여기에 이미지를 끌어놓거나 붙여넣으세요</div>
+  <div style="overflow:auto;max-height:60vh;margin-top:8px"><canvas id="mzCv" style="max-width:100%;touch-action:none;cursor:crosshair;display:none"></canvas></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="mzClose">닫기</button></div>
+</div></div>
+<div id="noticeModal" class="modal" role="dialog" aria-modal="true"><div class="box">
+  <h2>매체·진료별 고지문 넣기</h2>
+  <p class="muted" style="margin:0 0 8px">고르면 광고 문구 맨 아래에 붙입니다. 참고용 예시이며, 대괄호 [ ] 는 직접 채우고 기관 사정에 맞게 고쳐 쓰세요. 이미 들어 있는 고지문은 다시 넣지 않습니다.</p>
+  <div id="ntList"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sub" id="ntClose">닫기</button><button class="btn" id="ntInsert">선택한 고지문 넣기</button></div>
 </div></div>
 <div id="resModal" class="modal" role="dialog" aria-modal="true"><div class="box">
   <h2 id="resTitle">심의 결과 기록</h2>
@@ -1356,6 +1380,10 @@ const RULES = [
 {cat:'제27조 유인',sev:'warn',re:/호캉스|(숙박|호텔|숙소)\s*(제공|지원|무료|할인)|무료\s*(식사|식권|숙박|뷔페)|(식사|식권|도시락)\s*(제공|무료|지원)|(어르신|노인|경로|어버이)[^.\n]{0,8}무료|실비\s*(전액|지원|처리\s*(해\s*드|가능))|본인부담[^.\n]{0,6}(대납|대신)/g,title:'숙박·식사·실비 지원 등 부대 혜택 제공',why:'숙박(호캉스), 식사, 실비 지원을 함께 제공하면 금품 제공이나 본인부담금 대납으로 환자를 유인하는 것으로 다뤄질 수 있습니다. 비급여 무료 안내를 유인으로 본 판결(P98, P67, P80, P93, P141, P157)과 아니라고 본 판결(P106, P110)이 갈리므로 대상과 조건을 확인하세요.',fix:'숙박·식사 등 부대 혜택과 진료를 묶어 알리지 마세요. 건강검진 등 법이 허용하는 범위인지 먼저 확인하세요.',ref:['L27','H17','P18','P56','P67','P80','P98','P106','P110','P141'],tier:'cons',cwhy:'비급여 무료 안내를 유인으로 본 판결과 아니라고 본 판결이 갈려 보수적으로 표시했습니다.'},
 {cat:'제2호 치료경험담',sev:'warn',re:/신세계|인생\s*(이|을)?\s*(바뀌|바꿨|달라)|새\s*삶|어떤\s*고통(도)?\s*(없|못)|고통\s*(이|은)?\s*(전혀|하나도)\s*(없|못)|후회\s*(없|안\s*해)/g,title:'감상형 수술 후기 (효과 단정 여부 확인)',why:'수술 후 경과와 만족도를 주관적으로 나눈 글은 치료경험담 광고가 아니라고 본 판결이 있습니다(P190, P140, P163). 반면 「어떤 고통도 없었다」처럼 효과·무통을 보장하는 체험기는 유죄였고(P168), 환자인 척 쓴 가짜 후기는 유죄입니다(P148).',fix:'병원이 직접 올리거나 고른 후기에는 효과·무통 단정이 없는지 확인하세요. 직원이나 업체가 환자인 척 쓴 후기는 쓰지 마세요.',ref:['L23','L56-2','P190','P140','P163','P168','P148'],tier:'cons',cwhy:'주관적 후기는 무죄(P190, P140, P163), 효과 보장 체험기는 유죄(P168)로 갈려 보수적으로 표시했습니다.'},
 {cat:'제7호 부작용',sev:'info',re:/올리지오|써마지|울쎄라|슈링크|인모드|포텐자|리쥬란|쥬베룩|SMP|스칼프\s*마이크로|두피\s*문신/g,title:'시술·장비 이름 노출 (부작용·주의사항 안내 확인)',why:'시술·장비 이름만 적은 광고도 예견되는 부작용을 빠뜨리면 문제가 될 수 있습니다. 부작용 누락 광고는 유죄(P146)였으나, 부작용 문구를 함께 적은 올리지오 광고는 무죄(P176)였습니다. 두피 문신(SMP)은 비의료인 시술이면 유죄입니다(P179).',fix:'시술명 옆에 「붓기·멍·감염 등 부작용이 생길 수 있으며 개인차가 있습니다」를 같은 크기로 넣으세요.',ref:['L23','L56-2','P146','P176','P179','P266'],tier:'cons',cwhy:'부작용 문구 유무로 유죄(P146)와 무죄(P176)가 갈렸습니다.'},
+
+ {cat:'개인정보·초상',sev:'high',re:/\d{6}\s*-\s*[1-4]\d{6}/g,title:'주민등록번호 노출',why:'광고·시안에 주민등록번호가 들어 있습니다. 고유식별정보는 광고에 쓸 수 없습니다. 환자 동의가 있어도 게시하지 마세요.',fix:'해당 번호를 지우세요. 사례 자료라면 식별정보를 모두 가린 뒤 사용하세요.',ref:['H5']},
+ {cat:'개인정보·초상',sev:'warn',re:/(차트|등록|환자)\s*번호\s*[:：]?\s*\d{4,}/g,title:'차트·등록번호 노출',why:'환자를 식별할 수 있는 번호가 보입니다. 사진·캡처 속 번호도 함께 가려야 합니다.',fix:'번호를 지우거나 가린 이미지로 바꾸세요. (설정 없이 쓰는 「이미지 가리기」 도구를 쓸 수 있습니다.)',ref:['H5']},
+ {cat:'개인정보·초상',sev:'info',re:/(?<![가-힣])(?!주민|고객|보호자|가족|선생|원장|교수|의사|간호|직원|회원|여러|어르|성형|정형|신경|우리|구독|진료|하나|한번|전문|서울|부천)[김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구나민진지엄채원천방공현함][가-힣]{1,2}\s*(환자님|환자분|환자|님|씨)(?![가-힣])/g,title:'환자 실명 노출 가능성(확인 필요)',why:'「성+이름+님/씨/환자」 형태가 보입니다. 환자 이름이 그대로 쓰였다면 개인정보 노출이며, 본인 동의가 있어도 치료경험담 광고가 될 수 있습니다. 직원·일반 호칭이면 무시하세요.',fix:'실명이면 「김OO」처럼 가리거나 지우세요. 사진 속 이름표·차트도 가려야 합니다.',ref:['H5']},
  /* 진료 분야별 */
  {cat:'치과',sev:'high',fields:['치과'],re:/(무절개|무통|통증\s*없는)\s*임플란트|당일\s*(임플란트|완성|식립)|하루\s*만에\s*(치아|임플란트|완성)/g,title:'치과 — 무통·당일 완성 표현',why:'시술 결과·과정을 단정하는 표현은 효과 보장·과장 소지가 있습니다.',fix:'시술 기간은 개인차가 있음을 밝히세요.',ref:['C2','L23']},
  {cat:'치과',sev:'warn',fields:['치과'],re:/임플란트\s*\d+\s*만\s*원|\d+\s*만\s*원\s*(임플란트|교정)/g,title:'치과 — 가격 강조',why:'가격을 전면에 내세운 광고는 할인 조건 표시·유인 여부를 함께 봅니다.',fix:'가격의 포함 범위(재료·부가 시술)와 조건을 명확히 적으세요.',ref:['C2','H17','P343','P355']},
@@ -1795,6 +1823,155 @@ function loadCaseTxt(f){
   ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();}));
   d.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) loadCaseTxt(f); });
 })();
+
+/* ───────── 승인본 잠금·게재본 대조 / 심의 제출 묶음 / 이미지 가리기 / 고지문 ───────── */
+const CLAIM_RE = /\d+(\.\d+)?\s*%|\d[\d,]*\s*(명|건|례|회|개월|년)\s*(이상|이내|째|연속|누적|달성|돌파)?|임상|논문|연구|학회|인증|특허|수상|선정|최초|유일|1\s*위|NO\.?\s*1|효과|완치율|성공률|만족도|개선율|통계|조사\s*결과/i;
+const DEID_ITEMS = ['환자 이름·얼굴·신체 식별 부위가 모두 가려졌다 (또는 본인의 서면 동의가 있다)','주민번호·연락처·차트(등록)번호가 글과 이미지 어디에도 없다','전후 사진은 동일 환자·동일 조건이며 촬영 시기가 적혀 있다 (행정해석 H5)','사진·영상에 다른 환자나 직원이 비치지 않는다','병원 내부 메모·모니터 화면·서류가 비치지 않는다','환자 후기·치료경험담이 들어 있지 않다'];
+function claimsOf(text){ return (String(text||'').match(/[^\n.!?。]+[.!?。]?/g)||[]).map(x=>x.trim()).filter(x=>x.length>=4 && CLAIM_RE.test(x)); }
+function findRec(id){ return ledger.find(r=>r.id===id); }
+
+/* --- 승인본 --- */
+function openAppr(id){
+  const r=findRec(id); if(!r) return; window._apId=id;
+  $('#apTitle').textContent=`${r.no} ${r.name||'(제목 없음)'} — 승인본 · 게재본 대조`;
+  const lock = r.appr
+    ? `<div class="card" style="margin:0 0 10px"><b>🔒 승인본 잠김</b> <span class="muted">(${esc(r.appr.at)}${r.appr.by?' · '+esc(r.appr.by):''})</span><pre style="white-space:pre-wrap;margin:6px 0 0;max-height:160px;overflow:auto">${esc(r.appr.text)}</pre><div class="row" style="margin-top:6px"><button class="btn sub sm" id="apUnlock">승인본 다시 지정(잠금 해제)</button></div></div>`
+    : `<div class="card" style="margin:0 0 10px"><b>승인본이 아직 없습니다.</b><p class="muted" style="margin:4px 0 8px">심의(또는 내부 검토)를 통과한 최종 문구를 잠가 두면, 나중에 실제 게재된 문구와 비교할 수 있습니다. 지금 이 건에 저장된 문구가 승인본이 됩니다.</p><pre style="white-space:pre-wrap;margin:0 0 8px;max-height:140px;overflow:auto">${esc(r.text||'(저장된 문구 없음)')}</pre><button class="btn sm" id="apLock" ${r.text?'':'disabled'}>이 문구를 승인본으로 잠그기</button></div>`;
+  const last = r.pubCheck ? `<p class="muted" style="margin:0 0 6px">마지막 대조: ${esc(r.pubCheck.at)} — ${esc(r.pubCheck.result)}</p>` : '';
+  $('#apBody').innerHTML = lock + (r.appr ? `<div class="field"><label>실제 게재된 문구 붙여넣기</label><textarea id="apPub" style="min-height:120px" placeholder="게시된 블로그·홈페이지·현수막의 글을 그대로 붙여넣으세요"></textarea></div>${last}<div class="row" style="margin:8px 0"><button class="btn sm" id="apCmp">승인본과 대조</button><button class="btn sub sm" id="apSend">게재 문구를 점검 탭으로 보내기</button></div><div id="apRes"></div>` : '');
+  $('#apprModal').classList.add('on');
+  if($('#apLock')) $('#apLock').onclick=()=>{ r.appr={text:r.text,at:today(),by:($('#pRev')&&$('#pRev').value)||''}; r.stage=r.stage||'승인'; saveLedger(); toast('승인본으로 잠갔습니다.'); openAppr(id); };
+  if($('#apUnlock')) $('#apUnlock').onclick=()=>{ if(confirm('승인본을 해제합니다. 다시 지정할 때까지 대조할 수 없습니다.\n계속할까요?')){ delete r.appr; saveLedger(); openAppr(id); } };
+  if($('#apCmp')) $('#apCmp').onclick=()=>{
+    const pub=$('#apPub').value; if(!pub.trim()){ $('#apRes').innerHTML='<p class="muted">게재된 문구를 붙여넣어 주세요.</p>'; return; }
+    const a=r.appr.text, norm=t=>t.replace(/\s+/g,''); let res, cls;
+    if(a===pub){ res='승인본과 완전히 같음'; cls='ok'; }
+    else if(norm(a)===norm(pub)){ res='글자는 같고 띄어쓰기·줄바꿈만 다름'; cls='warn'; }
+    else { res='승인본과 다름'; cls='high'; }
+    const d=diffHtml(a,pub), n=(d.l.match(/<del>/g)||[]).length, m=(d.r.match(/<ins>/g)||[]).length;
+    r.pubCheck={at:today(),result:res+(cls==='high'?` (빠진 곳 ${n}, 늘어난 곳 ${m})`:'')}; saveLedger();
+    $('#apRes').innerHTML=`<p><span class="badge st-${cls}">${esc(res)}</span> ${cls==='high'?`빠진 곳 ${n}개 · 늘어난 곳 ${m}개`:''}</p>`+(cls==='ok'?'':`<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px"><div class="cmpbox"><b>승인본 (빠진 부분 취소선)</b><div style="white-space:pre-wrap;margin-top:4px">${d.l}</div></div><div class="cmpbox"><b>게재본 (늘어난 부분 강조)</b><div style="white-space:pre-wrap;margin-top:4px">${d.r}</div></div></div>`)+(cls==='high'?'<p class="muted" style="margin-top:8px">심의·검토를 받은 내용과 다르게 게재된 것입니다. 변경한 내용이 다시 심의를 받아야 하는지는 해당 의료광고심의위원회에 확인하세요. 달라진 문구는 「게재 문구를 점검 탭으로 보내기」로 바로 점검할 수 있습니다.</p>':'');
+  };
+  if($('#apSend')) $('#apSend').onclick=()=>{ const pub=$('#apPub').value; if(!pub.trim()){ toast('게재된 문구를 먼저 붙여넣으세요.'); return; } $('#apprModal').classList.remove('on'); $('#cText').value=pub; S.orig=r.appr.text; showTab('check'); runCheck(); };
+}
+$('#apClose').onclick=()=>$('#apprModal').classList.remove('on');
+
+/* --- 제출 묶음 --- */
+function openPkg(id){
+  const r=findRec(id); if(!r) return; window._pkId=id; r.proofs=r.proofs||{}; r.deid=r.deid||[]; r.extraProofs=r.extraProofs||[];
+  $('#pkTitle').textContent=`${r.no} ${r.name||'(제목 없음)'} — 심의 제출 묶음`;
+  const cl=claimsOf(r.text);
+  const row=(k,label,isExtra,i)=>{ const p=(isExtra?r.extraProofs[i]:r.proofs[k])||{}; return `<tr data-k="${esc(k)}" data-x="${isExtra?i:''}"><td style="width:34%">${label}</td><td><input type="text" class="pf" data-f="src" value="${esc(p.src||'')}" placeholder="논문·인증서·통계 출처 등"></td><td style="width:24%"><input type="text" class="pf" data-f="file" value="${esc(p.file||'')}" placeholder="파일명·보관 위치"></td></tr>`; };
+  const rows=cl.map(c=>row(c,esc(c),false)).join('')+r.extraProofs.map((p,i)=>row('x'+i,`<input type="text" class="pf" data-f="claim" value="${esc(p.claim||'')}" placeholder="근거가 필요한 문장">`,true,i)).join('');
+  $('#pkBody').innerHTML=`<h3 style="margin:0 0 6px">1. 소명 자료 (효능·통계·자격 표현)</h3><p class="muted" style="margin:0 0 6px">문구에서 근거가 필요해 보이는 문장 ${cl.length}개를 찾았습니다. 근거를 적고 파일명이나 보관 위치를 남기세요. 비어 있는 칸은 제출 전에 채워야 합니다.</p><table class="t" id="pkProofs"><tr><th>문장</th><th>근거 자료(출처)</th><th>파일·위치</th></tr>${rows||'<tr><td colspan="3" class="muted">근거가 필요한 문장이 보이지 않습니다.</td></tr>'}</table><div class="row" style="margin:6px 0 14px"><button class="btn sub sm" id="pkAdd">문장 직접 추가</button></div>
+  <h3 style="margin:0 0 6px">2. 비실명화·개인정보 확인</h3>${DEID_ITEMS.map((t,i)=>`<label class="opt" style="display:flex;gap:8px;margin:4px 0"><input type="checkbox" class="pd" data-i="${i}" ${r.deid.includes(i)?'checked':''}><span>${esc(t)}</span></label>`).join('')}
+  <p class="muted" style="margin:10px 0 0">묶음에는 심의제출 요약서(점검 결과 포함), 광고 문구, 근거 자료 목록, 점검 결과 표가 들어갑니다. 사진·증빙 파일 자체는 앱이 가지고 있지 않으므로, 내려받은 폴더에 직접 넣어 함께 제출하세요.</p>`;
+  $('#pkgModal').classList.add('on');
+  const wire=()=>{ $$('#pkProofs .pf').forEach(el=>el.onchange=()=>{ const tr=el.closest('tr'); if(tr.dataset.x!==''){ const o=r.extraProofs[+tr.dataset.x]; o[el.dataset.f]=el.value; } else { const o=r.proofs[tr.dataset.k]=r.proofs[tr.dataset.k]||{}; o[el.dataset.f]=el.value; } saveLedger(); });
+    $$('#pkBody .pd').forEach(el=>el.onchange=()=>{ const i=+el.dataset.i; r.deid=r.deid.filter(x=>x!==i); if(el.checked) r.deid.push(i); saveLedger(); }); };
+  wire();
+  $('#pkAdd').onclick=()=>{ r.extraProofs.push({claim:'',src:'',file:''}); saveLedger(); openPkg(id); };
+}
+$('#pkClose').onclick=()=>$('#pkgModal').classList.remove('on');
+$('#pkMask').onclick=()=>openMask();
+function pkgData(r){
+  const cl=claimsOf(r.text); r.proofs=r.proofs||{}; r.extraProofs=r.extraProofs||[]; r.deid=r.deid||[];
+  const proofRows=cl.map(c=>({claim:c,src:(r.proofs[c]||{}).src||'',file:(r.proofs[c]||{}).file||''})).concat(r.extraProofs.filter(x=>x.claim||x.src).map(x=>({claim:x.claim,src:x.src,file:x.file})));
+  const fnd=(typeof analyze==='function'&&r.text)?analyze(r.text,r.field||'의과'):[];
+  return {cl,proofRows,fnd};
+}
+function pkgHtml(r){
+  const {proofRows,fnd}=pkgData(r), SEV={high:'위반 소지',warn:'주의',info:'확인 필요'};
+  const miss=proofRows.filter(p=>!p.src).length;
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>심의 제출 요약서 ${esc(r.no||'')}</title><style>body{font-family:'Malgun Gothic',sans-serif;max-width:820px;margin:20px auto;padding:0 16px;font-size:13.5px;color:#111}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eee;width:26%}pre{white-space:pre-wrap;border:1px solid #888;padding:8px;margin:0}.w{border:1px solid #b42318;color:#b42318;padding:6px 8px;margin-top:18px;font-size:12px}@media print{body{margin:0}}</style></head><body>
+<h1>의료광고 심의 제출 요약서</h1><div>${esc($('#pOrg')?$('#pOrg').value:'')} · 작성일 ${today()}</div>
+<h2>1. 개요</h2><table><tr><th>검토 번호 / 광고명</th><td>${esc(r.no||'')} / ${esc(r.name||'')}</td></tr><tr><th>요청 부서 / 요청자</th><td>${esc([r.dept,r.req].filter(Boolean).join(' / '))}</td></tr><tr><th>게재 매체 · 진료분야</th><td>${esc(r.media||'')} · ${esc(r.field||'')}</td></tr><tr><th>게재 예정일</th><td>${esc(r.pub||'')}</td></tr><tr><th>신청 위원회</th><td>${esc(r.committee||'')}</td></tr><tr><th>자체 검토 판정</th><td>${esc(r.verdict||'')} (위반 소지 ${r.high||0} · 주의 ${r.warn||0} · 확인 ${r.info||0})</td></tr></table>
+<h2>2. 광고 문구</h2><pre>${esc(r.text||'')}</pre>
+<h2>3. 점검 결과 (이 프로그램 기준)</h2>${fnd.length?`<table><tr><th style="width:12%">구분</th><th style="width:28%">항목</th><th>걸린 표현</th></tr>${fnd.map(f=>`<tr><td>${SEV[f.sev]||f.sev}</td><td>${esc(f.title)}</td><td>${esc([...new Set((f.ms||[]).map(m=>m.w))].slice(0,8).join(', '))}</td></tr>`).join('')}</table>`:'<p>걸린 항목이 없습니다.</p>'}
+<h2>4. 소명 자료 목록</h2>${proofRows.length?`<table><tr><th style="width:36%">문장</th><th>근거 자료(출처)</th><th style="width:22%">파일·위치</th></tr>${proofRows.map(p=>`<tr><td>${esc(p.claim)}</td><td>${p.src?esc(p.src):'<b style="color:#b42318">(근거 미기재)</b>'}</td><td>${esc(p.file)}</td></tr>`).join('')}</table>${miss?`<p style="color:#b42318">근거가 비어 있는 문장 ${miss}개</p>`:''}`:'<p>근거가 필요한 문장이 없습니다.</p>'}
+<h2>5. 비실명화·개인정보 확인</h2><table>${DEID_ITEMS.map((t,i)=>`<tr><td style="width:6%;text-align:center">${(r.deid||[]).includes(i)?'☑':'☐'}</td><td>${esc(t)}</td></tr>`).join('')}</table>
+<h2>6. 승인본</h2><p>${r.appr?`승인본 잠금 ${esc(r.appr.at)}${r.pubCheck?` · 마지막 게재본 대조 ${esc(r.pubCheck.at)}: ${esc(r.pubCheck.result)}`:''}`:'승인본 미지정'}</p>
+<div class="w">이 요약서는 참고용 보조 자료이며 의료광고 심의를 대체할 수 없고 법적 안전(적법성)을 담보하지 않습니다. 개발자: 노상엽 · ace@cmcnu.or.kr</div></body></html>`;
+}
+/* 아주 작은 zip(무압축) 만들기 */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipBuild(files){
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0; const d=new Date();
+  const dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xFFFF, tm=(d.getHours()<<11|d.getMinutes()<<5|(d.getSeconds()>>1))&0xFFFF;
+  const u16=v=>[v&255,(v>>8)&255], u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];
+  files.forEach(f=>{ const nm=enc.encode(f.name), data=typeof f.data==='string'?enc.encode(f.data):f.data, crc=crc32(data);
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(tm),...u16(dt),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)]);
+    parts.push(lh,nm,data);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(tm),...u16(dt),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+data.length; });
+  const cs=cen.reduce((a,b)=>a+b.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);
+  return new Blob([...parts,...cen,end],{type:'application/zip'});
+}
+$('#pkZip').onclick=()=>{
+  const r=findRec(window._pkId); if(!r) return; const {proofRows,fnd}=pkgData(r), SEV={high:'위반 소지',warn:'주의',info:'확인 필요'};
+  const csv=rows=>'\ufeff'+rows.map(a=>a.map(csvCell).join(',')).join('\r\n');
+  const base=`심의제출_${r.no||'건'}_${today()}`;
+  const blob=zipBuild([
+    {name:'01_심의제출요약서.html',data:pkgHtml(r)},
+    {name:'02_광고문구.txt',data:(r.text||'')},
+    {name:'03_소명자료목록.csv',data:csv([['문장','근거 자료(출처)','파일·위치']].concat(proofRows.map(p=>[p.claim,p.src,p.file])))},
+    {name:'04_점검결과.csv',data:csv([['구분','항목','걸린 표현']].concat(fnd.map(f=>[SEV[f.sev]||f.sev,f.title,[...new Set((f.ms||[]).map(m=>m.w))].join(' / ')])))},
+    {name:'05_증빙파일을_이_폴더에_넣으세요.txt',data:'소명 자료 목록(03)에 적은 논문·인증서·통계 파일과, 가림 처리한 이미지를 이 폴더에 함께 넣어 제출하세요.\r\n※ 이 묶음은 참고용 보조 자료이며 의료광고 심의를 대체할 수 없습니다.'}
+  ]);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=base+'.zip'; document.body.appendChild(a); a.click(); a.remove();
+  toast('제출 묶음을 내려받았습니다.');
+};
+$('#pkPrint').onclick=()=>{ const r=findRec(window._pkId); if(!r) return; const w=window.open('','_blank'); if(!w){ toast('팝업이 막혔습니다. 허용한 뒤 다시 누르세요.'); return; } w.document.write(pkgHtml(r)); w.document.close(); w.focus(); setTimeout(()=>w.print(),400); };
+
+/* --- 이미지 가리기 --- */
+let mkImg=null, mkHist=[], mkDrag=null;
+function openMask(){ $('#maskModal').classList.add('on'); }
+$('#btnMask').onclick=openMask; $('#mzClose').onclick=()=>$('#maskModal').classList.remove('on');
+function mkLoad(file){ if(!file||!/^image\//.test(file.type)){ toast('이미지 파일만 열 수 있습니다.'); return; }
+  const url=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const cv=$('#mzCv'); cv.width=im.naturalWidth; cv.height=im.naturalHeight; cv.getContext('2d').drawImage(im,0,0); cv.style.display='block'; mkHist=[]; mkImg=im; URL.revokeObjectURL(url); }; im.src=url; }
+$('#mzFile').onchange=e=>{ if(e.target.files[0]) mkLoad(e.target.files[0]); };
+['dragenter','dragover'].forEach(ev=>$('#mzDrop').addEventListener(ev,e=>e.preventDefault()));
+$('#mzDrop').addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) mkLoad(e.dataTransfer.files[0]); });
+document.addEventListener('paste',e=>{ if(!$('#maskModal').classList.contains('on')) return; const it=[...(e.clipboardData||{}).items||[]].find(x=>x.type&&x.type.startsWith('image/')); if(it){ e.preventDefault(); mkLoad(it.getAsFile()); } });
+(function(){ const cv=$('#mzCv'); const pt=e=>{ const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)*cv.width/b.width,y:(e.clientY-b.top)*cv.height/b.height}; };
+  let box=null; const ctx=()=>cv.getContext('2d');
+  cv.addEventListener('pointerdown',e=>{ if(!mkImg) return; cv.setPointerCapture(e.pointerId); mkDrag=pt(e); mkDrag.snap=ctx().getImageData(0,0,cv.width,cv.height); });
+  cv.addEventListener('pointermove',e=>{ if(!mkDrag) return; const p=pt(e); ctx().putImageData(mkDrag.snap,0,0); const x=Math.min(mkDrag.x,p.x),y=Math.min(mkDrag.y,p.y),w=Math.abs(p.x-mkDrag.x),h=Math.abs(p.y-mkDrag.y); ctx().save(); ctx().strokeStyle='#d33'; ctx().lineWidth=Math.max(2,cv.width/300); ctx().setLineDash([8,6]); ctx().strokeRect(x,y,w,h); ctx().restore(); box={x,y,w,h}; });
+  cv.addEventListener('pointerup',e=>{ if(!mkDrag) return; const snap=mkDrag.snap; mkDrag=null; ctx().putImageData(snap,0,0); if(!box||box.w<4||box.h<4){ box=null; return; }
+    mkHist.push(snap); if(mkHist.length>20) mkHist.shift(); const c=ctx(), mode=document.querySelector('input[name=mzMode]:checked').value, x=Math.round(box.x),y=Math.round(box.y),w=Math.round(box.w),h=Math.round(box.h);
+    if(mode==='black'){ c.fillStyle='#000'; c.fillRect(x,y,w,h); }
+    else { const bs=Math.max(8,Math.round(Math.min(w,h)/6)), t=document.createElement('canvas'); t.width=Math.max(1,Math.round(w/bs)); t.height=Math.max(1,Math.round(h/bs)); const tc=t.getContext('2d'); tc.imageSmoothingEnabled=false; tc.drawImage(cv,x,y,w,h,0,0,t.width,t.height); c.imageSmoothingEnabled=false; c.drawImage(t,0,0,t.width,t.height,x,y,w,h); }
+    box=null; });
+})();
+$('#mzUndo').onclick=()=>{ const s=mkHist.pop(); if(s) $('#mzCv').getContext('2d').putImageData(s,0,0); };
+$('#mzSave').onclick=()=>{ if(!mkImg){ toast('이미지를 먼저 여세요.'); return; } $('#mzCv').toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`가림이미지_${today()}.png`; document.body.appendChild(a); a.click(); a.remove(); toast('가린 이미지를 저장했습니다. 원본 대신 이 파일을 쓰세요.'); },'image/png'); };
+
+/* --- 고지문 --- */
+const NOTICES = [
+ {k:'seo',t:'심의필 표시',x:'[의료광고심의필] [심의위원회명] 제 [번호] 호 (승인일 [YYYY-MM-DD])'},
+ {k:'risk',t:'결과의 개인차·부작용 안내',x:'※ 시술·수술의 결과에는 개인차가 있으며, 개인에 따라 통증·출혈·부종 등의 부작용이 생길 수 있습니다. 시술 전 의료진과 충분히 상담하세요.'},
+ {k:'photo',t:'전후 사진 안내',x:'※ 본 사진은 특정 환자의 사례이며 결과는 개인마다 다를 수 있습니다. 촬영 시기: [  ], 촬영 조건: [  ]'},
+ {k:'event',t:'할인·이벤트 안내',x:'※ 이벤트 기간: [YYYY-MM-DD] ~ [YYYY-MM-DD] / 대상: [  ] / 정상가 [  ]원 → 이벤트가 [  ]원 (비급여 항목)'},
+ {k:'price',t:'비급여 비용 안내',x:'※ 비급여 항목의 비용은 환자의 상태와 시술 범위에 따라 달라질 수 있으며, 정확한 비용은 진료 전에 안내합니다.'},
+ {k:'doc',t:'의료인·전문과목 표기',x:'[진료과] 전문의 [성명] / 전문과목: [  ]'},
+ {k:'org',t:'의료기관 정보',x:'의료기관명: [  ] / 소재지: [  ] / 전화: [  ]'}
+];
+$('#btnNotice').onclick=()=>{
+  const t=$('#cText').value, m=(typeof MEDIA!=='undefined'?MEDIA.find(x=>x.v===$('#cMedia').value):null);
+  const pre={seo:!!(m&&m.k==='need'),risk:/시술|수술|치료|시술비|레이저|주사|임플란트|라식|성형/.test(t),photo:/전\s*후|before|after|비포|애프터/i.test(t),event:/할인|이벤트|%|무료|특가|프로모션/.test(t),price:/비급여|가격|원\b|비용/.test(t),doc:false,org:false};
+  $('#ntList').innerHTML=NOTICES.map(n=>`<label class="opt" style="display:flex;gap:8px;margin:5px 0"><input type="checkbox" class="nt" data-k="${n.k}" ${pre[n.k]&&!t.includes(n.x.slice(0,12))?'checked':''}><span><b>${esc(n.t)}</b><br><small class="muted">${esc(n.x)}</small></span></label>`).join('');
+  $('#noticeModal').classList.add('on');
+};
+$('#ntClose').onclick=()=>$('#noticeModal').classList.remove('on');
+$('#ntInsert').onclick=()=>{
+  const ta=$('#cText'); let add=[], skip=0;
+  $$('#ntList .nt:checked').forEach(c=>{ const n=NOTICES.find(x=>x.k===c.dataset.k); if(ta.value.includes(n.x.slice(0,12))) skip++; else add.push(n.x); });
+  if(!add.length){ toast(skip?'이미 들어 있는 고지문입니다.':'넣을 고지문을 고르세요.'); return; }
+  pushUndo(); ta.value=ta.value.replace(/\s+$/,'')+(ta.value.trim()?'\n\n':'')+add.join('\n'); ta.dispatchEvent(new Event('input',{bubbles:true}));
+  $('#noticeModal').classList.remove('on'); toast(`고지문 ${add.length}개를 넣었습니다. [ ] 안은 직접 채우세요.`);
+};
 
 /* ───────── 처음으로 · 화면 초기화 ───────── */
 const RESET_SNAP = [];
@@ -2686,7 +2863,7 @@ function renderLedger(){
       <td><input type="text" class="ld-in dateauto" data-k="appDate" value="${esc(r.appDate||'')}" placeholder="숫자 8자리" inputmode="numeric"></td>
       <td class="nw">${x ? ymd(x.exp) : '-'}</td><td><span class="badge st-${st.c}">${st.t}</span></td>
       <td><input type="text" class="ld-in" data-k="memo" value="${esc(r.memo||'')}" placeholder="메모"></td>
-      <td class="nw"><button class="btn sub sm" data-act="load">불러오기</button> <button class="btn sub sm" data-act="hist">이력</button> <button class="btn sub sm" data-act="reply">회신문</button> <button class="btn sub sm" data-act="mark">표시 문구</button> <button class="btn sub sm" data-act="del">삭제</button></td></tr>`;
+      <td class="nw"><button class="btn sub sm" data-act="load">불러오기</button> <button class="btn sub sm" data-act="hist">이력</button> <button class="btn sub sm" data-act="reply">회신문</button> <button class="btn sub sm" data-act="appr">승인본${r.appr?' 🔒':''}</button> <button class="btn sub sm" data-act="pkg">제출 묶음</button> <button class="btn sub sm" data-act="mark">표시 문구</button> <button class="btn sub sm" data-act="del">삭제</button></td></tr>`;
   }).join('')}</table></div>`;
   box.querySelectorAll('.dateauto').forEach(dateAuto);
   box.querySelectorAll('.ld-in').forEach(el => el.addEventListener('change', () => {
@@ -2702,8 +2879,8 @@ function renderLedger(){
     else if(b.dataset.act==='mark') openMark(id);
     else if(b.dataset.act==='hist') openHist(id);
     else if(b.dataset.act==='reply') openReply(id);
-    else if(b.dataset.act==='hist') openHist(id);
-    else if(b.dataset.act==='reply') openReply(id);
+    else if(b.dataset.act==='appr') openAppr(id);
+    else if(b.dataset.act==='pkg') openPkg(id);
     else if(confirm('이 검토 기록을 삭제할까요?')){ markDeleted(id); ledger = ledger.filter(r => r.id!==id); saveLedger(); }
   });
 }
