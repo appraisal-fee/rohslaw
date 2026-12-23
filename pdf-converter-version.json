@@ -9,5 +9,6 @@
     "표 뽑기(엑셀 파일·복사), 책갈피 고치기·자동 만들기, 보관용(PDF/A) 점검",
     "해시(SHA-256) 확인·두 파일 대조, 모든 결과에 해시 표시, 처리 이력 남기기"
   ],
-  "download": "https://appraisal-fee.github.io/rohslaw/pdf-converter.html"
+  "download": "https://appraisal-fee.github.io/rohslaw/pdf-converter.html",
+  "exe": "https://github.com/appraisal-fee/rohslaw/releases/download/pdf-tool-v3.5.1/pdf-tool.zip"
 }
