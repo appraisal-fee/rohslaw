@@ -220,6 +220,36 @@ table.rv td{vertical-align:top;font-size:13px}
 .vflash{outline:3px solid #f5b400!important;outline-offset:2px;transition:outline .2s}
 @media (max-width:640px){.vbtn{bottom:70px;right:14px;width:50px;height:50px}.vpanel{right:12px;bottom:128px}}
 @media print{.vbtn,.vpanel{display:none!important}}
+
+/* 판단 엔진 고도화 */
+.lm{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.lm td{border-top:1px solid #e6eaf0;padding:6px 4px;vertical-align:top;word-break:keep-all}
+.lm td.c{text-align:center}
+.lm tr:first-child td{border-top:0}
+.rbadge{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:12px;font-size:12.5px;font-weight:700;vertical-align:middle;color:#fff}
+.rg0{background:#1f7a4d}.rg1{background:#b7791f}.rg2{background:#c2410c}.rg3{background:#b42318}.rg-1{background:#8a94a3}
+.ck2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ckh{font-size:12px;font-weight:700;margin-bottom:3px}.ckh.ok{color:var(--ok)}.ckh.no{color:var(--no)}
+.ck{display:block;font-size:13px;padding:2px 0;color:#7a1f16}.ck.on{color:#1d5e3c}
+label.ck{color:#222;cursor:pointer}
+.esc{border:2px solid #b42318;background:#fff4f3;border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.esc-h{font-weight:700;color:#b42318;font-size:14.5px}
+.disc{margin-top:12px;padding:8px 10px;border-radius:6px;background:#f4f6f9;border:1px solid var(--line);font-size:11.5px;color:#4a5566;line-height:1.55}
+.vlink{display:block;text-align:center;margin:10px 0 0;padding:9px;border-radius:6px;border:1px solid #c2410c;color:#c2410c;font-weight:700;text-decoration:none;background:#fff7f2}
+.qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.qq{font-size:15.5px;font-weight:600;line-height:1.6;margin:4px 0 12px;word-break:keep-all}
+.qopts{display:grid;gap:8px}
+.qo{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;text-align:left;padding:10px 12px;border:1px solid #c3cbd6;border-radius:8px;background:#fff;cursor:pointer;font-size:14px;line-height:1.5;font-family:inherit;color:#1d2430}
+.qo span{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#eef2f7;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.qo:hover:not([disabled]){border-color:var(--navy2);background:#f6f9fd}
+.qo.right{border-color:#1f7a4d;background:#eaf7ef}.qo.right span{background:#1f7a4d;color:#fff}
+.qo.wrongp{border-color:#b42318;background:#fdecea}.qo.wrongp span{background:#b42318;color:#fff}
+.qo[disabled]{cursor:default}
+.qrev{border-top:1px solid #e6eaf0;padding:8px 0;font-size:13px;line-height:1.55}
+.qcats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.qcats button{padding:6px 12px;border:1px solid #c3cbd6;border-radius:16px;background:#fff;cursor:pointer;font-family:inherit;font-size:13px}
+.qcats button.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+@media (max-width:640px){.ck2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -243,6 +273,7 @@ table.rv td{vertical-align:top;font-size:13px}
   <button data-t="ledger" data-admin>④ 사례 대장<span class="nbadge hide" id="navBadge"></span></button>
   <button data-t="law">⑤ 근거 자료</button>
   <button data-t="set" data-admin>⑥ 설정·검토표</button>
+  <button data-t="quiz">⑦ 교육·퀴즈</button>
 </nav>
 <main>
 
@@ -345,6 +376,21 @@ table.rv td{vertical-align:top;font-size:13px}
       </div></div>
    </div>
 
+   <div class="card" id="sitCard">
+    <h2><span class="no">2-1</span>환자·상황 확인 <span class="hint">(위험 등급·법률별 판정에 쓰입니다)</span></h2>
+    <div class="row"><span class="lbl">의사결정능력</span>
+      <div class="seg" id="segCap"><label><input type="radio" name="jCap" value="ok">있음</label><label><input type="radio" name="jCap" value="lim">제한됨(의식 저하·주취·정신질환·소아 등)</label><label><input type="radio" name="jCap" value="unk" checked>확인 전</label></div></div>
+    <div class="row"><span class="lbl">보호자</span>
+      <div class="seg" id="segGuard"><label><input type="radio" name="jGuard" value="yes">동반·연락됨</label><label><input type="radio" name="jGuard" value="no">없음</label><label><input type="radio" name="jGuard" value="unk" checked>확인 전</label></div></div>
+    <div class="row"><span class="lbl">장소·시간</span>
+      <div class="seg" id="segPlace"><label><input type="radio" name="jPlace" value="out" checked>외래</label><label><input type="radio" name="jPlace" value="ward">병동</label><label><input type="radio" name="jPlace" value="er">응급실</label><label><input type="radio" name="jPlace" value="night">야간·휴일(당직)</label></div></div>
+    <div class="row" id="rowFirst"><span class="lbl">응급처치</span>
+      <div class="seg" id="segFirst"><label><input type="radio" name="jFirst" value="done">완료</label><label><input type="radio" name="jFirst" value="doing">진행 중</label><label><input type="radio" name="jFirst" value="pre">시작 전</label><label><input type="radio" name="jFirst" value="unk" checked>확인 전</label></div></div>
+    <div class="row"><span class="lbl">전원·이송</span>
+      <div class="seg" id="segXfer"><label><input type="radio" name="jXfer" value="na" checked>해당 없음</label><label><input type="radio" name="jXfer" value="ok">수용 확인됨</label><label><input type="radio" name="jXfer" value="pending">확인 중</label><label><input type="radio" name="jXfer" value="refuse">환자·보호자가 거부</label></div></div>
+    <div class="row"><span class="lbl">쟁점 표시</span><div class="opts" id="jFlags"></div></div>
+   </div>
+
    <div class="card">
     <h2><span class="no">3</span>진료거부 사유 선택 <span class="hint">(중복 선택 가능 · 서식 번호 기준)</span></h2>
     <table class="rs" id="reasonTable"></table>
@@ -377,6 +423,10 @@ table.rv td{vertical-align:top;font-size:13px}
     <div class="btns" style="margin-top:14px">
       <button class="btn" id="toForm">요청서로 옮기기 →</button>
       <button class="btn sec" id="resetJudge">처음부터</button>
+    </div>
+    <div class="btns" style="margin-top:8px">
+      <button class="btn sec" id="sumPrint">요약 카드 인쇄</button>
+      <button class="btn sec" id="sumCopy">요약 복사</button>
     </div>
     <p class="hint" style="margin:10px 0 0">이 결과는 내규·법령에 비춘 1차 검토 의견입니다. 최종 판단은 진료거부심의위원회 의결(내규 제2조)로 정해집니다.</p>
    </div>
@@ -577,6 +627,8 @@ table.rv td{vertical-align:top;font-size:13px}
     <button class="btn sec" id="lBackup">백업 저장</button>
     <label class="btn sec" style="margin:0">백업 불러오기<input type="file" id="lRestore" accept=".json" class="hide"></label>
     <button class="btn" id="lReport">반기 보고서 인쇄</button>
+    <button class="btn sec" id="lAgenda">회의 안건표 인쇄</button>
+    <button class="btn sec" id="lAgendaCopy">안건표 복사(한글 표 붙여넣기용)</button>
    </div>
   </div>
  </div>
@@ -600,6 +652,15 @@ table.rv td{vertical-align:top;font-size:13px}
 </section>
 
 <!-- ===================== ④ 근거 자료 ===================== -->
+<section class="tab" id="t-quiz">
+ <div class="card">
+  <h2>교육·퀴즈 <span class="hint">(신규 의료진·원무·당직자용 상황 문제)</span></h2>
+  <p class="hint" style="margin:-4px 0 6px">실제 판례·보건복지부 해석·내규를 바탕으로 한 상황 문제입니다. 분야를 고르고 시작하세요. 결과는 이 기기에만 저장됩니다.</p>
+  <div class="qcats" id="quizCats"></div>
+ </div>
+ <div class="card" id="quizCard"><div id="quizBox"></div></div>
+</section>
+
 <section class="tab law" id="t-law">
  <div class="card">
   <h2>1. 병원 내규 — 진료거부 등 처리 및 위원회 심의 내규 (2025. 6. 16.)</h2>
@@ -695,8 +756,12 @@ table.rv td{vertical-align:top;font-size:13px}
    <div class="row"><label for="ctLaw">법무 문의처</label><input type="text" id="ctLaw"></div>
    <div class="row"><label for="ctEmg">응급 문의처</label><input type="text" id="ctEmg"></div>
    <div class="row"><label for="ctHosp">병원명</label><input type="text" id="ctHosp"></div>
+   <div class="row"><label for="ctSec">보안 연락처</label><input type="text" id="ctSec"></div>
+   <div class="row"><label for="ctDuty">야간·휴일 당직 책임자</label><input type="text" id="ctDuty"></div>
    <div class="row"><label for="pinSet">간사 모드 암호</label><input type="text" id="pinSet" placeholder="비우면 암호 없이 전환"></div>
   </div>
+  <div class="row" style="margin-top:10px"><span class="lbl">비실명화</span><div class="opts"><label><input type="checkbox" id="mkShare">공유 대장 파일에 환자 성명·등록번호·연락처를 가려서 저장</label><label><input type="checkbox" id="mkExport">엑셀(CSV)·회의 안건표·보고서에 가려서 내보내기</label></div></div>
+  <p class="hint" style="margin:4px 0 0">가린 예: 홍길동 → 홍○동, 12345678 → 12****78. 이 PC의 대장에는 원래 값이 남고, 요청서 인쇄에는 원래 값이 나옵니다. 공유 대장을 가려 저장하면 다른 PC에서는 가린 값만 보입니다.</p>
   <div class="btns" style="margin-top:10px"><button class="btn" id="ctSave">저장</button><span class="hint">암호는 화면 전환만 막는 간단한 잠금입니다(보안 장치가 아님).</span></div>
  </div>
 
@@ -708,7 +773,7 @@ table.rv td{vertical-align:top;font-size:13px}
  </div>
 </section>
 </main>
-<footer>진료거부 정당사유 판단 도우미 · 개발 노상엽</footer>
+<footer>진료거부 정당사유 판단 도우미 · 개발 노상엽<br><span style="font-size:11px">법률 자문을 대체하지 않습니다 · 자료 기준일: 내규 2025. 6. 16. · 법령 2026. 11. 26. · 판례·해석 2026. 11. 19.</span></footer>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
 <button class="vbtn" id="vBtn" title="음성 명령 (F2) — 누르고 말하세요" aria-label="음성 명령"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
@@ -957,6 +1022,167 @@ function activeCases(){return loadDB().cases.filter(c=>!c.deleted)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;showTab(b.dataset.t)});
 function showTab(t){$$('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));$$('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+t));if(t==='ledger')renderLedger();window.scrollTo(0,0)}
 
+/* ================= 판단 엔진 고도화 (2026. 12.) ================= */
+const ASOF={rule:'2025. 6. 16.',law:'2026. 11. 26.',cases:'2026. 11. 19.',app:'2026. 12. 23.'};
+const DISCLAIMER='이 도구는 법률 자문을 대체하지 않습니다. 최종 판단은 진료거부 등 심의위원회(간사: 원무팀 법무Unit)와 당직 책임자의 검토를 거쳐야 합니다.';
+const VIOLENCE_URL='https://appraisal-fee.github.io/rohslaw/violence/';
+const FLAGS=[['injury','직원 부상'],['police','경찰 신고·고소'],['media','언론·SNS·민원 예고'],['lst','연명의료·치료 중단 쟁점'],['suit','소송·법적 대응 언급']];
+function jFlags(){return $$('#jFlags input:checked').map(i=>i.value)}
+function jx(){return {cap:radio('jCap')||'unk',guard:radio('jGuard')||'unk',place:radio('jPlace')||'out',first:radio('jFirst')||'unk',xfer:radio('jXfer')||'na',flags:jFlags()}}
+function disclaimerHTML(){return `<div class="disc">${esc(DISCLAIMER)}<br>자료 기준일 — 내규 ${ASOF.rule} 제정본 · 법령 ${ASOF.law} 확인 · 판례·행정해석 ${ASOF.cases} 대조</div>`}
+function isWorkHour(d){d=d||new Date();const w=d.getDay(),h=d.getHours();return w>=1&&w<=5&&h>=8&&h<17}
+
+/* 위험 등급: 낮음 / 중간 / 높음 / 즉시 법무 검토 */
+function riskOf(o,ctx){
+  const x=ctx||jx(),type=jType(),emg=radio('jEmg'),fee=radio('jFee');const sel=REASONS[type].filter(r=>jSel.has(r.n));const why=[];let g=0;
+  const up=(lv,msg)=>{if(lv>g)g=lv;why.push(msg)};
+  if(!sel.length&&fee!=='main')return {g:-1,label:'판단 전',why:['사유를 고르면 위험 등급이 나옵니다.']};
+  if(fee==='main')up(3,'진료비를 주된 이유로 한 거부 — 위법 소지가 큼');
+  if(emg==='yes'&&x.first!=='done'&&!(type==='emg'&&jSel.has(11)))up(3,'응급환자 응급처치가 끝나지 않음 — 지금 거부하면 응급의료법·의료법 위반');
+  if(emg==='yes'&&x.xfer==='pending')up(3,'응급환자 이송 수용이 확인되지 않음');
+  if(x.flags.includes('lst')||sel.some(r=>r.c==='lst'))up(3,'연명의료·치료 중단 쟁점 — 윤리위원회 절차 필요');
+  if(x.flags.includes('injury'))up(3,'직원이 다침 — 피해 직원 보호·형사 절차 연계');
+  if(x.flags.includes('suit'))up(3,'소송·법적 대응이 언급됨');
+  if(x.flags.includes('media'))up(2,'언론·SNS·민원 예고');
+  if(x.flags.includes('police'))up(2,'경찰 신고·고소가 진행 중이거나 예정');
+  if(o.level==='no')up(3,'판정 결과: 정당사유로 볼 수 없음');
+  if(emg==='unk')up(2,'응급 여부를 아직 판단하지 않음');
+  if(x.cap==='lim')up(2,'의사결정능력이 제한된 환자');
+  if(x.xfer==='refuse')up(2,'환자·보호자가 전원을 거부함');
+  if(sel.some(r=>r.c==='nec'))up(1,'입원 중 퇴원 요구 — 소견서·퇴원 권유 기록 필요');
+  if(o.score&&o.score.ans>=6&&o.score.s>=o.score.hi)up(1,'행위 경중이 무거움(거부 정당성은 높으나 사건화 가능성)');
+  if(o.level==='warn')up(1,'판정 결과: '+o.title);
+  if(fee==='part')up(1,'진료비 문제가 사유에 섞여 있음');
+  if(!why.length)why.push('특별한 위험 요소가 없습니다. 절차를 빠짐없이 이행하세요.');
+  return {g,label:['낮음','중간','높음','즉시 법무 검토'][g],why};
+}
+
+/* 법률별 나란히 판정 */
+function lawMatrix(o,ctx){
+  const x=ctx||jx(),type=jType(),emg=radio('jEmg');const sel=REASONS[type].filter(r=>jSel.has(r.n));const rows=[];
+  const L={ok:'충족·가능',warn:'확인 필요',no:'위반 위험',na:'해당 없음'};
+  // 의료법 제15조 제1항
+  if(type==='med')rows.push(['의료법 제15조 제1항','정당한 사유 없는 진료거부 금지',sel.length?o.title:'사유 선택 전',sel.length?o.level==='info'?'warn':o.level:'warn']);
+  else rows.push(['의료법 제15조 제1항','정당한 사유 없는 진료거부 금지',emg==='yes'?'응급상황이 해소된 뒤 거부하려면 일반 진료의 정당사유도 갖춰야 함':'응급이 아니면 일반 진료 정당사유(서식 1호)로 다시 검토',emg==='yes'?'warn':'warn']);
+  // 의료법 제15조 제2항
+  if(emg==='yes')rows.push(['의료법 제15조 제2항','응급환자에게 최선의 처치',x.first==='done'?'응급처치 완료':x.first==='doing'?'응급처치 진행 중 — 끝날 때까지 거부 불가':'응급처치가 끝나지 않음 — 먼저 처치',x.first==='done'?'ok':'no']);
+  else rows.push(['의료법 제15조 제2항','응급환자에게 최선의 처치',emg==='unk'?'응급 여부 판단 전 — 의사 진찰 먼저':'응급 아님으로 표시',emg==='unk'?'warn':'na']);
+  // 응급의료법 제6조 제2항
+  if(type==='emg'&&emg!=='no')rows.push(['응급의료법 제6조 제2항','응급의료 거부·기피 금지',sel.length?o.title:'사유 선택 전',sel.length?o.level==='info'?'warn':o.level:'warn']);
+  else if(emg==='yes')rows.push(['응급의료법 제6조 제2항','응급의료 거부·기피 금지','응급상황 — 일반 진료 사유로는 지금 거부할 수 없음, 응급처치 후 판단',x.first==='done'?'warn':'no']);
+  else if(emg==='unk')rows.push(['응급의료법 제6조 제2항','응급의료 거부·기피 금지','응급 여부를 판단하기 전에는 거부 불가','warn']);
+  else rows.push(['응급의료법 제6조 제2항','응급의료 거부·기피 금지',type==='emg'?'비응급 — 이유 설명·진료과목·기관 추천, 요구 시 기록 제공(시행령 제2조)':'응급 아님 — 비응급 판단 근거를 기록',type==='emg'?'ok':'na']);
+  // 응급의료법 제11조 이송
+  const xferOn=x.xfer!=='na'||sel.some(r=>r.c==='res'||r.c==='exp');
+  if(xferOn)rows.push(['응급의료법 제11조 · 의료법','전원·이송 절차',{na:'전원 계획 미정 — 받을 기관과 이송 방법을 정할 것',ok:'받을 기관 수용 확인됨 — 의무기록 사본 함께 송부',pending:'수용 확인 중 — 확인 전 이송 금지',refuse:'환자·보호자가 전원 거부 — 강제 불가, 설명과 거부 의사를 서면 기록'}[x.xfer],{na:'warn',ok:'ok',pending:emg==='yes'?'no':'warn',refuse:'warn'}[x.xfer]]);
+  // 연명의료결정법
+  if(x.flags.includes('lst')||sel.some(r=>r.c==='lst'))rows.push(['연명의료결정법 제19조 제3항','담당의사 이행 거부 시','병원은 이행을 거부할 수 없음 — 윤리위원회 심의 후 담당의사 교체','warn']);
+  // 산안법
+  if(sel.some(r=>r.v))rows.push(['산업안전보건법 제41조','고객 폭언 등으로 인한 건강장해 예방','피해 직원 업무 중단·전환, 치료·상담, 고소·고발 지원',x.flags.includes('injury')?'warn':'ok']);
+  if(x.cap==='lim')rows.push(['민법 · 의료법 제24조의2 취지','의사결정능력 제한 환자','설명·거부 통지는 보호자(법정대리인)에게, 의식 저하·주취는 의학적 평가 먼저',x.guard==='yes'?'warn':'no']);
+  return {rows,L};
+}
+function matrixHTML(m){const col={ok:'var(--ok)',warn:'var(--warn)',no:'var(--no)',na:'var(--muted)'};
+  return `<div class="res-sec"><h4>법률별 판정</h4><table class="lm"><colgroup><col style="width:34%"><col><col style="width:74px"></colgroup>${m.rows.map(r=>`<tr><td><b>${esc(r[0])}</b><div class="hint">${esc(r[1])}</div></td><td>${esc(r[2])}</td><td class="c"><b style="color:${col[r[3]]}">${m.L[r[3]]}</b></td></tr>`).join('')}</table></div>`}
+
+/* 충족된 요건 / 빠진 확인사항 */
+function checklist(o,ctx){
+  const x=ctx||jx(),type=jType(),emg=radio('jEmg'),fee=radio('jFee');const sel=REASONS[type].filter(r=>jSel.has(r.n));const cats=new Set(sel.map(r=>r.c));const it=[];
+  const add=(t,ok)=>it.push([t,!!ok]);
+  add('거부 사유가 내규 서식 사유에 해당',sel.length>0);
+  add('진료비 미수·체납을 이유로 삼지 않음',fee==='no');
+  add('응급 여부를 의사가 판단함',emg!=='unk');
+  if(emg==='yes')add('응급처치를 마침',x.first==='done');
+  add('환자의 의사결정능력 확인',x.cap!=='unk');
+  if(x.cap==='lim')add('보호자(법정대리인)에게 설명',x.guard==='yes');
+  if(x.xfer!=='na'||cats.has('res')||cats.has('exp'))add('받을 기관의 수용 확인',x.xfer==='ok');
+  if(cats.has('exp')||(type==='emg'&&jSel.has(1)))add('원내 다른 과·의료진 진료 가능 여부 확인',false);
+  if(cats.has('nec')){add('입원치료 불필요 의학적 소견서',false);add('퇴원 권유·지시 기록(일자별)',false)}
+  if(sel.some(r=>r.v)){add('경중 판단 기준 6개 이상 답변',o.score&&o.score.ans>=6)}
+  add('내부 보고·서류 제출',$('#p1').checked);
+  add('구두 설명',!!$('#p2').value);
+  add('서면 교부(통지서)',$('#p2b').value==='교부'||$('#p2b').value==='생략요청');
+  add('대체 진료기관 안내',$('#p3').checked);
+  add('EMR 기록(경위·설명·반응)',$('#p4').checked);
+  add('증거자료 확보(CCTV·진술서 등)',$('#p5').checked);
+  return it;
+}
+function checklistHTML(it){const ok=it.filter(i=>i[1]),no=it.filter(i=>!i[1]);
+  return `<div class="res-sec"><h4>요건 점검 <span class="hint">(충족 ${ok.length} · 확인 필요 ${no.length})</span></h4><div class="ck2"><div><div class="ckh ok">충족된 요건</div>${ok.map(i=>`<div class="ck on">☑ ${esc(i[0])}</div>`).join('')||'<div class="hint">아직 없음</div>'}</div><div><div class="ckh no">빠진 확인사항</div>${no.map(i=>`<div class="ck">☐ ${esc(i[0])}</div>`).join('')||'<div class="hint">모두 갖춤</div>'}</div></div></div>`}
+
+/* 고위험 연락 안내 */
+const HANDOVER=['환자 상태와 응급처치 내용(시각 포함)','거부·중단 사유와 근거 규정(내규 조항·서식 연번)','환자·보호자에게 한 설명과 반응','대체 진료기관 안내·전원 진행 상황(수용 기관, 이송 방법)','보안요원·경찰 호출 시각과 출동 결과','목격자 이름과 CCTV 보존 요청 여부','피해 직원 상태와 보호 조치','진료거부 요청서 작성·제출 여부(접수번호)'];
+function contactsNow(viol){const c=S().ct,work=isWorkHour();const L=[];
+  if(viol)L.push(['폭력·위협이 계속되면','112 신고 · '+c.sec]);
+  if(work){L.push(['1. 현장 책임자','해당 진료과 책임자(교수)·부서장']);L.push(['2. 법무 보고',c.law]);L.push(['3. 보안 지원',c.sec])}
+  else{L.push(['1. 당직 책임자',c.duty]);L.push(['2. 원무 보고',c.emg]);L.push(['3. 보안 지원',c.sec]);L.push(['4. 다음 근무일',c.law+'에 보고'])}
+  return {work,L}}
+function escalationHTML(R,viol){const cn=contactsNow(viol);
+  return `<div class="esc"><div class="esc-h">⚠ ${R.g===3?'즉시 법무 검토가 필요합니다':'높은 위험 — 책임자 보고가 필요합니다'}</div>
+  <div class="hint" style="margin:2px 0 6px">${cn.work?'지금은 평일 주간(08~17시) 기준':'지금은 야간·주말 기준(공휴일도 이 순서)'} 연락 순서</div>
+  <table class="lm">${cn.L.map(r=>`<tr><td style="width:34%"><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td></tr>`).join('')}</table>
+  <details style="margin-top:8px"><summary><b>인수인계 확인 목록</b> <span class="hint">(눌러서 열기)</span></summary><div id="hoList">${HANDOVER.map((t,i)=>`<label class="ck"><input type="checkbox" data-ho="${i}"> ${esc(t)}</label>`).join('')}</div>
+  <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="hoCopy">인수인계 내용 복사</button></div></details></div>`}
+
+/* 요약 텍스트 */
+function summaryData(){const o=lastJudge||judge(),x=jx(),R=riskOf(o,x),m=lawMatrix(o,x),ck=checklist(o,x),type=jType();
+  const sel=REASONS[type].filter(r=>jSel.has(r.n));return {o,x,R,m,ck,type,sel}}
+function summaryText(){const d=summaryData(),st=['충족·가능','확인 필요','위반 위험','해당 없음'];const L=d.m.L;
+  const lines=[`[진료거부 판단 요약] ${dot(today())} ${new Date().toTimeString().slice(0,5)}`,`적용: ${d.type==='emg'?'응급의료(응급의료법 제6조)':'일반 진료(의료법 제15조)'}`,`사유: ${d.sel.map(r=>'['+r.n+'] '+r.t).join(', ')||'선택 안 함'}`,`판정: ${d.o.title}${d.o.op?' / 간사 의견 제안: '+d.o.op:''}`,`위험 등급: ${d.R.label} — ${d.R.why.join('; ')}`,'법률별 판정:',...d.m.rows.map(r=>`- ${r[0]}: ${L[r[3]]} (${r[2]})`),'빠진 확인사항: '+(d.ck.filter(i=>!i[1]).map(i=>i[0]).join(', ')||'없음'),'※ '+DISCLAIMER];
+  return lines.join('\n')}
+function copyText(t,msg){const done=()=>toast(msg||'복사했습니다');if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,()=>fallback());else fallback();
+  function fallback(){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){toast('복사하지 못했습니다')}ta.remove()}}
+function summaryCardHTML(){const d=summaryData(),L=d.m.L;const c=S().ct;
+  return `<div class="pf"><div class="ttl" style="font-size:15pt;letter-spacing:1px">진료거부 판단 요약 카드</div><div class="contact">${esc(c.hosp)} · 작성 ${dot(today())} ${new Date().toTimeString().slice(0,5)}</div>
+  <table><colgroup><col style="width:22%"><col></colgroup>
+  <tr><th>적용 법률</th><td>${d.type==='emg'?'응급의료 — 응급의료법 제6조 (서식 2호)':'일반 진료 — 의료법 제15조 (서식 1호)'}</td></tr>
+  <tr><th>거부 사유</th><td>${esc(d.sel.map(r=>'['+r.n+'] '+r.t).join(' / ')||'선택 안 함')}</td></tr>
+  <tr><th>판정</th><td><b>${esc(d.o.title)}</b>${d.o.op?' · 간사 의견 제안: '+esc(d.o.op):''}</td></tr>
+  <tr><th>위험 등급</th><td><b>${esc(d.R.label)}</b> — ${esc(d.R.why.join(' / '))}</td></tr></table>
+  <h5>법률별 판정</h5><table><colgroup><col style="width:30%"><col><col style="width:14%"></colgroup><tr><th>근거</th><th>내용</th><th>판정</th></tr>${d.m.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[2])}</td><td class="c">${L[r[3]]}</td></tr>`).join('')}</table>
+  <h5>요건 점검</h5><table><colgroup><col><col></colgroup><tr><th>충족된 요건</th><th>빠진 확인사항</th></tr><tr><td style="vertical-align:top">${d.ck.filter(i=>i[1]).map(i=>'☑ '+esc(i[0])).join('<br>')||'-'}</td><td style="vertical-align:top">${d.ck.filter(i=>!i[1]).map(i=>'☐ '+esc(i[0])).join('<br>')||'-'}</td></tr></table>
+  <h5>해야 할 일</h5><div class="box">${esc(d.o.todo.slice(0,8).map(t=>'· '+t).join('\n'))}</div>
+  <div class="line" style="margin-top:8px;font-size:9pt">※ ${esc(DISCLAIMER)} 자료 기준일: 내규 ${ASOF.rule} · 법령 ${ASOF.law} · 판례·해석 ${ASOF.cases}</div></div>`}
+
+/* 비실명화 */
+function maskName(v){v=String(v||'').trim();if(!v||/[○*]/.test(v))return v;const a=[...v];if(a.length===1)return '○';if(a.length===2)return a[0]+'○';return a[0]+'○'.repeat(a.length-2)+a[a.length-1]}
+function maskNo(v){v=String(v||'').trim();if(!v||/[*○]/.test(v))return v;const a=[...v];if(a.length<=4)return '*'.repeat(a.length);return a.slice(0,2).join('')+'*'.repeat(a.length-4)+a.slice(-2).join('')}
+const MASK_F={fPt:maskName,fRegNo:maskNo,fTel:maskNo};
+function maskCase(c){if(!c||c.deleted)return c;const o={...c};Object.keys(MASK_F).forEach(k=>{if(o[k])o[k]=MASK_F[k](o[k])});return o}
+function isMasked(v){return /[○*]/.test(String(v||''))}
+function maskOpts(){const s=(loadDB().settings||{}).mask||{};return {share:!!s.share,export:s.export!==false}}
+
+/* 교육·퀴즈 */
+const QUIZ=[
+ {g:'응급',q:'응급실에 술에 취한 환자가 와서 의료진에게 욕설과 위협을 합니다. 머리에 상처가 있고 말이 어눌합니다. 가장 먼저 할 일은?',o:['폭언이 있었으니 진료거부 요청서부터 작성한다','보안요원을 부르고, 의식 저하·외상을 평가해 응급처치를 먼저 한다','보호자가 올 때까지 대기시킨다','경찰이 올 때까지 진료를 미룬다'],a:1,e:'응급환자는 거부 사유가 있어도 응급상황이 해소될 때까지 거부할 수 없습니다(내규 제5조 제3항, 의료법 제15조 제2항). 주취는 참작 사유가 아니지만 의식 저하·외상 평가가 먼저이고, 안전은 보안요원·112로 확보합니다.'},
+ {g:'진료비',q:'외래 접수 때 이전 진료비 미납이 확인되었습니다. 원무 직원이 "미납금을 내기 전에는 진료 접수가 안 된다"고 해도 될까요?',o:['된다 — 미납은 정당한 사유다','안 된다 — 진료비 미납은 진료거부의 정당한 사유가 아니다','응급이 아니면 된다','3회 이상 미납이면 된다'],a:1,e:'진료비 미수·체납을 이유로 한 진료거부는 금지됩니다(내규 제5조 단서). 서울고법 93노410은 보험·진료비 사정을 이유로 돌려보낸 것을 진료거부로 유죄 판단했습니다. 미수금은 진료와 분리해 원무 절차로 처리합니다.'},
+ {g:'응급',q:'응급실에서 난동을 부리던 환자에게 의사가 "선납금을 내지 않으면 진료할 수 없다"고 말했습니다. 어떻게 평가될까요?',o:['난동 환자이므로 정당하다','진료거부로 처벌·자격정지 대상이 될 수 있다','선납금 요구는 진료거부가 아니다','환자가 벌금을 받았으면 문제없다'],a:1,e:'행정심판 2020-20114: 응급실 난동 환자에게 선납금을 요구하며 진료를 거부한 의사에게 벌금 200만 원과 자격정지 1개월이 유지되었습니다. 폭력 사유로 거부하더라도 진료비 문제를 섞으면 안 됩니다.'},
+ {g:'폭언·폭행',q:'원무 창구에서 환자와 직원이 말다툼을 했습니다. 폭언·폭행은 없었습니다. 직원이 이 환자의 접수를 거부할 수 있을까요?',o:['거부할 수 있다','단순 다툼만으로는 정당한 이유가 아니다','부서장 허락이 있으면 된다','다음 날부터는 거부할 수 있다'],a:1,e:'보건복지부 의료정책팀-3246: 환자와 종사자 사이의 다툼을 이유로 특정 환자 진료를 거부하는 것은 정당한 이유가 아닙니다. 모욕·폭언·폭행 등으로 진료환경이 훼손된 경우에만 내규 절차로 검토합니다.'},
+ {g:'폭언·폭행',q:'예약 시각보다 1시간 20분 늦게 온 환자가 "꼭 원장에게 보겠다"며 소리를 지릅니다. 다른 의사 진료나 다른 시간을 안내한 것은?',o:['진료거부다','정당한 대응이다(대체 진료 안내)','예약 환자는 무조건 진료해야 한다','환자 동의 없이는 안 된다'],a:1,e:'서울남부지법 2025노555: 지각 환자에게 다른 의사 진료를 안내한 것은 정당하고, 「진료거부」라며 30분간 소란을 피운 환자는 업무방해 유죄(벌금 300만 원)였습니다. 대체 진료 안내를 기록해 두세요.'},
+ {g:'퇴원',q:'급성기 치료가 끝났는데 환자가 퇴원을 거부하며 장기 입원 중입니다. 퇴원 조치가 정당하려면 무엇을 갖춰야 할까요?',o:['병실이 부족하다는 사정만 있으면 된다','입원치료 불필요 소견서, 일자별 퇴원 권유 기록, 전원 기관 안내','요양급여 삭감 통지만 있으면 된다','보호자 동의서만 있으면 된다'],a:1,e:'서울중앙지법 2015가합16762는 급성기 치료 종결·재활은 입원이 필요 없는 사정 등을 들어 퇴원 조치를 정당하다고 보았습니다. 병실 부족·삭감·입원 약정만으로는 정당사유가 되지 않습니다.'},
+ {g:'지시 불이행',q:'안과에서 9세 아이가 진료 중 지시를 잘 따르지 않자 의사가 진료를 중단하고 내보냈습니다.',o:['정당하다 — 지시 불이행이다','진료거부에 해당한다','보호자가 있으면 정당하다','소아는 진료거부 규정이 적용되지 않는다'],a:1,e:'보건복지부 의료정책팀-140: 아동이 지시를 따르지 않는다는 이유로 진료를 중단하고 내보낸 것은 정당한 사유가 없는 진료거부입니다. 고의적 지시 불응도 2~3회 이상 경고 후 퇴원·전원이 원칙입니다(의정 65507-675).'},
+ {g:'생명윤리',q:'여호와의 증인 환자가 수혈을 거부합니다. 수혈 없이는 수술이 불가능한 것이 명백합니다. 맞는 대응은?',o:['진료 자체를 거부한다','수술은 하지 않되 나머지 차선의 진료는 계속하고, 거부 의사를 서면으로 받는다','억지로 수혈한다','다른 병원으로 바로 보낸다'],a:1,e:'의정 65507-1263: 수혈 거부만으로 진료 자체를 거부할 수는 없지만, 수혈 없이 수술이 불가능하면 수술을 피하고 차선의 조치를 하는 것은 정당합니다. 거부 의사는 자필 서명 각서로도 증명력이 있고, 분쟁 우려가 크면 공증이 바람직합니다.'},
+ {g:'생명윤리',q:'연명의료 중단 결정을 담당의사가 양심상 이행하지 않겠다고 합니다. 병원은?',o:['병원도 이행을 거부할 수 있다','의료기관윤리위원회 심의를 거쳐 담당의사를 교체한다','환자를 퇴원시킨다','보호자에게 다른 병원을 찾으라고 한다'],a:1,e:'연명의료결정법 제19조 제3항: 담당의사가 이행을 거부하면 병원은 윤리위원회 심의를 거쳐 담당의사를 교체해야 합니다. 병원 차원에서 이행을 거부할 수는 없습니다.'},
+ {g:'요청 성립',q:'환자가 병원 직원 휴대폰으로 진료 요청 문자를 보냈지만 의사에게 전달되지 않았습니다. 의사의 진료거부가 성립할까요?',o:['성립한다','의사가 요청을 받았다는 증명이 없으면 성립하기 어렵다','문자만 보내면 무조건 성립한다','병원장이 책임진다'],a:1,e:'수원지법 2019고정597: 의사가 진료 요청을 받았다는 점이 증명돼야 하며, 전달되지 않은 문자로는 진료거부가 성립하지 않습니다(무죄). 다만 병원은 요청 접수·전달 경로를 기록해 두어야 합니다.'},
+ {g:'전원',q:'다른 치과에서 1차 시술을 받은 환자를 진찰한 결과, 원래 기관에서 계속 치료받는 것이 효과적이라고 판단해 그곳을 권유했습니다.',o:['진료거부다','진찰 후 의학적 판단에 따른 권유라면 진료거부가 아니다','환자가 원하면 무조건 진료해야 한다','타 기관 환자는 받을 수 없다'],a:1,e:'보건복지부 의료정책팀-4579: 진찰 후 의학적 판단으로 1차 시술 기관에서의 치료를 권유한 것은 진료거부가 아닙니다. 진찰을 먼저 하고 판단 근거를 기록하는 것이 핵심입니다.'},
+ {g:'전원',q:'응급환자를 받을 병원의 수용 여부를 확인하지 않고 구급차로 보냈습니다. 문제가 되는 점은?',o:['문제없다 — 병원 사정이 어려웠다','이송 전 응급처치·수용 확인·의무기록 송부 등 이송 절차 위반 소지가 있다','보호자 동의만 있으면 된다','119가 책임진다'],a:1,e:'응급의료법 제11조: 이송할 때는 필요한 응급처치를 하고, 이송받을 기관을 확인해 의무기록을 함께 보내야 합니다. 대법원 99다48245는 설명 없이 전원한 것을 의사의 과실로 보았습니다.'},
+ {g:'집단행동',q:'간호사들이 임금 인상을 요구하며 집단으로 조퇴·결근했습니다.',o:['정당한 쟁의행위라 문제없다','간호·진료보조도 「진료」에 포함되어 진료거부 금지 위반이 된다','간호사는 의료법 적용 대상이 아니다','하루라면 괜찮다'],a:1,e:'의정 01254-1129: 간호·진료보조도 진료에 포함되고, 노동관계법이 정한 절차를 따르지 않은 집단 조퇴·결근은 진료거부 금지 위반입니다.'},
+ {g:'폭언·폭행',q:'보건지소 의사를 모욕·폭행한 환자가 "부당한 진료거부에 맞선 정당방위"라고 주장합니다. 법원의 판단은?',o:['정당방위가 인정된다','정당방위가 아니다 — 다만 폭행 장소가 진료 장소인지 입증이 필요했다','진료거부가 있었으면 폭행은 무죄다','의사도 처벌된다'],a:1,e:'대구지법 2025노2537: 진료거부 주장은 모욕·폭행의 정당방위가 될 수 없습니다. 다만 밀친 곳이 주차장일 수 있어 의료법 제12조 제3항(의료행위 장소 폭행)은 증명이 부족했습니다 — 발생 장소를 정확히 기록하세요.'},
+];
+let QZ=null;
+function quizStart(cat){const pool=QUIZ.filter(q=>!cat||q.g===cat);const order=pool.map((q,i)=>i).sort(()=>Math.random()-.5);
+  QZ={pool,order,i:0,score:0,wrong:[],cat,picked:null,shuf:order.map(i=>pool[i].o.map((t,j)=>j).sort(()=>Math.random()-.5))};renderQuiz()}
+function renderQuiz(){const el=$('#quizBox');if(!QZ){el.innerHTML='';return}
+  const st=LGet();const best=(st.quizBest||{})[QZ.cat||'all'];
+  if(QZ.i>=QZ.order.length){const n=QZ.order.length,s=QZ.score;const b=st.quizBest||{};if(!b[QZ.cat||'all']||s/n>b[QZ.cat||'all'])b[QZ.cat||'all']=s/n;LSet({quizBest:b});
+    el.innerHTML=`<div class="verdict ${s/n>=.8?'v-ok':s/n>=.5?'v-warn':'v-no'}"><div class="big">${n}문제 중 ${s}문제 맞힘 (${Math.round(s/n*100)}점)</div><div style="margin-top:4px;font-size:13px">${s/n>=.8?'잘하셨습니다. 현장에서 판단하기 화면과 함께 써 보세요.':'틀린 문제의 해설을 다시 읽어 보세요.'}</div></div>`+(QZ.wrong.length?`<div class="res-sec"><h4>틀린 문제 다시 보기</h4>${QZ.wrong.map(k=>{const q=QZ.pool[k];return `<div class="qrev"><b>${esc(q.q)}</b><div>정답: ${esc(q.o[q.a])}</div><div class="hint">${esc(q.e)}</div></div>`}).join('')}</div>`:'')+`<div class="btns" style="margin-top:12px"><button class="btn" data-q="restart">다시 풀기</button></div>`;return}
+  const k=QZ.order[QZ.i],q=QZ.pool[k],sh=QZ.shuf[QZ.i];
+  let h=`<div class="qhead"><span class="tag">${esc(q.g)}</span><span class="hint">${QZ.i+1} / ${QZ.order.length} · 맞힌 문제 ${QZ.score}${best!=null?` · 최고 ${Math.round(best*100)}점`:''}</span></div><div class="qq">${esc(q.q)}</div><div class="qopts">`;
+  sh.forEach((j,idx)=>{let cls='qo';if(QZ.picked!=null){if(j===q.a)cls+=' right';else if(j===QZ.picked)cls+=' wrongp'}h+=`<button class="${cls}" data-qo="${j}" ${QZ.picked!=null?'disabled':''}><span>${'가나다라'[idx]}</span>${esc(q.o[j])}</button>`});
+  h+='</div>';
+  if(QZ.picked!=null)h+=`<div class="verdict ${QZ.picked===q.a?'v-ok':'v-no'}" style="margin-top:12px"><div class="big">${QZ.picked===q.a?'정답입니다':'아쉽습니다 — 정답은 「'+esc(q.o[q.a])+'」'}</div><div style="margin-top:6px;font-size:13.5px;color:#222">${esc(q.e)}</div></div><div class="btns"><button class="btn" data-q="next">${QZ.i+1<QZ.order.length?'다음 문제 →':'결과 보기'}</button></div>`;
+  el.innerHTML=h}
+
 /* ================= ① 판단하기 ================= */
 let jSel=new Set();const jCrit={};
 function jType(){return radio('jType')||'med'}
@@ -984,6 +1210,11 @@ function renderCrit(){
 }
 $('#critList').addEventListener('change',e=>{if(e.target.name){jCrit[e.target.name]=e.target.value;updateJudge()}});
 $('#critList').addEventListener('input',e=>{if(e.target.id==='c11')updateJudge()});
+['segCap','segGuard','segPlace','segFirst','segXfer'].forEach(id=>$('#'+id).addEventListener('change',()=>{syncSeg();updateJudge()}));
+$('#jFlags').innerHTML=FLAGS.map(f=>`<label><input type="checkbox" value="${f[0]}">${f[1]}</label>`).join('');$('#jFlags').addEventListener('change',updateJudge);
+$('#result').addEventListener('click',e=>{const b=e.target.closest('[data-act="hoCopy"]');if(!b)return;const done=$$('#hoList input').map(i=>(i.checked?'☑ ':'☐ ')+HANDOVER[+i.dataset.ho]);copyText('[진료거부 사안 인수인계] '+dot(today())+' '+new Date().toTimeString().slice(0,5)+'\n'+done.join('\n'),'인수인계 내용을 복사했습니다')});
+$('#sumPrint').addEventListener('click',()=>printWith(summaryCardHTML(),false));
+$('#sumCopy').addEventListener('click',()=>copyText(summaryText(),'판단 요약을 복사했습니다 — 메신저·문서에 붙여 넣으세요'));
 ['segType','segStage','segEmg','segFee','segUrg'].forEach(id=>$('#'+id).addEventListener('change',e=>{
   if(id==='segType'){jSel.clear();renderReasonTable()}
   syncSeg();updateJudge()}));
@@ -1084,6 +1315,20 @@ function judge(){
     }else if(emg==='unk'){if(level==='ok')level='warn';needInfo=true;out.warn.unshift('응급상황 여부를 먼저 의학적으로 확인하세요.')}
   }
 
+  // 환자·상황 확인
+  const X=jx();
+  if(X.cap==='lim'){out.warn.push('의사결정능력이 제한된 환자입니다. 거부·전원 설명과 통지는 보호자(법정대리인)에게 하고, 의식 저하·주취·섬망은 의학적 평가를 먼저 하세요.');if(X.guard!=='yes')out.todo.push('보호자(법정대리인)에게 연락해 설명하고, 연락 시도 시각을 기록하세요.')}
+  if(X.cap==='unk')out.todo.push('환자의 의사결정능력(의식·판단력)을 확인해 기록하세요.');
+  if(emg==='yes'&&X.first!=='done'){if(level==='ok'){level='warn';title='응급처치 후 판단(즉시 거부 불가)'}out.todo.unshift('응급처치부터 마치세요 — 끝날 때까지 거부·전원 결정은 보류합니다.')}
+  if(X.xfer==='pending'){out.todo.push('받을 기관의 수용이 확인되기 전에는 이송하지 마세요. 확인 후 의무기록 사본을 함께 보냅니다(응급의료법 제11조).');out.basis.push('응급의료법 제11조')}
+  if(X.xfer==='refuse')out.warn.push('환자·보호자가 전원을 거부하면 강제할 수 없습니다. 필요한 진료를 계속하면서 설명 내용과 거부 의사를 자필 서명 문서로 받아 두세요(의정 65507-1263 취지).');
+  if(X.place==='night')out.todo.push('야간·휴일: 당직 책임자에게 즉시 보고하고, 다음 근무일 오전에 원무팀 법무Unit에 보고하세요.');
+  if(X.place==='er'&&type==='med')out.warn.push('응급실 사안입니다. 응급의료 요청이면 적용 법률을 「응급의료」로 바꿔 판단하세요.');
+  if(X.flags.includes('lst')&&!cats.has('lst')){if(level==='ok'){level='warn';title='윤리위원회 절차로 처리'}out.warn.push('연명의료·치료 중단 쟁점은 진료거부로 처리하지 말고 의료기관윤리위원회 절차(담당의 교체 등)를 따르세요(연명의료결정법 제19조 제3항).');out.basis.push('연명의료결정법 제19조 제3항')}
+  if(X.flags.includes('injury'))out.todo.push('다친 직원의 치료·진단서 발급, 업무 중단·전환, 고소 지원을 진행하세요.');
+  if(X.flags.includes('police')||X.flags.includes('suit'))out.todo.push('수사·소송에 대비해 CCTV 보존 요청(보존 기간 확인), 목격자 진술, EMR 기록을 바로 확보하세요.');
+  if(X.flags.includes('media'))out.todo.push('언론·SNS·민원 예고는 홍보 담당과 법무Unit에 바로 공유하고, 개별 직원이 대응하지 않게 하세요.');
+
   // 이미 진료 중
   if(stage==='ongoing')out.todo.push('이미 시작한 진료를 중단하는 경우, 중단 시점의 환자 상태와 후속 진료 연계를 꼭 기록하세요.');
 
@@ -1105,25 +1350,32 @@ function judge(){
 
   out.level=level;out.title=title;return out;
 }
+
 function updateJudge(){
   const type=jType();
   const hasAct=REASONS[type].some(r=>jSel.has(r.n)&&r.v);
   $('#critCard').classList.toggle('hide',!hasAct);
   $('#procNo').textContent=hasAct?'5':'4';
   $('#etcRow').classList.toggle('hide',!REASONS[type].some(r=>jSel.has(r.n)&&r.c==='etc'));
-  const o=judge();lastJudge=o;
+  const o=judge();lastJudge=o;const X=jx(),R=riskOf(o,X);o.risk=R;
+  $('#rowFirst').classList.toggle('hide',radio('jEmg')!=='yes');
   const cls={ok:'v-ok',warn:'v-warn',no:'v-no',info:'v-info'}[o.level];
-  let h=`<div class="verdict ${cls}"><div class="big">${esc(o.title)}</div>`;
+  let h=`<div class="verdict ${cls}"><div class="big">${esc(o.title)}</div><div style="margin-top:6px;font-size:13px">위험 등급 <span class="rbadge rg${R.g}">${esc(R.label)}</span></div>`;
   if(o.op)h+=`<div style="margin-top:4px;font-size:13px">간사 의견 제안 : <b>${esc(o.op)}</b>${o.scope?` · 향후 대처 제안 : <b>${esc(o.scope)}</b>`:''}</div>`;
   h+='</div>';
+  const viol=REASONS[type].some(r=>jSel.has(r.n)&&r.v);
+  if(R.g>=2)h+=escalationHTML(R,viol);
   if(o.score&&o.score.ans)h+=scoreHTML(o.score,'기준 답변');
   const sec=(t,a)=>a.length?`<div class="res-sec"><h4>${t}</h4><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
-  h+=sec('주의할 점',o.warn)+sec('해야 할 일',o.todo)+sec('검토 메모',o.why)+casesHTML(casesFor(type,[...jSel],radio('jFee')))+(jSel.size?simBlock(similarCases(type,[...jSel],'',curUid)):'')+sec('근거',[...new Set(o.basis)]);
+  h+=(R.g>=0?sec('위험 등급 이유',R.why):'')+matrixHTML(lawMatrix(o,X))+(jSel.size?checklistHTML(checklist(o,X)):'');
+  if(viol)h+=`<a class="vlink" href="${VIOLENCE_URL}" target="_blank" rel="noopener">사건 기록·진술서 작성 — 의료기관 폭행 등 해결도우미 열기 ↗</a>`;
+  h+=sec('주의할 점',o.warn)+sec('해야 할 일',o.todo)+sec('검토 메모',o.why)+casesHTML(casesFor(type,[...jSel],radio('jFee')))+(jSel.size?simBlock(similarCases(type,[...jSel],'',curUid)):'')+sec('근거',[...new Set(o.basis)])+disclaimerHTML();
   $('#result').innerHTML=h;
 }
 $('#resetJudge').addEventListener('click',()=>{
   jSel.clear();Object.keys(jCrit).forEach(k=>delete jCrit[k]);
   setRadio('jType','med');setRadio('jStage','new');setRadio('jEmg','no');setRadio('jFee','no');setRadio('jUrg','normal');
+  setRadio('jCap','unk');setRadio('jGuard','unk');setRadio('jPlace','out');setRadio('jFirst','unk');setRadio('jXfer','na');$$('#jFlags input').forEach(i=>i.checked=false);
   ['p1','p3','p4','p5'].forEach(id=>$('#'+id).checked=false);$('#p2').value='';$('#p2b').value='';$('#jEtc').value='';
   renderReasonTable();renderCrit();updateJudge();toast('초기화했습니다');
 });
@@ -1144,7 +1396,7 @@ $('#toForm').addEventListener('click',()=>{
   if($('#p4').checked)$('#fP4c').checked=true;
   if(!$('#fP1').value)$('#fP1').value=type==='emg'?'원무팀 응급원무Unit':'원무팀 법무Unit';
   if(!$('#fDate').value)$('#fDate').value=today();
-  fCrit={...jCrit};fJudge={stage:radio('jStage'),emg:radio('jEmg'),fee:radio('jFee'),urg:radio('jUrg'),title:o.title,level:o.level};
+  fCrit={...jCrit};const RX=riskOf(o);fJudge={stage:radio('jStage'),emg:radio('jEmg'),fee:radio('jFee'),urg:radio('jUrg'),title:o.title,level:o.level,risk:RX.g,riskLabel:RX.label,sit:jx()};
   showTab('form');toast('판단 내용을 요청서로 옮겼습니다');
 });
 
@@ -1299,7 +1551,7 @@ $('#lTable').addEventListener('click',e=>{
 });
 function download(name,text,mime){const b=new Blob([text],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 $('#lCsv').addEventListener('click',()=>{
-  const L=filtered();const head=['접수번호','요청일','구분','요청자 신분','요청 부서','요청자','관련자','진료과','담당교수','등록번호','환자','사유(연번)','기타 사유','증거자료','간사 의견','구두 설명','대체기관','대상자 반응','거부 범위','향후 대처','대처 방법','상정','결정','심의일','통지일'];
+  const L=maskOpts().export?filtered().map(maskCase):filtered();const head=['접수번호','요청일','구분','요청자 신분','요청 부서','요청자','관련자','진료과','담당교수','등록번호','환자','사유(연번)','기타 사유','증거자료','간사 의견','구두 설명','대체기관','대상자 반응','거부 범위','향후 대처','대처 방법','상정','결정','심의일','통지일'];
   const rows=L.map(c=>[c.id,c.fDate,c.type==='emg'?'응급의료':'일반 진료',c.fRole,c.fDept,c.fReq,c.fRel,c.fClinic,c.fProf,c.fRegNo,c.fPt,reasonLabel(c),c.fEtcReason,(c.fEvid||[]).join('/'),c.fOp,c.fP2,c.fP3,c.fReact,(c.fScope||[]).join('/'),c.fFuture,(c.fMethod||[]).join('/'),c.fPut,c.fDec,c.fCDate,c.fNDate]);
   const csv=[head,...rows].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
   download('진료거부_사례대장_'+today()+'.csv','﻿'+csv,'text/csv;charset=utf-8');
@@ -1436,6 +1688,14 @@ function analyzeCase(text){
     C('c10',sp?'yes':'no',sp);
     if(findHit(text,['술에 ?취','주취','만취','음주']))r.drunk=true;
   }
+  r.sit={};
+  if(findHit(text,['술에 ?취','주취','만취','의식 ?(저하|혼탁|없)','섬망','치매','정신질환','조현','인지 ?저하','[0-9]{1,2} ?세 ?(아이|아동|소아|어린이)','소아','미성년']))r.sit.cap='lim';
+  if(findHit(text,['보호자(가|와|는|도)? ?(동반|함께|같이|옆에|있)','보호자(에게|와) ?(연락|설명|통화)','가족(이|과) ?함께']))r.sit.guard='yes';
+  r.sit.place=findHit(text,['야간','새벽','밤 ?\d','휴일','주말','공휴일','당직'])?'night':findHit(text,['응급실','응급센터'])?'er':findHit(text,['병동','입원 ?중','병실'])?'ward':'out';
+  if(findHit(text,['응급처치(를)? ?(마치|마쳤|완료|끝|후)','처치 ?(후|완료)','안정(된|되었|화) ?(후|뒤)']))r.sit.first='done';else if(findHit(text,['처치 ?중','응급처치(를)? ?(하는|진행)']))r.sit.first='doing';
+  if(findHit(text,['수용(을)? ?(확인|승낙|허락|가능)','받아 ?주기로','전원 ?(병원|기관)(이)? ?(정해|확정)']))r.sit.xfer='ok';else if(findHit(text,['전원(을)? ?(거부|원하지|싫)','옮기지 ?않겠','다른 ?병원(은|에)? ?(안|싫)']))r.sit.xfer='refuse';else if(findHit(text,['전원(을)? ?(알아보|문의|요청 ?중|수소문)','수용 ?(여부|확인 ?중)']))r.sit.xfer='pending';
+  const fl=[];if(r.crit&&(r.crit.c3==='body'||r.crit.c3==='both'))fl.push('injury');if(r.crit&&(r.crit.c5==='report'||r.crit.c5==='sue'))fl.push('police');if((r.crit&&r.crit.c10==='yes')||findHit(text,['언론','기자','방송','민원(을)? ?(넣|제기|예고)','국민신문고','청와대','신고하겠']))fl.push('media');
+  if(findHit(text,['연명의료','연명 ?치료','치료 ?중단','DNR','심폐소생술 ?거부']))fl.push('lst');if(findHit(text,['소송','변호사','법적 ?(조치|대응)','손해배상']))fl.push('suit');r.sit.flags=fl;
   // 8) 절차·증거
   r.proc.p1=findHit(text,['보고(했|함|하였)','법무','원무팀에 ?(알|보고)','서류(를)? ?제출']);
   const ex=findHit(text,['설명(했|함|하였|하고)','안내(했|함|하였)하?','고지(했|함)']),exNo=findHit(text,['설명(하지|을 하지) ?못','설명할 수 없']);
@@ -1467,6 +1727,8 @@ function applyCase(r){
   setRadio('jStage',r.stage);setRadio('jEmg',r.emg);setRadio('jFee',r.fee);setRadio('jUrg',r.urg);
   Object.keys(jCrit).forEach(k=>delete jCrit[k]);Object.assign(jCrit,r.crit);
   $('#p1').checked=!!r.proc.p1;$('#p2').value=r.proc.p2||'';$('#p2b').value=r.proc.p2b||'';$('#p3').checked=!!r.proc.p3;$('#p4').checked=!!r.proc.p4;$('#p5').checked=!!r.proc.p5;
+  const s=r.sit||{};setRadio('jCap',s.cap||'unk');setRadio('jGuard',s.guard||'unk');setRadio('jPlace',s.place||'out');setRadio('jFirst',s.first||'unk');setRadio('jXfer',s.xfer||'na');
+  $$('#jFlags input').forEach(i=>i.checked=(s.flags||[]).includes(i.value));
   renderReasonTable();renderCrit();updateJudge();
 }
 function markText(text,hits){
@@ -1519,7 +1781,12 @@ function runCase(){
   const sec=(t,a)=>a.length?`<div class="res-sec"><h4>${t}</h4><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
   if(o.score&&o.score.ans)h+=scoreHTML(o.score,'기준 자동 평가');
   const w=o.warn.slice();if(r.drunk)w.push('주취는 참작 사유가 아니지만, 의식 저하·외상 등 의학적 평가가 먼저 필요합니다.');
-  h+=sec('주의할 점',w)+sec('해야 할 일',o.todo)+casesHTML(casesFor(r.type,r.reasons,r.fee));
+  const RC=o.risk||riskOf(o);const vio=r.reasons.some(n=>(REASONS[r.type].find(x=>x.n===n)||{}).v);
+  h=h.replace('</div><div style="margin-top:4px;font-size:13px">규칙 점검','<div style="margin-top:6px;font-size:13px">위험 등급 <span class="rbadge rg'+RC.g+'">'+esc(RC.label)+'</span></div></div><div style="margin-top:4px;font-size:13px">규칙 점검');
+  if(RC.g>=2)h+=escalationHTML(RC,vio);
+  h+=matrixHTML(lawMatrix(o));
+  if(vio)h+=`<a class="vlink" href="${VIOLENCE_URL}" target="_blank" rel="noopener">사건 기록·진술서 작성 — 의료기관 폭행 등 해결도우미 열기 ↗</a>`;
+  h+=sec('주의할 점',w)+sec('해야 할 일',o.todo)+casesHTML(casesFor(r.type,r.reasons,r.fee))+disclaimerHTML();
   $('#caseResult').innerHTML=h;
   ['caseMarkCard','caseFactCard','caseRuleCard','caseSimCard'].forEach(id=>$('#'+id).classList.remove('hide'));
   $('#caseSim').innerHTML=simHTML(similarCases(r.type,r.reasons,text,null),true);
@@ -1543,7 +1810,7 @@ $('#caseToForm').addEventListener('click',()=>{
 
 /* ================= 4차 개선 : 설정·배점 ================= */
 const DEF_W=()=>{const w={};CRITS.forEach(c=>{w[c.k]={};c.o.forEach(o=>w[c.k][o[0]]=o[2])});return w};
-const DEF_CT={law:'원무팀 법무Unit 노상엽 과장(원내 2349)',emg:'응급원무Unit(원내 2333)',hosp:'가톨릭대학교 부천성모병원'};
+const DEF_CT={law:'원무팀 법무Unit 노상엽 과장(원내 2349)',emg:'응급원무Unit(원내 2333·2327)',hosp:'가톨릭대학교 부천성모병원',sec:'보안·안내실(원내 2345)',duty:'해당 진료과 당직 전문의·총당직'};
 function S(){const s=(loadDB().settings)||{};const w=DEF_W();if(s.w)Object.keys(s.w).forEach(k=>{if(w[k])Object.assign(w[k],s.w[k])});
   return {w,th:s.th||{hi:7,mid:4},conf:s.conf||null,dict:{add:(s.dict&&s.dict.add)||{},ex:(s.dict&&s.dict.ex)||{}},reports:s.reports||{},ct:{...DEF_CT,...(s.ct||{})},pin:s.pin||'',updated:s.updated||''}}
 function putS(st){const db=loadDB();st.updated=new Date().toISOString();db.settings=st;saveDB(db)}
@@ -1562,6 +1829,8 @@ function nextIdFrom(cases,y){const n=cases.filter(c=>!c.deleted&&(c.id||'').star
 function nextId(db,y){return nextIdFrom(db.cases,y)}
 function mergeDB(a,b){
   const m=new Map();[...((a&&a.cases)||[]),...((b&&b.cases)||[])].forEach(c=>{if(!c)return;const k=ckey(c);const o=m.get(k);if(!o||(c.updated||'')>(o.updated||''))m.set(k,c)});
+  const loc=new Map();((a&&a.cases)||[]).forEach(c=>{if(c)loc.set(ckey(c),c)});
+  [...m.keys()].forEach(k=>{const c=m.get(k),l=loc.get(k);if(!c||!l||c===l||c.deleted)return;let fix=null;Object.keys(MASK_F).forEach(f=>{if(isMasked(c[f])&&l[f]&&!isMasked(l[f])&&MASK_F[f](l[f])===c[f]){fix=fix||{...c};fix[f]=l[f]}});if(fix)m.set(k,fix)});
   const cases=[...m.values()].sort((x,y)=>(x.created||x.updated||'').localeCompare(y.created||y.updated||'')||String(x.id).localeCompare(String(y.id)));
   cases.forEach(c=>{if(!c.deleted&&!c.id){c.id=nextIdFrom(cases,(isDate(c.fDate)?c.fDate:today()).slice(0,4));c.updated=new Date().toISOString()}});
   const seen=new Set();cases.forEach(c=>{if(c.deleted||!c.id)return;if(seen.has(c.id)){c.id=nextIdFrom(cases,String(c.id).slice(0,4));c.renumbered=true;c.updated=new Date().toISOString()}seen.add(c.id)});
@@ -1642,10 +1911,23 @@ $('#wPrint').addEventListener('click',()=>{
   printWith(h,false);
 });
 
+/* ---------- 회의 안건표 ---------- */
+function agendaRows(){const mk=maskOpts().export;return filtered().slice().reverse().map((c,i)=>{const cc=mk?maskCase(c):c;const j=c.judge||{};
+  return [i+1,c.id||'',dot(c.fDate),c.type==='emg'?'응급':'일반',c.fDept||'',cc.fPt||'',reasonLabel(c),j.riskLabel||'-',c.fOp||'-',c.fDec||'']})}
+$('#lAgenda').addEventListener('click',()=>{const R=agendaRows();const y=$('#lYear').value||'전체',hf=$('#lHalf').value;
+  const period=`${y}${y==='전체'?'':'년'} ${hf==='1'?'상반기':hf==='2'?'하반기':'전체'}`;
+  let h=`<div class="pf"><div class="ttl" style="font-size:15pt;letter-spacing:1px">진료거부 등 심의위원회 회의 안건</div><div class="contact">대상 : ${esc(period)} · ${R.length}건 · 작성 ${dot(today())} · 원무팀 법무Unit${maskOpts().export?' · 환자 정보 비실명':''}</div>
+  <table><colgroup><col style="width:4%"><col style="width:9%"><col style="width:9%"><col style="width:5%"><col style="width:10%"><col style="width:7%"><col style="width:13%"><col style="width:9%"><col style="width:12%"><col style="width:10%"><col></colgroup>
+  <tr><th>연번</th><th>접수번호</th><th>요청일</th><th>구분</th><th>요청 부서</th><th>환자</th><th>사유(서식 연번)</th><th>위험 등급</th><th>간사 의견</th><th>결정</th><th>심의 메모</th></tr>
+  ${R.map(r=>`<tr>${r.map((v,i)=>`<td class="${i===6?'':'c'}">${esc(v)}</td>`).join('')}<td></td></tr>`).join('')||'<tr><td colspan="11" class="c">해당 기간 사례 없음</td></tr>'}</table>
+  <div class="line" style="margin-top:8px;font-size:9pt">※ 위험 등급은 판단하기에서 요청서로 옮길 때의 자동 평가입니다. ${esc(DISCLAIMER)}</div><div class="sig" style="margin-top:22px">위원장 확인 : ____________________</div></div>`;printWith(h,true)});
+$('#lAgendaCopy').addEventListener('click',()=>{const R=agendaRows();const head=['연번','접수번호','요청일','구분','요청 부서','환자','사유','위험 등급','간사 의견','결정'];
+  copyText([head,...R].map(r=>r.join('\t')).join('\n'),'안건표를 복사했습니다 — 한글·엑셀 표에 붙여 넣으세요')});
+
 /* ---------- 문의처·암호 ---------- */
-function renderCt(){const st=S();$('#ctLaw').value=st.ct.law;$('#ctEmg').value=st.ct.emg;$('#ctHosp').value=st.ct.hosp;$('#pinSet').value='';$('#pinSet').placeholder=st.pin?'암호 설정됨 — 바꾸려면 새 암호 입력(지우려면 - 입력)':'비우면 암호 없이 전환';applyCt()}
+function renderCt(){const st=S();$('#ctLaw').value=st.ct.law;$('#ctEmg').value=st.ct.emg;$('#ctHosp').value=st.ct.hosp;$('#ctSec').value=st.ct.sec;$('#ctDuty').value=st.ct.duty;const mo=maskOpts();$('#mkShare').checked=mo.share;$('#mkExport').checked=mo.export;$('#pinSet').value='';$('#pinSet').placeholder=st.pin?'암호 설정됨 — 바꾸려면 새 암호 입력(지우려면 - 입력)':'비우면 암호 없이 전환';applyCt()}
 function applyCt(){const c=S().ct;$('#hdrContact').textContent='문의 : '+c.law+' · '+c.emg}
-$('#ctSave').addEventListener('click',()=>{const st=S();st.ct={law:$('#ctLaw').value.trim()||DEF_CT.law,emg:$('#ctEmg').value.trim()||DEF_CT.emg,hosp:$('#ctHosp').value.trim()||DEF_CT.hosp};
+$('#ctSave').addEventListener('click',()=>{const st=S();st.ct={law:$('#ctLaw').value.trim()||DEF_CT.law,emg:$('#ctEmg').value.trim()||DEF_CT.emg,hosp:$('#ctHosp').value.trim()||DEF_CT.hosp,sec:$('#ctSec').value.trim()||DEF_CT.sec,duty:$('#ctDuty').value.trim()||DEF_CT.duty};st.mask={share:$('#mkShare').checked,export:$('#mkExport').checked};
   const p=$('#pinSet').value.trim();if(p==='-')st.pin='';else if(p)st.pin=hashPin(p);putS(st);renderCt();toast('저장했습니다')});
 
 /* ---------- 내규 개정 검토표 ---------- */
@@ -1744,7 +2026,8 @@ function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('refusa
 async function kv(op,k,v){try{const d=await idbOpen();return await new Promise(res=>{const t=d.transaction('kv',op==='get'?'readonly':'readwrite');const o=t.objectStore('kv');const q=op==='get'?o.get(k):op==='del'?o.delete(k):o.put(v,k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
 async function perm(h,ask){const o={mode:'readwrite'};try{if((await h.queryPermission(o))==='granted')return true;if(!ask)return false;return (await h.requestPermission(o))==='granted'}catch(e){return false}}
 async function readShared(h){const f=await h.getFile();const t=(await f.text()).trim();if(!t)return {cases:[]};const j=JSON.parse(t);if(!j||!Array.isArray(j.cases))throw new Error('사례 대장 파일이 아닙니다');return j}
-async function writeShared(h,db){const w=await h.createWritable();await w.write(JSON.stringify({app:'진료거부 정당사유 판단 도우미',savedAt:new Date().toISOString(),cases:db.cases,settings:db.settings||null},null,1));await w.close()}
+function shareView(db){return maskOpts().share?{...db,cases:(db.cases||[]).map(maskCase)}:db}
+async function writeShared(h,db){const v=shareView(db);const w=await h.createWritable();await w.write(JSON.stringify({app:'진료거부 정당사유 판단 도우미',savedAt:new Date().toISOString(),masked:maskOpts().share,cases:v.cases,settings:db.settings||null},null,1));await w.close()}
 const core=d=>JSON.stringify({c:d.cases||[],s:d.settings||null});
 async function shConnect(create){
   if(!FSA){toast('공유 파일 연결은 크롬·엣지에서만 됩니다. 백업 저장·불러오기를 이용하세요.');return}
@@ -1758,7 +2041,7 @@ async function syncShared(silent,ask){
   try{
     if(!(await perm(shared.handle,ask))){shared.need=true;updateShareUI();if(!silent)toast('위쪽 「대장」 표시를 눌러 파일 사용을 허용해 주세요');return}
     shared.need=false;const remote=await readShared(shared.handle);const merged=mergeDB(loadDB(),remote);saveDBlocal(merged);
-    if(core(merged)!==core(remote))await writeShared(shared.handle,merged);
+    if(core(shareView(merged))!==core(remote))await writeShared(shared.handle,merged);
     shared.last=new Date();shared.err='';updateShareUI();refreshAlerts();
     if($('#t-ledger').classList.contains('on'))renderLedger();if($('#t-set').classList.contains('on'))renderSet();
     if(!silent)toast('공유 대장과 맞췄습니다');
@@ -1825,8 +2108,14 @@ $('#modeSw').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 /* ================= 탭 확장·모바일 ================= */
 function renderSet(){renderWeights();renderDict();renderCt();renderRV()}
+const QCATS=['전체',...new Set(QUIZ.map(q=>q.g))];
+$('#quizCats').innerHTML=QCATS.map((c,i)=>`<button data-qc="${i?c:''}" class="${i?'':'on'}">${c} (${i?QUIZ.filter(q=>q.g===c).length:QUIZ.length})</button>`).join('');
+$('#quizCats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#quizCats button').forEach(x=>x.classList.toggle('on',x===b));quizStart(b.dataset.qc||'')});
+$('#quizBox').addEventListener('click',e=>{const o=e.target.closest('[data-qo]'),q=e.target.closest('[data-q]');
+  if(o&&QZ&&QZ.picked==null){QZ.picked=+o.dataset.qo;const k=QZ.order[QZ.i];if(QZ.picked===QZ.pool[k].a)QZ.score++;else QZ.wrong.push(k);renderQuiz()}
+  if(q){if(q.dataset.q==='next'){QZ.i++;QZ.picked=null;renderQuiz();$('#quizCard').scrollIntoView({block:'start'})}else quizStart(QZ?QZ.cat:'')}});
 const _showTab=showTab;
-showTab=function(t){_showTab(t);if(t==='set')renderSet();if(t==='ledger')refreshAlerts();const mb=$('#mbarCase');if(mb)mb.style.display=t==='case'?'':'none'};
+showTab=function(t){_showTab(t);if(t==='quiz'&&!QZ)quizStart('');if(t==='set')renderSet();if(t==='ledger')refreshAlerts();const mb=$('#mbarCase');if(mb)mb.style.display=t==='case'?'':'none'};
 $('#mRun').addEventListener('click',runCase);
 $('#mToForm').addEventListener('click',()=>$('#caseToForm').click());
 
@@ -1852,7 +2141,7 @@ const LS=LGet();$('#vCont').checked=!!LS.vCont;$('#vSpeak').checked=!!LS.vSpeak;
 $('#vCont').addEventListener('change',e=>LSet({vCont:e.target.checked}));
 $('#vSpeak').addEventListener('change',e=>LSet({vSpeak:e.target.checked}));
 
-const TABS={case:'① 사례 분석',judge:'② 판단하기',form:'③ 요청서 작성',ledger:'④ 사례 대장',law:'⑤ 근거 자료',set:'⑥ 설정·검토표'};
+const TABS={case:'① 사례 분석',judge:'② 판단하기',form:'③ 요청서 작성',ledger:'④ 사례 대장',law:'⑤ 근거 자료',set:'⑥ 설정·검토표',quiz:'⑦ 교육·퀴즈'};
 function curTab(){const s=$('.tab.on');return s?s.id.replace('t-',''):'case'}
 function stat(s){$('#vStat').textContent=s}
 function heard(s,interim){$('#vHeard').innerHTML=interim?'<i>'+esc(s)+'</i>':esc(s)}
@@ -1961,6 +2250,9 @@ function run(raw){
   if(/새\s*요청서/.test(s)){go('form');click('newForm');say('새 요청서를 열었습니다');return}
   if(/(요청\s*)?파일\s*(내려\s*받|다운)/.test(s)){go('form');click('dlCase');return}
   if(/^(요청서\s*)?저장(\s*해|\s*하기|\s*해\s*줘)?$/.test(s)||/대장에\s*저장/.test(s)){go('form');click('saveForm');setTimeout(()=>say($('#toast').textContent||'저장했습니다'),60);return}
+  if(/요약\s*(카드|인쇄)/.test(s)){go('judge');click('sumPrint');say('요약 카드 인쇄 창을 엽니다');return}
+  if(/요약\s*복사/.test(s)){go('judge');click('sumCopy');return}
+  if(/(회의\s*)?안건(표)?/.test(s)){if(go('ledger')){click(/복사/.test(s)?'lAgendaCopy':'lAgenda');say(/복사/.test(s)?'안건표를 복사했습니다':'회의 안건표 인쇄 창을 엽니다')}return}
   if(/반기\s*보고서/.test(s)){if(go('ledger')){click('lReport');say('반기 보고서 인쇄 창을 엽니다')}return}
   if(/통지서\s*(인쇄|출력)/.test(s)){go('form');click('nPrint');say('통지서 인쇄 창을 엽니다');return}
   if(/(인쇄|출력|PDF|피디에프)/i.test(s)){const t=curTab();if(t==='ledger'){click('lReport')}else if(t==='set'){click('rvPrint')}else{go('form');click('printForm')}say('인쇄 창을 엽니다');return}
@@ -1983,7 +2275,7 @@ function run(raw){
     if(inLedger){ledgerSearch(q);return}
     lawSearch(q,pf);return}
   // 화면 이동
-  const NAV=[[/사례\s*분석|분석\s*화면|처음\s*화면|첫\s*화면/,'case'],[/판단(하기)?/,'judge'],[/요청서/,'form'],[/대장/,'ledger'],[/근거|법령|판례\s*목록|판례|해석/,'law'],[/설정|검토표|배점|개정/,'set']];
+  const NAV=[[/퀴즈|교육|문제\s*풀/,'quiz'],[/사례\s*분석|분석\s*화면|처음\s*화면|첫\s*화면/,'case'],[/판단(하기)?/,'judge'],[/요청서/,'form'],[/대장/,'ledger'],[/근거|법령|판례\s*목록|판례|해석/,'law'],[/설정|검토표|배점|개정/,'set']];
   for(const [re,tab] of NAV)if(re.test(s)&&(/(열어|보여|가|이동|화면|탭|으로|로)\s*(줘|주세요|가자)?$/.test(s)||n.replace(re,'').length<=2)){if(go(tab))say(TABS[tab]+' 화면입니다');return}
   // 스크롤
   if(/맨\s*위|처음으로|위로\s*올려/.test(s)){window.scrollTo({top:0,behavior:'smooth'});say('맨 위로 갔습니다');return}
@@ -2005,6 +2297,7 @@ const HELP=[
  ['사례 분석','<b>받아쓰기</b> → 사례를 말함 → <b>받아쓰기 끝</b> · <b>분석해</b> · <b>요청서로 보내</b> · <b>판단하기로 보내</b> · <b>사례 지워</b>'],
  ['판단하기','<b>응급의료로 바꿔</b> · <b>일반 진료</b> · <b>9번 10번 선택</b> · <b>응급 6번 체크</b> · <b>9번 해제</b> · <b>판단 다시</b>'],
  ['요청서','<b>새 요청서</b> · <b>요청 일자 오늘</b> · <b>요청 시각 오후 2시 30분</b> · <b>부서 정형외과</b> · <b>요청자 김간호</b> · <b>진료과 정형외과</b> · <b>신분 의료인</b> · <b>경위 …</b> · <b>저장</b> · <b>인쇄</b> · <b>통지서 인쇄</b>'],
+ ['출력','<b>요약 카드</b> · <b>요약 복사</b> · <b>회의 안건표</b> · <b>안건표 복사</b> · <b>교육 퀴즈</b>'],
  ['읽기','<b>결과 읽어줘</b> (지금 화면의 결과를 소리로) · <b>읽기 멈춰</b>'],
  ['모드·끄기','<b>현장 모드</b> · <b>간사 모드</b> · <b>그만</b>(음성 끄기) · <b>도움말</b>'],
  ['받아쓰기 중','말한 내용이 그대로 입력됩니다. <b>마침표</b>·<b>쉼표</b>·<b>줄 바꿈</b>을 말하면 부호가 들어갑니다. 끝낼 때 <b>받아쓰기 끝</b>'],
