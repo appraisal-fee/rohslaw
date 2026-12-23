@@ -38,9 +38,18 @@ def groups(items):
     return out
 
 
+DOC = {}          # 문서 전체에서 낱말이 나온 장 수 (알아서 다듬기가 채워 준다). 여러 장에 걸쳐 나오는 낱말이 든 줄이 핵심 줄이다.
+SIGNAL = re.compile(r"따라서|결론|핵심|중요|반드시|필요|문제|원인|대책|목표|우선|시급|위험|개선|결정|확정")
+
+
 def score(text, title_words, pos, n):
     t = engine.plain(engine.strip_mark(text))
     s = 0.0
+    if DOC:
+        ws = [w for w in WORD.findall(t) if len(w) >= 2]
+        s += min(2.0, sum(min(DOC.get(w, 0), 4) for w in set(ws)) / 6.0)
+    if SIGNAL.search(t):
+        s += 0.8
     if re.search(r"\d", t):
         s += 2.0
     if re.search(r"\d\s*(%|퍼센트|배|건|명|원|억|만)", t):

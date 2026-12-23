@@ -169,7 +169,7 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py", "lineage.py", "evidence.py", "feedback.py", "speak.py", "roundtrip.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py", "lineage.py", "evidence.py", "feedback.py", "speak.py", "roundtrip.py", "auto.py"))
 # 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
 import fixes
 import learn
@@ -307,3 +307,25 @@ assert sorted(c["kind"] for c in _chs) == ["line", "table"], _chs
 _new = roundtrip.apply(_rs, _chs); assert _new[1]["body"] == "- 민원이 늘고 있음\n- 기준이 부서마다 다름" and _new[2]["body"] == "구분 | 현행\n기한 | 3일" and _rs[1]["body"].endswith("기준이 다름")
 assert not roundtrip.changes(_rs, _pages, roundtrip.read(os.path.join(_d, "r.pptx")))
 print("5.8 문장으로 시키기 · 말투 · 답변 초안 · 숫자 충실도 · 왕복 편집 확인 통과")
+
+# 5.9: AI 없이 알아서 다듬기 — 문서 종류별 틀 · 줄글을 개조식으로 · 제목 짓기 · 버릇 · 내 규칙
+import auto
+assert auto.bulletize("최근 3년간 민원 접수 건수가 꾸준히 증가하고 있으며, 특히 수납 관련 민원이 전체의 40%를 차지하는 것으로 나타났습니다. 이에 대하여 창구별 응대 기준을 통일할 필요가 있는 것으로 판단됩니다.") == \
+    ["최근 3년간 민원 접수 건수가 꾸준히 증가 중", "수납 관련 민원이 전체의 40%를 차지", "창구별 응대 기준을 통일 필요"]
+assert auto.bulletize("피고는 수술 전 합병증의 가능성을 설명하였으며, 원고는 이에 동의하였다. 수술은 표준적인 방법이며 과실을 인정할 증거가 없다.") == ["피고는 수술 전 합병증의 가능성을 설명함", "원고는 이에 동의하였음", "수술은 표준적인 방법임", "과실을 인정할 증거가 없음"]
+assert auto.bulletize("병원은 안내문을 전면 정비하고자 합니다. 이는 환자 만족도 향상에 기여할 것으로 판단됩니다.") == ["병원은 안내문을 전면 정비 예정", "환자 만족도 향상에 기여 예상"]
+assert auto.is_prose("원고는 피고가 수술 전 합병증의 가능성을 설명하지 않았다고 주장한다.") and not auto.is_prose("- 민원이 늘고 있음") and not auto.is_prose("담당자 지정")
+_mt = "제3차 회의록\n일시: 2026. 12. 23.\n참석자: 원무팀장\n2. 논의 내용\n- 기준이 달라 혼선이 있음\n1. 안건\n- 응대 기준 통일\n3. 결정 사항\n- 초안을 1월까지 마련"
+assert auto.detect(_mt)[0] == "회의록" and auto.detect("그냥 글입니다.\n- 안건이 아님")[0] == ""
+assert [b.split("\n")[0] for b in auto.frame(_mt, "회의록").split("\n\n")] == ["제3차 회의록", "회의 개요", "안건", "논의 내용", "결정 사항"]
+_jt = "손해배상(의)\n사건 2025가단1\n원고 홍길동\n주문\n1. 원고의 청구를 기각한다.\n청구취지\n피고는 지급하라.\n이유\n3. 판단\n인정하기 어렵다.\n4. 결론\n이유 없다."
+assert auto.detect(_jt)[0] == "판결문" and [b.split("\n")[0] for b in auto.frame(_jt, "판결문").split("\n\n")] == ["손해배상(의)", "사건 개요", "주문", "청구 취지", "법원의 판단", "결론"]
+for _k in auto.FRAMES:
+    assert auto.frame("", _k) == "" and auto.frame("제목만", _k) == ""
+_f = auto.doc_words([dict(kind="목록", title="", body="- 민원 접수가 증가\n- 민원 응대 기준 통일"), dict(kind="목록", title="가", body="- 민원 교육 강화")])
+assert _f["민원"] == 2 and auto.make_title(["민원 접수가 증가", "민원 응대 기준 통일"], _f).startswith("민원")
+assert auto.parse_rules("참고 → 숨겨\n내용: 예산 -> 표로\n# 설명\n그냥 글") == [dict(where="title", word="참고", do="숨겨"), dict(where="body", word="예산", do="표로")]
+_h = auto.learn_habits([[dict(title="표지", lines=[])] + [dict(title="추진 배경", lines=["민원이 늘고 있음", "기준이 다름", "교육 강화 필요"]) for _ in range(4)]])
+assert _h["lines"] == 3 and _h["tone"] == "terse" and auto.learn_habits([[dict(title="가", lines=["나"])]]) == {}
+assert speak.polite("기준이 다름") == "기준이 다릅니다" and speak.polite("환자 이름") == "환자 이름"
+print("5.9 알아서 다듬기(문서 틀 · 개조식 · 제목 · 버릇 · 규칙) 확인 통과")

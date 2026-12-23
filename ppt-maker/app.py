@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
 
 import ai
 import art
+import auto
 import bank
 import borrow
 import engine
@@ -46,7 +47,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.8"
+VERSION = "5.9"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -348,6 +349,8 @@ HELP = """[쓰는 순서]
   [화면에 알맞은 글자 크기 제안]은 글이 화면에서 차지하는 비중을 재어 알맞은 크기를 권합니다.
 · 미리보기 아래 한 줄: 지금 쪽의 글자가 맨 뒷자리에서 읽히는지 알려 줍니다. (초록 읽힘 · 주황 조금 작음 · 빨강 작음)
 · [전체 미리보기]: 만들어질 PPT의 모든 쪽을 한눈에 봅니다.
+· 파일을 넣으면 문서 종류(회의록 · 공문 · 판결문 · 개정안 · 사고 보고)를 알아보고 틀에 맞춰 묶은 뒤, 줄글을 개조식으로 바꾸고 제목을 지어 줍니다. (AI 없이, 규칙으로)
+· [도구] → 자동으로 만들기 → 내 PPT에서 배우기 / 내 규칙 만들기: 평소 쓰는 줄 수 · 말투와 '낱말 → 할 일' 규칙을 익혀 알아서 다듬을 때 씁니다.
 · 미리보기의 글을 마우스 오른쪽 단추로 누르면 그 문장이 원문 어디에서 왔는지 왼쪽 칸에서 노랗게 짚어 줍니다.
 · [명령 칸](Ctrl+K)에 문장으로 시킬 수 있습니다. 예) 3번 장은 표 대신 카드로 바꾸고, 결론은 말투를 부드럽게
 · [도구] → 점검 → 파워포인트에서 고친 것 가져오기: 저장한 PPT를 파워포인트에서 고쳤다면 바뀐 곳을 찾아 반영합니다.
@@ -2703,6 +2706,7 @@ class Main(QMainWindow):
         self.followups = []; self.trail = []; self.replaying = False; self.dirty = False; self.commands = {}; self.next_fn = None; self.cur_issues = []
         self.book = learn.Book(os.path.join(data_dir(), "고침기억.json"))
         self.bank = bank.Bank(os.path.join(data_dir(), "슬라이드은행.json"))
+        self.habits = auto.load_habits(os.path.join(data_dir(), "내 버릇.json"))
         self.lock = None; self.ledger = {}; self.talks = feedback.Store(os.path.join(data_dir(), "발표기록.json")); ROLE_PACE.clear(); ROLE_PACE.update(self.talks.paces())
         self.opt = dict(engine.DEFAULT_OPT); self.opt.update(load_json("기본설정.json", {}))
         engine.set_opt(self.opt)
@@ -2788,6 +2792,10 @@ class Main(QMainWindow):
                     ("환자 정보 검사", self.privacy_check, "주민등록번호·전화번호·등록번호·이름 꼴을 찾아 가립니다."),
                     ("용어 통일  (띄어쓰기 다른 같은 말)", self.unify_terms, "'환자 안전'과 '환자안전'처럼 같은 말인데 띄어쓰기가 다른 것을 찾아 많이 쓴 쪽으로 맞춥니다."))),
             ("자동으로 만들기", (("설명 자동 넣기  (표·차트 해석 · 발표 말)", self.add_insight, "표와 차트의 숫자를 읽어 해석 문장을 슬라이드 옆과 발표자 메모에 넣습니다.\n고르면 모든 장에 발표할 말도 메모로 넣습니다."),
+                          ("알아서 다듬기  (AI 없이)", self.smart_pass, "줄글을 개조식으로 바꾸고, 제목 없는 문단에 제목을 짓고, 내 PPT에서 배운 버릇과 내 규칙을 적용하고, 숫자에 그래프를 붙이고, 넘치는 장을 고칩니다.\n모두 규칙으로만 합니다. 파일을 넣을 때 저절로 한 번 돌고, 여기서 다시 돌릴 수 있습니다."),
+                          ("내 PPT에서 배우기", self.learn_from_ppts, "전에 만든 PPT 여러 개를 고르면 장마다 몇 줄을 쓰는지, 제목 길이, 말투(~함 / ~합니다)를 세어 익혀 둡니다.\n다음부터 [알아서 다듬기]가 그 버릇대로 맞춥니다. 내용은 간직하지 않고 숫자만 간직합니다."),
+                          ("내 규칙 만들기", self.edit_rules, "'낱말 → 할 일'을 한 줄에 하나씩 적어 둡니다. 제목에 그 낱말이 든 장에 그 일을 저절로 합니다.\n예) 참고 → 숨겨  /  추진 일정 → 일정으로  /  결론 → 맨 앞으로  /  내용: 예산 → 3줄로 줄여"),
+                          ("파일을 넣으면 알아서 다듬기  (켜기 / 끄기)", self.toggle_smart, "켜 두면 파일을 넣을 때 문서 종류(회의록 · 공문 · 판결문 · 개정안 · 사고 보고)를 알아보고 틀에 맞춰 묶은 뒤, 알아서 다듬기까지 한 번에 합니다."),
                           ("그래프 자동 추천  (표 → 그래프)", self.auto_charts, "숫자가 든 표를 찾아 어울리는 그래프(막대 · 꺾은선 · 도넛 · 가로 막대 · 누적)를 권하고, 누르면 만들어 줍니다.\n시기 순서면 꺾은선, 몫을 나타내면 도넛, 이름이 길면 가로 막대를 고릅니다."),
                           ("내용 줄이기  (요약)", self.shorten, "장마다 중요한 줄만 남기고, 줄인 줄은 발표자 메모로 옮깁니다. 규칙으로 바로 줄이거나, 따로 넣은 AI 엔진으로 간추립니다.\n언제든 줄이기 전으로 되돌릴 수 있습니다."),
                           ("결론형 제목 제안", self.suggest_titles, "'민원 현황' 같은 제목을 '민원 현황: 1월 대비 4월 25% 증가'처럼 핵심이 담긴 제목으로 바꿔 제안합니다. (표 · 차트 · 숫자 장)"),
@@ -3442,6 +3450,130 @@ class Main(QMainWindow):
             self.cfg["last_trail"] = [list(x) for x in steps]; save_json("config.json", self.cfg)
         if label:
             self.statusBar().showMessage(f"'{label.split('  (')[0]}' 순서를 마쳤습니다:  {describe_steps(steps)}")
+
+    # ── 5.9: AI 없이 알아서 다듬기 · 내 PPT에서 배우기 · 내 규칙
+    def toggle_smart(self):
+        on = not self.cfg.get("smart", True); self.cfg["smart"] = on; save_json("config.json", self.cfg)
+        self.statusBar().showMessage("이제 파일을 넣으면 문서 종류를 알아보고 알아서 다듬습니다." if on else "파일을 넣어도 알아서 다듬지 않습니다. [도구] → 자동으로 만들기 → 알아서 다듬기로 직접 돌릴 수 있습니다.")
+        return on
+
+    def smart_pass(self, quiet=False, keep_undo=False):
+        """알아서 다듬기 (AI 없이). → 한 일 목록"""
+        if not self.need_slides():
+            return []
+        if not keep_undo:
+            self.snap()
+        mark = len(self.undo); did = []; replay = self.replaying; self.replaying = True
+        try:
+            prose = titled = 0; made = []
+            for sl in self.slides:                          # ① 줄글 → 개조식
+                kind = sl.get("kind"); t = sl.get("title", "").strip()
+                if kind in ("표지", "맺음", "표", "차트", "대시보드", "그림"):
+                    continue
+                body_empty = not any(l.strip() for l in engine.body_lines(sl.get("body", "")))
+                if auto.is_prose(t) and (kind == "간지" or body_empty or len(t) > 34):
+                    new = auto.bulletize(t)
+                    if new:
+                        sl["kind"] = "목록" if kind == "간지" else kind
+                        sl["body"] = "\n".join(["- " + x for x in new] + ([sl["body"]] if sl.get("body", "").strip() else []) + ["메모: [원문] " + t]); sl["title"] = ""; prose += 1; made.append(sl)
+                if sl.get("kind") in ("목록", "2단 카드"):
+                    out, changed = [], False
+                    for l in sl.get("body", "").split("\n"):
+                        text = engine.strip_mark(l)
+                        if l.strip() and not engine.MEMO.match(l) and not l.strip().startswith("[") and auto.is_prose(text) and len(text) >= 40:
+                            new = auto.bulletize(text)
+                            if new and (len(new) > 1 or len(new[0]) < len(text) - 4):
+                                at = l.rfind(text); pre = l[:at] if at > 0 else "- "
+                                out += [pre + x for x in new] + ["메모: [원문] " + text]; changed = True; continue
+                        out.append(l)
+                    if changed:
+                        notes = [l for l in out if engine.MEMO.match(l)]; sl["body"] = "\n".join([l for l in out if not engine.MEMO.match(l)] + notes); prose += 1
+            if prose:
+                did.append(f"줄글 {prose}장을 개조식으로")
+            freq = auto.doc_words(self.slides); summarize.DOC.clear(); summarize.DOC.update(freq)
+            for sl in self.slides:                          # ② 제목 없는 장에 제목 짓기
+                if sl.get("kind") in ("목록", "2단 카드", "절차", "일정", "숫자") and not sl.get("title", "").strip():
+                    sl["title"] = auto.make_title([engine.strip_mark(l) for l in engine.body_lines(sl.get("body", ""))], freq) or "내용"; titled += 1
+            if titled:
+                did.append(f"제목 {titled}개를 지음")
+            h = self.habits                                 # ③ 내 PPT에서 배운 버릇
+            if h:
+                tone = cut = 0
+                for sl in self.slides:
+                    if sl.get("kind") != "목록" or any(sl.get(k) for k in ("_sum", "_qa", "_gl")):
+                        continue
+                    if h.get("tone"):
+                        tone += bool(speak.retone(sl, h["tone"]))
+                    keep = max(3, int(h.get("lines_max", 0)))
+                    if keep and summarize.can_cut(sl, keep) and summarize.cut_rule(sl, keep):
+                        cut += 1
+                if tone:
+                    did.append(f"말투를 평소대로({'~합니다' if h['tone'] == 'polite' else '~함'}) {tone}장")
+                if cut:
+                    did.append(f"평소보다 긴 {cut}장을 {max(3, int(h['lines_max']))}줄로 (줄인 줄은 메모로)")
+            rules = auto.parse_rules(self.cfg.get("rules_text", "")); ran = 0     # ④ 내 규칙
+            for rule in rules:
+                for sl in [x for x in list(self.slides) if x.get("kind") not in ("표지", "맺음")]:
+                    where = sl.get("title", "") if rule["where"] == "title" else "\n".join(engine.body_lines(sl.get("body", "")))
+                    if rule["word"] in engine.plain(where) and sl in self.slides and not sl.get("_ruled") == rule["word"] + rule["do"]:
+                        done, _ = self.say(f"{self.slides.index(sl) + 1}번 장 {rule['do']}", quiet=True)
+                        if done:
+                            sl["_ruled"] = rule["word"] + rule["do"]; ran += 1
+            if ran:
+                did.append(f"내 규칙 {ran}번 적용")
+            fixed = self.auto_fix_all(quiet=True)           # ⑤ 넘치는 장 고치기
+            if fixed:
+                did.append("넘치는 장을 고침")
+            n = self.auto_charts("add")                     # ⑥ 표의 숫자에 그래프
+            if n:
+                did.append(f"그래프 {n}개를 붙임")
+        finally:
+            self.replaying = replay; del self.undo[mark:]
+        if not did and not keep_undo and self.undo:
+            self.undo.pop()
+        self.ledger = lineage.snapshot(self.slides) if keep_undo else (self.ledger or lineage.snapshot(self.slides))
+        self.refresh_list(max(self.cur(), 0)); self.rebuild(); self.touch()
+        msg = ("알아서 다듬었습니다: " + " · ".join(did) + "   [되돌리기]로 돌아갑니다.") if did else "알아서 다듬을 것이 없습니다."
+        self.statusBar().showMessage(msg)
+        if not quiet:
+            QMessageBox.information(self, APP, msg.replace(": ", "\n\n· ", 1).replace(" · ", "\n· ").replace("   [", "\n\n[") + "\n\n(규칙으로만 다듬습니다. 뜻을 이해하는 것은 아니니 한 번 훑어봐 주세요. 원래 문장은 발표자 메모에 '[원문]'으로 남겨 둡니다)")
+        return did
+
+    def learn_from_ppts(self, paths=None, quiet=False):
+        """내 PPT에서 배우기: 전에 만든 PPT들의 장당 줄 수 · 제목 길이 · 말투를 세어 버릇으로 간직한다. → 버릇 dict"""
+        if paths is None:
+            paths, _ = QFileDialog.getOpenFileNames(self, "배울 PPT 고르기 (여러 개)", self.cfg.get("out", ""), "파워포인트 (*.pptx)")
+        if not paths:
+            return None
+        decks = []; self.busy(True)
+        for p_ in paths:
+            try:
+                decks.append([dict(title=f["title"], lines=[t for t in f["texts"] if t.strip() != f["title"].strip() and not re.fullmatch(r"\d{1,3}", t.strip())]) for f in roundtrip.read(p_)])
+            except Exception:
+                continue
+        self.busy(False)
+        h = auto.learn_habits(decks)
+        if not h:
+            QMessageBox.information(self, APP, "배울 만큼의 내용을 찾지 못했습니다.\n글이 든 슬라이드가 3장 넘게 있는 PPT를 골라 주세요."); return {}
+        self.habits = h; auto.save_habits(os.path.join(data_dir(), "내 버릇.json"), h)
+        tone = {"polite": "~합니다 (높임말)", "terse": "~함 (개조식)", "": "섞여 있음 (말투는 건드리지 않음)"}[h.get("tone", "")]
+        if quiet:
+            return h
+        QMessageBox.information(self, APP, f"PPT {h['decks']}개 · {h['slides']}장에서 배웠습니다.\n\n· 한 장의 줄 수: 보통 {h['lines']}줄, 많아야 {h['lines_max']}줄\n· 제목 길이: 보통 {h['title_len']}자\n· 한 줄 길이: 보통 {h['line_len']}자\n· 말투: {tone}\n\n"
+                                           "다음부터 [알아서 다듬기]가 이 버릇대로 맞춥니다. (내용은 간직하지 않고 이 숫자만 간직합니다)\n잊게 하려면 [내 PPT에서 배우기]를 다시 눌러 다른 PPT로 배우게 하세요.")
+        return h
+
+    def edit_rules(self):
+        text, ok = QInputDialog.getMultiLineText(self, "내 규칙 만들기", "한 줄에 하나씩 '낱말 → 할 일'로 적습니다. 제목에 그 낱말이 든 장에 그 일을 저절로 합니다.\n"
+                                                 "내용에 든 낱말로 하려면 '내용: 낱말 → 할 일'.  (화살표는 -> 로 쳐도 됩니다)\n\n"
+                                                 "예)  참고 -> 숨겨\n      추진 일정 -> 일정으로\n      결론 -> 맨 앞으로\n      내용: 예산 -> 3줄로 줄여\n\n"
+                                                 "할 일은 [명령 칸]에서 문장으로 시키는 말과 같습니다. (카드로 · 2열로 · 그래프로 · 숨겨 · 줄여 · 부드럽게 …)", self.cfg.get("rules_text", ""))
+        if not ok:
+            return None
+        rules = auto.parse_rules(text); bad = [r for r in rules if not speak.operation(r["do"])]
+        self.cfg["rules_text"] = text; save_json("config.json", self.cfg)
+        self.statusBar().showMessage(f"내 규칙 {len(rules)}개를 간직했습니다." + (f"  알아듣지 못한 할 일: {', '.join(r['do'] for r in bad[:3])}" if bad else "  [알아서 다듬기]와 파일을 넣을 때 적용합니다."))
+        return rules
 
     # ── 5.8: 원문 짚기 · 문장으로 시키기 · 왕복 편집 · 저장 전 검증 · 이 장만 되돌리기 · 기관 서식 잠금
     def preview_menu(self, i, pos):
@@ -5727,7 +5859,14 @@ class Main(QMainWindow):
         if not mode:
             return
         if mode == "replace":
+            kind = ""
+            if self.cfg.get("smart", True):               # 문서 종류를 알아보면 그 틀에 맞춰 먼저 묶는다
+                kind, _ = auto.detect(text); framed = auto.frame(text, kind) if kind else ""
+                text, kind = (framed, kind) if framed else (text, "")
             self.set_source(text); self.split(force=True)
+            if self.slides and self.cfg.get("smart", True):
+                did = self.smart_pass(quiet=True, keep_undo=True)
+                label += (f"  ·  '{kind}' 틀로 묶음" if kind else "") + (f"  ·  알아서 다듬음: {', '.join(did[:3])}" if did else "")
             if self.slides and self.cfg.get("coach", True) and not self.replaying:
                 QTimer.singleShot(0, self.open_coach)
         else:
@@ -6558,6 +6697,26 @@ def main():
             os.remove(w.lock_paths()[0]); w.load_lock(); w.lock_paths = keep_lock_; w.opt["footer"] = ""; assert w.lock is None
             assert len(RECIPES) == 7 and PurposeDialog(w).findChildren(QPushButton)
             w.slides = keep_sl_; w.loading = True; w.src.setPlainText(keep_src_); w.loading = False; w.split_text = keep_st_; w.ledger = keep_led_; w.undo.clear(); w.src.setExtraSelections([]); w.refresh_list(0); w.rebuild()
+            # 5.9: 문서 종류별 틀 · 줄글을 개조식으로 · 제목 짓기 · 내 PPT에서 배우기 · 내 규칙
+            keep_sl_ = w.slides; keep_src_ = w.src.toPlainText(); keep_st_ = w.split_text; keep_led_ = w.ledger; keep_h_ = w.habits; keep_r_ = w.cfg.get("rules_text", ""); keep_am_ = Main.ask_mode; Main.ask_mode = lambda self: "replace"
+            keep_co_ = w.cfg.get("coach", True); w.cfg["coach"] = False; w.cfg["smart"] = True; w.habits = {}; w.cfg["rules_text"] = ""
+            f9_ = os.path.join(os.path.dirname(out), "줄글.txt"); open(f9_, "w", encoding="utf-8").write("민원 대응 개선\n원무팀\n\n최근 3년간 민원 접수 건수가 꾸준히 증가하고 있으며, 특히 수납 관련 민원이 전체의 40%를 차지하는 것으로 나타났습니다. 이에 대하여 창구별 응대 기준을 통일할 필요가 있는 것으로 판단됩니다.\n\n개선 방안\n- 병원은 안내문을 전면 정비하고자 하며, 분기마다 교육을 실시하도록 하겠습니다.\n- 담당자 지정")
+            w.load_files([f9_]); b9_ = w.slides[1]["body"]
+            assert w.slides[1]["kind"] == "목록" and w.slides[1]["title"] and "꾸준히 증가 중" in b9_ and "40%를 차지" in b9_ and "통일 필요" in b9_ and "[원문]" in b9_ and "정비 예정" in w.slides[2]["body"], "줄글을 개조식으로 · 제목 짓기 실패"
+            w.undo_last(); f9_ = os.path.join(os.path.dirname(out), "회의록.txt"); open(f9_, "w", encoding="utf-8").write("제3차 회의록\n일시: 2026. 12. 23.\n참석자: 원무팀장\n2. 논의 내용\n- 기준이 달라 혼선이 있음\n1. 안건\n- 응대 기준 통일\n3. 결정 사항\n- 초안을 1월까지 마련")
+            w.load_files([f9_]); assert [x["title"] for x in w.slides] == ["제3차 회의록", "회의 개요", "안건", "논의 내용", "결정 사항"], "문서 종류별 틀 실패"
+            dk_ = os.path.join(os.path.dirname(out), "지난.pptx"); engine.save_pptx([dict(kind="표지", title="가", body="")] + [dict(kind="목록", title=f"장 {i}", body="- 민원이 늘고 있습니다\n- 기준이 다릅니다\n- 교육을 강화합니다\n- 안내문을 고칩니다") for i in range(4)], engine.THEMES[0], dk_)
+            h9_ = w.learn_from_ppts([dk_], quiet=True); assert h9_ and h9_["tone"] == "polite" and h9_["lines"] == 4, "내 PPT에서 배우기 실패"
+            w.cfg["rules_text"] = "결정 -> 맨 앞으로\n내용: 혼선 -> 숨겨"; r9_ = w.smart_pass(quiet=True)
+            assert w.slides[1]["title"] == "결정 사항" and "마련합니다" not in w.slides[1]["body"] and any(x.get("_hide") for x in w.slides) and any("내 규칙" in x for x in r9_) and "혼선이 있습니다" in "".join(x["body"] for x in w.slides), "내 규칙 · 버릇 적용 실패"
+            try:
+                os.remove(os.path.join(data_dir(), "내 버릇.json"))
+            except OSError:
+                pass
+            if keep_h_:
+                auto.save_habits(os.path.join(data_dir(), "내 버릇.json"), keep_h_)
+            w.habits = keep_h_; w.cfg["rules_text"] = keep_r_; w.cfg["coach"] = keep_co_; Main.ask_mode = keep_am_; summarize.DOC.clear(); save_json("config.json", w.cfg)
+            w.slides = keep_sl_; w.loading = True; w.src.setPlainText(keep_src_); w.loading = False; w.split_text = keep_st_; w.ledger = keep_led_; w.undo.clear(); w.refresh_list(0); w.rebuild()
             op_ = os.path.join(os.path.dirname(out), "한 장 요약.pdf"); w.onepage_to(op_); assert os.path.getsize(op_) > 1000 and export.onepage(w.slides)["groups"], "한 장 요약본 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
