@@ -169,7 +169,7 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py"))
 # 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
 import fixes
 import learn
@@ -201,3 +201,21 @@ engine.PHOTO_DIR = ""
 _pt = next(t for t in engine.THEMES if t["layout"] == "photo")
 assert _pt["name"] == "병원 보고" and engine.builtin_photo("표지") and engine.builtin_photo("맺음") and engine.theme_photo("표지", 16, 9)
 print("5.3 병원 사진 확인 통과")
+
+# 5.4: 서식 따오기 · 다른 모양 · 한 장 요약본
+import borrow, fixes, export, tempfile, shutil
+_d = tempfile.mkdtemp(); _deck = [dict(kind="표지", title="시험", body="원무팀"), dict(kind="목록", title="가", body="- 하나\n- 둘"), dict(kind="맺음", title="끝", body="")]
+engine.save_pptx(_deck, _pt, os.path.join(_d, "a.pptx")); _info = borrow.read(os.path.join(_d, "a.pptx"))
+assert _info["theme"]["layout"] == "photo" and _info["cover"] and _info["closing"], "서식 따오기: 표지 · 맺음 그림을 찾지 못함"
+_td = borrow.save(_info, "따온 서식", os.path.join(_d, "내 서식")); _n = len(engine.THEMES)
+assert engine.load_user_themes(os.path.join(_d, "내 서식")) == 1 and len(engine.THEMES) == _n + 1 and engine.THEMES[-1]["photos"] == _td
+assert any(o["op"] == "pic" for o in engine.build_pages(_deck, engine.THEMES[-1])[0][1].ops) and engine.save_pptx(_deck, engine.THEMES[-1], os.path.join(_d, "b.pptx")) == 3
+engine.save_pptx(_deck, engine.THEMES[2], os.path.join(_d, "c.pptx")); assert borrow.read(os.path.join(_d, "c.pptx"))["theme"]["layout"] == "dark", "서식 따오기: 어두운 바탕을 알아보지 못함"
+engine.load_user_themes(""); assert len(engine.THEMES) == _n; shutil.rmtree(_d, ignore_errors=True)
+assert "http" not in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "borrow.py"), encoding="utf-8").read()
+_names = [n for n, _, _ in fixes.looks(dict(kind="목록", title="일정", body="- 1분기: 조사\n- 2분기: 확정\n- 3분기: 시행"))]
+assert _names[0].startswith("일정") and not any(n.startswith("2단") for n in _names), _names
+assert [n for n, _, _ in fixes.looks(dict(kind="목록", title="가", body="□ 큰\n  ○ 작은\n□ 큰2\n  ○ 작은2"))][0] == "2단 카드 모양"
+_one = export.onepage([dict(kind="표지", title="보고", body="20261223\n원무팀"), dict(kind="간지", title="현황", body=""), dict(kind="목록", title="가", body="- 하나\n- 둘\n- 셋\n- 넷"), dict(kind="맺음", title="끝", body="")])
+assert _one["title"] == "보고" and _one["groups"] == [("현황", [("가", ["하나", "둘", "셋"])])] and _one["meta"][1] == "원무팀", _one
+print("5.4 서식 따오기 · 다른 모양 · 한 장 요약본 확인 통과")

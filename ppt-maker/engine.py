@@ -95,8 +95,14 @@ def builtin_photo(which):
 IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp")
 
 
-def theme_photo(which, w, h):
+def theme_photo(which, w, h, t=None):
     """'표지' 또는 '맺음' 사진을 w:h로 잘라 낸 파일. 없으면 ''"""
+    if t and t.get("photos"):                 # 따온 서식: 그 서식 폴더의 사진만 쓴다
+        d = t["photos"]
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if os.path.splitext(f)[0] == which and f.lower().endswith(IMG_EXT):
+                return art.cropped(os.path.join(d, f), w, h)
+        return ""
     if PHOTO_DIR and os.path.isdir(PHOTO_DIR):
         for f in sorted(os.listdir(PHOTO_DIR)):
             if os.path.splitext(f)[0] == which and f.lower().endswith(IMG_EXT):
@@ -160,6 +166,28 @@ THEMES = [
     T("병원 보고",      "photo",   "FFFFFF", "F2F2F2", "1F5F9E", "5B9BD5", "1F5F9E", "222222", "7F7F7F", marker="square"),
 ]
 
+
+BUILTIN_COUNT = len(THEMES)
+THEME_KEYS = ("name", "layout", "bg", "surface", "primary", "accent", "title", "text", "muted", "on_primary", "marker")
+USER_LAYOUTS = ("panel", "dark", "band", "side", "minimal", "photo")
+
+
+def load_user_themes(folder):
+    """'내 서식' 폴더(서식마다 폴더 하나: 서식.json + 표지·맺음 사진)를 읽어 디자인 목록 뒤에 붙인다. → 붙인 개수"""
+    import json
+    del THEMES[BUILTIN_COUNT:]
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        d = os.path.join(folder, name)
+        try:
+            v = json.load(open(os.path.join(d, "서식.json"), encoding="utf-8"))
+            t = {k: str(v[k]) for k in THEME_KEYS}
+            if t["layout"] not in USER_LAYOUTS or any(not re.fullmatch(r"[0-9A-Fa-f]{6}", t[k]) for k in THEME_KEYS[2:10]):
+                continue
+            t.update(deco="", user=d, photos=d, font=str(v.get("font", "")), title_font=str(v.get("title_font", "")))
+            THEMES.append(t)
+        except Exception:
+            continue
+    return len(THEMES) - BUILTIN_COUNT
 
 # ───────────────────────── 그리기 명령 ─────────────────────────
 class Page:
@@ -429,7 +457,7 @@ def _title_page(t, title, sub, meta, pic):
         text(s, 0.9, H - 1.0, 6.0, 0.4, meta, 13, t["muted"])
     elif lay == "photo":
         ph = 4.35
-        img = theme_photo("표지", W * XF, ph)
+        img = theme_photo("표지", W * XF, ph, t)
         if img:
             picture(s, 0, 0, W, ph, img, stretch=True)
         else:
@@ -449,7 +477,7 @@ def section_page(t, title, label="", sub="", pic=""):
     lay = t["layout"]
     if lay == "photo" and not label:                      # 사진 서식의 맺음 쪽: 오른쪽에 사진, 왼쪽에 인사말
         s = Page(t["bg"]); pw = W * 0.52
-        img = theme_photo("맺음", pw * XF, H)
+        img = theme_photo("맺음", pw * XF, H, t)
         if img:
             picture(s, W - pw, 0, pw, H, img, stretch=True)
         else:
@@ -1263,7 +1291,7 @@ def build_pages(slides, t):
         CUR["sec"] = keep
         jump_button(out[at][1], t, "자세히 보기 ▸", len(out))
         for p in pages:
-            jump_button(p, t, "◂ 본문으로", at)
+            jump_button(p, t, "◂ 본문으로", at); p.appendix = True
         out += [(idx, p) for p in pages]
     for _, p in out:                            # 목차의 장 이름을 누르면 그 장으로 건너간다
         for o in p.ops:

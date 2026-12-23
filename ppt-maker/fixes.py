@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """고칠 방법 고르기: 문제가 있는 장을 고치는 방법 몇 가지를 실제로 만들어 보여 준다."""
+import re
+
 import engine
 import outline
 
@@ -65,4 +67,44 @@ def options(sl):
         if rows and len(rows[0]) == 2 and sum(1 for r in rows[1:] if len(r) > 1 and engine.to_num(r[1]) is not None) >= max(2, len(rows) - 2):
             out.append(("차트로 바꾸기", "숫자를 막대 차트로 보여 줍니다.", [_with(sl, kind="차트")]))
             out.append(("표와 차트를 나란히", "표는 그대로 두고 다음 장에 차트를 넣습니다.", [dict(sl), _with(sl, kind="차트", title=sl.get("title", "") + " (차트)")]))
+    return out
+
+
+LOOKS = (("목록", "기본", "위에서 아래로", "항목을 위에서 아래로 차례로 놓습니다."),
+         ("목록", "2열", "두 줄(2열)", "항목을 왼쪽 · 오른쪽 두 줄로 나눠 놓습니다."),
+         ("목록", "카드", "카드", "항목마다 카드 하나로 놓습니다."),
+         ("2단 카드", "", "2단 카드", "큰 항목을 카드 제목으로, 아래 항목을 카드 내용으로 놓습니다."),
+         ("절차", "", "절차(화살표)", "항목을 차례대로 이어지는 단계로 놓습니다."),
+         ("일정", "", "일정(시간 줄)", "항목을 때와 할 일로 놓습니다."),
+         ("숫자", "", "큰 숫자", "항목의 숫자를 크게 보여 줍니다."))
+
+
+def looks(sl):
+    """같은 내용을 다른 모양으로 놓은 안. 내용이 빠지지 않는지는 부르는 쪽에서 실제로 그려 확인한다.
+    → [(이름, 설명, [슬라이드])]"""
+    kind = sl.get("kind", "목록")
+    if kind not in ("목록", "2단 카드", "절차", "일정", "숫자"):
+        return []
+    now = engine.slide_shape(sl.get("body", "")) if kind == "목록" else ""
+    ls = engine.body_lines(sl.get("body", ""))
+    items = engine.parse_items(ls)
+    tops = [i for i, (l, _) in enumerate(items) if l == 0]
+    flat = len(tops) == len(items)
+    kids = sum(1 for n, i in enumerate(tops) if (tops[n + 1] if n + 1 < len(tops) else len(items)) - i > 1)
+    texts = [x for _, x in items]
+    timed = sum(1 for x in texts if re.match(r"^\s*[^:：]{1,12}[:：]\s*\S", x) and re.search(r"\d|분기|월|주|년|일|단계|오전|오후", x.split(":")[0].split("：")[0]))
+    nums = sum(1 for x in texts if re.search(r"\d", x))
+    fit = {("목록", "기본"): True, ("목록", "2열"): flat and 2 <= len(items) <= 14, ("목록", "카드"): flat and 2 <= len(items) <= 6,
+           ("2단 카드", ""): kind != "목록" or (2 <= len(tops) <= 6 and kids >= 2),
+           ("절차", ""): kind != "목록" or (flat and 2 <= len(items) <= 6),
+           ("일정", ""): kind != "목록" or (flat and len(items) >= 2 and timed >= len(items) * 0.6),
+           ("숫자", ""): kind != "목록" or (flat and 2 <= len(items) <= 4 and nums == len(items))}
+    order = sorted(LOOKS, key=lambda x: 0 if (x[0] == "일정" and timed) or (x[0] == "2단 카드" and kids >= 2) else 1)
+    out = []
+    for k, shape, name, why in order:
+        if (k == kind and (k != "목록" or shape == now)) or not fit[(k, shape)]:
+            continue
+        new = _shape(sl, shape if k == "목록" else "")
+        new["kind"] = k
+        out.append((name + " 모양", why, [new]))
     return out
