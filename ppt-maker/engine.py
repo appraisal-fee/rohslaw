@@ -7,6 +7,7 @@ PPT 파일(python-pptx)과 화면 미리보기(app.py)를 모두 그린다.
 import math
 import os
 import re
+import sys
 
 import art
 
@@ -83,18 +84,25 @@ def T(name, layout, bg, surface, primary, accent, title, text, muted, on_primary
                 title=title, text=text, muted=muted, on_primary=on_primary, marker=marker, deco=deco)
 
 
-PHOTO_DIR = ""          # '사진' 구도가 쓰는 표지 · 맺음 사진이 든 폴더 (프로그램이 정해 준다. 사진은 프로그램에 들어 있지 않다)
+PHOTO_DIR = ""          # '사진' 구도가 쓰는 표지 · 맺음 사진을 바꿔 넣은 폴더 (프로그램이 정해 준다)
+BUILTIN_PHOTOS = {"표지": "cover.jpg", "맺음": "closing.jpg"}   # 프로그램에 든 병원 사진
+
+
+def builtin_photo(which):
+    base = getattr(sys, "_MEIPASS", "") or os.path.dirname(os.path.abspath(__file__))
+    p = os.path.join(base, "photos", BUILTIN_PHOTOS.get(which, ""))
+    return p if os.path.isfile(p) else ""
 IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp")
 
 
 def theme_photo(which, w, h):
     """'표지' 또는 '맺음' 사진을 w:h로 잘라 낸 파일. 없으면 ''"""
-    if not PHOTO_DIR or not os.path.isdir(PHOTO_DIR):
-        return ""
-    for f in sorted(os.listdir(PHOTO_DIR)):
-        if os.path.splitext(f)[0] == which and f.lower().endswith(IMG_EXT):
-            return art.cropped(os.path.join(PHOTO_DIR, f), w, h)
-    return ""
+    if PHOTO_DIR and os.path.isdir(PHOTO_DIR):
+        for f in sorted(os.listdir(PHOTO_DIR)):
+            if os.path.splitext(f)[0] == which and f.lower().endswith(IMG_EXT):
+                return art.cropped(os.path.join(PHOTO_DIR, f), w, h)
+    p = builtin_photo(which)
+    return art.cropped(p, w, h) if p else ""
 
 
 def deco_pic(s, t, x, y, w, h, soft=0.0, on=None):
@@ -149,7 +157,7 @@ THEMES = [
     T("노란 들꽃",      "nature",  "FFFEF8", "FBF5DD", "8A6D1D", "F2C94C", "6E5615", "37301E", "968A68", marker="dot", deco="들꽃"),
     T("가을 단풍",      "nature",  "FFFCF9", "FAEDE3", "A6492B", "E58A3C", "843820", "3A2A23", "9A8378", marker="dash", deco="단풍"),
     # 5.2: 사진 서식 — 표지와 맺음에 사진을 쓴다. 사진은 [도구] → 서식 사진 넣기로 넣는다 (없으면 색 면으로 대신한다)
-    T("사진 보고",      "photo",   "FFFFFF", "F2F2F2", "1F5F9E", "5B9BD5", "1F5F9E", "222222", "7F7F7F", marker="square"),
+    T("병원 보고",      "photo",   "FFFFFF", "F2F2F2", "1F5F9E", "5B9BD5", "1F5F9E", "222222", "7F7F7F", marker="square"),
 ]
 
 

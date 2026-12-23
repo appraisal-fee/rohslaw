@@ -40,7 +40,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.2"
+VERSION = "5.3"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -2444,7 +2444,7 @@ class Main(QMainWindow):
                               ("지난번처럼  (내 순서 되풀이)", self.repeat_last, "지난번에 PPT를 만들 때 쓴 도구 순서와 디자인 · 상세도를 그대로 되풀이합니다."),
                               ("지금 순서를 이름 붙여 간직하기", self.keep_recipe, "방금까지 쓴 도구 순서를 이름을 붙여 [목적 고르기]에 넣어 둡니다."),
                               ("지난번처럼 저장", self.quick_save, "지난번에 저장한 폴더에, 묻지 않고 바로 PPT로 저장합니다."),
-                              ("서식 사진 넣기  (표지 · 맺음)", self.theme_photos, "'사진 보고' 서식의 표지와 맺음 쪽에 쓸 사진을 고릅니다. 한 번 넣어 두면 계속 씁니다.\n사진은 이 PC에만 간직되고 프로그램에는 들어 있지 않습니다. 사진이 없으면 색 면으로 대신합니다."),
+                              ("서식 사진 바꾸기  (표지 · 맺음)", self.theme_photos, "'병원 보고' 서식에는 병원 사진이 들어 있어 고르기만 하면 됩니다.\n다른 사진을 쓰고 싶을 때만 여기서 표지 · 맺음 사진을 바꿉니다. 바꾼 사진은 이 PC에만 간직됩니다."),
                               ("처음 설정 다시 하기", self.first_setup, "소속 · 평소 발표 시간 · 회의실 크기를 다시 정합니다.")):
             self.commands[name] = (fn, tip)
             act = wm.addAction(name, lambda n=name: self.run_cmd(n)); act.setToolTip(tip)
@@ -3337,24 +3337,24 @@ class Main(QMainWindow):
     def theme_photos(self):
         folder = engine.PHOTO_DIR
         have = {w: next((f for f in (os.listdir(folder) if os.path.isdir(folder) else []) if os.path.splitext(f)[0] == w and f.lower().endswith(engine.IMG_EXT)), "") for w in ("표지", "맺음")}
-        box = QMessageBox(QMessageBox.Question, APP, "'사진 보고' 서식에 쓸 사진을 넣습니다.\n\n"
-                          f"· 표지 사진: {'넣어 둠' if have['표지'] else '없음 (색 면으로 대신)'}\n· 맺음 사진: {'넣어 둠' if have['맺음'] else '없음 (색 면으로 대신)'}\n\n"
+        box = QMessageBox(QMessageBox.Question, APP, "'병원 보고' 서식의 사진을 바꿉니다. 바꾸지 않으면 프로그램에 든 병원 사진을 씁니다.\n\n"
+                          f"· 표지 사진: {'바꿔 둠' if have['표지'] else '병원 사진 (기본)'}\n· 맺음 사진: {'바꿔 둠' if have['맺음'] else '병원 사진 (기본)'}\n\n"
                           "사진은 서식에 맞게 가운데를 잘라 씁니다. 가로로 긴 사진이 표지에 잘 맞습니다.\n쓸 권리가 있는 사진(병원 사진, 직접 찍은 사진 등)만 넣어 주세요.", parent=self)
         b1 = box.addButton("표지 사진 고르기", QMessageBox.AcceptRole); b2 = box.addButton("맺음 사진 고르기", QMessageBox.AcceptRole)
-        b3 = box.addButton("사진 빼기", QMessageBox.DestructiveRole); box.addButton("닫기", QMessageBox.RejectRole); box.exec()
+        b3 = box.addButton("병원 사진으로 되돌리기", QMessageBox.DestructiveRole); box.addButton("닫기", QMessageBox.RejectRole); box.exec()
         which = {b1: "표지", b2: "맺음"}.get(box.clickedButton())
         if box.clickedButton() is b3:
             for f in have.values():
                 if f:
                     os.remove(os.path.join(folder, f))
-            self.rebuild(); self.statusBar().showMessage("서식 사진을 뺐습니다."); return
+            self.rebuild(); self.statusBar().showMessage("병원 사진으로 되돌렸습니다."); return
         if not which:
             return
         path, _ = QFileDialog.getOpenFileName(self, f"{which} 사진 고르기", self.cfg.get("dir", ""), "그림 (*.jpg *.jpeg *.png *.bmp)")
         if path:
             self.set_theme_photo(which, path)
             i = next((k for k, t in enumerate(engine.THEMES) if t["layout"] == "photo"), None)
-            if i is not None and QMessageBox.question(self, APP, f"{which} 사진을 넣었습니다.\n지금 '사진 보고' 서식으로 바꿔 볼까요?") == QMessageBox.Yes:
+            if i is not None and QMessageBox.question(self, APP, f"{which} 사진을 넣었습니다.\n지금 '병원 보고' 서식으로 바꿔 볼까요?") == QMessageBox.Yes:
                 self.designs.setCurrentRow(i)
             self.theme_photos()
 
@@ -4869,6 +4869,8 @@ def main():
             w.set_theme_photo("표지", ph_); pt_ = next(t for t in engine.THEMES if t["layout"] == "photo")
             assert any(o["op"] == "pic" for o in engine.build_pages(w.slides, pt_)[0][1].ops) and engine.save_pptx(w.slides, pt_, out), "사진 서식 실패"
             nt_ = next(t for t in engine.THEMES if t["layout"] == "nature"); assert any(o["op"] == "pic" for o in engine.build_pages(w.slides, nt_)[0][1].ops), "자연 서식 실패"
+            engine.PHOTO_DIR = ""; pg_ = engine.build_pages(w.slides, pt_)
+            assert engine.builtin_photo("표지") and engine.builtin_photo("맺음") and any(o["op"] == "pic" for o in pg_[0][1].ops) and any(o["op"] == "pic" for o in engine.build_pages([dict(kind="맺음", title="감사합니다", body="")], pt_)[0][1].ops), "병원 사진이 프로그램에 들어 있지 않음"
             engine.PHOTO_DIR = keep_dir_; engine.save_pptx(w.slides, engine.THEMES[0], out, state=w.state())
             assert len(engine.THEMES) >= 35 and SetupDialog(w).font.currentFont().family(), "서식 추가·글꼴 기본값 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"

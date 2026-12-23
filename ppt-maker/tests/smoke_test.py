@@ -195,3 +195,9 @@ engine.set_opt()
 for word in ("urllib", "http://", "https://", "socket", "requests"):
     assert word not in src, f"인터넷 관련 코드가 있습니다: {word}"
 print("기능 확인 통과")
+
+# 5.3: 병원 사진이 프로그램에 들어 있다
+engine.PHOTO_DIR = ""
+_pt = next(t for t in engine.THEMES if t["layout"] == "photo")
+assert _pt["name"] == "병원 보고" and engine.builtin_photo("표지") and engine.builtin_photo("맺음") and engine.theme_photo("표지", 16, 9)
+print("5.3 병원 사진 확인 통과")
