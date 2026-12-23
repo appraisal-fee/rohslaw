@@ -1,0 +1,54 @@
+name: PDF 만능 도구 EXE 빌드
+
+on:
+  push:
+    branches: [pdf-tool-exe]
+    paths:
+      - 'pdf-tool/**'
+      - '.github/workflows/pdf-tool.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: pdf-tool
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 빌드
+        run: dotnet build PdfTool.csproj -c Release -o out
+      - name: 실행 파일 자가 점검
+        run: |
+          $p = Start-Process -FilePath "out\PdfTool.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: 이름 정리와 zip 묶기
+        run: |
+          $ver = (Select-String -Path index.html -Pattern 'APP_VERSION = "([0-9.]+)"').Matches[0].Groups[1].Value
+          "VER=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          New-Item -ItemType Directory -Path "pkg\PDF만능도구" | Out-Null
+          Copy-Item "out\*" "pkg\PDF만능도구" -Recurse
+          Get-ChildItem "pkg\PDF만능도구" -Recurse -Include *.pdb,*.xml | Remove-Item
+          Rename-Item "pkg\PDF만능도구\PdfTool.exe" "PDF만능도구.exe"
+          if (Test-Path "pkg\PDF만능도구\PdfTool.exe.config") { Rename-Item "pkg\PDF만능도구\PdfTool.exe.config" "PDF만능도구.exe.config" }
+          Copy-Item "사용안내.txt" "pkg\PDF만능도구\사용안내.txt"
+          Get-ChildItem "pkg\PDF만능도구" -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+          Compress-Archive -Path "pkg\PDF만능도구" -DestinationPath "pdf-tool.zip" -CompressionLevel Optimal
+          "{0:N1} MB" -f ((Get-Item pdf-tool.zip).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: pdf-tool/selftest.txt
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "pdf-tool-v$env:VER.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag pdf-tool.zip --title "PDF 만능 도구 v$env:VER EXE ($env:GITHUB_RUN_NUMBER)" --notes "윈도우용 실행 파일입니다. zip을 풀어 폴더 안의 PDF만능도구.exe를 실행하세요. 모든 처리는 PC 안에서만 이루어집니다. 개발자 노상엽" --target $env:GITHUB_SHA --latest=false
