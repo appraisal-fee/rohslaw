@@ -182,7 +182,11 @@ class App:
                                "end_wait": float(self.cfg.get("end_wait", 0.7)),
                                "live": bool(self.cfg.get("live_type")),
                                "gate_db": self.gate_level(),
-                               "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None}
+                               "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None,
+                               "refine": self.cfg.get("refine", "auto"),
+                               "mic_warm": bool(self.cfg.get("mic_warm", True))}
+        if not self.cfg.get("mic_warm", True) and not self.dictation.is_listening():
+            self.dictation.close_mic()
 
     GATE_OFFSET = {"약하게": -6.0, "보통": -3.0, "강하게": 3.0}
 
@@ -954,7 +958,7 @@ class App:
             eff["name"] = r[0]
             if r[1] in ("on", "off"):
                 eff["medical"] = r[1] == "on"
-            if r[2] in ("type", "paste"):
+            if r[2] in ("type", "paste", "message"):
                 eff["input_mode"] = r[2]
             if r[3] in ("enter", "shift_enter"):
                 eff["newline"] = r[3]
@@ -983,7 +987,8 @@ class App:
     def live_ok(self):
         return (bool(self.cfg.get("live_type")) and self.summary is None and self.editor is None
                 and not self.cfg.get("confirm") and not self.paused and self.mode == "toggle"
-                and self.rule()["input_mode"] == "type")
+                and self.rule()["input_mode"] == "type"
+                and not winio.blocked_by_admin(winio.user32.GetForegroundWindow()))
 
     def _on_live(self, txt):
         """말하는 동안 들어온 글: 넣어 둔 글과 다른 끝부분만 지우고 새로 넣는다."""
@@ -1865,6 +1870,10 @@ class App:
             self.open_capture()
         elif action == "camera":
             self.open_camera()
+        elif action == "fixapp":
+            self.fix_app_input()
+        elif action == "admin":
+            self.restart_as_admin()
         elif action == "update":
             if self.new_build:
                 self.install_update(self.new_build)
@@ -1936,6 +1945,19 @@ class App:
             return
         if live and not self.live_frozen:
             self._live_rewrite(live, "")
+        fg = winio.user32.GetForegroundWindow()
+        if winio.blocked_by_admin(fg):
+            # 관리자 권한으로 실행된 프로그램(병원 메신저 등)에는 윈도우가 자판 입력을 막는다: 복사해 두고 알린다
+            self._clip_put(text)
+            self._notice("이 프로그램은 관리자 권한이라 직접 못 넣어 복사해 두었습니다 · Ctrl+V로 붙여 넣으세요 "
+                         "(알림 영역 메뉴 › 관리자 권한으로 다시 켜기)", 9000)
+            return
+        if eff["input_mode"] == "message":
+            ctrl = winio.focus_control(fg)
+            self._clip_put(text)
+            if not winio.paste_message(ctrl):
+                winio.send_paste()
+            return
         if eff["input_mode"] == "paste":
             try:
                 old = self.root.clipboard_get()
@@ -1945,7 +1967,73 @@ class App:
             winio.send_paste()
             self.root.after(500, lambda: self._restore_clip(old))
         else:
+            ctrl = winio.focus_control(fg)
+            before = winio.text_length(ctrl)
             winio.type_text(text, eff["newline"])
+            if before is not None:
+                # 보통 글 칸인데 글자 수가 그대로면 자판 입력이 막힌 것 (자판 보안 프로그램 등): 붙여넣기로 다시
+                self.root.after(250, lambda: self._verify_typed(ctrl, before, text, eff))
+
+    def _verify_typed(self, ctrl, before, text, eff):
+        after = winio.text_length(ctrl)
+        if after is None or after != before:
+            return
+        self._clip_put(text)
+        if not winio.paste_message(ctrl):
+            winio.send_paste()
+        self._remember_mode("message")
+        self._notice("자판 입력이 막혀 붙여넣기로 넣었습니다 · 이 프로그램은 다음부터 붙여넣기로 넣습니다", 5000)
+
+    def _remember_mode(self, mode, newline=None):
+        """지금 프로그램의 넣는 방식을 '프로그램별 자동 설정'에 적어 둔다."""
+        exe = (self.target_exe or "").strip()
+        if not exe:
+            return None
+        rules = [list(r) for r in self.cfg.get("app_rules") or []]
+        for r in rules:
+            if len(r) >= 4 and str(r[0]).strip().lower() == exe.lower():
+                r[2] = mode
+                if newline:
+                    r[3] = newline
+                break
+        else:
+            rules.append([exe, "", mode, newline or ""])
+        self.cfg["app_rules"] = rules
+        store.save(self.cfg)
+        return exe
+
+    def fix_app_input(self):
+        """'이 프로그램에 글이 안 들어가요': 마지막에 글을 넣으려던 프로그램을 살펴 알맞게 바꾼다."""
+        target, exe = self.target, (self.target_exe or "")
+        if not target or not exe:
+            messagebox.showinfo("말로 쓰는 키보드 PC", "글을 넣을 프로그램(메신저 등)의 입력 칸을 한 번 누른 뒤, 막대의 마이크를 켰다 끄고 다시 해 보세요.",
+                                parent=self.root)
+            return
+        if winio.blocked_by_admin(target):
+            if messagebox.askyesno(
+                    "말로 쓰는 키보드 PC",
+                    "'%s'은(는) 관리자 권한으로 실행 중이라, 윈도우가 일반 프로그램의 자판 입력을 막습니다.\n\n"
+                    "말로 쓰는 키보드도 관리자 권한으로 다시 켜면 넣을 수 있습니다. 지금 다시 켤까요?\n"
+                    "(윈도우가 '이 앱이 변경하도록 허용할까요?'를 물으면 '예')" % exe, parent=self.root):
+                self.restart_as_admin()
+            return
+        cur = self.rule()["input_mode"]
+        nxt = {"type": "paste", "paste": "message"}.get(cur, "type")
+        self._remember_mode(nxt, "shift_enter")
+        names = {"paste": "붙여넣기 (Ctrl+V)", "message": "붙여넣기 메시지 (자판 보안 프로그램이 있을 때)", "type": "직접 입력"}
+        messagebox.showinfo("말로 쓰는 키보드 PC",
+                            "'%s'에 글을 넣는 방식을 '%s'(으)로 바꾸고, 줄바꿈은 Shift+Enter로 해 두었습니다 (메신저에서 말하다 보내지지 않게).\n\n"
+                            "다시 해 보고도 안 들어가면 이 메뉴를 한 번 더 누르세요. 다른 방식으로 바꿉니다.\n"
+                            "(설정 › 프로그램별 에서 고치거나 지울 수 있습니다)" % (exe, names[nxt]), parent=self.root)
+
+    def restart_as_admin(self):
+        if winio.self_elevated():
+            self._notice("이미 관리자 권한으로 켜져 있습니다", 3000)
+            return
+        if winio.relaunch_as_admin("--wait-old"):
+            self.quit()
+        else:
+            self._notice("관리자 권한으로 켜지 못했습니다 (병원 PC는 전산팀 허가가 필요할 수 있습니다)", 6000)
 
     # ── 넣은 글 확인 알림: 숫자·좌우·부정어 ──
     ALERTS = (("숫자", re.compile(r"\d")),
@@ -2148,7 +2236,8 @@ class App:
 
     def apply_settings(self, new):
         engine_changed = (new.get("engine", self.cfg["engine"]) != self.cfg["engine"]
-                          or bool(new.get("mixed_lang", self.cfg.get("mixed_lang"))) != bool(self.cfg.get("mixed_lang")))
+                          or bool(new.get("mixed_lang", self.cfg.get("mixed_lang"))) != bool(self.cfg.get("mixed_lang"))
+                          or new.get("refine", self.cfg.get("refine", "auto")) != self.cfg.get("refine", "auto"))
         self.cfg.update(new)
         store.save(self.cfg)
         self._sync_audio()
@@ -2184,6 +2273,7 @@ class App:
             self.summary.close()
         self.hotkeys.stop()
         self.cam_stop()
+        self.dictation.close_mic()
         self.dictation.stop()
         self.root.destroy()
 
@@ -3622,7 +3712,19 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(vrow, text="지우기", width=10, command=self._clear_voice).grid(row=0, column=2, padx=(6, 0))
         self._enrolling = None
         self._voice_status()
-        hint = ("· 주변 소리 거르기: 마이크 테스트 때 잰 내 목소리보다 작은 소리(옆 사람 말, 복도 소리)는 받아 적지 않습니다.\n"
+        r += 1
+        ttk.Label(tab, text="뒤에서 다시 고치기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        self.refine_combo = ttk.Combobox(tab, values=[t for _v, t in self.REFINE_CHOICES], state="readonly", width=34)
+        self.refine_combo.set(dict(self.REFINE_CHOICES).get(cfg.get("refine", "auto"), self.REFINE_CHOICES[0][1]))
+        self.refine_combo.grid(row=r, column=1, sticky="w", pady=6)
+        r += 1
+        self.v_warm = tk.BooleanVar(value=bool(cfg.get("mic_warm", True)))
+        ttk.Label(tab, text="마이크 미리 열기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="누르자마자 듣도록 마이크를 열어 둡니다 (윈도우에 마이크 사용 표시가 계속 보임)",
+                        variable=self.v_warm).grid(row=r, column=1, sticky="w", pady=6)
+        hint = ("· 뒤에서 다시 고치기: '자동'은 성능 좋은 PC(코어 8개·메모리 8GB 이상)에서만 큰 모델로 다시 들어 고칩니다.\n"
+                "  다른 프로그램이 버벅이면 '안 함'으로 두세요. 빠른 인식만으로 바로 넣습니다.\n"
+                "· 주변 소리 거르기: 마이크 테스트 때 잰 내 목소리보다 작은 소리(옆 사람 말, 복도 소리)는 받아 적지 않습니다.\n"
                 "  내 말이 끊기거나 빠지면 '약하게', 주변 말이 계속 들어가면 '강하게'로 바꾸세요.\n"
                 "· 실시간 입력: 확인 창·서식 창·대화 요약 창이 열려 있으면 그 창에 받아 적고(회색 글), 아니면 커서 자리에 바로 넣습니다.\n"
                 "  커서 자리에 바로 넣는 중에 키보드·마우스를 쓰면 그 문장은 더 고치지 않습니다.\n"
@@ -3639,6 +3741,8 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     END_CHOICES = ((0.45, "짧게"), (0.7, "보통 (기본)"), (1.0, "길게"), (1.3, "아주 길게"))
+    REFINE_CHOICES = (("auto", "자동 (성능 좋은 PC에서만, 기본)"), ("on", "늘 고치기 (정확, 느린 PC는 버벅임)"),
+                      ("off", "안 함 (가장 빠름)"))
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
     BUSY_CHOICES = (("hold", "모아 두기 (나중에 넣을지 고름, 추천)"), ("drop", "버리기 (마이크 잠시 멈춤)"),
                     ("type", "그냥 넣기 (멈추지 않음)"))
@@ -3653,6 +3757,8 @@ class SettingsWindow(tk.Toplevel):
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
                                  "speaker_on": bool(self.v_spk.get()),
+                                 "refine": {t: v for v, t in self.REFINE_CHOICES}.get(self.refine_combo.get(), "auto"),
+                                 "mic_warm": bool(self.v_warm.get()),
                                  "idle_off": {t: v for v, t in self.IDLE_CHOICES}.get(self.idle_combo.get(), 60)})
         if self.app.paused:
             self.app._unpause()

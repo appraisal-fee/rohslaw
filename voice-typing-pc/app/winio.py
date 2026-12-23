@@ -1,5 +1,6 @@
 """윈도우 전용 기능: 커서 자리에 글자 넣기, 전역 단축키, 포커스를 뺏지 않는 창."""
 import ctypes
+import os
 import threading
 import time
 from ctypes import wintypes
@@ -120,11 +121,122 @@ def set_dpi_aware():
             pass
 
 
-def single_instance(name="MalloKeyboardPC.SingleInstance"):
-    """이미 실행 중이면 False."""
-    handle = kernel32.CreateMutexW(None, False, name)
-    single_instance.handle = handle  # 프로그램이 끝날 때까지 잡고 있는다.
-    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+def single_instance(name="MalloKeyboardPC.SingleInstance", wait=0.0):
+    """이미 실행 중이면 False. wait초 동안은 앞 프로그램이 끝나기를 기다린다 (관리자 권한으로 다시 켤 때)."""
+    end = time.time() + wait
+    while True:
+        handle = kernel32.CreateMutexW(None, False, name)
+        if ctypes.get_last_error() != 183:      # ERROR_ALREADY_EXISTS
+            single_instance.handle = handle      # 프로그램이 끝날 때까지 잡고 있는다.
+            return True
+        kernel32.CloseHandle(handle)
+        if time.time() >= end:
+            return False
+        time.sleep(0.25)
+
+
+# ───────── 관리자 권한 · 받는 칸 알아보기 (메신저에 글이 안 들어갈 때) ─────────
+
+def _token_elevated(hproc):
+    tok = ctypes.c_void_p()
+    if not ctypes.windll.advapi32.OpenProcessToken(hproc, 0x0008, ctypes.byref(tok)):   # TOKEN_QUERY
+        return None
+    try:
+        val = ctypes.c_uint32(0)
+        ret = ctypes.c_uint32(0)
+        if not ctypes.windll.advapi32.GetTokenInformation(tok, 20, ctypes.byref(val), 4, ctypes.byref(ret)):
+            return None
+        return bool(val.value)
+    finally:
+        kernel32.CloseHandle(tok)
+
+
+def self_elevated():
+    """이 프로그램이 관리자 권한으로 돌고 있으면 True."""
+    try:
+        return bool(_token_elevated(kernel32.GetCurrentProcess()))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def window_elevated(hwnd):
+    """그 창의 프로그램이 관리자 권한이면 True (권한이 높아 들여다볼 수도 없으면 True로 본다)."""
+    if not hwnd:
+        return False
+    pid = ctypes.c_uint32(0)
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if not pid.value:
+        return False
+    h = kernel32.OpenProcess(0x1000, False, pid.value)       # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5                  # 접근 거부: 권한이 더 높은 프로그램
+    try:
+        r = _token_elevated(h)
+        return True if r is None else r
+    finally:
+        kernel32.CloseHandle(h)
+
+
+def blocked_by_admin(hwnd):
+    """그 창이 관리자 권한이라 이 프로그램(일반 권한)이 보내는 자판 입력을 윈도우가 막는 경우."""
+    return window_elevated(hwnd) and not self_elevated()
+
+
+class _GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("hwndActive", ctypes.c_void_p),
+                ("hwndFocus", ctypes.c_void_p), ("hwndCapture", ctypes.c_void_p), ("hwndMenuOwner", ctypes.c_void_p),
+                ("hwndMoveSize", ctypes.c_void_p), ("hwndCaret", ctypes.c_void_p),
+                ("rcCaret", ctypes.c_long * 4)]
+
+
+def focus_control(hwnd=None):
+    """지금 글자를 받는 칸(포커스가 있는 자식 창)."""
+    hwnd = hwnd or user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    tid = user32.GetWindowThreadProcessId(hwnd, None)
+    info = _GUITHREADINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if not user32.GetGUIThreadInfo(tid, ctypes.byref(info)):
+        return None
+    return info.hwndFocus or None
+
+
+def class_name(hwnd):
+    buf = ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(ctypes.c_void_p(hwnd), buf, 128) if hwnd else 0
+    return buf.value
+
+
+def text_length(ctrl):
+    """보통 글 칸(Edit·RichEdit)의 글자 수. 알 수 없는 칸이면 None."""
+    if not ctrl:
+        return None
+    cls = class_name(ctrl).lower()
+    if not ("edit" in cls or "richedit" in cls):
+        return None
+    res = ctypes.c_size_t(0)
+    ok = user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x000E, 0, 0, 0x0002, 300, ctypes.byref(res))  # WM_GETTEXTLENGTH
+    return int(res.value) if ok else None
+
+
+def paste_message(ctrl):
+    """자판 입력 대신 '붙여넣기' 메시지를 칸에 직접 보낸다 (자판 보안 프로그램이 자판 입력을 막을 때)."""
+    if not ctrl:
+        return False
+    res = ctypes.c_size_t(0)
+    return bool(user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x0302, 0, 0, 0x0002, 500, ctypes.byref(res)))  # WM_PASTE
+
+
+def relaunch_as_admin(args=""):
+    """이 프로그램을 관리자 권한으로 다시 켠다 (윈도우가 '예/아니요'를 묻는다). 시작했으면 True."""
+    import sys
+    exe = sys.executable
+    params = args
+    if not getattr(sys, "frozen", False):        # 개발 중 (python main.py)
+        params = '"%s" %s' % (os.path.abspath(sys.argv[0]), args)
+    r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
+    return r > 32
 
 
 def make_noactivate(tk_window):

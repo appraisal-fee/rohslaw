@@ -18,7 +18,10 @@ DEFAULTS = {
     "hide_bar": False,          # 막대 숨기고 알림 영역 아이콘으로만
     "update_check": True,       # 새 버전 알림
     # 프로그램별 자동 설정: [실행 파일·창 제목에 들어간 말, 의학용어(on/off/""), 넣는 방식(type/paste/""), 줄바꿈(enter/shift_enter/"")]
-    "app_rules": [["kakaotalk.exe", "", "", "shift_enter"]],
+    "app_rules": [["kakaotalk.exe", "", "", "shift_enter"], ["naverworks", "", "paste", "shift_enter"],
+                  ["naver works", "", "paste", "shift_enter"], ["lineworks", "", "paste", "shift_enter"]],
+    "refine": "auto",           # 뒤에서 다시 고치기: auto(성능 좋은 PC만) / on / off
+    "mic_warm": True,           # 마이크 미리 열어 두기
     "learn": True,              # 확인 창에서 고친 말 배우기
     "learned": {},
     "numfmt": True,             # 날짜·숫자 정리
@@ -156,6 +159,13 @@ def load():
             if not saved.get("engine_v4") and data.get("engine") in ("accurate", "fast"):
                 data["engine"] = "auto"
             data["engine_v4"] = True
+            if not saved.get("rules_v2"):
+                # 1.1.67: 네이버웍스(옛 라인웍스)는 붙여넣기 + Shift+Enter로 (메신저에 글이 안 들어간다는 의견)
+                have = {str(r[0]).lower() for r in data.get("app_rules") or [] if r}
+                for r in DEFAULTS["app_rules"]:
+                    if r[0] not in have:
+                        data.setdefault("app_rules", []).append(list(r))
+                data["rules_v2"] = True
             if not saved.get("engine_v5"):
                 data["engine"] = "auto"
             data["engine_v5"] = True

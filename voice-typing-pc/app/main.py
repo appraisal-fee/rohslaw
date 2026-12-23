@@ -784,6 +784,24 @@ def uishot(out_dir):
         import traceback
         report.append("카메라 입력 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
+    # 메신저 넣기 돕기: 관리자 권한 확인·받는 칸 찾기·규칙 적기
+    try:
+        fg = winio.user32.GetForegroundWindow()
+        report.append("관리자 권한: 이 프로그램 %r, 앞 창 %r, 막힘 %r, 받는 칸 %r(%s), 글자 수 %r" % (
+            winio.self_elevated(), winio.window_elevated(fg), winio.blocked_by_admin(fg),
+            winio.focus_control(fg), winio.class_name(winio.focus_control(fg) or 0), winio.text_length(winio.focus_control(fg))))
+        app.target_exe = "testmessenger.exe"
+        app._remember_mode("paste", "shift_enter")
+        r1 = app.rule()["input_mode"]
+        app._remember_mode("message")
+        r2 = app.rule()["input_mode"]
+        report.append("넣는 방식 규칙: %s → %s, 받아쓰기 설정 refine=%r mic_warm=%r, 성능 좋은 PC=%r" % (
+            r1, r2, app.dictation.opts.get("refine"), app.dictation.opts.get("mic_warm"), engine.strong_pc()))
+        app.cfg["app_rules"] = [x for x in app.cfg["app_rules"] if x[0] != "testmessenger.exe"]
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("메신저 넣기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))
     K = winio
@@ -820,7 +838,7 @@ def main():
         if go:
             uninstall.run(remove_data)
         return 0
-    if not winio.single_instance():
+    if not winio.single_instance(wait=10.0 if "--wait-old" in sys.argv else 0.0):
         root = tk.Tk()
         root.withdraw()
         messagebox.showinfo("말로 쓰는 키보드 PC", "이미 실행 중입니다. 화면 아래쪽의 작은 막대나 알림 영역(시계 옆)의 아이콘을 찾아보세요.")

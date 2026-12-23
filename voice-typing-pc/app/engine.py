@@ -121,6 +121,22 @@ def has_fw_small(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "fw-small", "model.bin"))
 
 
+def strong_pc():
+    """뒤에서 큰 모델로 다시 들어 고쳐도 다른 프로그램이 버벅이지 않을 만한 PC (논리 코어 8개 이상, 메모리 8GB 이상)."""
+    ram = total_ram_gb()
+    return (os.cpu_count() or 2) >= 8 and (ram is None or ram >= 7.5)
+
+
+def _set_priority(low):
+    """뒤에서 고치는 동안에는 이 프로그램을 '보통 아래' 우선순위로 낮춰 다른 프로그램(전자의무기록 등)을 먼저 돌게 한다."""
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.SetPriorityClass(k.GetCurrentProcess(), 0x4000 if low else 0x20)   # BELOW_NORMAL / NORMAL
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def total_ram_gb():
     """이 PC의 전체 메모리(GB). 모르면 None."""
     try:
@@ -385,8 +401,10 @@ def open_mic(device, audio):
     import sounddevice as sd
     dev = device if device not in ("", None) else None
 
+    put = audio if callable(audio) else audio.put
+
     def callback(indata, frames, t, status):  # noqa: ARG001
-        audio.put(indata[:, 0].copy())
+        put(indata[:, 0].copy())
 
     def start(rate):
         stream = sd.InputStream(device=dev, samplerate=rate, channels=1, dtype="float32",
@@ -457,12 +475,17 @@ class Dictation:
                     self.rec, self.kind, self.quick = rec, kind, quick
                     self.refiner = None
                 self.on_event("ready", kind)
-                if resolve_kind(kind) == "auto":
+                if self.opts.get("mic_warm"):
+                    self._warm_mic()            # 마이크를 미리 열어 두어 누르자마자 듣는다
+                refine = self.opts.get("refine", "auto")
+                want = refine == "on" or (refine == "auto" and strong_pc())
+                if resolve_kind(kind) == "auto" and want:
                     # 정확한 모델은 준비가 끝난 뒤 뒤에서 불러온다 (그동안에도 빠른 인식으로 바로 쓸 수 있다).
                     try:
                         rk = refine_kind()
                         path = os.path.join(model_dir(), "fw-turbo" if rk == "accurate" else "fw-small")
-                        ref = FWRecognizer(path, 5, lang, threads=max(1, _threads() - 1))
+                        n = _threads() - 1 if strong_pc() else 2
+                        ref = FWRecognizer(path, 5, lang, threads=max(1, n))
                         with self._lock:
                             if self.kind == kind:
                                 self.refiner = ref
@@ -482,18 +505,48 @@ class Dictation:
         return self._listening
 
     # ── 마이크 ──
+    _sink = None          # 지금 소리를 받을 줄 (듣지 않을 때는 None: 미리 열어 둔 마이크 소리는 버린다)
+    _src = RATE
+
+    def _put(self, x):
+        q = self._sink
+        if q is not None:
+            q.put(x)
+
+    def _warm_mic(self, device=None):
+        """마이크를 미리 열어 둔다 (듣지 않는 동안 소리는 버린다)."""
+        if self._stream is not None:
+            return
+        try:
+            self._stream, self._src = open_mic(device if device is not None else getattr(self, "_device", None), self._put)
+        except Exception:  # noqa: BLE001
+            self._stream = None
+
+    def close_mic(self):
+        s, self._stream = self._stream, None
+        if s is not None:
+            try:
+                s.stop()
+                s.close()
+            except Exception:  # noqa: BLE001
+                pass
+
     def start(self, device=None):
         if self._listening or not self.is_ready():
             return False
         audio = queue.Queue()  # 받아쓰기 한 번마다 새 줄을 써서 앞 묶음과 섞이지 않게 한다.
+        if self._stream is not None and device != getattr(self, "_device", None):
+            self.close_mic()                         # 마이크를 바꿨으면 새로 연다
         self._device = device
-        try:
-            self._stream, src = open_mic(device, audio)
-        except Exception as e:  # noqa: BLE001
-            self._stream = None
-            self.on_event("mic_error", str(e))
-            return False
-        self._begin(audio, src)
+        if self._stream is None:
+            try:
+                self._stream, self._src = open_mic(device, self._put)
+            except Exception as e:  # noqa: BLE001
+                self._stream = None
+                self.on_event("mic_error", str(e))
+                return False
+        self._sink = audio
+        self._begin(audio, self._src)
         self.on_event("state", "listening")
         return True
 
@@ -518,13 +571,10 @@ class Dictation:
         if not self._listening:
             return
         self._listening = False
-        s, self._stream = self._stream, None
-        if s is not None:
-            try:
-                s.stop()
-                s.close()
-            except Exception:  # noqa: BLE001
-                pass
+        self._speaking = False
+        self._sink = None
+        if not self.opts.get("mic_warm"):
+            self.close_mic()
         self._audio.put(None)
 
     def _ensure_live(self):
@@ -608,7 +658,8 @@ class Dictation:
                                     old.close()
                                 except Exception:  # noqa: BLE001
                                     pass
-                            self._stream, src = open_mic(getattr(self, "_device", None), audio)
+                            self._stream, src = open_mic(getattr(self, "_device", None), self._put)
+                            self._src = src
                             last_audio = t
                         except Exception:  # noqa: BLE001
                             self._stream = None
@@ -672,6 +723,7 @@ class Dictation:
             now = vad.is_speech_detected()
             if now != speaking and self._listening and session == self._session:
                 speaking = now
+                self._speaking = now
                 live, live_len = ([piece], len(piece)) if now else ([], 0)
                 self.on_event("state", "speech" if now else "listening")
             # 말하는 중 미리보기: 인식기가 놀고 있을 때만 지금까지의 말을 한 번 돌려 본다.
@@ -694,10 +746,17 @@ class Dictation:
             while self._refine_q.qsize() > 2:
                 job = self._refine_q.get()          # 너무 밀리면 최근 것만 고친다
             uid, seg, refiner = job
+            waited = 0.0
+            while getattr(self, "_speaking", False) and waited < 15.0:   # 말하는 동안은 빠른 인식에 자리를 비켜 준다
+                time.sleep(0.2)
+                waited += 0.2
+            _set_priority(True)
             try:
                 text = recognize(refiner, prepare(seg, self.opts.get("agc", True), self.opts.get("denoise", False)))
             except Exception:  # noqa: BLE001
                 continue
+            finally:
+                _set_priority(False)
             if text:
                 self.on_event("refine", (uid, text))
 
