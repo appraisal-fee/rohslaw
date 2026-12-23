@@ -98,6 +98,21 @@ THEMES = [
     T("테라코타",       "side",    "FFFFFF", "F7EEEA", "B85042", "3D5A6C", "FFFFFF", "3A2C29", "917D77", marker="square"),
     T("흑백 굵은 글씨", "minimal", "FFFFFF", "F2F2F2", "111111", "E63946", "111111", "222222", "8C8C8C", marker="dash"),
     T("금빛 모서리",    "corner",  "FFFFFF", "F5F1E6", "1F3A4D", "D4A017", "1F3A4D", "2A3A44", "7C8A93", marker="square"),
+    # 5.1에서 더한 서식 (같은 여덟 가지 구도에 다른 색과 글머리표)
+    T("병원 청색",      "panel",   "FFFFFF", "E9F1F8", "0B4F8A", "2BB3A3", "0B4F8A", "24303B", "76879A", marker="square"),
+    T("모래와 숯",      "panel",   "FFFFFF", "F3EFE8", "3B3A36", "C7772E", "3B3A36", "2E2D2A", "8A857B", marker="dash"),
+    T("남색 금장",      "dark",    "0F1B2D", "1B2A44", "E8D9B0", "D4A94A", "FFFFFF", "E6E9F0", "97A3B8", on_primary="0F1B2D", marker="square"),
+    T("숲속 밤",        "dark",    "10241C", "1B3529", "CFE8D5", "F0B429", "FFFFFF", "E2EFE6", "94AD9E", on_primary="10241C", marker="dot"),
+    T("자주 띠",        "band",    "FFFFFF", "F5EDF4", "6A2C70", "E9A23B", "FFFFFF", "33283A", "85778C", marker="square"),
+    T("솔빛 띠",        "band",    "FFFFFF", "EAF3EE", "1E5B4A", "E07A3F", "FFFFFF", "24332E", "708579", marker="num"),
+    T("복숭아 동그라미", "circle", "FFF8F1", "FFFFFF", "E07A5F", "3D405B", "3D405B", "37394A", "8D8FA3", marker="dot"),
+    T("라벤더 동그라미", "circle", "F6F4FC", "FFFFFF", "6C5CE7", "F29E4C", "3B2F8F", "2F2C45", "8581A3", marker="num"),
+    T("민트 카드",      "card",    "E3F5F1", "FFFFFF", "0E9F8E", "F2784B", "0B5A52", "23403B", "6C8C86", marker="square"),
+    T("살구 카드",      "card",    "FBEDE3", "FFFFFF", "C8553D", "2F6690", "7A2E1E", "3B2B26", "957F77", marker="dot"),
+    T("쪽빛 옆단",      "side",    "FFFFFF", "EAF0F8", "1F4E79", "F2A33A", "FFFFFF", "26303C", "74839A", marker="num"),
+    T("올리브 옆단",    "side",    "FFFFFF", "F1F3E6", "5B6B2F", "C2703D", "FFFFFF", "2F3324", "858A72", marker="square"),
+    T("남색 굵은 글씨", "minimal", "FFFFFF", "EEF1F7", "14213D", "FCA311", "14213D", "1F2937", "8792A6", marker="dash"),
+    T("청록 모서리",    "corner",  "FFFFFF", "E6F3F3", "0F4C5C", "E36414", "0F4C5C", "22373C", "728A90", marker="square"),
 ]
 
 

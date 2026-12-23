@@ -40,7 +40,7 @@ import sync
 import terms
 
 APP = "PPT 자동 만들기"
-VERSION = "5.0"
+VERSION = "5.1"
 FILTER = "읽을 수 있는 파일 (*.txt *.md *.hwp *.hwpx *.docx *.pdf *.pptx *.xlsx *.xlsm *.png *.jpg *.jpeg *.bmp *.gif);;모든 파일 (*.*)"
 WORK = "작업 파일 (*.pptwork)"
 
@@ -95,7 +95,8 @@ TIPS = {
     "표 · 차트 넣기": "표처럼 생긴 칸에 바로 쓰거나 엑셀에서 복사한 칸을 붙여넣어 표나 차트를 만듭니다.\n엑셀 파일에서 바로 가져올 수도 있고, 표와 차트를 한 번에 바꿔 볼 수 있습니다.\n표·차트 슬라이드를 고른 채 누르면 그 슬라이드를 고칩니다.",
     "한 번에 만들기": "왼쪽 글을 슬라이드로 나누고, 알아서 고칠 수 있는 곳을 모두 고친 뒤, 바로 PPT로 저장합니다.\n글이 비어 있으면 파일부터 고릅니다. 한 번 누르면 끝까지 갑니다.",
     "모두 알아서 고치기": "'확인' 표시가 있는 곳 가운데 알아서 고칠 수 있는 것을 한꺼번에 고칩니다.\n(어울리는 종류로 바꾸기 · 넘치는 목록 2열로 놓기 · 긴 문장 다듬기 · 확실한 맞춤법 · 띄어쓰기 다른 같은 말 맞추기)\n[되돌리기] 한 번으로 모두 되돌릴 수 있습니다.",
-    "디자인 견주기": "지금 고른 장을 디자인 14종으로 한꺼번에 보여 줍니다. 마음에 드는 것을 누르면 바뀝니다.",
+    "디자인 견주기": "지금 고른 장을 모든 디자인으로 한꺼번에 보여 줍니다. 마음에 드는 것을 누르면 바뀝니다.",
+    "새로 고침": "원문이 바뀌었으면 바뀐 곳만 찾아 그 슬라이드만 새로 고칩니다.\n불러온 파일이 고쳐졌으면 파일을 다시 읽고, 왼쪽 글을 고쳤으면 그 글로 반영합니다.\n내가 손본 슬라이드는 덮어쓰지 않고, 원문도 바뀐 장은 '충돌'로 표시해 고르게 합니다.",
     "PPT로 저장": "지금 고른 디자인과 설정으로 PPT 파일을 만듭니다.\n저장 전에 고칠 곳이 있으면 먼저 알려 줍니다.",
 }
 
@@ -320,8 +321,12 @@ HELP = """[쓰는 순서]
 · 파일을 프로그램 아이콘(PPT자동만들기.exe) 위에 끌어다 놓으면 바로 읽어 옵니다.
 · [모두 알아서 고치기] (가운데): '확인' 가운데 알아서 고칠 수 있는 것을 한꺼번에 고칩니다. [되돌리기] 한 번으로 되돌립니다.
 · [내보내기] → 한꺼번에 모두 만들기: 발표용 PPT · 요약판 PPT · 유인물 PDF · 발표 원고 · 요약 문서를 한 폴더에 만듭니다.
-· [디자인 견주기] (오른쪽): 지금 장을 14종 디자인으로 한꺼번에 보고 고릅니다.
+· [디자인 견주기] (오른쪽): 지금 장을 모든 디자인(28종)으로 한꺼번에 보고 고릅니다.
 · [도구] → 용어 통일 · 한 장 요약 만들기 · 진행 막대 넣기. 목차의 장 이름은 슬라이드 쇼에서 누르면 그 장으로 건너갑니다.
+
+[새로 고침]  가운데
+· 불러온 파일을 한글 · 워드에서 고쳐 저장했거나 왼쪽 글을 고치면, 단추에 '● 바뀜' 표시가 뜹니다.
+· 누르면 바뀐 곳만 찾아 그 슬라이드만 새로 고칩니다. 내가 손본 슬라이드는 그대로 두고, 원문도 바뀐 장은 '충돌'로 표시합니다.
 
 [더 적게 누르기]
 · 다음 할 일 (둘째 줄의 큰 단추): 지금 가장 먼저 하면 좋은 일 하나를 보여 줍니다. Ctrl+Enter만 계속 눌러도 저장까지 갑니다.
@@ -1961,13 +1966,23 @@ class SetupDialog(QDialog):
         self.on = QCheckBox("맨 뒷자리에서 읽기 어려운 글자를 늘 알려 주기"); self.on.setChecked(room.get("on", False)); self.on.setToolTip("켜면 아래 회의실 크기로 늘 검사합니다.")
         self.dist = QDoubleSpinBox(); self.dist.setRange(1, 60); self.dist.setDecimals(1); self.dist.setSuffix(" m"); self.dist.setValue(room.get("dist", 20)); self.dist.setToolTip("화면에서 맨 뒷자리까지의 거리입니다. 모르면 넉넉하게 잡으세요. (기본 20m)")
         self.screen = QDoubleSpinBox(); self.screen.setRange(0.3, 20); self.screen.setDecimals(1); self.screen.setSuffix(" m"); self.screen.setValue(room.get("screen", room.get("dist", 20) / 4)); self.screen.setToolTip("화면의 가로 너비입니다. 모르면 거리의 4분의 1쯤으로 넣으세요.")
-        for r, (name, wdg) in enumerate((("소속 (바닥글)", self.org), ("평소 발표 시간", self.talk))):
-            g.addWidget(QLabel(name, objectName="field"), r, 0); g.addWidget(wdg, r, 1)
-        g.addWidget(self.on, 2, 0, 1, 2)
-        g.addWidget(QLabel("맨 뒷자리까지 거리", objectName="field"), 3, 0); g.addWidget(self.dist, 3, 1)
-        g.addWidget(QLabel("화면 가로 너비", objectName="field"), 4, 0); g.addWidget(self.screen, 4, 1)
-        g.addWidget(QLabel("나중에 [명령 칸](Ctrl+K)에서 '처음 설정'을 치면 다시 고칠 수 있습니다.", objectName="hint"), 5, 0, 1, 2)
-        ok = QPushButton("정해 두기", objectName="primary"); ok.setToolTip("이 값을 기본으로 간직합니다."); ok.clicked.connect(self.accept); g.addWidget(ok, 6, 0, 1, 2)
+        self.font = FontCombo(); self.font.setWritingSystem(QFontDatabase.Korean); self.font.setCurrentFont(QFont(main.opt.get("font") or engine.DEFAULT_OPT["font"]))
+        self.font.setToolTip("본문에 쓸 기본 글꼴입니다. 새 작업을 시작할 때마다 이 글꼴로 시작합니다.\nPPT를 여는 PC에 이 글꼴이 없으면 다른 글꼴로 바뀌어 보이니, 병원 PC에 두루 깔린 글꼴을 고르세요.")
+        self.t_font = FontCombo(); self.t_font.setWritingSystem(QFontDatabase.Korean); self.t_font.setCurrentFont(QFont(main.opt.get("title_font") or main.opt.get("font") or engine.DEFAULT_OPT["font"]))
+        self.t_font.setToolTip("제목과 소제목에 쓸 기본 글꼴입니다.")
+        self.same = QCheckBox("제목 글꼴을 본문과 같게"); self.same.setChecked(not main.opt.get("title_font")); self.same.setToolTip("켜면 제목과 소제목도 본문 글꼴을 씁니다.")
+        self.same.toggled.connect(lambda on: self.t_font.setEnabled(not on)); self.t_font.setEnabled(not self.same.isChecked())
+        rows = (("본문 글꼴", self.font), ("제목 글꼴", self.t_font), ("", self.same), ("소속 (바닥글)", self.org), ("평소 발표 시간", self.talk))
+        for r, (name, wdg) in enumerate(rows):
+            if name:
+                g.addWidget(QLabel(name, objectName="field"), r, 0)
+            g.addWidget(wdg, r, 1)
+        n = len(rows)
+        g.addWidget(self.on, n, 0, 1, 2)
+        g.addWidget(QLabel("맨 뒷자리까지 거리", objectName="field"), n + 1, 0); g.addWidget(self.dist, n + 1, 1)
+        g.addWidget(QLabel("화면 가로 너비", objectName="field"), n + 2, 0); g.addWidget(self.screen, n + 2, 1)
+        g.addWidget(QLabel("나중에 [명령 칸](Ctrl+K)에서 '처음 설정'을 치면 다시 고칠 수 있습니다.", objectName="hint"), n + 3, 0, 1, 2)
+        ok = QPushButton("정해 두기", objectName="primary"); ok.setToolTip("이 값을 기본으로 간직합니다."); ok.clicked.connect(self.accept); g.addWidget(ok, n + 4, 0, 1, 2)
 
 
 def strip_meta(sl):
@@ -2321,6 +2336,7 @@ class Main(QMainWindow):
         self.edit_snapped = False
         self.last_ppt = ""
         self.cfg = load_json("config.json", {})
+        self.src_files = []; self.split_text = ""
         self.followups = []; self.trail = []; self.replaying = False; self.dirty = False; self.commands = {}; self.next_fn = None; self.cur_issues = []
         self.book = learn.Book(os.path.join(data_dir(), "고침기억.json"))
         self.bank = bank.Bank(os.path.join(data_dir(), "슬라이드은행.json"))
@@ -2376,7 +2392,7 @@ class Main(QMainWindow):
         self.title.setToolTip("슬라이드 제목입니다. 길면 글자 크기가 자동으로 줄어듭니다. Enter를 누르면 내용 칸으로 넘어갑니다.")
         self.body.setToolTip("슬라이드 내용입니다. 종류마다 쓰는 법은 아래 안내를 보세요.")
         self.prev.setToolTip("지금 고른 슬라이드가 실제로 어떻게 나올지 보여 줍니다. 누르면 크게 볼 수 있습니다.")
-        self.designs.setToolTip("디자인 14종입니다. 눌러서 고르면 미리보기에 바로 반영됩니다.")
+        self.designs.setToolTip(f"디자인 {len(engine.THEMES)}종입니다. 눌러서 고르면 미리보기에 바로 반영됩니다.")
         self.b_sug.setToolTip("내용 모양을 보고 더 잘 어울리는 슬라이드 종류를 추천합니다. 누르면 바뀝니다.")
         for i in range(self.designs.count()):
             self.designs.item(i).setToolTip(f"'{engine.THEMES[i]['name']}' 디자인으로 바꿉니다.")
@@ -2486,7 +2502,9 @@ class Main(QMainWindow):
                          ("복제", self.clone), ("삭제", self.delete), ("되돌리기", self.undo_last)):
             b = QPushButton(name); b.clicked.connect(fn); h.addWidget(b, 1)
         v.addLayout(h)
-        b_all = QPushButton("모두 알아서 고치기"); b_all.clicked.connect(self.auto_fix_all); v.addWidget(b_all)
+        b_all = QPushButton("모두 알아서 고치기"); b_all.clicked.connect(self.auto_fix_all)
+        self.b_ref = QPushButton("새로 고침"); self.b_ref.clicked.connect(self.refresh_content)
+        hr = QHBoxLayout(); hr.setSpacing(6); hr.addWidget(self.b_ref, 1); hr.addWidget(b_all, 1); v.addLayout(hr)
         form = QGridLayout(); form.setHorizontalSpacing(8); form.setVerticalSpacing(6); form.setColumnStretch(1, 1)
         self.kind = Combo(); self.kind.addItems(engine.KINDS); self.kind.currentTextChanged.connect(self.kind_changed)
         self.shape = Combo(); self.shape.addItems(["모양: 자동", "모양: 기본", "모양: 2열", "모양: 카드"]); self.shape.currentIndexChanged.connect(self.shape_changed)
@@ -2707,17 +2725,17 @@ class Main(QMainWindow):
     def compare_designs(self):
         r = self.cur()
         sl = [strip_meta(self.slides[r])] if r >= 0 else DEMO[:1]
-        d = QDialog(self); d.setWindowTitle("디자인 견주기 - 지금 고른 장을 14종으로"); v = QVBoxLayout(d); v.setContentsMargins(14, 12, 14, 12)
+        d = QDialog(self); d.setWindowTitle(f"디자인 견주기 - 지금 고른 장을 {len(engine.THEMES)}종으로"); v = QVBoxLayout(d); v.setContentsMargins(14, 12, 14, 12)
         g = QGridLayout(); g.setSpacing(8); v.addLayout(g)
         for i, t in enumerate(engine.THEMES):
             try:
-                pm, _ = pages_pixmap(sl, t, w=224, limit=1)
+                pm, _ = pages_pixmap(sl, t, w=176, limit=1)
             except Exception:
                 continue
             b = QPushButton(); b.setIcon(QIcon(pm)); b.setIconSize(pm.size()); b.setFixedSize(pm.width() + 12, pm.height() + 12); b.setFlat(True)
             b.setToolTip(f"'{t['name']}' 디자인으로 바꿉니다."); b.clicked.connect(lambda _=False, i=i: (self.designs.setCurrentRow(i), d.accept()))
             lab = QLabel(f"{i + 1:02d} {t['name']}" + ("  (지금)" if i == self.designs.currentRow() else ""), alignment=Qt.AlignHCenter)
-            g.addWidget(b, (i // 5) * 2, i % 5); g.addWidget(lab, (i // 5) * 2 + 1, i % 5)
+            g.addWidget(b, (i // 7) * 2, i % 7); g.addWidget(lab, (i // 7) * 2 + 1, i % 7)
         d.exec()
 
     def add_insight(self, mode=None):
@@ -2834,6 +2852,10 @@ class Main(QMainWindow):
             if self.src.toPlainText().strip():
                 return "왼쪽 글을 슬라이드로 나누기", self.split
             return "시작: PPT로 만들 파일 고르기  (또는 왼쪽에 글을 붙여넣으세요)", self.pick_file
+        why = self.content_changed()
+        if why and any("_src" in x for x in self.slides) and getattr(self, "ack_ref", None) != (why, self.src.toPlainText() if why == "글" else str(self.changed_files())):
+            key = (why, self.src.toPlainText() if why == "글" else str(self.changed_files()))
+            return ("불러온 파일이 바뀌었습니다" if why == "파일" else "왼쪽 글이 바뀌었습니다") + " → 바뀐 곳만 새로 고침", lambda: (setattr(self, "ack_ref", key), self.refresh_content())
         conflict = next((i for i, x in enumerate(self.slides) if x.get("_mark") == "충돌" and "_new" in x), None)
         if conflict is not None:
             return f"{conflict + 1}장: 개정본과 내가 손본 것이 다릅니다 → 나란히 보고 고르기", lambda: (self.lst.setCurrentRow(conflict), self.note_clicked())
@@ -2874,6 +2896,10 @@ class Main(QMainWindow):
         self.next_timer.start()
 
     def update_next_now(self):
+        try:
+            self.paint_refresh()
+        except Exception:
+            pass
         try:
             label, fn = self.next_action()
         except Exception:
@@ -3064,7 +3090,10 @@ class Main(QMainWindow):
         d = SetupDialog(self)
         if d.exec() == QDialog.Accepted:
             self.cfg["talk"] = d.talk.value(); self.cfg["room"] = dict(on=d.on.isChecked(), dist=d.dist.value(), screen=d.screen.value(), auto=False)
-            self.opt["footer"] = d.org.text().strip(); save_json("기본설정.json", dict(load_json("기본설정.json", {}), footer=self.opt["footer"]))
+            self.opt["footer"] = d.org.text().strip(); self.opt["font"] = d.font.currentFont().family()
+            tf = "" if d.same.isChecked() else d.t_font.currentFont().family()
+            self.opt["title_font"] = tf; self.opt["sub_font"] = tf
+            save_json("기본설정.json", dict(load_json("기본설정.json", {}), footer=self.opt["footer"], font=self.opt["font"], title_font=tf, sub_font=tf))
             self.opt_changed()
         self.cfg["setup"] = True; save_json("config.json", self.cfg)
 
@@ -3301,6 +3330,66 @@ class Main(QMainWindow):
             msg += f"  AI 엔진 {by_ai}장" + (f", AI가 답을 못 내 규칙으로 줄인 장 {failed}장" if failed else "")
         self.statusBar().showMessage(msg + ("  줄인 줄은 발표자 메모에 있습니다. [되돌리기]나 [줄이기 전으로 되돌리기]로 돌아갑니다." if done else ""))
         return done
+
+    # ── 5.1: 새로 고침 (원문이 바뀌었을 때)
+    def remember_files(self, paths):
+        self.src_files = [[p, os.path.getmtime(p)] for p in paths if os.path.isfile(p) and not p.lower().endswith(outline.IMAGES)]
+
+    def changed_files(self):
+        out = []
+        for p, m in self.src_files:
+            try:
+                if abs(os.path.getmtime(p) - m) > 1:
+                    out.append(p)
+            except OSError:
+                pass
+        return out
+
+    def content_changed(self):
+        """원문이 슬라이드를 만든 뒤에 바뀌었는가 → '' / '파일' / '글'"""
+        if not self.slides:
+            return ""
+        if self.changed_files():
+            return "파일"
+        return "글" if self.src.toPlainText().strip() and self.src.toPlainText().strip() != self.split_text.strip() else ""
+
+    def paint_refresh(self):
+        why = self.content_changed()
+        self.b_ref.setText("새로 고침" + ("   ● 불러온 파일이 바뀜" if why == "파일" else "   ● 왼쪽 글이 바뀜" if why == "글" else ""))
+        f = self.b_ref.font(); f.setBold(bool(why)); self.b_ref.setFont(f)
+
+    def refresh_content(self, quiet=False):
+        if not self.slides:
+            if self.src.toPlainText().strip():
+                self.split()
+            else:
+                QMessageBox.information(self, APP, "먼저 왼쪽 칸에 내용을 넣거나 파일을 불러와 주세요.")
+            return
+        why = self.content_changed()
+        if not why:
+            QMessageBox.information(self, APP, "바뀐 내용이 없습니다.\n\n불러온 파일을 고쳐 저장했거나 왼쪽 글을 고쳤을 때, 바뀐 곳만 찾아 그 슬라이드만 새로 고칩니다.")
+            return
+        if not any("_src" in x for x in self.slides):
+            QMessageBox.information(self, APP, "원문과 묶인 슬라이드가 없어 바뀐 곳만 고칠 수 없습니다.\n왼쪽의 [슬라이드로 나누기]로 다시 나눠 주세요."); return
+        text = self.src.toPlainText()
+        if why == "파일":
+            if self.src.toPlainText().strip() != self.split_text.strip() and QMessageBox.question(
+                    self, APP, "불러온 파일이 바뀌었습니다. 파일을 다시 읽어 반영할까요?\n\n왼쪽 칸에서 직접 고친 글은 파일 내용으로 바뀝니다.\n('아니요'를 누르면 파일은 두고 왼쪽 글로 반영합니다)") != QMessageBox.Yes:
+                pass
+            else:
+                self.busy(True)
+                try:
+                    text, errors = outline.read_files([p for p, _ in self.src_files if os.path.isfile(p)])
+                finally:
+                    self.busy(False)
+                if errors:
+                    QMessageBox.warning(self, APP, "다시 읽지 못한 파일이 있습니다.\n\n" + "\n".join(errors))
+                if not text.strip():
+                    return
+            self.remember_files([p for p, _ in self.src_files])
+        rep = self.apply_revision(text, quiet=quiet)
+        self.paint_refresh()
+        return rep
 
     def suggest_order(self):
         if not self.need_slides():
@@ -3839,7 +3928,7 @@ class Main(QMainWindow):
         for s in self.slides:
             if s.get("_mark") in ("갱신", "새로"):
                 s.pop("_mark")
-        self.slides, rep = sync.merge(self.slides, text, self.finalize)
+        self.slides, rep = sync.merge(self.slides, text, self.finalize); self.split_text = text
         if self.src.toPlainText() != text:
             self.loading = True; self.set_source(text); self.loading = False
         first = next((i for i, s in enumerate(self.slides) if s.get("_mark") == "충돌"), None)
@@ -4164,6 +4253,7 @@ class Main(QMainWindow):
     # ── 작업 상태 · 자동 저장
     def state(self):
         return dict(version=VERSION, slides=self.slides, opt=self.opt, design=self.designs.currentRow(), followups=self.followups,
+                    src_files=self.src_files, split_text=self.split_text,
                     template=self.template, source=self.src.toPlainText())
 
     def set_state(self, st):
@@ -4172,6 +4262,8 @@ class Main(QMainWindow):
                             title=s.get("title", ""), body=s.get("body", "")) for s in st.get("slides", [])]
         self.opt.clear(); self.opt.update(engine.DEFAULT_OPT); self.opt.update({k: v for k, v in st.get("opt", {}).items() if k in engine.DEFAULT_OPT})
         engine.set_opt(self.opt)
+        self.src_files = [list(x) for x in st.get("src_files", []) if isinstance(x, (list, tuple)) and len(x) == 2]
+        self.split_text = st.get("split_text", st.get("source", ""))
         self.src.setPlainText(st.get("source", "")); self.followups = [n for n in st.get("followups", []) if isinstance(n, dict)]
         self.template = st.get("template", "") if os.path.exists(st.get("template", "") or "") else ""
         self.b_tpl.setText(f"내 양식: {os.path.basename(self.template)}  (끄려면 디자인을 고르세요)" if self.template else "내 양식 불러오기 (.pptx)")
@@ -4185,8 +4277,7 @@ class Main(QMainWindow):
     def touch(self, *_):
         if not self.loading:
             self.dirty = True; self.bundled = False; self.saver.start()
-            if not self.slides:
-                self.update_next()
+            self.update_next()
 
     def autosave(self):
         save_json("이어하기.json", self.state())
@@ -4302,6 +4393,8 @@ class Main(QMainWindow):
         if not text.strip():
             return
         self.cfg["dir"] = os.path.dirname(paths[0]); save_json("config.json", self.cfg)
+        if not (self.slides and self.src.toPlainText().strip()):      # 덧붙이는 경우가 아니면, 어느 파일에서 왔는지 기억해 둔다 ([새로 고침]에 씀)
+            self.remember_files(paths)
         self.ingest(text, f"파일 {len(paths)}개를 불러왔습니다")
 
     def load_sample(self, name):
@@ -4318,7 +4411,7 @@ class Main(QMainWindow):
         if self.slides and not force and QMessageBox.question(self, APP, "지금 다듬고 있는 슬라이드를 지우고 왼쪽 글로 다시 나눌까요?\n([되돌리기]로 되돌릴 수 있습니다)") != QMessageBox.Yes:
             return
         self.snap()
-        self.slides = outline.parse_outline(text)
+        self.slides = outline.parse_outline(text); self.split_text = text
         done = self.finalize(self.slides)
         self.refresh_list(0); self.rebuild(); self.touch()
         tip = "  ·  순서 제안이 있습니다. (둘째 줄 [다음 할 일])" if any("차근차근" in o[0] for o in flow.suggestions(self.slides)) else ""
@@ -4627,6 +4720,11 @@ class Main(QMainWindow):
         if QMessageBox.question(self, APP, msg + "\n지금 열어 볼까요?") == QMessageBox.Yes and hasattr(os, "startfile"):
             os.startfile(path)
 
+    def changeEvent(self, e):
+        if e.type() == e.Type.ActivationChange and self.isActiveWindow() and hasattr(self, "b_ref"):     # 다른 프로그램에서 파일을 고치고 돌아왔을 때
+            self.update_next()
+        super().changeEvent(e)
+
     def closeEvent(self, e):
         self.autosave()
         self.cfg["max"] = self.isMaximized()
@@ -4727,6 +4825,10 @@ def main():
             assert insight.describe(dict(kind="차트", title="가", body="1월|10\n2월|14\n3월|9")) and insight.talk(w.slides[1]), "설명 자동 넣기 실패"
             big_ = dict(kind="목록", title="추진 과제", body="\n".join(f"- 과제 {k}번 내용" for k in range(8)) + "\n- 처리 시간 30% 단축 목표")
             assert summarize.cut_rule(big_, 4) == 5 and "30%" in big_["body"].split("메모:")[0] and summarize.restore(big_) and ai.find([os.path.dirname(out)]) is None, "내용 줄이기 실패"
+            f_ = os.path.join(os.path.dirname(out), "새로고침.txt"); open(f_, "w", encoding="utf-8").write(SELFTEST); w.slides = []; w.src.clear(); w.load_files([f_])
+            open(f_, "w", encoding="utf-8").write(SELFTEST + "\n\n새로 생긴 장\n- 하나\n- 둘"); os.utime(f_, (time.time() + 5,) * 2)
+            assert w.content_changed() == "파일" and w.refresh_content(quiet=True)["added"] == 1 and not w.content_changed(), "새로 고침 실패"
+            assert len(engine.THEMES) >= 28 and SetupDialog(w).font.currentFont().family(), "서식 추가·글꼴 기본값 실패"
             assert flow.suggestions(outline.parse_outline("가\n나\n\n개선 방안\n- 가\n\n문제점\n- 나\n\n추진 배경\n- 다")), "순서 제안 실패"
             assert flow.check(outline.parse_outline("가\n나\n\n문제점\n- 가\n\n현황\n- 나\n\n참고\n- 다"))[0] and insight.headline(dict(kind="차트", title="월별", body="1월|10\n2월|14")), "논리 흐름·결론형 제목 실패"
             assert tint_page(w.pages[0][1], "gray").bg and prev.compare([dict(kind="목록", title="가", body="- 접수 건수: 1건")], [dict(kind="목록", title="가", body="- 접수 건수: 2건")])[0], "색 바꿔 보기·지난 보고 견주기 실패"

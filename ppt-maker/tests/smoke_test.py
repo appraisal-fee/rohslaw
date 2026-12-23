@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""빌드 전 기능 확인: 글 나누기, 자동 정리, 디자인 14종 저장, 내 양식 저장"""
+"""빌드 전 기능 확인: 글 나누기, 자동 정리, 디자인 저장, 내 양식 저장"""
 import os
 import sys
 import tempfile
@@ -47,7 +47,7 @@ tmp = tempfile.mkdtemp()
 for i, t in enumerate(engine.THEMES):
     n = engine.save_pptx(slides, t, os.path.join(tmp, f"d{i}.pptx"))
     assert n >= len(slides) + 1, (t["name"], n)      # 긴 목록은 다음 장으로 넘어가야 함
-assert len(engine.THEMES) == 14
+assert len(engine.THEMES) == 28 and len({x['name'] for x in engine.THEMES}) == 28
 
 from pptx import Presentation
 tpl = os.path.join(tmp, "tpl.pptx"); Presentation().save(tpl)
