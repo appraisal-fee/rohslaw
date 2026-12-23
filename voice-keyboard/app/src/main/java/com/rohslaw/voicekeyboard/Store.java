@@ -19,6 +19,7 @@ public final class Store {
     public static final int PHRASES = 0;
     public static final int DICT = 1;
     public static final int SHORTCUTS = 2;
+    public static final int SURVEY = 3;       // 동의서·설문 빠른 답 (공용 기기 모드)
 
     private static final String FILE = "store";
     private static final String K_PHRASES = "phrases";
@@ -161,17 +162,27 @@ public final class Store {
     }
 
     private static String listKey(int kind) {
-        return kind == PHRASES ? K_PHRASES : kind == DICT ? K_DICT : "shortcuts";
+        return kind == PHRASES ? K_PHRASES : kind == DICT ? K_DICT : kind == SURVEY ? "survey" : "shortcuts";
     }
 
     public static List<String[]> getList(Context c, int kind) {
         SharedPreferences p = sp(c);
         if (kind == SHORTCUTS && !p.contains("shortcuts")) return defaultShortcuts();
+        if (kind == SURVEY && !p.contains("survey")) return defaultSurvey();
         return fromJson(p.getString(listKey(kind), "[]"));
     }
 
     public static void setList(Context c, int kind, List<String[]> list) {
         sp(c).edit().putString(listKey(kind), toJson(list)).apply();
+    }
+
+    /** 동의서·설문 의견란 빠른 답 기본값. */
+    private static List<String[]> defaultSurvey() {
+        List<String[]> list = new ArrayList<>();
+        String[] xs = {"없습니다.", "특별히 없습니다.", "만족합니다.", "친절했습니다.", "감사합니다.", "설명을 잘 들었습니다.",
+                "대기 시간이 길었습니다.", "불편했습니다."};
+        for (String x : xs) list.add(new String[]{"", x});
+        return list;
     }
 
     /** 텍스트 단축어 기본값: 자음 첫소리 세 개 + 띄어쓰기로 펼친다 (카톡에서 흔히 쓰는 두 글자 줄임말과 겹치지 않게). */

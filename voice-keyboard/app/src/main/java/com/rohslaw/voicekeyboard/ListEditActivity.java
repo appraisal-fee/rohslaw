@@ -34,13 +34,17 @@ public class ListEditActivity extends Activity {
         super.onCreate(savedInstanceState);
         kind = getIntent().getIntExtra(EXTRA_KIND, Store.PHRASES);
         items = Store.getList(this, kind);
-        setTitle(kind == Store.PHRASES ? "자주 쓰는 문구" : kind == Store.SHORTCUTS ? "텍스트 단축어" : "용어 교정 사전");
+        setTitle(kind == Store.PHRASES ? "자주 쓰는 문구" : kind == Store.SHORTCUTS ? "텍스트 단축어"
+                : kind == Store.SURVEY ? "동의서·설문 빠른 답" : "용어 교정 사전");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
         TextView hint = new TextView(this);
-        hint.setText(kind == Store.PHRASES
+        hint.setText(kind == Store.SURVEY
+                ? "공용 기기 모드에서 동의서·설문의 의견란·기타 칸을 누르면 위 줄에 버튼으로 나옵니다. "
+                + "환자가 누르면 그 답이 바로 들어갑니다. 버튼 이름을 비우면 답 글이 그대로 버튼에 나옵니다."
+                : kind == Store.PHRASES
                 ? "키보드 ☰ → 💬 문구(위 줄을 늘 보이게 했으면 위 줄)에 버튼으로 나옵니다. 누르면 문구가 바로 입력됩니다. "
                 + "문구에 {오늘} {어제} {내일} {요일} {시간}을 넣으면 그때 날짜·시각으로 바뀝니다."
                 : kind == Store.SHORTCUTS
@@ -98,7 +102,7 @@ public class ListEditActivity extends Activity {
         final EditText first = new EditText(this);
         final EditText second = new EditText(this);
         first.setSingleLine(true);
-        if (kind == Store.PHRASES) {
+        if (kind == Store.PHRASES || kind == Store.SURVEY) {
             first.setHint("버튼 이름 (예: 인사)");
             second.setHint("입력될 문구");
             second.setMinLines(3);
@@ -143,7 +147,7 @@ public class ListEditActivity extends Activity {
                                 toast("펼쳐질 글을 적어 주세요");
                                 return;
                             }
-                        } else if (kind == Store.PHRASES) {
+                        } else if (kind == Store.PHRASES || kind == Store.SURVEY) {
                             if (b.trim().isEmpty()) {
                                 toast("입력될 문구를 적어 주세요");
                                 return;
@@ -224,7 +228,7 @@ public class ListEditActivity extends Activity {
             bottom.setSingleLine(true);
             bottom.setEllipsize(TextUtils.TruncateAt.END);
             String second = item[1].replace('\n', ' ');
-            bottom.setText(kind == Store.PHRASES ? second : "→ " + second);
+            bottom.setText(kind == Store.PHRASES || kind == Store.SURVEY ? second : "→ " + second);
             texts.addView(bottom);
 
             texts.setOnClickListener(new View.OnClickListener() {

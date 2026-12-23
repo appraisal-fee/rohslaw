@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
                 + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
 
-        section("병원 태블릿·공용 기기 (설문 등)");
+        section("병원 태블릿 · 동의서·설문");
         toggle("공용 기기 모드", Store.flagOn(this, "shared_device", false), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {
@@ -130,7 +130,15 @@ public class MainActivity extends Activity {
         });
         hint("여러 사람이 같은 태블릿을 쓸 때 켭니다. 입력한 낱말을 배우지 않고 추천 낱말을 보이지 않으며, "
                 + "AI 기능과 키보드의 ⚙ 설정 단추를 숨기고, 글 칸을 벗어나면 키보드에 남은 글을 지웁니다. "
-                + "앞사람의 답이나 개인정보가 다음 사람에게 보이지 않게 합니다.");
+                + "앞사람의 답이나 개인정보가 다음 사람에게 보이지 않게 합니다. "
+                + "또 칸 이름을 보고 알맞게 돕습니다: 생년월일·연락처 칸은 숫자 자판부터, 관계 칸은 '본인·배우자·자녀·부모…' 단추, "
+                + "날짜 칸은 '오늘 날짜' 단추, 의견·건의·기타 칸은 아래 '빠른 답' 단추가 위 줄에 나옵니다.");
+        row("동의서·설문 빠른 답", "관리", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openList(Store.SURVEY);
+            }
+        });
         toggle("큰 글씨·큰 단추", Store.flagOn(this, "big_mode", false), new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean checked) {

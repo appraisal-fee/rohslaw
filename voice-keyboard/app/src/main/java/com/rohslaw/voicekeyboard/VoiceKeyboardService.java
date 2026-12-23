@@ -430,6 +430,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
                 || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
                 || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
         fieldNoLearn = secret || address || cls != InputType.TYPE_CLASS_TEXT || shared();
+        fieldKind = shared() && cls == InputType.TYPE_CLASS_TEXT && !secret ? guessField(info) : FIELD_FREE;
         fieldCaps = cls == InputType.TYPE_CLASS_TEXT && !secret && !address;
         fieldPkg = info == null || info.packageName == null ? "" : info.packageName;
         fieldEnglish = secret || address;
@@ -439,6 +440,10 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
                 || cls == InputType.TYPE_CLASS_DATETIME) {
             numKind = cls == InputType.TYPE_CLASS_PHONE ? 1 : cls == InputType.TYPE_CLASS_DATETIME ? 2 : 0;
+            page = PAGE_NUM;
+        } else if (fieldKind == FIELD_BIRTH || fieldKind == FIELD_PHONE) {
+            // 동의서의 생년월일·연락처 칸이 글자 칸으로 되어 있어도 숫자 자판부터
+            numKind = fieldKind == FIELD_PHONE ? 1 : 0;
             page = PAGE_NUM;
         } else if (!restarting || page >= PAGE_EMOJI) {
             page = PAGE_LETTERS;
@@ -502,6 +507,98 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     /** 공용 기기 모드: 여러 사람이 같은 태블릿을 쓸 때 (병원 설문 등) — 배우기·추천·AI·설정 단추를 끈다. */
     private boolean shared() {
         return Store.flagOn(this, "shared_device", false);
+    }
+
+    // 동의서·설문: 칸 이름(안내 글)을 보고 알맞은 자판과 빠른 단추를 띄운다
+    private static final int FIELD_FREE = 0, FIELD_NAME = 1, FIELD_BIRTH = 2, FIELD_PHONE = 3, FIELD_DATE = 4,
+            FIELD_RELATION = 5, FIELD_OPINION = 6;
+    private int fieldKind = FIELD_FREE;
+
+    private static int guessField(EditorInfo info) {
+        if (info == null) return FIELD_FREE;
+        StringBuilder sb = new StringBuilder();
+        if (info.hintText != null) sb.append(info.hintText).append(' ');
+        if (info.label != null) sb.append(info.label).append(' ');
+        if (info.fieldName != null) sb.append(info.fieldName);
+        String h = sb.toString().replace(" ", "");
+        if (h.isEmpty()) return FIELD_FREE;
+        if (h.matches(".*(관계|relation).*")) return FIELD_RELATION;
+        if (h.matches(".*(생년월일|생일|출생|birth).*")) return FIELD_BIRTH;
+        if (h.matches(".*(연락처|전화|휴대폰|핸드폰|phone|tel).*")) return FIELD_PHONE;
+        if (h.matches(".*(날짜|일자|작성일|서명일|date).*")) return FIELD_DATE;
+        if (h.matches(".*(성명|이름|환자명|보호자명|서명자|name).*")) return FIELD_NAME;
+        if (h.matches(".*(의견|건의|불편|기타|내용|사유|하고싶은|자유|적어|comment|opinion).*")) return FIELD_OPINION;
+        return FIELD_FREE;
+    }
+
+    /** 공용 기기에서 이 칸에 맞는 빠른 단추를 위 줄에 넣는다. 넣었으면 true. */
+    private boolean contextChips() {
+        if (!shared() || middleRow == null) return false;
+        List<String> items = new ArrayList<>();
+        String guide = null;
+        switch (fieldKind) {
+            case FIELD_RELATION:
+                for (String x : new String[]{"본인", "배우자", "자녀", "부모", "형제자매", "친척", "법정대리인", "보호자"}) items.add(x);
+                break;
+            case FIELD_DATE:
+                items.add(Store.fill("{오늘}"));
+                break;
+            case FIELD_NAME:
+                guide = "이름은 또박또박 말하거나 자판으로 쓰세요";
+                break;
+            case FIELD_BIRTH:
+                guide = "숫자 8자리로 쓰세요 (예: 19840115)";
+                break;
+            case FIELD_PHONE:
+                guide = "숫자만 쓰세요 (예: 01012345678)";
+                break;
+            case FIELD_OPINION:
+            case FIELD_FREE:
+                for (String[] p : Store.getList(this, Store.SURVEY)) {
+                    if (fieldKind == FIELD_FREE) break;     // 의견란일 때만
+                    items.add(p[1]);
+                }
+                break;
+        }
+        if (items.isEmpty() && guide == null) return false;
+        if (guide != null) {
+            TextView g = new TextView(ui);
+            g.setText(guide);
+            g.setTextColor(ui.getColor(R.color.kb_text));
+            g.setTextSize(TypedValue.COMPLEX_UNIT_SP, Store.flagOn(this, "big_mode", false) ? 18 : 14);
+            g.setPadding(dp(10), 0, dp(10), 0);
+            g.setGravity(Gravity.CENTER_VERTICAL);
+            middleRow.addView(g, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        }
+        for (final String x : items) {
+            TextView c = chip(x, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    buzz();
+                    beforeKey();
+                    commitAll();
+                    InputConnection ic = getCurrentInputConnection();
+                    if (ic == null) return;
+                    if (fieldKind == FIELD_RELATION || fieldKind == FIELD_DATE) {
+                        // 한 칸에 하나만: 이미 적힌 글을 바꾼다
+                        CharSequence b = ic.getTextBeforeCursor(200, 0), a = ic.getTextAfterCursor(200, 0);
+                        ic.deleteSurroundingText(b == null ? 0 : b.length(), a == null ? 0 : a.length());
+                    } else if (needSpaceBefore(ic)) {
+                        ic.commitText(" ", 1);
+                    }
+                    ic.commitText(x, 1);
+                    wordBufValid = false;
+                    if (easy()) {
+                        setStatus("✅ 입력되었습니다");
+                        handler.postDelayed(clearStatus, 2000);
+                        say("입력되었습니다", null);
+                    }
+                }
+            });
+            if (Store.flagOn(this, "big_mode", false)) c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+            middleRow.addView(c);
+        }
+        return true;
     }
 
     // ───────── 쉬운 안내 (글자·소리) ─────────
@@ -969,6 +1066,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     private void updateStripVisibility() {
         if (stripView == null) return;
         boolean show = !stripHidden || toolsShowing || phrasesShowing || wantListening || statusShowing || fixShowing || reviewShowing;
+        if (shared() && fieldKind != FIELD_FREE) show = true;   // 동의서·설문 칸 안내·빠른 단추
         if (micBarShowing) show = false;      // 작은 마이크 바에서는 위 줄도 숨겨 화면을 넓게
         int v = show ? View.VISIBLE : View.GONE;
         if (stripView.getVisibility() != v) stripView.setVisibility(v);
@@ -1188,6 +1286,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
             }
             return;
         }
+        if (!phrasesShowing && contextChips()) return;
         if ((numbersOnTop || stripHidden) && !phrasesShowing) return;
         List<String[]> phrases = Store.getList(this, Store.PHRASES);
         if (phrases.isEmpty()) {
