@@ -117,6 +117,8 @@ class CameraWindow:
         cfg = self.app.cfg
         mode = self.v_mode.get()
         h = self.help
+        if not self.app.cam_running():
+            self.note.configure(text="")
         # 손짓 설정이 길어서, 그때는 카메라 화면을 줄여 작은 모니터에서도 창이 다 보이게 한다
         self.pw, self.ph = (320, 180) if mode == "gesture" else (PREV_W, PREV_H)
         self.canvas.configure(width=self.pw, height=self.ph)
