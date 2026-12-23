@@ -63,6 +63,44 @@ def find(slides):
 
 
 TAG = "메모: [예상 질문] "
+ANS = "메모: [답변 초안] "
+NEED = "(확인 필요) "
+
+
+def answer(q, sl):
+    """질문에 대한 답변 초안. 그 장의 원문(_src)과 내용에서 근거가 될 줄을 찾아 쓰고, 없으면 무엇을 준비할지 적는다."""
+    src = [engine.plain(engine.strip_mark(l)).strip() for l in (sl.get("_src", "") + "\n" + sl.get("body", "")).splitlines()
+           if l.strip() and not l.startswith("메모:") and not l.strip().startswith("[")]
+    src = list(dict.fromkeys(src))
+    m = re.match(r"'(.+?)'", q); key = m.group(1) if m else ""
+    words = [w for w in re.findall(r"[가-힣A-Za-z]{2,}", key)][:4]
+    near = [l for l in src if key and l[:28] != key and any(w in l for w in words)]
+    def cut(s, n=60):
+        return s if len(s) <= n else s[:n - 1] + "…"
+    if "무엇과 견준" in q:
+        hit = next((l for l in near + src if BASE.search(l) and re.search(r"\d", l)), "")
+        return f"원문 기준: {cut(hit)}" if hit else NEED + "비교한 시점과 대상을 적어 두세요. 예) 전년 같은 기간 대비"
+    if "단위가 무엇" in q:
+        num = re.search(r"\d[\d,]*", key)
+        hit = next((l for l in src if num and re.search(re.escape(num.group(0)) + r"\s*(?:%|건|명|원|일|개|회|배|점|억|만|천)", l)), "") if num else ""
+        return f"원문 표기: {cut(hit)}" if hit else NEED + "단위(건 · 명 · 원 · % 등)를 숫자 옆에 적어 두세요."
+    if "출처와 기준일" in q:
+        if sl.get("_xl"):
+            import os
+            return f"출처: 엑셀 파일 '{os.path.basename(sl['_xl'])}'. 기준일은 파일의 작성일을 확인해 말씀드리겠습니다."
+        hit = next((l for l in src if SOURCE.search(l)), "")
+        return f"원문 표기: {cut(hit)}" if hit else NEED + "자료를 뽑은 곳(시스템 · 대장 이름)과 기준일을 준비하세요."
+    if "줄임말" in q:
+        ab = key
+        hit = next((l for l in src if re.search(re.escape(ab) + r"\s*\(|\(\s*" + re.escape(ab), l)), "")
+        return f"원문 풀이: {cut(hit)}" if hit else NEED + f"'{ab}'의 본딧말을 준비하세요."
+    if "구체적으로 얼마나" in q:
+        hit = next((l for l in near if re.search(r"\d", l)), "")
+        return f"원문의 구체적 내용: {cut(hit)}" if hit else NEED + "횟수 · 대상 · 목표 수치로 답할 수 있게 준비하세요."
+    if "언제까지, 누가" in q:
+        hit = next((l for l in near + src if WHENWHO.search(l) and l[:28] != key), "")
+        return f"원문의 일정 · 담당: {cut(hit)}" if hit else NEED + "완료 시점과 담당 부서를 정해 두세요."
+    return NEED + "근거 자료를 준비하세요."
 
 
 def apply(slides, found):
@@ -73,12 +111,14 @@ def apply(slides, found):
             continue
         sl = dict(sl)
         lines = [l for l in sl.get("body", "").splitlines() if not l.startswith(TAG)]
-        lines += [TAG + q for q in found.get(i, [])]
+        lines = [l for l in lines if not l.startswith(ANS)]
+        for q in found.get(i, []):
+            lines += [TAG + q, ANS + answer(q, sl)]
         sl["body"] = "\n".join(lines)
         out.append(sl)
     rows = ["장 | 예상 질문 | 답변 준비"]
     for i in sorted(found):
-        rows += [f"{i + 1} | {q.replace('|', '/')} | " for q in found[i]]
+        rows += [f"{i + 1} | {q.replace('|', '/')} | {answer(q, slides[i]).replace('|', '/')}" for q in found[i]]
     if len(rows) > 1:
         qa = dict(kind="표", title="예상 질문과 답변", body="\n".join(rows), _qa=True)
         at = len(out) - 1 if out and out[-1].get("kind") == "맺음" else len(out)

@@ -114,3 +114,57 @@ def to_docx(path, slides, rows, title=""):
         cs[2].text = engine.plain(engine.strip_mark(r["source"])) if r["source"] else ("(프로그램이 숫자에서 만든 문장)" if r["state"] == STATES[2] else "(원문에서 찾지 못함)")
         cs[3].text = r["state"]
     d.save(path)
+
+
+# ── 숫자 충실도: 슬라이드의 숫자가 원문에도 있는지, 원문의 숫자가 슬라이드에서 빠지지 않았는지
+NUMTOK = re.compile(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(%|퍼센트|건|명|원|억|만|천|일|개|회|배|점|세|년|월|주|분기|조|항|호|병상|시간|분)?")
+
+
+def _nums(text):
+    out = {}
+    for m in NUMTOK.finditer(engine.plain(text)):
+        v = m.group(1).replace(",", ""); u = m.group(2) or ""
+        if not u and len(v.replace(".", "")) < 2:          # 단위 없는 한 자리 숫자(번호 매김 등)는 보지 않는다
+            continue
+        out.setdefault(v, m.group(1) + u)
+    return out
+
+
+def number_check(slides, source=""):
+    """→ [dict(slide, extra=[원문에 없는 숫자…], missing=[원문에는 있는데 이 장에서 빠진 숫자…])]  표 · 차트 · 프로그램이 만든 장은 보지 않는다."""
+    whole = _nums(source + "\n" + "\n".join(s.get("_src", "") for s in slides)); out = []
+    tabled = set()
+    for sl in slides:                                       # 표의 숫자는 그래프 · 요약으로 옮겨 써도 근거가 있는 것으로 본다
+        if sl.get("kind") in ("표", "차트", "대시보드"):
+            tabled.update(_nums(sl.get("body", "")))
+    for i, sl in enumerate(slides):
+        if sl.get("kind") in ("표지", "간지", "맺음", "표", "차트", "대시보드") or sl.get("_sum") or sl.get("_qa") or sl.get("_gl"):
+            continue
+        made = set(sl.get("_ins", []))
+        shown = "\n".join(l for l in engine.body_lines(sl.get("body", "")) if l not in made and not l.strip().startswith("["))
+        here = _nums(sl.get("title", "") + "\n" + shown)
+        every = _nums(sl.get("title", "") + "\n" + sl.get("body", ""))          # 메모로 옮긴 것까지
+        extra = [t for v, t in here.items() if v not in whole and v not in tabled] if whole else []
+        missing = [t for v, t in _nums(sl.get("_src", "")).items() if v not in every]
+        if extra or missing:
+            out.append(dict(slide=i, extra=extra[:6], missing=missing[:6]))
+    return out
+
+
+def locate(text, source, own=""):
+    """그 문장이 원문의 어느 줄에서 왔는지 → (원문 줄, 비슷한 정도 0~1) 또는 ("", 0)"""
+    sqt = squeeze(text)
+    if len(sqt) < 2:
+        return "", 0.0
+    best, score = "", 0.0
+    for pool in ([l for l in own.splitlines() if l.strip()], [l for l in source.splitlines() if l.strip()]):
+        for cand in pool:
+            cs = squeeze(engine.strip_mark(cand))
+            if not cs:
+                continue
+            r = 1.0 if cs == sqt else 0.95 if (sqt in cs or cs in sqt) and min(len(sqt), len(cs)) >= 4 else difflib.SequenceMatcher(None, sqt, cs).ratio()
+            if r > score:
+                best, score = cand, r
+        if score >= 0.55:
+            break
+    return (best, score) if score >= 0.55 else ("", score)

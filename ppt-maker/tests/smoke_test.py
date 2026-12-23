@@ -169,7 +169,7 @@ except ValueError:
     pass
 
 src = "".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f), encoding="utf-8").read()
-              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py", "lineage.py", "evidence.py", "feedback.py"))
+              for f in ("outline.py", "app.py", "engine.py", "art.py", "export.py", "spell.py", "retouch.py", "learn.py", "sync.py", "fixes.py", "numcheck.py", "privacy.py", "questions.py", "bank.py", "terms.py", "insight.py", "flow.py", "prev.py", "summarize.py", "ai.py", "borrow.py", "lineage.py", "evidence.py", "feedback.py", "speak.py", "roundtrip.py"))
 # 고침 기억 · 개정본 반영 · 고칠 방법 · 상세도
 import fixes
 import learn
@@ -271,3 +271,39 @@ import re as _re
 _ids = [int(v) for v in _re.findall(r'<p:cTn id="(\d+)"', _x3)]; assert _ids == sorted(_ids) and len(set(_ids)) == len(_ids), _ids
 engine.set_opt()
 print("5.7 글자 효과 · 화면 전환 · 한 줄씩 나타내기 · 장 숨기기 확인 통과")
+
+# 5.8: 문장으로 시키기 · 말투 · 답변 초안 · 숫자 충실도 · 왕복 편집
+import speak, roundtrip, questions
+_S8 = [dict(kind="표지", title="보고", body=""), dict(kind="목록", title="추진 배경", body="- 민원이 늘고 있음"), dict(kind="표", title="비교", body="구분 | 현행 | 개선\n접수 | 창구 | 온라인\n기한 | 7일 | 3일"),
+       dict(kind="목록", title="결론", body="- 안내문을 정비해야 함\n- 교육이 필요함\n- 다음 분기 시행 예정\n- 담당자 책임\n- 기록이 없음"), dict(kind="맺음", title="끝", body="")]
+_a, _l = speak.parse("3번 슬라이드는 표 대신 비교 카드 2개로 바꾸고, 결론은 톤을 부드럽게", _S8, 1)
+assert [(t, o, v) for t, o, v, _ in _a] == [([2], "cards", 2), ([3], "tone", "polite")] and not _l, _a
+_a, _l = speak.parse("모든 장 3줄로 줄여, 2번은 '민원' 형광펜, 저쪽 것 예쁘게", _S8, 1)
+assert [(t, o, v) for t, o, v, _ in _a] == [([1, 2, 3], "cut", 3), ([1], "mark", ("==", "민원"))] and _l == ["저쪽 것 예쁘게"], (_a, _l)
+assert speak.parse("4번 제목을 '맺는 말'로 바꿔", _S8, 0)[0][0][1:3] == ("title", "맺는 말") and speak.parse("추진 배경 장은 2열로", _S8, 3)[0][0][:3] == ([1], "shape", "2열")
+assert speak.looks_like("2번 장 숨겨") and not speak.looks_like("요약") and not speak.looks_like("엑셀")
+_c = dict(_S8[2]); assert speak.to_cards(_c, 2) and _c["kind"] == "2단 카드" and _c["body"].startswith("□ 현행\n  ○ 접수: 창구\n  ○ 기한: 7일\n□ 개선")
+_t = dict(_S8[3]); assert speak.retone(_t, "polite") == 4 and _t["body"] == "- 안내문을 정비해야 합니다\n- 교육이 필요합니다\n- 다음 분기 시행 예정입니다\n- 담당자 책임\n- 기록이 없습니다", _t["body"]
+assert speak.retone(_t, "terse") >= 3 and "정비해야 함" in _t["body"] and "담당자 책임" in _t["body"]
+_q = questions.apply([dict(kind="목록", title="방안", body="- 교육을 강화\n- 안내문 정비 추진", _src="방안\n- 교육을 강화: 분기마다 1회\n- 안내문 정비 추진")], {0: ["'교육을 강화' — 구체적으로 얼마나, 어떻게 입니까?", "'안내문 정비 추진' — 언제까지, 누가 맡습니까?"]})
+assert "[답변 초안] 원문의 구체적 내용: 교육을 강화: 분기마다 1회" in _q[0]["body"] and "[답변 초안] (확인 필요) 완료 시점" in _q[0]["body"] and "분기마다 1회" in _q[-1]["body"]
+_n = evidence.number_check([dict(kind="목록", title="현황", body="- 처리율 93% 달성\n- 민원 19건", _src="현황\n- 처리율 91% 달성\n- 민원 19건\n- 예산 500만원")], "현황\n- 처리율 91% 달성\n- 민원 19건\n- 예산 500만원")
+assert _n == [dict(slide=0, extra=["93%"], missing=["91%", "500만"])], _n
+assert evidence.locate("민원이 계속 늘고 있음", "가\n- 민원이 계속 늘고 있습니다.\n- 나")[0] == "- 민원이 계속 늘고 있습니다." and evidence.locate("전혀 다른 말", "가\n나")[0] == ""
+_d = tempfile.mkdtemp(); _rs = [dict(kind="표지", title="보고", body=""), dict(kind="목록", title="배경", body="- 민원이 늘고 있음\n- 기준이 다름"), dict(kind="표", title="비교", body="구분 | 현행\n기한 | 7일")]
+engine.set_opt(); engine.save_pptx(_rs, engine.THEMES[0], os.path.join(_d, "r.pptx")); from pptx import Presentation as _P
+_pr = _P(os.path.join(_d, "r.pptx"))
+for _s in _pr.slides:
+    for _sh in _s.shapes:
+        if _sh.has_text_frame:
+            for _r in (r for p in _sh.text_frame.paragraphs for r in p.runs):
+                if _r.text == "기준이 다름":
+                    _r.text = "기준이 부서마다 다름"
+        if getattr(_sh, "has_table", False) and _sh.has_table:
+            _sh.table.cell(1, 1).text = "3일"
+_pr.save(os.path.join(_d, "r2.pptx"))
+_pages = engine.build_pages(_rs, engine.THEMES[0]); _chs = roundtrip.changes(_rs, _pages, roundtrip.read(os.path.join(_d, "r2.pptx")))
+assert sorted(c["kind"] for c in _chs) == ["line", "table"], _chs
+_new = roundtrip.apply(_rs, _chs); assert _new[1]["body"] == "- 민원이 늘고 있음\n- 기준이 부서마다 다름" and _new[2]["body"] == "구분 | 현행\n기한 | 3일" and _rs[1]["body"].endswith("기준이 다름")
+assert not roundtrip.changes(_rs, _pages, roundtrip.read(os.path.join(_d, "r.pptx")))
+print("5.8 문장으로 시키기 · 말투 · 답변 초안 · 숫자 충실도 · 왕복 편집 확인 통과")
