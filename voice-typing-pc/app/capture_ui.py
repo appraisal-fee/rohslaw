@@ -17,6 +17,7 @@ class RegionPicker:
         from PIL import ImageEnhance, ImageTk
         self.done = done
         self.img, ox, oy = ocr.grab_screen()
+        self.origin = (ox, oy)
         w, h = self.img.size
         dim = ImageEnhance.Brightness(self.img).enhance(0.55)
         self.win = win = tk.Toplevel(root)
@@ -57,13 +58,14 @@ class RegionPicker:
         y0, y1 = sorted((y1, e.y))
         self.win.destroy()
         if x1 - x0 < 8 or y1 - y0 < 8:
-            self.done(None)
+            self.done(None, None)
             return
-        self.done(self.img.crop((x0, y0, x1, y1)))
+        ox, oy = self.origin
+        self.done(self.img.crop((x0, y0, x1, y1)), (x0 + ox, y0 + oy, x1 + ox, y1 + oy))
 
     def _cancel(self):
         self.win.destroy()
-        self.done(None)
+        self.done(None, None)
 
 
 class CaptureWindow:
@@ -83,12 +85,16 @@ class CaptureWindow:
 
         top = ttk.Frame(body)
         top.grid(row=0, column=0, columnspan=2, sticky="we")
-        for i in range(4):
+        for i in range(5):
             top.columnconfigure(i, weight=1, uniform="src")
         ttk.Button(top, text="🖵 화면에서 고르기", command=self.pick_region).grid(row=0, column=0, sticky="we", padx=(0, 4))
         ttk.Button(top, text="📋 붙여 넣기", command=self.paste).grid(row=0, column=1, sticky="we", padx=4)
         ttk.Button(top, text="🖼 그림 열기", command=self.open_file).grid(row=0, column=2, sticky="we", padx=4)
-        ttk.Button(top, text="📷 웹캠으로 찍기", command=self.camera).grid(row=0, column=3, sticky="we", padx=(4, 0))
+        ttk.Button(top, text="📷 웹캠으로 찍기", command=self.camera).grid(row=0, column=3, sticky="we", padx=4)
+        self.again_btn = ttk.Button(top, text="↻ 같은 자리", command=self.read_again)
+        self.again_btn.grid(row=0, column=4, sticky="we", padx=(4, 0))
+        if not app.cfg.get("ocr_region"):
+            self.again_btn.state(["disabled"])
 
         self.status = ttk.Label(body, foreground=HINT, wraplength=560, justify="left",
                                 text="화면에서 고르거나, Win+Shift+S로 잘라 둔 그림을 Ctrl+V로 붙여 넣으세요. "
@@ -97,11 +103,19 @@ class CaptureWindow:
 
         opt = ttk.Frame(body)
         opt.grid(row=2, column=0, columnspan=2, sticky="we")
+        opt.columnconfigure(0, weight=1, uniform="opt")
+        opt.columnconfigure(1, weight=1, uniform="opt")
         self.v_join = tk.BooleanVar(value=bool(app.cfg.get("ocr_join", True)))
-        ttk.Checkbutton(opt, text="줄바꿈을 합쳐 문장으로 잇기", variable=self.v_join,
-                        command=self._rejoin).pack(side="left")
+        self.v_table = tk.BooleanVar(value=bool(app.cfg.get("ocr_table", False)))
+        self.v_fix = tk.BooleanVar(value=bool(app.cfg.get("ocr_fix", True)))
         self.v_add = tk.BooleanVar(value=False)
-        ttk.Checkbutton(opt, text="읽은 글을 아래에 이어 붙이기", variable=self.v_add).pack(side="left", padx=(16, 0))
+        ttk.Checkbutton(opt, text="줄바꿈을 합쳐 문장으로 잇기", variable=self.v_join,
+                        command=self._rejoin).grid(row=0, column=0, sticky="w")
+        ttk.Checkbutton(opt, text="표로 읽기 (칸을 탭으로 나눔)", variable=self.v_table,
+                        command=self._rejoin).grid(row=0, column=1, sticky="w")
+        ttk.Checkbutton(opt, text="의학용어·약 이름·교정 사전 적용", variable=self.v_fix,
+                        command=self._rejoin).grid(row=1, column=0, sticky="w")
+        ttk.Checkbutton(opt, text="읽은 글을 아래에 이어 붙이기", variable=self.v_add).grid(row=1, column=1, sticky="w")
 
         self.text = tk.Text(body, width=70, height=14, font=FONT, wrap="word", undo=True)
         self.text.grid(row=3, column=0, sticky="nsew")
@@ -136,9 +150,14 @@ class CaptureWindow:
         self.win.lift()
         self.win.focus_force()
 
+    def _save_opts(self):
+        self.app.cfg["ocr_join"] = bool(self.v_join.get())
+        self.app.cfg["ocr_table"] = bool(self.v_table.get())
+        self.app.cfg["ocr_fix"] = bool(self.v_fix.get())
+
     def close(self):
         self.cam_since = None
-        self.app.cfg["ocr_join"] = bool(self.v_join.get())
+        self._save_opts()
         self.app.capture_win = None
         self.win.destroy()
 
@@ -156,20 +175,41 @@ class CaptureWindow:
             root.withdraw()
 
         def go():
-            def done(img):
+            def done(img, box):
                 if bar_shown:
                     root.deiconify()
                 self.show()
                 if img is None:
                     self._say("고르기를 취소했습니다.")
                 else:
+                    self.app.cfg["ocr_region"] = list(box)
+                    self.again_btn.state(["!disabled"])
                     self.read(img)
             try:
                 RegionPicker(root, done)
             except Exception as e:  # noqa: BLE001
-                done(None)
+                done(None, None)
                 self._say("화면을 찍지 못했습니다: %s" % e)
         root.after(250, go)
+
+    def read_again(self):
+        """마지막에 고른 화면 영역을 다시 찍어 읽는다."""
+        box = self.app.cfg.get("ocr_region")
+        if not box:
+            self._say("아직 화면에서 고른 곳이 없습니다. '화면에서 고르기'를 먼저 쓰세요.")
+            return
+        self.win.withdraw()
+
+        def go():
+            try:
+                img = ocr.grab_box(box)
+            except Exception as e:  # noqa: BLE001
+                self.show()
+                self._say("화면을 찍지 못했습니다: %s" % e)
+                return
+            self.show()
+            self.read(img)
+        self.win.after(200, go)
 
     def _ctrl_v(self, e):
         # 글 칸에 글자를 붙여 넣는 중이면 그대로 두고, 클립보드에 그림이 있을 때만 읽는다.
@@ -259,7 +299,7 @@ class CaptureWindow:
         if err:
             self._say(err + (" 아래 '한국어 글자 인식 설치'를 눌러 설치할 수 있습니다." if no_ko else ""))
             return
-        new = ocr.to_text(lines, bool(self.v_join.get()))
+        new = self._format(lines)
         if not new.strip():
             self._say("글자를 찾지 못했습니다. 글자가 또렷하게 크게 보이도록 다시 골라 보세요.")
             return
@@ -278,10 +318,15 @@ class CaptureWindow:
         self._say(msg)
         self.text.focus_set()
 
+    def _format(self, lines):
+        self._save_opts()
+        return self.app.format_read(lines)
+
     def _rejoin(self):
+        self._save_opts()
         if self.lines and not self.v_add.get():
             self.text.delete("1.0", "end")
-            self.text.insert("1.0", ocr.to_text(self.lines, bool(self.v_join.get())))
+            self.text.insert("1.0", self._format(self.lines))
 
     # ── 내보내기 ──
     def copy(self):

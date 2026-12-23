@@ -51,7 +51,7 @@ def download_update(build, path, progress=None, timeout=30):
     return path
 
 
-def apply_update(zip_path):
+def apply_update(zip_path, version=None):
     """프로그램을 끈 뒤 받은 파일로 프로그램 폴더를 덮어쓰고 다시 켜는 PowerShell을 띄운다 (설정·사전은 그대로)."""
     import os
     import subprocess
@@ -70,6 +70,10 @@ def apply_update(zip_path):
         "  Expand-Archive -LiteralPath %s -DestinationPath %s -Force" % (q(zip_path), q(os.path.join(work, "x"))),
         "  $src = Get-ChildItem -LiteralPath %s -Directory | Select-Object -First 1" % q(os.path.join(work, "x")),
         "  Copy-Item -Path (Join-Path $src.FullName '*') -Destination %s -Recurse -Force" % q(app_dir),
+        # 설치 프로그램으로 깐 경우 '설치된 앱' 목록의 버전도 바꾼다
+        "  $k = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MalloKeyboardPC_is1'",
+        "  if ($%s -and (Test-Path $k)) { Set-ItemProperty -Path $k -Name DisplayVersion -Value %s }" % (
+            "true" if version else "false", q(version or "")),
         "} catch {",
         "  Add-Type -AssemblyName PresentationFramework",
         "  [System.Windows.MessageBox]::Show('업데이트를 설치하지 못했습니다: ' + $_.Exception.Message, '말로 쓰는 키보드 PC') | Out-Null",

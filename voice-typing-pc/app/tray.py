@@ -28,6 +28,7 @@ def start(put):
         item("글자 읽어 넣기 (화면·그림)", "capture"),
         item("카메라 입력 (손짓·종이 키보드)", "camera"),
         item("설정", "settings"),
+        item("새 버전 설치", "update"),
         pystray.Menu.SEPARATOR,
         item("끝내기", "quit"),
     )

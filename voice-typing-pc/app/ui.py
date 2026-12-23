@@ -171,6 +171,7 @@ class App:
                 root.withdraw()
             if self.cfg.get("update_check", True):
                 root.after(8000, self._check_update)
+            root.after(4000, self._cam_autostart)
             if not self.cfg.get("first_run_done"):
                 root.after(1200, lambda: self.open_settings(first_run=True))
         root.after(30, self._poll)
@@ -196,7 +197,8 @@ class App:
     def _register_hotkeys(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
                                      self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
-                                     self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"))
+                                     self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"),
+                                     self.cfg.get("hotkey_recapture"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -548,6 +550,10 @@ class App:
             self.open_capture(region=True)
         elif kind == "camin":
             self._camin(*value)
+        elif kind == "recapture":
+            self.recapture()
+        elif kind == "recap":
+            self._recap_done(*value)
         elif kind == "mic_lost":
             self.mic_lost = True
             self._status("마이크 연결이 끊겼습니다 · 다시 잇는 중…", DOT_IDLE)
@@ -563,12 +569,18 @@ class App:
             self._tray_action(value)
         elif kind == "update":
             self.new_build = value
-            self._notice("새 버전 1.1.%d이 나왔습니다 · 설정 > 정보에서 내려받기 페이지를 열 수 있습니다" % value, 9000)
             if self.tray is not None:
                 try:
-                    self.tray.notify("새 버전 1.1.%d이 나왔습니다. 설정 > 정보에서 내려받으세요." % value, "말로 쓰는 키보드 PC")
+                    self.tray.notify("새 버전 1.1.%d이 나왔습니다. 알림 영역 메뉴의 '새 버전 설치'로 바로 설치할 수 있습니다."
+                                     % value, "말로 쓰는 키보드 PC")
                 except Exception:  # noqa: BLE001
                     pass
+            if self.cfg.get("update_ask", True) and getattr(sys, "frozen", False) and not self.dictation.is_listening():
+                self.install_update(value)        # 묻고 '예'면 바로 받아 설치
+            else:
+                self._notice("새 버전 1.1.%d이 나왔습니다 · 알림 영역 메뉴 › 새 버전 설치" % value, 9000)
+        elif kind == "upd_status":
+            self._notice(value, 4000)
         elif kind == "slow":
             self._flash_job and self.root.after_cancel(self._flash_job)
             self._flash_job = self.root.after(6000, self._after_flash)
@@ -679,8 +691,39 @@ class App:
             win.pick_region()
         return win
 
+    def install_update(self, build, status=None, ask=True):
+        """새 버전(작은 업데이트 파일)을 받아 프로그램을 덮어쓰고 다시 켠다. 설정·사전·문구는 그대로."""
+        if not build or not getattr(sys, "frozen", False):
+            return False
+        if getattr(self, "_updating", False):
+            return False
+        if ask and not messagebox.askyesno(
+                "말로 쓰는 키보드 PC", "새 버전 1.1.%d이 나왔습니다. 지금 받아 설치할까요?\n"
+                "받는 데 몇 분 걸리고, 다 받으면 프로그램이 잠깐 꺼졌다가 다시 켜집니다.\n"
+                "(설정·문구·사전은 그대로 남습니다)" % build, parent=self.root):
+            self._notice("나중에 설치하려면 알림 영역 메뉴 › 새 버전 설치", 6000)
+            return False
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
+        self._updating = True
+        say = status or (lambda t: self.events.put(("upd_status", t)))
+
+        def progress(done, total):
+            say("새 버전 받는 중… %d%%" % (done * 100 // total) if total else "새 버전 받는 중… %d MB" % (done // 1048576))
+
+        def run():
+            try:
+                updater.download_update(build, path, progress)
+            except Exception as e:  # noqa: BLE001
+                self._updating = False
+                say("새 버전을 받지 못했습니다: %s" % str(e)[:40])
+                return
+            self.root.after(0, lambda: (updater.apply_update(path, "1.1.%d" % build), self.quit()))
+        threading.Thread(target=run, daemon=True).start()
+        return True
+
     def open_camera(self):
-        """카메라 입력 창 (손짓 명령 · 종이 키보드)."""
+        """카메라 입력 창 (손짓 명령 · 종이 문구판 · 종이 키보드)."""
         self._note_target()
         import camin_ui
         win = getattr(self, "camera_win", None)
@@ -690,10 +733,70 @@ class App:
             win.show()
         return win
 
+    # 카메라는 앱이 돌린다 (창을 닫아도, 프로그램을 켤 때 자동으로도 돌 수 있게)
+    cam = None
+
+    def cam_running(self):
+        return self.cam is not None and self.cam.running()
+
+    def _cam_params(self):
+        import camin
+        cfg = self.cfg
+        return dict(mode=cfg.get("cam_mode", "gesture"), camera=int(cfg.get("cam_index", 0)),
+                    mapping=camin.gesture_map(cfg.get("gesture_map")), hold=float(cfg.get("gesture_hold", camin.HOLD)),
+                    board_n=len(cfg.get("paper_board") or []), away=int(cfg.get("cam_away", 0) or 0))
+
+    def cam_start(self, preview=False):
+        import camin
+        if not camin.has_model():
+            return "손 알아보기 모델 파일이 없습니다. 프로그램을 다시 설치해 주세요."
+        if self.cfg.get("cam_mode") == "board" and not self.cfg.get("paper_board"):
+            return "종이 문구판을 먼저 인쇄해 주세요 (카메라 입력 창 › 종이 문구판 › 인쇄 파일 만들기)."
+        self.cam_stop()
+        self.cam = camin.CameraInput(lambda k, v: self.events.put(("camin", (k, v))), **self._cam_params())
+        self.cam.preview = preview
+        self.cam.start()
+        return None
+
+    def cam_stop(self):
+        if self.cam is not None:
+            self.cam.stop()
+        self.cam = None
+
+    def cam_settings_changed(self, restart=False):
+        store.save(self.cfg)
+        if not self.cam_running():
+            return
+        p = self._cam_params()
+        if restart or p["mode"] != self.cam.mode or p["camera"] != self.cam.camera or p["away"] != self.cam.away \
+                or p["board_n"] != self.cam.board_n:
+            preview = self.cam.preview
+            self.cam_start(preview)
+        else:
+            self.cam.mapping, self.cam.hold = p["mapping"], p["hold"]
+
+    def _cam_autostart(self):
+        if self.cfg.get("cam_autostart") and not self.headless and not self.cam_running():
+            err = self.cam_start()
+            self._notice(err or "카메라 입력을 켰습니다 (%s)" % {"gesture": "손짓 명령", "board": "종이 문구판",
+                                                             "paper": "종이 키보드"}.get(self.cfg.get("cam_mode"), ""), 4000)
+
+    def board_items(self):
+        """문구판에 넣을 문구 (내 문구 → 공용 문구, 앞 12개)."""
+        mine = [list(x) for x in self.cfg.get("phrases") or []]
+        have = {tuple(x) for x in mine}
+        try:
+            common = [list(x) for x in self.shared()["phrases"] if tuple(x) not in have]
+        except Exception:  # noqa: BLE001
+            common = []
+        return [x for x in mine + common if (x[1] or "").strip()][:12]
+
     def _camin(self, kind, value):
+        import camin
         win = getattr(self, "camera_win", None)
         if kind == "command":
-            self._notice("손짓: " + __import__("camin").COMMAND_NAMES.get(value, value), 2000)
+            if value != "none":
+                self._notice("손짓: " + camin.COMMAND_NAMES.get(value, value), 2000)
             if value == "listen":
                 self.toggle_listen()
             elif value == "stop":
@@ -702,10 +805,19 @@ class App:
             elif value == "enter":
                 winio.press(winio.VK_RETURN)
                 self._after_keys()
+            elif value == "tab":
+                winio.press(0x09)
+                self._after_keys()
             elif value == "undo":
                 self._undo_last()
             elif value == "redo":
                 self.redo()
+            elif value == "capture":
+                self.open_capture(region=True)
+            elif value == "recapture":
+                self.recapture()
+            elif value == "phrases":
+                self.toggle_phrases()
         elif kind == "key":
             label, vk = value
             if vk == winio.VK_SHIFT:
@@ -716,8 +828,89 @@ class App:
             self._paper_shift = False
             self._after_keys()
             self._notice("종이 키보드: " + label, 1200)
+        elif kind == "phrase":
+            _num, idx = value
+            board = self.cfg.get("paper_board") or []
+            if 0 <= idx < len(board):
+                title, content = board[idx]
+                self._phrase(content)
+                self._notice("문구판: " + ((title or content).strip()[:20]), 1500)
+        elif kind == "away":
+            if value:
+                if self.dictation.is_listening():
+                    self.toggle_listen()
+                    self._away_paused = True
+                    self._notice("자리 비움: 말하기를 멈췄습니다", 5000)
+            else:
+                if getattr(self, "_away_paused", False):
+                    self._away_paused = False
+                    if self.cfg.get("cam_away_resume") and not self.dictation.is_listening():
+                        self.toggle_listen()
+                        self._notice("돌아오셨습니다: 말하기를 다시 켰습니다", 3000)
+        elif kind == "error":
+            self.cam = None
+            if win is not None and win.win.winfo_exists():
+                win.handle(kind, value)
+            else:
+                self._notice(value, 6000)
         elif win is not None and win.win.winfo_exists():
             win.handle(kind, value)
+
+    def format_read(self, lines):
+        """읽은 줄 → 넣을 글 (설정: 표로 읽기·줄 잇기·의학용어 바로잡기)."""
+        import ocr
+        if self.cfg.get("ocr_table"):
+            text = ocr.to_table(lines)
+        else:
+            text = ocr.to_text(lines, bool(self.cfg.get("ocr_join", True)))
+        if self.cfg.get("ocr_fix", True):
+            text = self.fix_read_text(text)
+        return text
+
+    def fix_read_text(self, text):
+        """읽은 글에 교정 사전·의학용어(약 이름 포함)를 적용한다. 줄·칸 나눔은 그대로 둔다."""
+        out = []
+        for line in text.split("\n"):
+            cells = []
+            for cell in line.split("\t"):
+                c = textproc.apply(cell, self.cfg.get("dict") or [], False) if cell.strip() else cell
+                if c.strip():
+                    try:
+                        c = self.medpack().apply(c)
+                    except Exception:  # noqa: BLE001
+                        pass
+                cells.append(c)
+            out.append("\t".join(cells))
+        return "\n".join(out)
+
+    def recapture(self):
+        """같은 자리 다시 읽기 (단축키): 마지막에 고른 화면 영역을 찍어 읽고 바로 넣는다."""
+        box = self.cfg.get("ocr_region")
+        if not box:
+            self.open_capture(region=True)
+            return
+        self._note_target()
+        self._notice("같은 자리를 읽는 중…", 2000)
+
+        def work():
+            import ocr
+            try:
+                lines, _lang, _langs = ocr.recognize(ocr.grab_box(box), "ko")
+                self.events.put(("recap", (lines, None)))
+            except Exception as e:  # noqa: BLE001
+                self.events.put(("recap", (None, str(e))))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _recap_done(self, lines, err):
+        if err:
+            self._notice("같은 자리 읽기 실패: " + err, 5000)
+            return
+        text = self.format_read(lines or [])
+        if not text.strip():
+            self._notice("같은 자리에서 글자를 찾지 못했습니다", 4000)
+            return
+        self.put_captured(text)
+        self._notice("같은 자리에서 %d자를 읽어 넣었습니다" % len(text), 3000)
 
     def put_captured(self, text):
         """읽은 글을 기억해 둔 창의 커서 자리에 붙여 넣는다 (여러 줄도 그대로)."""
@@ -1672,23 +1865,35 @@ class App:
             self.open_capture()
         elif action == "camera":
             self.open_camera()
+        elif action == "update":
+            if self.new_build:
+                self.install_update(self.new_build)
+            else:
+                self._notice("새 버전을 확인하는 중…", 3000)
+                self._check_update(manual=True)
         elif action == "settings":
             self.open_settings()
         elif action == "quit":
             self.quit()
 
-    def _check_update(self):
+    def _check_update(self, manual=False):
         current = updater.current_build()
         if not current:
+            if manual:
+                self._notice("버전 정보를 알 수 없습니다", 3000)
             return
 
         def run():
             try:
                 latest = updater.latest_build()
             except Exception:  # noqa: BLE001
+                if manual:
+                    self.events.put(("upd_status", "새 버전을 확인하지 못했습니다 (인터넷 연결 확인)"))
                 return
             if latest > current:
                 self.events.put(("update", latest))
+            elif manual:
+                self.events.put(("upd_status", "지금 쓰는 1.1.%d이 최신입니다" % current))
         threading.Thread(target=run, daemon=True).start()
 
     # ── 클립보드 (환자 정보가 남지 않도록) ──
@@ -1961,7 +2166,7 @@ class App:
     def _warn_hotkeys(self, failed):
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
                  "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키",
-                 "capture": "글자 읽어 넣기 단축키"}
+                 "capture": "글자 읽어 넣기 단축키", "recapture": "같은 자리 다시 읽기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -1978,6 +2183,7 @@ class App:
         if self.summary is not None:
             self.summary.close()
         self.hotkeys.stop()
+        self.cam_stop()
         self.dictation.stop()
         self.root.destroy()
 
@@ -2999,6 +3205,7 @@ class SettingsWindow(tk.Toplevel):
         self.v_auto = tk.BooleanVar(value=winio.get_autostart())
         self.v_hide = tk.BooleanVar(value=bool(cfg.get("hide_bar")))
         self.v_update = tk.BooleanVar(value=bool(cfg.get("update_check", True)))
+        self.v_upd_ask = tk.BooleanVar(value=bool(cfg.get("update_ask", True)))
         self.v_learn = tk.BooleanVar(value=bool(cfg.get("learn", True)))
         self.v_num = tk.BooleanVar(value=bool(cfg.get("numfmt", True)))
         self.v_log = tk.BooleanVar(value=bool(cfg.get("log_today")))
@@ -3012,6 +3219,7 @@ class SettingsWindow(tk.Toplevel):
             ("자동 실행", self.v_auto, "윈도우를 켤 때 이 프로그램을 자동으로 실행"),
             ("막대 숨기기", self.v_hide, "화면의 막대를 숨기고 알림 영역(시계 옆) 아이콘으로만 쓰기"),
             ("새 버전 알림", self.v_update, "새 버전이 나오면 알려 주기 (인터넷이 막힌 PC에서는 조용히 넘어갑니다)"),
+            ("새 버전 바로 설치", self.v_upd_ask, "새 버전이 나오면 '지금 설치할까요?'를 물어 '예' 한 번으로 받아 설치하기"),
         ]
         for r, (label, var, text) in enumerate(rows):
             ttk.Label(tab, text=label, width=20).grid(row=r, column=0, sticky="w", pady=6)
@@ -3068,7 +3276,7 @@ class SettingsWindow(tk.Toplevel):
                 note = "\n자동 실행은 설치된 프로그램(exe)에서만 정할 수 있습니다."
         new = {"confirm": bool(self.v_confirm.get()), "grammar": bool(self.v_grammar.get()),
                "voice_cmd": bool(self.v_cmd.get()), "hide_bar": bool(self.v_hide.get()),
-               "update_check": bool(self.v_update.get()), "my_name": self.name_entry.get().strip(),
+               "update_check": bool(self.v_update.get()), "update_ask": bool(self.v_upd_ask.get()), "my_name": self.name_entry.get().strip(),
                "learn": bool(self.v_learn.get()), "numfmt": bool(self.v_num.get()), "log_today": bool(self.v_log.get()),
                "date_fmt": {t: v for v, t in numfmt.FORMATS}.get(self.date_combo.get(), "dot")}
         if not new["log_today"]:
@@ -3142,7 +3350,8 @@ class SettingsWindow(tk.Toplevel):
                ("hotkey_lookup", "의학용어 찾기", "M", "고른 낱말을 KMLE에서 찾기"),
                ("hotkey_register", "사전 등록", "R", "잘못 적힌 글을 고르고 바꿀 말을 적어 등록"),
                ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"),
-               ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"))
+               ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"),
+               ("hotkey_recapture", "같은 자리 다시 읽기", "P", "마지막에 고른 화면 자리를 다시 읽어 바로 넣기"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
 
     def _tab_keys(self, book):
@@ -3979,25 +4188,14 @@ class SettingsWindow(tk.Toplevel):
             return
         if not messagebox.askyesno("업데이트", "1.1.%d을 받아 설치할까요?\n받은 뒤 프로그램이 잠깐 꺼졌다가 다시 켜집니다." % build, parent=self):
             return
-        import tempfile
-        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
         self.upd_btn.state(["disabled"])
         app = self.app
 
-        def progress(done, total):
-            text = "받는 중… %d%%" % (done * 100 // total) if total else "받는 중… %d MB" % (done // 1048576)
+        def status(text):
             app.root.after(0, lambda: self.winfo_exists() and self.upd_label.config(text=text))
-
-        def run():
-            try:
-                updater.download_update(build, path, progress)
-            except Exception as e:  # noqa: BLE001
-                msg = "받지 못했습니다: %s" % str(e)[:40]
-                app.root.after(0, lambda: self.winfo_exists() and (
-                    self.upd_label.config(text=msg), self.upd_btn.state(["!disabled"])))
-                return
-            app.root.after(0, lambda: (updater.apply_update(path), app.quit()))
-        threading.Thread(target=run, daemon=True).start()
+            if text.startswith("새 버전을 받지 못했"):
+                app.root.after(0, lambda: self.winfo_exists() and self.upd_btn.state(["!disabled"]))
+        app.install_update(build, status=status, ask=False)
 
     def _check_now(self):
         current = updater.current_build()

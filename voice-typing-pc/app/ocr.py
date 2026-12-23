@@ -55,11 +55,12 @@ foreach ($line in $result.Lines) {
     $ys = @($line.Words | ForEach-Object { $_.BoundingRect.Y })
     $hs = @($line.Words | ForEach-Object { $_.BoundingRect.Height })
     $xs = @($line.Words | ForEach-Object { $_.BoundingRect.X })
+    $ws = @($line.Words | ForEach-Object { @{ t = $_.Text; x = $_.BoundingRect.X; w = $_.BoundingRect.Width } })
     $lines += @{ t = $line.Text; x = ($xs | Measure-Object -Minimum).Minimum;
-                 y = ($ys | Measure-Object -Minimum).Minimum; h = ($hs | Measure-Object -Maximum).Maximum }
+                 y = ($ys | Measure-Object -Minimum).Minimum; h = ($hs | Measure-Object -Maximum).Maximum; w = $ws }
 }
 $stream.Dispose()
-@{ lang = $used; langs = $langs; lines = $lines } | ConvertTo-Json -Compress -Depth 4
+@{ lang = $used; langs = $langs; lines = $lines } | ConvertTo-Json -Compress -Depth 6
 """
 
 
@@ -68,7 +69,7 @@ class OcrError(Exception):
 
 
 def _script():
-    path = os.path.join(tempfile.gettempdir(), "malo_ocr_v1.ps1")
+    path = os.path.join(tempfile.gettempdir(), "malo_ocr_v2.ps1")
     try:
         with open(path, "r", encoding="utf-8-sig") as f:
             if f.read() == _PS:
@@ -170,7 +171,73 @@ def to_text(lines, join=True):
     return ("\n\n" if not join else "\n").join(out)
 
 
+def to_table(lines):
+    """칸이 있는 그림(검사 결과지 등) → 칸마다 탭으로 나눈 글. 엑셀·표에 붙여 넣으면 칸이 맞는다."""
+    words = []
+    for l in lines:
+        ws = l.get("w") or []
+        if isinstance(ws, dict):
+            ws = [ws]
+        h = float(l.get("h", 0) or 20)
+        if not ws:
+            ws = [{"t": l.get("t", ""), "x": l.get("x", 0), "w": h * len(str(l.get("t", "")))}]
+        for w in ws:
+            if str(w.get("t", "")).strip():
+                words.append((float(l.get("y", 0)), h, float(w.get("x", 0)), float(w.get("w", 0)), str(w["t"])))
+    if not words:
+        return ""
+    hs = sorted(w[1] for w in words)
+    unit = hs[len(hs) // 2] or 20.0
+    # 줄 묶기: 세로 위치가 글자 높이 절반 안쪽이면 같은 줄
+    words.sort(key=lambda w: (w[0], w[2]))
+    rows = []
+    for w in words:
+        if rows and abs(w[0] - rows[-1][0]) < unit * 0.6:
+            rows[-1][1].append(w)
+        else:
+            rows.append([w[0], [w]])
+    # 줄마다 칸 나누기: 낱말 사이가 글자 높이의 1.2배보다 넓으면 다른 칸
+    cells_by_row = []
+    for _y, ws in rows:
+        ws.sort(key=lambda w: w[2])
+        cells, cur, end = [], None, None
+        for w in ws:
+            if cur is not None and w[2] - end <= unit * 1.2:
+                cur[1] += " " + w[4]
+            else:
+                cur = [w[2], w[4]]
+                cells.append(cur)
+            end = w[2] + w[3]
+        cells_by_row.append(cells)
+    # 칸 줄 맞추기: 칸 왼쪽 위치를 모아 열을 정한다
+    starts = sorted(c[0] for cells in cells_by_row for c in cells)
+    cols = []
+    for x in starts:
+        if cols and x - cols[-1][-1] < unit * 1.5:
+            cols[-1].append(x)
+        else:
+            cols.append([x])
+    centers = [sum(c) / len(c) for c in cols]
+    out = []
+    for cells in cells_by_row:
+        row = [""] * len(centers)
+        for x, t in cells:
+            i = min(range(len(centers)), key=lambda k: abs(centers[k] - x))
+            row[i] = (row[i] + " " + t).strip()
+        while row and not row[-1]:
+            row.pop()
+        out.append("\t".join(row))
+    return "\n".join(out)
+
+
 # ── 그림 가져오기 ──
+
+def grab_box(box):
+    """기억해 둔 영역(가상 화면 좌표 x0, y0, x1, y1)만 다시 찍는다."""
+    img, ox, oy = grab_screen()
+    x0, y0, x1, y1 = box
+    return img.crop((x0 - ox, y0 - oy, x1 - ox, y1 - oy))
+
 
 def grab_screen():
     """여러 모니터를 합친 전체 화면을 찍는다. → (그림, 왼쪽 x, 위쪽 y)"""

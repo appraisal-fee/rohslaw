@@ -10,6 +10,8 @@ SPEAKER_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-
                "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
 GESTURE_URL = ("https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/"
                "float16/1/gesture_recognizer.task")
+FACE_URL = ("https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/"
+            "float16/1/blaze_face_short_range.tflite")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "models")
 TMP = os.path.join(HERE, "_download")
@@ -55,6 +57,8 @@ def main():
     get(SPEAKER_URL, os.path.join(OUT, "speaker.onnx"))
     # 카메라 입력(손짓 명령·종이 키보드): MediaPipe Gesture Recognizer (Google, Apache-2.0)
     get(GESTURE_URL, os.path.join(OUT, "gesture_recognizer.task"))
+    # 자리 비움 감지: MediaPipe 얼굴 찾기 BlazeFace (Google, Apache-2.0)
+    get(FACE_URL, os.path.join(OUT, "face_detector.tflite"))
     if "--speaker-only" in sys.argv:
         return 0
     fw = os.path.join(OUT, "fw-turbo")

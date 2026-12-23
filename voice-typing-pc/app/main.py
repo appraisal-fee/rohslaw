@@ -723,9 +723,63 @@ def uishot(out_dir):
         camw.handle("frame", (cv2.cvtColor(cam, cv2.COLOR_BGR2RGB), None, "종이를 찾았습니다 · 손가락을 키 위에 잠깐 멈추세요"))
         pump(0.4)
         shot("9o-camera-paper")
+        # 종이 문구판: 문구 7개로 판을 만들어 가상 카메라로 찾고, 칸을 짚어 본다
+        app.cfg["phrases"] = [["인사", "안녕하세요. 무엇을 도와드릴까요?"], ["투약 지속", "현재 투약 지속하며 경과 관찰함."],
+                              ["검사 예정", "다음 방문 시 혈액검사 예정."], ["생활 교육", "식이·운동 등 생활습관 교육 시행함."],
+                              ["재진", "2주 뒤 재진 예정."], ["처방", "처방전 발행함."], ["상담", "보호자와 상담함."]]
+        items = app.board_items()
+        board = os.path.join(out_dir, "board.png")
+        camin.make_sheet(board, board=[t for t, _c in items])
+        img = cv2.imread(board)
+        h, w = img.shape[:2]
+        M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]),
+                                        np.float32([[120, 40], [860, 70], [920, 520], [40, 500]]))
+        cam = cv2.warpPerspective(img, M, (960, 540), borderValue=(90, 90, 90))
+        pb = camin.PaperKeyboard(len(items))
+        found = pb.find_sheet(cv2.cvtColor(cam, cv2.COLOR_BGR2GRAY), 0.0)
+        wrong_sheet = camin.PaperKeyboard().find_sheet(cv2.cvtColor(cam, cv2.COLOR_BGR2GRAY), 0.0)
+        b = pb.boxes[4]
+        c = M @ np.array([(b[2] + b[4]) / 4, (b[3] + b[5]) / 4, 1.0])
+        tip = (c[0] / c[2], c[1] / c[2])
+        fired = [pb.feed(tip, t) for t in np.arange(0, 3.0, 0.1)]
+        fired = [f for f in fired if f]
+        report.append("종이 문구판: 칸 %d개, 표식 찾음 %r, 종이 키보드로 잘못 알아봄 %r, 5번 칸 짚기 → %r" % (
+            len(items), found, wrong_sheet, fired))
+        app.cfg["paper_board"] = [list(x) for x in items]
+        camw.v_mode.set("board")
+        camw._mode_changed()
+        camw.handle("frame", (cv2.cvtColor(cam, cv2.COLOR_BGR2RGB), None, "종이를 찾았습니다 · 손가락을 칸 위에 잠깐 멈추세요"))
+        pump(0.4)
+        shot("9p-camera-board")
+        camw.v_mode.set("gesture")
+        camw._mode_changed()
+        pump(0.3)
+        shot("9q-camera-settings")
+        g = camin.GestureGate(camin.gesture_map({"Pointing_Up": "capture", "Thumb_Up": "none"}), 0.4)
+        seq = [(n, g.feed(n, t)) for n, t in (("Thumb_Up", 0), ("Thumb_Up", 0.5), ("Pointing_Up", 1.0), ("Pointing_Up", 1.5))]
+        report.append("손짓 바꾸기 시험 (검지→글자 읽기, 엄지 위→쓰지 않음, 0.4초): %r" % ([x for x in seq if x[1]],))
+        if os.path.exists(camin.face_model_path()):
+            fd = camin.new_face_detector()
+            for name in ("portrait", "fist"):
+                path = os.path.join("testimg", name + ".jpg")
+                if os.path.exists(path):
+                    report.append("얼굴 찾기 %s → %r" % (name, camin.has_face(fd, np.array(Image.open(path).convert("RGB")))))
+            fd.close()
+        else:
+            report.append("얼굴 찾기 모델 없음")
         camw.close()
         app._camin("command", "enter")
-        report.append("손짓 명령 처리(줄 바꾸기): 오류 없음")
+        app._camin("phrase", ("1", 0))
+        app._camin("away", True)
+        app._camin("away", False)
+        report.append("손짓·문구판·자리 비움 처리: 오류 없음")
+        # 글자 읽기: 표로 읽기·교정 적용
+        tbl = [{"t": "검사명 결과", "x": 10, "y": 10, "h": 20, "w": [{"t": "검사명", "x": 10, "w": 60}, {"t": "결과", "x": 200, "w": 40}]},
+               {"t": "Hb 13.2", "x": 10, "y": 42, "h": 20, "w": [{"t": "Hb", "x": 10, "w": 25}, {"t": "13.2", "x": 205, "w": 40}]}]
+        app.cfg["ocr_table"], app.cfg["ocr_fix"] = True, True
+        report.append("표로 읽기: %r" % app.format_read(tbl))
+        app.cfg["ocr_table"] = False
+        report.append("읽은 글 교정: %r" % app.fix_read_text("타이레롤정 오백 밀리그램, 암노디핀 복용"))
     except Exception as e:  # noqa: BLE001
         import traceback
         report.append("카메라 입력 시험 오류: %r\n%s" % (e, traceback.format_exc()))
