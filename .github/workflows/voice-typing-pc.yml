@@ -150,6 +150,9 @@ jobs:
           $h1 = (Get-FileHash $exe).Hash; $t1 = (Get-Item $exe).LastWriteTime
           "덮어쓴 뒤: 버전 $v0 → $v1, exe 바뀜 $($h1 -ne $h0) ($t0 → $t1), 다시 켜짐 $([bool]$run), 설정 남음 $(Test-Path "$data\keep-me.txt"), 파일 $((Get-ChildItem $dir -Recurse -File).Count)개"
           "_internal 안에 _internal이 겹쳐 생기지 않음: $(-not (Test-Path (Join-Path $dir '_internal\_internal')))"
+          "결과 파일: $(Get-Content "$env:TEMP\malo_update_result.txt" -ErrorAction SilentlyContinue)"
+          "--- 덮어쓰기 기록 ---"; Get-Content "$env:TEMP\malo_update_log.txt" -ErrorAction SilentlyContinue | Select-Object -Last 40
+          "--- 덮어쓰기 스크립트 ---"; Get-ChildItem $env:TEMP -Directory -Filter "malo_update_*" | ForEach-Object { Get-Content (Join-Path $_.FullName "update.ps1") -ErrorAction SilentlyContinue }
           Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not $ok) { throw "업데이트 덮어쓰기 실패" }
       - name: 릴리스에 올리기

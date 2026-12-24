@@ -101,6 +101,7 @@ def apply_update(zip_path, version=None):
     log = os.path.join(tempfile.gettempdir(), "malo_update_result.txt")
     q = lambda p: "'" + p.replace("'", "''") + "'"
     lines = [
+        "Start-Transcript -LiteralPath %s -Force | Out-Null" % q(os.path.join(tempfile.gettempdir(), "malo_update_log.txt")),
         "$ErrorActionPreference = 'Continue'",
         "Wait-Process -Id %d -Timeout 60 -ErrorAction SilentlyContinue" % os.getpid(),
         "Start-Sleep -Milliseconds 800",
@@ -125,8 +126,11 @@ def apply_update(zip_path, version=None):
     ]
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write("\r\n".join(lines) + "\r\n")
-    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script],
-                     creationflags=0x08000000 | 0x00000008)   # CREATE_NO_WINDOW | DETACHED_PROCESS
+    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    subprocess.Popen([ps if os.path.exists(ps) else "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                      "-WindowStyle", "Hidden", "-File", script],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                     creationflags=0x08000000 | 0x00000200)   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
 
 
 def take_result():
