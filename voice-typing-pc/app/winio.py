@@ -305,6 +305,39 @@ def focus_window(hwnd):
     return ok
 
 
+def is_window(hwnd):
+    return bool(hwnd) and bool(user32.IsWindow(ctypes.c_void_p(hwnd)))
+
+
+def set_focus_control(hwnd, ctrl):
+    """창 hwnd 안의 칸 ctrl에 포커스를 준다 (같은 창의 다른 칸을 눌렀어도 원래 칸으로)."""
+    if not ctrl or ctrl == hwnd or not is_window(ctrl):
+        return False
+    cur = kernel32.GetCurrentThreadId()
+    other = user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), None)
+    if not other:
+        return False
+    if other != cur:
+        user32.AttachThreadInput(cur, other, True)
+    try:
+        user32.SetFocus(ctypes.c_void_p(ctrl))
+    finally:
+        if other != cur:
+            user32.AttachThreadInput(cur, other, False)
+    return True
+
+
+_HELD_KEYS = (0x01, 0x02, 0x04) + tuple(range(0x08, 0xA0)) + tuple(range(0xA0, 0xA6)) + tuple(range(0xBA, 0xE5))
+
+
+def user_holding():
+    """사용자가 지금 마우스 단추나 자판 키를 누르고 있는가 (끌기·타자 중)."""
+    for vk in _HELD_KEYS:
+        if user32.GetAsyncKeyState(vk) & 0x8000:
+            return True
+    return False
+
+
 def send_backspaces(n):
     """글자 n개를 지운다 (방금 넣은 말 지우기)."""
     wait_modifiers_released()

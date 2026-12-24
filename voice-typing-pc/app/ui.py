@@ -116,6 +116,9 @@ class App:
         self.watch = None           # 키보드·마우스 사용 감지
         self.paused = False
         self.hold_target = None
+        self.lock = None            # 처음 칸에 고정: {"hwnd", "ctrl", "exe", "title"} (말하기를 켤 때의 칸)
+        self.lock_off = False       # 이번에는 고정을 풀었다 (막대의 고정 표시를 오른쪽 단추로)
+        self.last_other = None      # 사용자가 지금(마지막으로) 쓰던 다른 프로그램 창
         self.listen_at = 0.0
         self.last_voice = 0.0      # 마지막으로 말소리가 들린 때 (말 없으면 자동 끄기)
         self.active_at = 0.0
@@ -223,6 +226,13 @@ class App:
         self.status = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=BG, fg=FG, font=FONT)
         self._status_font = tkfont.Font(root=root, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
+        # 처음 칸에 고정: 말이 들어갈 곳을 작게 보여 준다 (누르면 지금 칸으로 바꾸고, 오른쪽 단추면 풀기)
+        self.lock_lbl = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=BG, fg="#93C5FD",
+                                 font=("맑은 고딕", 9), cursor="hand2")
+        self.lock_lbl.grid(row=1, column=1, padx=(0, 8), sticky="w")
+        self.lock_lbl.grid_remove()
+        self.lock_lbl.bind("<Button-1>", lambda e: self.relock())
+        self.lock_lbl.bind("<Button-3>", lambda e: self.toggle_lock_off())
         # 막대 단추: 설정 › 막대에서 넣고 빼고 차례를 바꾼다. 모두 만들어 두고 고른 것만 놓는다.
         self.bar_btns = {}
         for key, (label, _desc, width) in BAR_BUTTONS.items():
@@ -607,6 +617,7 @@ class App:
         self.last_out = ""
         self._note_target()
         if self.dictation.start(self.cfg.get("mic") or None):
+            self._set_lock()
             self.mode = mode
             self.paused = False
             self.listen_at = self.last_voice = time.monotonic()
@@ -619,6 +630,7 @@ class App:
 
     def stop(self):
         self.paused = False
+        self.lock_lbl.grid_remove()        # 남은 마지막 말은 그대로 고정된 칸에 들어간다
         self.btn_mic.configure(text="말하기", bg=KEY)
         if self.dictation.is_listening() and self.cfg.get("sound_on", True) and not self.headless:
             winio.beep("off")
@@ -633,14 +645,150 @@ class App:
             self.start("toggle")
         self._notice("다시 말씀하세요" if had else "지울 말이 없어 듣기만 켰습니다")
 
+    # ── 처음 칸에 고정: 마우스·키보드로 다른 곳을 써도 말은 말하기를 켤 때의 칸에 ──
+    def _set_lock(self):
+        """지금 쓰던 칸(창 + 그 안의 입력 칸)을 말이 들어갈 곳으로 정한다."""
+        self.lock = None
+        if self.busy_mode() != "lock" or self.headless:
+            self.lock_lbl.grid_remove()
+            return
+        try:
+            hwnd, exe, title, pid = winio.foreground()
+        except Exception:  # noqa: BLE001
+            return
+        if not hwnd or pid == os.getpid():
+            hwnd, exe, title = self.target, self.target_exe, self.target_title
+        if not hwnd:
+            self.lock_lbl.grid_remove()
+            return
+        self.lock = {"hwnd": hwnd, "ctrl": winio.focus_control(hwnd), "exe": exe, "title": title}
+        self.lock_off = False
+        self._show_lock()
+
+    def _show_lock(self):
+        lk = self.lock
+        if lk is None:
+            self.lock_lbl.grid_remove()
+            return
+        name = (lk["exe"] or "").rsplit(".", 1)[0]
+        title = (lk["title"] or "").strip()
+        if self.lock_off:
+            text = "고정 풂 · 커서 자리에 넣음 (오른쪽 단추: 다시 고정)"
+        else:
+            text = "→ " + ((name + (" · " + title if title else "")) if name else (title or "처음 칸"))
+        self.lock_lbl.configure(text=self._fit(text))
+        self.lock_lbl.grid()
+
+    def relock(self):
+        """막대의 고정 표시를 누름: 지금 쓰는 칸으로 바꾼다 (막대는 포커스를 가져가지 않으므로 지금 창 그대로)."""
+        self._set_lock()
+        if self.lock:
+            self._notice("이제 이 칸에 넣습니다", 2500)
+
+    def toggle_lock_off(self):
+        if self.lock is None:
+            self._set_lock()
+            return
+        self.lock_off = not self.lock_off
+        self._show_lock()
+        self._notice("고정을 풀었습니다 · 커서가 있는 곳에 넣습니다" if self.lock_off else "다시 처음 칸에 고정합니다", 3000)
+
+    def _lock_on(self):
+        return (self.lock is not None and not self.lock_off and self.busy_mode() == "lock"
+                and self.summary is None and not self.headless)
+
+    def _lock_away(self):
+        """고정해 둔 칸과 다른 곳이 지금 선택되어 있는가."""
+        if not self._lock_on():
+            return False
+        try:
+            fg, _exe, _title, pid = winio.foreground()
+        except Exception:  # noqa: BLE001
+            return False
+        if not fg or pid == os.getpid():
+            return False
+        if fg != self.lock["hwnd"]:
+            return True
+        ctrl = self.lock.get("ctrl")
+        now = winio.focus_control(fg)
+        # 같은 창이어도 다른 칸(검색창 등)을 눌렀으면 다른 곳 (보통 윈도우 칸일 때만 알 수 있다)
+        return bool(ctrl and now and now != ctrl and winio.is_window(ctrl))
+
+    def _use_lock_target(self):
+        lk = self.lock
+        self.target, self.target_exe, self.target_title = lk["hwnd"], lk["exe"], lk["title"]
+
+    def _wait_hands_free(self, limit=2.5):
+        """마우스 단추·자판 키를 누르고 있으면 뗄 때까지 기다린다 (끌기·타자 중에 창을 바꾸지 않도록)."""
+        end = time.monotonic() + limit
+        calm = 0
+        while time.monotonic() < end:
+            if winio.user_holding():
+                calm = 0
+            else:
+                calm += 1
+                if calm >= 3:
+                    return True
+            time.sleep(0.04)
+        return False
+
+    def _deliver_away(self, text, eff, live_old):
+        """고정해 둔 칸에 넣고, 쓰던 곳으로 바로 되돌아온다. 넣었으면 True."""
+        lk = self.lock
+        if not winio.is_window(lk["hwnd"]) or winio.blocked_by_admin(lk["hwnd"]):
+            return False
+        ctrl = lk.get("ctrl")
+        # 보통 윈도우 입력 칸 + '붙여넣기 메시지' 방식: 창을 바꾸지 않고 그 칸에 바로 넣는다
+        if eff["input_mode"] == "message" and not live_old and ctrl and winio.is_window(ctrl):
+            self._clip_put(text)
+            if winio.paste_message(ctrl):
+                return True
+        if not self._wait_hands_free():
+            return False
+        try:
+            prev = winio.foreground()[0]
+        except Exception:  # noqa: BLE001
+            prev = None
+        prev_ctrl = winio.focus_control(prev) if prev else None
+        try:
+            old_clip = self.root.clipboard_get()
+        except tk.TclError:
+            old_clip = None
+        winio.focus_window(lk["hwnd"])
+        winio.set_focus_control(lk["hwnd"], ctrl)
+        time.sleep(0.12)
+        if winio.user32.GetForegroundWindow() != lk["hwnd"]:
+            if prev:
+                winio.focus_window(prev)
+            return False
+        if live_old:
+            winio.send_backspaces(len(live_old))      # 말하는 동안 넣어 둔 실시간 글은 정확한 글로 바꾼다
+        self._clip_put(text)
+        winio.send_paste()                            # 한 번에 넣어야 창을 되돌릴 때 글자가 딴 곳으로 새지 않는다
+        time.sleep(0.25)
+        if prev and prev != lk["hwnd"]:
+            winio.focus_window(prev)
+            winio.set_focus_control(prev, prev_ctrl)
+        self.root.after(700, lambda: self._restore_clip(old_clip))
+        return True
+
+    def _hold_away(self, text):
+        """고정해 둔 칸에 넣지 못했을 때(창이 닫힘·계속 끌고 있음): '모아 둔 글' 창에 보관하고 고르게 한다."""
+        if self.lock:
+            self._use_lock_target()
+        if self.editor is None:
+            self.editor = Editor(self, None, title="모아 둔 글 (넣을 곳을 고르세요)", away=True)
+        self.editor.add(text)
+        self._notice("원래 칸에 넣지 못해 모아 두었습니다 · 창에서 넣을 곳을 고르세요", 5000)
+
     # ── 키보드·마우스를 쓰면 잠시 멈춤 ──
     def busy_mode(self):
-        """키보드·마우스를 쓸 때: hold(모아 두기, 기본) · drop(버리기) · type(그냥 넣기).
+        """키보드·마우스를 쓸 때: lock(처음 칸에 계속 넣기, 기본) · hold(모아 두기) · drop(버리기) · type(그냥 넣기).
         대화 모드에서는 글이 대화 창에 쌓이므로 늘 그냥 듣는다."""
         if self.summary is not None:
             return "type"
-        m = self.cfg.get("busy_mode", "hold")
-        return m if m in ("hold", "drop", "type") else "hold"
+        m = self.cfg.get("busy_mode", "lock")
+        return m if m in ("lock", "hold", "drop", "type") else "lock"
 
     def _unpause(self):
         if self.paused:
@@ -649,8 +797,15 @@ class App:
 
     def _auto_pause(self):
         mode = self.busy_mode()
-        if self.headless or mode == "type" or self.mode != "toggle" or not self.dictation.is_listening():
-            if self.paused and (mode == "type" or not self.dictation.is_listening()):
+        if self.lock is not None:
+            try:
+                hwnd, _exe, _title, pid = winio.foreground()
+                if hwnd and pid != os.getpid():
+                    self.last_other = hwnd
+            except Exception:  # noqa: BLE001
+                pass
+        if self.headless or mode in ("type", "lock") or self.mode != "toggle" or not self.dictation.is_listening():
+            if self.paused and (mode in ("type", "lock") or not self.dictation.is_listening()):
                 self._unpause()
                 if self.dictation.is_listening() and not self._flash_job:
                     self._status("듣는 중…", DOT_LISTEN)
@@ -1037,6 +1192,8 @@ class App:
             fg = winio.foreground()[0]
         except Exception:  # noqa: BLE001
             fg = None
+        if self._lock_away():
+            return            # 다른 곳을 쓰는 중: 실시간 글은 멈추고, 말이 끝나면 처음 칸에 한 번에 넣는다
         if not self.live_typed:
             self._note_target()
             self.live_target = fg
@@ -1194,6 +1351,8 @@ class App:
             # 마우스·키보드로 다른 창을 보는 중: 쓰던 창을 그대로 기억하고, 말은 '모아 둔 글' 창에 쌓는다.
             if self.hold_target:
                 self.target, self.target_exe, self.target_title = self.hold_target
+        elif self._lock_on():
+            self._use_lock_target()          # 마우스로 다른 곳을 눌렀어도 말은 처음 칸으로
         else:
             self._note_target()
         if self.summary is not None:
@@ -1224,7 +1383,8 @@ class App:
             return
         if attach and self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
             out = " " + out
-        self._emit(out)
+        if self._emit(out) == "held":
+            return
         self._record(out)
         self._flash(out)
         self._check_alert(out)
@@ -1608,6 +1768,9 @@ class App:
         return False
 
     def _undo_last(self):
+        if self.editor is None and self._lock_away():
+            self._notice("말을 넣은 칸으로 돌아가서 다시 해 주세요")
+            return
         if self.editor is not None:
             self._notice("방금 말한 것을 지웠습니다" if self.editor.undo() else "지울 말을 찾지 못했습니다")
             return
@@ -1625,6 +1788,8 @@ class App:
 
     def _replace(self, old, new):
         """최근에 넣은 글에서 old를 new로 바꾼다 (커서가 넣은 글 끝에 그대로 있을 때)."""
+        if self.editor is None and self._lock_away():
+            return False
         if self.editor is not None:
             if not self.editor.replace(old, new):
                 return False
@@ -1957,6 +2122,14 @@ class App:
         """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
         eff = eff or self.rule()
         live, self._live_erase = self._live_erase, None
+        if self._lock_away():
+            old = live if (live and not self.live_frozen) else None
+            if self._deliver_away(text, eff, old):
+                if old:
+                    self.live_typed = ""
+                return None
+            self._hold_away(text)
+            return "held"
         if live and eff["input_mode"] == "type" and not self.live_frozen:
             # 실시간으로 넣어 둔 글을 정확한 최종 글로 고친다: 달라진 끝부분만 지우고 다시 쓴다.
             self._live_rewrite(live, text)
@@ -2310,7 +2483,7 @@ class Editor:
             lines.append(("field", m.group(1)) if m else ("text", line))
         return lines if any(kind == "field" for kind, _ in lines) else []
 
-    def __init__(self, app, template, title=None):
+    def __init__(self, app, template, title=None, away=False):
         self.app = app
         self.template = template
         self.target = app.target          # 이 창의 글을 넣을 곳 (창을 연 때의 쓰던 창)
@@ -2356,13 +2529,18 @@ class Editor:
         buttons = ttk.Frame(body)
         buttons.grid(row=row + 1, column=0, columnspan=2, sticky="e", pady=(10, 0))
         items = [("넣기", self.app._editor_insert)]
-        if template:
+        if away:
+            # 고정해 둔 칸에 못 넣었을 때: 원래 칸 / 지금 쓰던 곳 / 버리기
+            items = [("원래 칸에 넣기", self.app._editor_insert),
+                     ("여기에 넣기", self._insert_here), ("버리기", self.close)]
+        elif template:
             items += [("이전 칸", lambda: self.move(-1)), ("다음 칸", lambda: self.move(1))]
         else:
             items += [("비우기", self.clear)]
-        items += [("닫기", self.close)]
+        if not away:
+            items += [("닫기", self.close)]
         for c, (text, command) in enumerate(items):
-            ttk.Button(buttons, text=text, width=10, command=command).grid(row=0, column=c, padx=4)
+            ttk.Button(buttons, text=text, width=13 if away else 10, command=command).grid(row=0, column=c, padx=4)
         self.focus(0, give=False)
         win.update_idletasks()
         root = app.root
@@ -2371,6 +2549,13 @@ class Editor:
         else:
             x, y = (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2, win.winfo_screenheight() - win.winfo_reqheight() - 160
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+
+    def _insert_here(self):
+        """'여기에 넣기': 이 창을 열기 직전까지 쓰던 프로그램 창에 넣는다."""
+        here = self.app.last_other
+        if here and winio.is_window(here):
+            self.target = here
+        self.app._editor_insert()
 
     def is_template(self):
         return self.template is not None
@@ -3678,7 +3863,7 @@ class SettingsWindow(tk.Toplevel):
         self.v_moves = tk.BooleanVar(value=bool(cfg.get("pause_move_2s", True)))
         ttk.Label(tab, text="키보드·마우스 쓸 때", width=20).grid(row=0, column=0, sticky="w", pady=6)
         self.busy_combo = ttk.Combobox(tab, values=[t for _v, t in self.BUSY_CHOICES], state="readonly", width=34)
-        self.busy_combo.set(dict(self.BUSY_CHOICES).get(cfg.get("busy_mode", "hold"), self.BUSY_CHOICES[0][1]))
+        self.busy_combo.set(dict(self.BUSY_CHOICES).get(cfg.get("busy_mode", "lock"), self.BUSY_CHOICES[0][1]))
         self.busy_combo.grid(row=0, column=1, sticky="w", pady=6)
         rows = [
             ("마우스 움직임", self.v_moves, "마우스를 2초 넘게 계속 움직일 때도 키보드·마우스 쓰는 것으로 보기"),
@@ -3759,7 +3944,8 @@ class SettingsWindow(tk.Toplevel):
     REFINE_CHOICES = (("auto", "자동 (성능 좋은 PC에서만, 기본)"), ("on", "늘 고치기 (정확, 느린 PC는 버벅임)"),
                       ("off", "안 함 (가장 빠름)"))
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
-    BUSY_CHOICES = (("hold", "모아 두기 (나중에 넣을지 고름, 추천)"), ("drop", "버리기 (마이크 잠시 멈춤)"),
+    BUSY_CHOICES = (("lock", "처음 칸에 계속 넣기 (추천)"), ("hold", "모아 두기 (나중에 넣을지 고름)"),
+                    ("drop", "버리기 (마이크 잠시 멈춤)"),
                     ("type", "그냥 넣기 (멈추지 않음)"))
 
     def _save_sound(self):
@@ -3768,7 +3954,7 @@ class SettingsWindow(tk.Toplevel):
                                  "end_wait": {t: v for v, t in self.END_CHOICES}.get(self.end_combo.get(), 0.7),
                                  "live_type": bool(self.v_live.get()),
                                  "noise_filter": self.gate_combo.get(),
-                                 "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "hold"),
+                                 "busy_mode": {t: v for v, t in self.BUSY_CHOICES}.get(self.busy_combo.get(), "lock"),
                                  "pause_move_2s": bool(self.v_moves.get()),
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
                                  "speaker_on": bool(self.v_spk.get()),

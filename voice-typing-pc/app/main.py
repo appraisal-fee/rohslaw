@@ -802,6 +802,117 @@ def uishot(out_dir):
         import traceback
         report.append("메신저 넣기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
+    # 처음 칸에 고정: 메모장 A에서 말하기를 켜고 메모장 B를 쓰는 중에 말이 끝나도 A에 들어가는가
+    try:
+        import ctypes
+        import subprocess
+        u32 = winio.user32
+
+        def find_notepad(pid, wait=8.0):
+            found = []
+            proto = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+            end = time.time() + wait
+            while time.time() < end and not found:
+                def cb(h, _l):
+                    p_ = ctypes.c_ulong()
+                    u32.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(p_))
+                    if p_.value == pid and winio.class_name(h) == "Notepad" and u32.IsWindowVisible(ctypes.c_void_p(h)):
+                        found.append(h)
+                    return True
+                u32.EnumWindows(proto(cb), 0)
+                pump(0.2)
+            return found[0] if found else None
+
+        def buttons_of(w):
+            out = []
+            for c in w.winfo_children():
+                if c.winfo_class() == "TButton":
+                    out.append(c.cget("text"))
+                out += buttons_of(c)
+            return out
+
+        def edit_of(h):
+            return u32.FindWindowExW(ctypes.c_void_p(h), None, "Edit", None) or u32.FindWindowExW(ctypes.c_void_p(h), None, "RichEditD2DPT", None)
+
+        def text_of(ctrl):
+            n = winio.text_length(ctrl) or 0
+            buf = ctypes.create_unicode_buffer(n + 2)
+            u32.SendMessageW(ctypes.c_void_p(ctrl), 0x000D, n + 1, buf)
+            return buf.value
+
+        pa = subprocess.Popen(["notepad.exe"])
+        pb = subprocess.Popen(["notepad.exe"])
+        ha, hb = find_notepad(pa.pid), find_notepad(pb.pid)
+        u32.MoveWindow(ctypes.c_void_p(ha), 60, 60, 600, 300, True)
+        u32.MoveWindow(ctypes.c_void_p(hb), 700, 60, 600, 300, True)
+        ea, eb = edit_of(ha), edit_of(hb)
+        report.append("고정 시험 창: A %r(%s) B %r(%s)" % (ha, winio.class_name(ea or 0), hb, winio.class_name(eb or 0)))
+        app.headless = False
+        app.summary, app.editor = None, None
+        app.cfg["busy_mode"], app.cfg["live_type"], app.cfg["input_mode"] = "lock", False, "type"
+        app.cfg["app_rules"] = []
+        real_listen = app.dictation.is_listening
+        app.dictation.is_listening = lambda: True
+        winio.focus_window(ha)
+        pump(0.6)
+        app._set_lock()
+        report.append("고정한 칸: %s (A와 같음 %r), 막대 표시 %r" % (
+            app.lock and app.lock["exe"], bool(app.lock and app.lock["hwnd"] == ha), app.lock_lbl.cget("text")))
+        app.last_out, app.history = "", []
+        app._put("첫째 말입니다.")            # A를 쓰는 중: 그냥 들어간다
+        pump(0.6)
+        winio.focus_window(hb)
+        pump(0.6)
+        winio.type_text("b")                     # B에서 타자 치는 중
+        pump(0.4)
+        app._put("둘째 말도 A로.")
+        pump(0.8)
+        fg_after = u32.GetForegroundWindow()
+        report.append("다른 창(B)을 쓰는 중에 넣기: A=%r B=%r, 다시 B로 돌아옴 %r" % (
+            text_of(ea), text_of(eb), fg_after == hb))
+        shot("8a-lock-bar")
+        # 마우스 단추를 누른 채(끌기 중) 끝나지 않으면: 모아 둔 글 창에 보관
+        u32.mouse_event(0x0002, 0, 0, 0, 0)    # 왼쪽 단추 누름
+        pump(0.2)
+        t0 = time.time()
+        app._put("셋째 말은 보관.")
+        held_secs = time.time() - t0
+        u32.mouse_event(0x0004, 0, 0, 0, 0)    # 뗌
+        pump(0.6)
+        report.append("끌기 중 보관: 기다린 %.1f초, 보관 창 %r, 단추 %r, A=%r" % (
+            held_secs, app.editor is not None and app.editor.win.title(),
+            buttons_of(app.editor.win) if app.editor else None,
+            text_of(ea)))
+        shot("8b-lock-held")
+        if app.editor is not None:
+            app.editor.close()
+            app.editor = None
+        # 붙여넣기 메시지 방식: 창을 바꾸지 않고 A 칸에 바로
+        app.cfg["input_mode"] = "message"
+        winio.focus_window(hb)
+        pump(0.5)
+        app._put("넷째는 창 안 바꾸고.")
+        pump(0.6)
+        report.append("메시지 방식: A=%r, B가 그대로 앞 %r" % (text_of(ea), u32.GetForegroundWindow() == hb))
+        # A를 닫으면: 보관
+        app.cfg["input_mode"] = "type"
+        pa.kill()
+        pump(1.0)
+        app._put("다섯째는 닫힌 창.")
+        pump(0.4)
+        report.append("고정한 창이 닫힘: 보관 창 %r" % (app.editor is not None))
+        if app.editor is not None:
+            app.editor.close()
+            app.editor = None
+        pb.kill()
+        app.dictation.is_listening = real_listen
+        app.headless = True
+        app.lock = None
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("처음 칸 고정 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+        app.headless = True
+
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))
     K = winio
