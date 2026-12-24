@@ -320,7 +320,9 @@ class App:
         small = self.small_bar()
         width = STATUS_W_SMALL if small else STATUS_W
         self.status.configure(width=width)
-        self.lock_lbl.configure(width=width - 2)
+        self.lock_lbl.configure(width=width)
+        if self.lock is not None and self.lock_lbl.winfo_manager():
+            self._show_lock()
         keys = BAR_SMALL if small else self.bar_keys()
         for c, key in enumerate(keys, start=2):
             self.bar_btns[key].grid(row=0, column=c, padx=3)
@@ -419,6 +421,18 @@ class App:
         """막대 안내 글 칸에 들어가도록 줄인다 (넘치면 끝을 …로)."""
         f = self._status_font
         limit = f.measure("0") * (STATUS_W_SMALL if self.small_bar() else STATUS_W)
+        if f.measure(text) <= limit:
+            return text
+        while text and f.measure(text + "…") > limit:
+            text = text[:-1]
+        return text + "…"
+
+    def _fit_lock(self, text):
+        """고정 칸 표시(굵은 작은 글자, 좌우 여백)에 들어가도록 줄인다."""
+        if getattr(self, "_lock_font", None) is None:
+            self._lock_font = tkfont.Font(root=self.root, font=("맑은 고딕", 9, "bold"))
+        f = self._lock_font
+        limit = self._status_font.measure("0") * (STATUS_W_SMALL if self.small_bar() else STATUS_W) - 14
         if f.measure(text) <= limit:
             return text
         while text and f.measure(text + "…") > limit:
@@ -786,7 +800,7 @@ class App:
             text = "고정 칸 → " + where
         else:
             text = "→ " + where
-        self.lock_lbl.configure(text=self._fit(text))
+        self.lock_lbl.configure(text=self._fit_lock(text))
         if not self.folded:
             self.lock_lbl.grid()
 
