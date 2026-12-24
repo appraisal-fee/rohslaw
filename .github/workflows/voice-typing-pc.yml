@@ -123,6 +123,35 @@ jobs:
           Run "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=1"
           Start-Sleep 5
           "6) zip에서 옮기기: 새 exe $(Test-Path $exe), 예전 exe 지워짐 $(-not (Test-Path $old)), 예전 목록 지워짐 $(-not (Test-Path $ok))"
+      - name: 업데이트 덮어쓰기 시험 (설치 → 새 버전 받기 → 덮어쓰기 → 다시 켜기)
+        if: contains(github.event.head_commit.message, '[updatetest]')
+        timeout-minutes: 30
+        run: |
+          $ErrorActionPreference = "Stop"
+          Expand-Archive voice-typing-pc-setup.zip -DestinationPath setup_u -Force
+          $setup = (Get-ChildItem setup_u -Filter *.exe)[0].FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru; $p.WaitForExit(600000) | Out-Null
+          $dir = "$env:LOCALAPPDATA\Programs\MalloKeyboardPC"
+          $exe = Join-Path $dir "말로쓰는키보드PC.exe"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MalloKeyboardPC_is1"
+          $data = "$env:APPDATA\MalloKeyboardPC"
+          New-Item -ItemType Directory -Force $data | Out-Null; Set-Content "$data\keep-me.txt" "설정 남는지 시험"
+          $h0 = (Get-FileHash $exe).Hash; $v0 = (Get-ItemProperty $key).DisplayVersion; $t0 = (Get-Item $exe).LastWriteTime
+          "설치됨: 버전 $v0, exe $($h0.Substring(0,12)), 파일 $((Get-ChildItem $dir -Recurse -File).Count)개"
+          $p = Start-Process $exe -ArgumentList "--update-test" -PassThru; $p.WaitForExit(900000) | Out-Null
+          "받기 끝 (프로그램 종료 코드 $($p.ExitCode)): $(Get-Content "$env:TEMP\malo_update_test.txt")"
+          $ok = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep 5
+            $v1 = (Get-ItemProperty $key).DisplayVersion
+            $run = Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue
+            if ($v1 -ne $v0 -and $run) { $ok = $true; break }
+          }
+          $h1 = (Get-FileHash $exe).Hash; $t1 = (Get-Item $exe).LastWriteTime
+          "덮어쓴 뒤: 버전 $v0 → $v1, exe 바뀜 $($h1 -ne $h0) ($t0 → $t1), 다시 켜짐 $([bool]$run), 설정 남음 $(Test-Path "$data\keep-me.txt"), 파일 $((Get-ChildItem $dir -Recurse -File).Count)개"
+          "_internal 안에 _internal이 겹쳐 생기지 않음: $(-not (Test-Path (Join-Path $dir '_internal\_internal')))"
+          Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "업데이트 덮어쓰기 실패" }
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}

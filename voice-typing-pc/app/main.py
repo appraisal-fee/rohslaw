@@ -838,6 +838,17 @@ def main():
         if go:
             uninstall.run(remove_data)
         return 0
+    if "--update-test" in sys.argv:
+        # 업데이트 시험 (빌드 서버용): 최신 버전을 받아 '설치' 단추와 똑같이 덮어쓰고 다시 켠다
+        import tempfile
+        import updater
+        latest = updater.latest_build()
+        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
+        updater.download_update(latest, path)
+        updater.apply_update(path, "1.1.%d" % latest)
+        with open(os.path.join(tempfile.gettempdir(), "malo_update_test.txt"), "w", encoding="utf-8") as f:
+            f.write("%d %d" % (updater.current_build(), latest))
+        return 0
     if not winio.single_instance(wait=10.0 if "--wait-old" in sys.argv else 0.0):
         root = tk.Tk()
         root.withdraw()
