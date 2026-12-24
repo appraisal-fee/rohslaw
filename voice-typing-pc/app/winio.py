@@ -137,24 +137,37 @@ def single_instance(name="MalloKeyboardPC.SingleInstance", wait=0.0):
 
 # ───────── 관리자 권한 · 받는 칸 알아보기 (메신저에 글이 안 들어갈 때) ─────────
 
+_advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+_advapi.OpenProcessToken.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
+_advapi.OpenProcessToken.restype = ctypes.c_int
+_advapi.GetTokenInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
+                                        ctypes.POINTER(ctypes.c_uint32)]
+_advapi.GetTokenInformation.restype = ctypes.c_int
+_k32 = ctypes.WinDLL("kernel32", use_last_error=True)     # 핸들을 64비트로 정확히 주고받는 따로 쓰는 묶음
+_k32.GetCurrentProcess.restype = ctypes.c_void_p
+_k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+_k32.OpenProcess.restype = ctypes.c_void_p
+_k32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+
 def _token_elevated(hproc):
     tok = ctypes.c_void_p()
-    if not ctypes.windll.advapi32.OpenProcessToken(hproc, 0x0008, ctypes.byref(tok)):   # TOKEN_QUERY
+    if not _advapi.OpenProcessToken(hproc, 0x0008, ctypes.byref(tok)):   # TOKEN_QUERY
         return None
     try:
         val = ctypes.c_uint32(0)
         ret = ctypes.c_uint32(0)
-        if not ctypes.windll.advapi32.GetTokenInformation(tok, 20, ctypes.byref(val), 4, ctypes.byref(ret)):
+        if not _advapi.GetTokenInformation(tok, 20, ctypes.byref(val), 4, ctypes.byref(ret)):  # TokenElevation
             return None
         return bool(val.value)
     finally:
-        kernel32.CloseHandle(tok)
+        _k32.CloseHandle(tok)
 
 
 def self_elevated():
     """이 프로그램이 관리자 권한으로 돌고 있으면 True."""
     try:
-        return bool(_token_elevated(kernel32.GetCurrentProcess()))
+        return bool(_token_elevated(_k32.GetCurrentProcess()))
     except Exception:  # noqa: BLE001
         return False
 
@@ -167,14 +180,13 @@ def window_elevated(hwnd):
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     if not pid.value:
         return False
-    h = kernel32.OpenProcess(0x1000, False, pid.value)       # PROCESS_QUERY_LIMITED_INFORMATION
+    h = _k32.OpenProcess(0x1000, False, pid.value)          # PROCESS_QUERY_LIMITED_INFORMATION
     if not h:
         return ctypes.get_last_error() == 5                  # 접근 거부: 권한이 더 높은 프로그램
     try:
-        r = _token_elevated(h)
-        return True if r is None else r
+        return bool(_token_elevated(h))                      # 모르면 막지 않는다
     finally:
-        kernel32.CloseHandle(h)
+        _k32.CloseHandle(h)
 
 
 def blocked_by_admin(hwnd):
