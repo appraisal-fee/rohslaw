@@ -33,11 +33,48 @@ BG, FG, SUB = "#20242B", "#F1F3F6", "#A9B0BC"
 KEY, KEY_HOVER, LIVE, ACCENT = "#39404B", "#4A5260", "#15803D", "#3B82F6"
 DOT_IDLE, DOT_LISTEN, DOT_SPEECH, DOT_BUSY = "#6B7380", "#22C55E", "#FFC83D", "#3B82F6"
 ON_EDGE = "#22C55E"   # 말하기가 켜져 있을 때 막대 테두리
+LOCK_FG = "#93C5FD"   # 고정 칸 표시 색
+DIM = "#7D8590"       # 꺼져 있을 때 흐린 글자
+# 막대 색: 이름 → (바탕, 글자, 단추, 단추 위, 듣는 중 테두리, 고정 칸 표시, 흐린 글자)
+THEMES = {
+    "dark": ("어두움 (기본)", "#20242B", "#F1F3F6", "#39404B", "#4A5260", "#22C55E", "#93C5FD", "#7D8590"),
+    "light": ("밝음", "#F4F6F9", "#1B1F26", "#DDE2EA", "#CBD3DE", "#16A34A", "#1D4ED8", "#6B7380"),
+    "blue": ("파랑", "#1E3A8A", "#FFFFFF", "#2D4FAE", "#3D62C4", "#FACC15", "#FDE68A", "#AFC0EA"),
+    "green": ("초록", "#14532D", "#FFFFFF", "#1E6B3E", "#2A8150", "#FACC15", "#FDE68A", "#A9CDB6"),
+    "orange": ("주황", "#9A3412", "#FFFFFF", "#B4461E", "#C9582B", "#FDE047", "#FEF08A", "#F1C4AC"),
+    "contrast": ("높은 대비 (검정·노랑)", "#000000", "#FFFF00", "#262626", "#404040", "#FFFF00", "#00FFFF", "#C8C864"),
+    "custom": ("직접 고르기", None, None, None, None, None, None, None),
+}
+CUSTOM_DEFAULT = {"bg": "#20242B", "fg": "#F1F3F6", "edge": "#22C55E", "lock": "#93C5FD"}
+
+
+def _mix(a, b, k):
+    """색 a와 b를 k만큼 섞는다 (#rrggbb)."""
+    a, b = a.lstrip("#"), b.lstrip("#")
+    ca = [int(a[i:i + 2], 16) for i in (0, 2, 4)]
+    cb = [int(b[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#%02X%02X%02X" % tuple(round(x + (y - x) * k) for x, y in zip(ca, cb))
+
+
+def theme_colors(cfg):
+    name = cfg.get("bar_theme", "dark")
+    if name == "custom":
+        c = dict(CUSTOM_DEFAULT, **(cfg.get("bar_colors") or {}))
+        bg, fg = c["bg"], c["fg"]
+        return bg, fg, _mix(bg, fg, 0.16), _mix(bg, fg, 0.26), c["edge"], c["lock"], _mix(bg, fg, 0.55)
+    return THEMES.get(name, THEMES["dark"])[1:]
+
+
+def apply_theme(cfg):
+    """막대 색을 설정값으로 바꾼다 (모듈 색 값을 바꾸면 막대를 그리는 곳 모두 따라온다)."""
+    global BG, FG, KEY, KEY_HOVER, ON_EDGE, LOCK_FG, DIM
+    BG, FG, KEY, KEY_HOVER, ON_EDGE, LOCK_FG, DIM = theme_colors(cfg)
 STATUS_W = 34         # 막대 안내 글 칸 너비 (글자 수 기준)
 # 막대에 놓을 수 있는 단추: 키 → (글자, 설명, 너비)
 BAR_BUTTONS = {
     "mode": ("작성 모드", "작성 모드 ↔ 대화 모드 바꾸기", 7),
     "mic": ("말하기", "말하기 켜고 끄기", 5),
+    "min": ("—", "막대 최소화: 작은 점으로 접기 (점을 누르면 다시 펼침)", 2),
     "pin": ("칸 지정", "말이 들어갈 칸 지정: 누른 뒤 원하는 입력 칸을 클릭 (Ctrl+Alt+L은 지금 칸을 바로 지정)", 6),
     "phrases": ("문구", "자주 쓰는 문구·서식 단추 열기", 5),
     "log": ("기록", "오늘 넣은 글 보기", 5),
@@ -86,7 +123,9 @@ VITAL_ORDER = "수축기, 이완기, 맥박, 호흡, 체온, 산소포화도"
 VITAL_SLOTS = {"수축기": ("bp", 0), "이완기": ("bp", 1), "혈압": ("bp", None), "맥박": ("pr", None),
                "호흡": ("rr", None), "체온": ("bt", None), "산소포화도": ("spo2", None), "혈당": ("bst", None),
                "체중": ("bw", None), "키": ("ht", None), "통증": ("nrs", None), "빈칸": (None, None)}
-BAR_DEFAULT = ["mode", "mic", "pin", "phrases", "log", "settings", "close"]
+BAR_DEFAULT = ["mode", "mic", "pin", "phrases", "log", "settings", "min", "close"]
+BAR_SMALL = ["mic", "min"]     # 작은 막대: 말하기와 최소화만
+STATUS_W_SMALL = 16
 DOT_PAUSE = "#9AA7BA"
 
 
@@ -140,6 +179,7 @@ class App:
         self._seg_uid = None        # 지금 들어오는 최종 글의 덩이 번호
         self.editor_uids = {}       # 확인 창에 넣은 덩이 번호 → 글
         self.folded = False
+        self.minimized = False      # '—' 단추로 접어 둠 (점을 누를 때까지)
         self._bar_touch = time.monotonic()
         self.side = winio.SideButton()
         self.cursor_dot = None
@@ -211,11 +251,13 @@ class App:
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
                                      self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
                                      self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"),
-                                     self.cfg.get("hotkey_recapture"), self.cfg.get("hotkey_pin"))
+                                     self.cfg.get("hotkey_recapture"), self.cfg.get("hotkey_pin"),
+                                     self.cfg.get("hotkey_autolock"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
     def _build_bar(self):
+        apply_theme(self.cfg)
         root = self.root
         root.overrideredirect(True)
         root.attributes("-topmost", True)
@@ -231,9 +273,9 @@ class App:
         self._status_font = tkfont.Font(root=root, font=FONT)
         self.status.grid(row=0, column=1, padx=(0, 8))
         # 처음 칸에 고정: 말이 들어갈 곳을 작게 보여 준다 (누르면 지금 칸으로 바꾸고, 오른쪽 단추면 풀기)
-        self.lock_lbl = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=BG, fg="#93C5FD",
-                                 font=("맑은 고딕", 9), cursor="hand2")
-        self.lock_lbl.grid(row=1, column=1, padx=(0, 8), sticky="w")
+        self.lock_lbl = tk.Label(frame, text="", width=STATUS_W, anchor="w", bg=LOCK_FG, fg=BG,
+                                 font=("맑은 고딕", 9, "bold"), cursor="hand2", padx=6)
+        self.lock_lbl.grid(row=1, column=1, padx=(0, 8), pady=(4, 0), sticky="w")
         self.lock_lbl.grid_remove()
         self.lock_lbl.bind("<Button-1>", lambda e: self.relock())
         self.lock_lbl.bind("<Button-3>", lambda e: self.toggle_lock_off())
@@ -273,14 +315,21 @@ class App:
         """고른 단추만 고른 차례로 막대에 놓는다."""
         for b in self.bar_btns.values():
             b.grid_forget()
-        for c, key in enumerate(self.bar_keys(), start=2):
+        if self.folded:
+            return
+        small = self.small_bar()
+        width = STATUS_W_SMALL if small else STATUS_W
+        self.status.configure(width=width)
+        self.lock_lbl.configure(width=width - 2)
+        keys = BAR_SMALL if small else self.bar_keys()
+        for c, key in enumerate(keys, start=2):
             self.bar_btns[key].grid(row=0, column=c, padx=3)
         self.root.update_idletasks()
 
     def _bar_action(self, key):
         {"mode": self.toggle_mode, "mic": self.toggle_listen, "phrases": self.toggle_phrases,
          "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
-         "undo": self._undo_last, "pin": self.start_pin_pick, "check": self.check_selection, "lookup": self.lookup_selection,
+         "undo": self._undo_last, "pin": self.start_pin_pick, "min": self.toggle_minimize, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
          "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo,
          "capture": lambda: self.open_capture(), "camera": lambda: self.open_camera(), "hide": lambda: self.set_bar_visible(False) if self.tray is not None
@@ -300,6 +349,7 @@ class App:
 
     def _drag_start(self, event):
         self._drag = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
+        self._drag_from = (event.x_root, event.y_root)
 
     def _drag_move(self, event):
         dx, dy = getattr(self, "_drag", (0, 0))
@@ -307,10 +357,44 @@ class App:
         self._close_popup()
 
     def _drag_end(self, event):  # noqa: ARG002
+        fx, fy = getattr(self, "_drag_from", (event.x_root, event.y_root))
+        if self.minimized and abs(event.x_root - fx) < 4 and abs(event.y_root - fy) < 4:
+            self.toggle_minimize()           # 최소화한 점을 누르면 다시 펼친다
+            return
         self.cfg["pos"] = [self.root.winfo_x(), self.root.winfo_y()]
         store.save(self.cfg)
 
-    DIM_FG = "#7D8590"
+    # ── 막대 크기·최소화·색 ──
+    def small_bar(self):
+        return self.cfg.get("bar_size", "normal") == "small"
+
+    def toggle_minimize(self):
+        self.minimized = not self.minimized
+        if self.minimized:
+            self.fold()
+            self._notice_min = True
+        else:
+            self.unfold()
+
+    def recolor_bar(self):
+        """설정에서 색을 바꾸면 막대를 바로 다시 칠한다."""
+        apply_theme(self.cfg)
+        self.root.configure(bg=BG)
+        self.bar_frame.configure(bg=BG)
+        self.dot.configure(bg=BG)
+        self.status.configure(bg=BG)
+        self.lock_lbl.configure(bg=LOCK_FG, fg=BG)
+        for k, b in self.bar_btns.items():
+            if k == "mic" and self.dictation.is_listening():
+                continue
+            b.configure(bg=KEY, fg=FG)
+        self._active_look = None
+        self._look(self.dictation.is_listening())
+        self.show_mode()
+
+    @property
+    def DIM_FG(self):  # noqa: N802
+        return DIM
 
     def _look(self, active):
         """말하기가 꺼져 있으면 막대를 회색으로 흐리게 (비활성처럼), 켜지면 또렷하게."""
@@ -334,7 +418,7 @@ class App:
     def _fit(self, text):
         """막대 안내 글 칸에 들어가도록 줄인다 (넘치면 끝을 …로)."""
         f = self._status_font
-        limit = f.measure("0") * STATUS_W
+        limit = f.measure("0") * (STATUS_W_SMALL if self.small_bar() else STATUS_W)
         if f.measure(text) <= limit:
             return text
         while text and f.measure(text + "…") > limit:
@@ -344,7 +428,7 @@ class App:
     def _fit_tail(self, text, prefix):
         """앞말(prefix)을 남기고 뒤쪽 글이 보이도록 줄인다 (미리보기: 최근에 들은 말이 보이게)."""
         f = self._status_font
-        limit = f.measure("0") * STATUS_W - f.measure(prefix)
+        limit = f.measure("0") * (STATUS_W_SMALL if self.small_bar() else STATUS_W) - f.measure(prefix)
         if f.measure(text) <= limit:
             return text
         while text and f.measure("…" + text) > limit:
@@ -425,6 +509,10 @@ class App:
             r.winfo_rooty() - 6 <= y <= r.winfo_rooty() + r.winfo_height() + 6
 
     def _fold_check(self):
+        if self.minimized:
+            if not self.folded:
+                self.fold()
+            return
         now = time.monotonic()
         busy = (self.dictation.is_listening() or self._flash_job is not None or self.popup is not None
                 or not self.cfg.get("bar_fold") or not self.root.winfo_viewable())
@@ -439,6 +527,7 @@ class App:
     def fold(self):
         self.folded = True
         self.status.grid_remove()
+        self.lock_lbl.grid_remove()
         for b in self.bar_btns.values():
             b.grid_forget()
         self.bar_frame.configure(padx=5, pady=5)
@@ -451,6 +540,8 @@ class App:
         self.bar_frame.configure(padx=10, pady=7)
         self.dot.grid_configure(padx=(0, 8))
         self.status.grid()
+        if self.lock is not None and (self.dictation.is_listening() or self.lock is self.pin):
+            self.lock_lbl.grid()
         self.layout_bar()
 
     # ── 커서 옆 상태 점: 막대를 보지 않아도 듣는 중인지 안다 ──
@@ -571,6 +662,8 @@ class App:
             self.open_capture(region=True)
         elif kind == "pin":
             self.pin_here()
+        elif kind == "autolock":
+            self.toggle_autolock()
         elif kind == "camin":
             self._camin(*value)
         elif kind == "recapture":
@@ -694,7 +787,8 @@ class App:
         else:
             text = "→ " + where
         self.lock_lbl.configure(text=self._fit(text))
-        self.lock_lbl.grid()
+        if not self.folded:
+            self.lock_lbl.grid()
 
     def relock(self):
         """막대의 고정 표시를 누름: 지금 쓰는 칸으로 바꾼다 (막대는 포커스를 가져가지 않으므로 지금 창 그대로)."""
@@ -712,6 +806,23 @@ class App:
         self.lock_off = not self.lock_off
         self._show_lock()
         self._notice("고정을 풀었습니다 · 커서가 있는 곳에 넣습니다" if self.lock_off else "다시 처음 칸에 고정합니다", 3000)
+
+    def toggle_autolock(self):
+        """자동 고정(말하기를 켤 때의 칸에) 켜고 끄기. 끄면 전에 쓰던 방식으로 돌아간다."""
+        if self.busy_mode() == "lock":
+            self.cfg["busy_mode"] = self.cfg.get("busy_prev") or "type"
+            if self.lock is not None and self.lock is not self.pin:
+                self.lock = None
+                self.lock_lbl.grid_remove()
+            msg = "자동 고정을 껐습니다 · 말은 커서가 있는 곳에 들어갑니다"
+        else:
+            self.cfg["busy_prev"] = self.busy_mode()
+            self.cfg["busy_mode"] = "lock"
+            if self.dictation.is_listening() and self.pin is None:
+                self._set_lock()
+            msg = "자동 고정을 켰습니다 · 말하기를 켤 때의 칸에 넣습니다"
+        store.save(self.cfg)
+        self._notice(msg, 3500)
 
     def _lock_on(self):
         return (self.lock is not None and not self.lock_off and self.summary is None and not self.headless
@@ -2581,7 +2692,7 @@ class App:
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
                  "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키",
                  "capture": "글자 읽어 넣기 단축키", "recapture": "같은 자리 다시 읽기 단축키",
-                 "pin": "넣을 칸 고정 단축키"}
+                 "pin": "넣을 칸 고정 단축키", "autolock": "자동 고정 켜고 끄기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -3782,7 +3893,8 @@ class SettingsWindow(tk.Toplevel):
                ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"),
                ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"),
                ("hotkey_recapture", "같은 자리 다시 읽기", "P", "마지막에 고른 화면 자리를 다시 읽어 바로 넣기"),
-               ("hotkey_pin", "넣을 칸 고정", "L", "지금 커서가 있는 칸을 말이 들어갈 곳으로 고정 (같은 칸에서 다시 누르면 풀기)"))
+               ("hotkey_pin", "넣을 칸 고정", "L", "지금 커서가 있는 칸을 말이 들어갈 곳으로 고정 (같은 칸에서 다시 누르면 풀기)"),
+               ("hotkey_autolock", "자동 고정 켜고 끄기", "J", "말하기를 켤 때의 칸에 자동으로 고정하는 기능을 켜고 끄기"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
 
     def _tab_keys(self, book):
@@ -3923,6 +4035,27 @@ class SettingsWindow(tk.Toplevel):
         self.scale_combo.grid(row=0, column=1, sticky="w", pady=4)
         ttk.Label(look, text="막대·설정 창 글자가 함께 커집니다 (프로그램을 다시 켜면 적용)",
                   foreground="#5C6573").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=4)
+        ttk.Label(look, text="막대 크기", width=14).grid(row=4, column=0, sticky="w", pady=4)
+        self.size_combo = ttk.Combobox(look, values=[t for _v, t in self.SIZE_CHOICES], state="readonly", width=12)
+        self.size_combo.set(dict(self.SIZE_CHOICES).get(cfg.get("bar_size", "normal"), self.SIZE_CHOICES[0][1]))
+        self.size_combo.grid(row=4, column=1, sticky="w", pady=4)
+        ttk.Label(look, text="'작게'는 안내 글과 말하기·최소화(—) 단추만 둡니다", foreground="#5C6573").grid(
+            row=4, column=2, sticky="w", padx=(10, 0), pady=4)
+        ttk.Label(look, text="막대 색", width=14).grid(row=5, column=0, sticky="w", pady=4)
+        self.theme_combo = ttk.Combobox(look, values=[v[0] for v in THEMES.values()], state="readonly", width=20)
+        self.theme_combo.set(THEMES.get(cfg.get("bar_theme", "dark"), THEMES["dark"])[0])
+        self.theme_combo.grid(row=5, column=1, sticky="w", pady=4)
+        self.theme_combo.bind("<<ComboboxSelected>>", lambda e: self._theme_preview())
+        self._custom = dict(CUSTOM_DEFAULT, **(cfg.get("bar_colors") or {}))
+        sw = ttk.Frame(look)
+        sw.grid(row=5, column=2, sticky="w", padx=(10, 0), pady=4)
+        self._swatches = {}
+        for c, (key, name) in enumerate((("bg", "바탕"), ("fg", "글자"), ("edge", "듣는 중 테두리"), ("lock", "고정 칸 표시"))):
+            b = tk.Label(sw, text=name, width=len(name) + 3, relief="ridge", cursor="hand2", font=("맑은 고딕", 9))
+            b.grid(row=0, column=c, padx=(0, 6))
+            b.bind("<Button-1>", lambda e, k=key: self._pick_color(k))
+            self._swatches[key] = b
+        self._theme_preview()
         self.v_fold = tk.BooleanVar(value=bool(cfg.get("bar_fold")))
         self.v_sound = tk.BooleanVar(value=bool(cfg.get("sound_on", True)))
         self.v_cdot = tk.BooleanVar(value=bool(cfg.get("cursor_dot")))
@@ -3974,6 +4107,33 @@ class SettingsWindow(tk.Toplevel):
             self._bar_keys[i], self._bar_keys[j] = self._bar_keys[j], self._bar_keys[i]
             self._bar_fill(sel[0])
 
+    SIZE_CHOICES = (("normal", "보통"), ("small", "작게"))
+
+    def _theme_key(self):
+        name = self.theme_combo.get()
+        return next((k for k, v in THEMES.items() if v[0] == name), "dark")
+
+    def _theme_preview(self):
+        """색 이름 옆 칸에 지금 고른 색을 보여 준다 ('직접 고르기'면 눌러서 바꿀 수 있다)."""
+        key = self._theme_key()
+        fake = {"bar_theme": key, "bar_colors": self._custom}
+        bg, fg, _k, _h, edge, lock, _d = theme_colors(fake)
+        cols = {"bg": bg, "fg": fg, "edge": edge, "lock": lock}
+        for k, b in self._swatches.items():
+            text_col = "#000000" if sum(int(cols[k][i:i + 2], 16) for i in (1, 3, 5)) > 380 else "#FFFFFF"
+            b.configure(bg=cols[k], fg=text_col, cursor="hand2" if key == "custom" else "arrow")
+
+    def _pick_color(self, k):
+        from tkinter import colorchooser
+        if self._theme_key() != "custom":
+            self.theme_combo.set(THEMES["custom"][0])
+            base = theme_colors({"bar_theme": "dark"} if not self.app.cfg.get("bar_theme") else self.app.cfg)
+            self._custom = {"bg": base[0], "fg": base[1], "edge": base[4], "lock": base[5]}
+        got = colorchooser.askcolor(color=self._custom[k], parent=self, title="색 고르기")
+        if got and got[1]:
+            self._custom[k] = got[1].upper()
+        self._theme_preview()
+
     def _bar_reset(self):
         self._bar_keys = list(BAR_DEFAULT)
         self._bar_fill()
@@ -3982,9 +4142,13 @@ class SettingsWindow(tk.Toplevel):
         cfg = self.app.cfg
         scale_changed = self.scale_combo.get() != cfg.get("ui_scale", "보통")
         cfg.update({"bar_buttons": list(self._bar_keys), "ui_scale": self.scale_combo.get(), "bar_fold": bool(self.v_fold.get()),
-                    "sound_on": bool(self.v_sound.get()), "cursor_dot": bool(self.v_cdot.get())})
+                    "sound_on": bool(self.v_sound.get()), "cursor_dot": bool(self.v_cdot.get()),
+                    "bar_size": {t: v for v, t in self.SIZE_CHOICES}.get(self.size_combo.get(), "normal"),
+                    "bar_theme": self._theme_key(), "bar_colors": dict(self._custom)})
         store.save(cfg)
+        self.app.minimized = False
         self.app.unfold()
+        self.app.recolor_bar()
         self.app.layout_bar()
         messagebox.showinfo("막대", "저장했습니다." + ("\n화면 크기는 프로그램을 다시 켜면 바뀝니다." if scale_changed else ""), parent=self)
 

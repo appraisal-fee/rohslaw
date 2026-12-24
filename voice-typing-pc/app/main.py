@@ -173,6 +173,38 @@ def uishot(out_dir):
     report.append("막대 단추 바꾸기: %r" % [w.cget("text") for w in sorted(
         (b for b in app.bar_btns.values() if b.winfo_ismapped()), key=lambda b: b.grid_info().get("column", 0))])
     app.cfg["bar_buttons"] = list(ui.BAR_DEFAULT)
+    # 막대 색·크기·최소화
+    try:
+        app.lock = {"hwnd": 1, "ctrl": None, "exe": "messenger.exe", "title": "김간호사"}
+        app._show_lock()
+        app.layout_bar()
+        shot("1g-bar-lock")
+        for theme in ("light", "blue", "contrast"):
+            app.cfg["bar_theme"] = theme
+            app.recolor_bar()
+            shot("1h-bar-%s" % theme)
+        app.cfg["bar_theme"], app.cfg["bar_colors"] = "custom", {"bg": "#5B21B6", "fg": "#FFFFFF", "edge": "#F472B6", "lock": "#FBCFE8"}
+        app.recolor_bar()
+        shot("1i-bar-custom-color")
+        app.cfg["bar_size"] = "small"
+        app.layout_bar()
+        shot("1j-bar-small")
+        app.toggle_minimize()
+        shot("1k-bar-min")
+        app.toggle_minimize()
+        app.cfg["bar_size"], app.cfg["bar_theme"] = "normal", "dark"
+        app.recolor_bar()
+        app.layout_bar()
+        app.lock = None
+        app.lock_lbl.grid_remove()
+        b0 = app.cfg.get("busy_mode")
+        app.toggle_autolock()
+        b1 = app.cfg.get("busy_mode")
+        app.toggle_autolock()
+        report.append("자동 고정 단축키: %s → %s → %s" % (b0, b1, app.cfg.get("busy_mode")))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("막대 색·크기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
     app.layout_bar()
     pump(0.2)
     app.fold()
