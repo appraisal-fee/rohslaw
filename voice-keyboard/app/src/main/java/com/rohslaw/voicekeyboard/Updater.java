@@ -27,14 +27,14 @@ import java.util.regex.Pattern;
 
 /**
  * 새 버전 알림·설치.
- * GitHub 배포 목록에서 가장 높은 voice-keyboard-v1.0.N 을 찾아 지금 버전(N = versionCode)과 비교한다.
+ * GitHub 태그 목록(배포가 많아도 빠짐없이 나옴)에서 가장 높은 voice-keyboard-v1.0.N 을 찾아 지금 버전(N = versionCode)과 비교한다.
  * 설치는 같은 서명의 APK를 휴대폰 설치 화면에 넘기는 방식이라 설정·사전·문구는 그대로 남는다.
  */
 final class Updater {
-    static final String RELEASES = "https://api.github.com/repos/appraisal-fee/rohslaw/releases?per_page=40";
+    static final String RELEASES = "https://api.github.com/repos/appraisal-fee/rohslaw/git/matching-refs/tags/voice-keyboard-v1.0.";
     static final String APK_URL = "https://github.com/appraisal-fee/rohslaw/releases/download/voice-keyboard-v1.0.%d/voice-keyboard.apk";
     static final String PAGE = "https://appraisal-fee.github.io/rohslaw/voice-typing/";
-    private static final Pattern TAG = Pattern.compile("^voice-keyboard-v1\\.0\\.(\\d+)$");
+    private static final Pattern TAG = Pattern.compile("^refs/tags/voice-keyboard-v1\\.0\\.(\\d+)$");
     private static final String PREFS = "update";
     private static final String CHANNEL = "update";
     static final String EXTRA_UPDATE = "show_update";
@@ -95,8 +95,7 @@ final class Updater {
             int best = 0;
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject r = arr.getJSONObject(i);
-                if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
-                Matcher m = TAG.matcher(r.optString("tag_name"));
+                Matcher m = TAG.matcher(r.optString("ref"));
                 if (m.matches()) best = Math.max(best, Integer.parseInt(m.group(1)));
             }
             if (best <= 0) return -1;
