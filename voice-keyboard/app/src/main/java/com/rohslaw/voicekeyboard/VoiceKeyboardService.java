@@ -405,6 +405,7 @@ public class VoiceKeyboardService extends InputMethodService implements Recognit
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         loadPrefs();
+        Updater.backgroundCheck(this);      // 하루 한 번, 뒤에서 새 버전 확인 → 휴대폰 알림
         if (keysArea != null && (Store.getTheme(this) != builtTheme || effHeight() != builtHeight
                 || Store.getOneHand(this) != builtOneHand || Store.getMicPos(this) != builtMicPos
                 || !Store.getTopRow(this).equals(builtTopRow) || Store.isStripHidden(this) != builtStripHidden)) {

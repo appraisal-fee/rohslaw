@@ -68,6 +68,10 @@ public class MainActivity extends Activity {
     private Row rowEngine;
     private Row rowPhrases;
     private Row rowDict;
+    private Row rowUpdate;
+    private static final int REQ_NOTI = 2;
+    private boolean updateBusy;
+    private int pendingInstall;      // '출처를 알 수 없는 앱' 허용하러 간 사이 기다리는 새 버전 번호
 
     /** 제목 + 상태 글 + 오른쪽 단추로 된 한 줄. 모든 줄이 같은 틀을 쓴다. */
     private static final class Row {
@@ -120,6 +124,24 @@ public class MainActivity extends Activity {
         });
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
                 + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
+
+        section("새 버전");
+        rowUpdate = row("새 버전 확인", "확인", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Updater.newer(MainActivity.this)) startUpdate(Updater.known(MainActivity.this));
+                else checkUpdate(true);
+            }
+        });
+        toggle("새 버전이 나오면 알림", Updater.enabled(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setFlagOn(MainActivity.this, "update_check", checked);
+                if (checked) askNotifyPermission();
+            }
+        });
+        hint("하루에 한 번 새 버전이 있는지 확인해 휴대폰 알림으로 알려 줍니다. 알림이나 위 '설치'를 누르면 받아서 바로 설치 화면이 뜨고, "
+                + "'업데이트'를 누르면 덮어써집니다. 설정·사전·문구·단축어는 그대로 남습니다. 공용 기기 모드에서는 알리지 않습니다.");
 
         section("병원 태블릿 · 동의서·설문");
         toggle("공용 기기 모드", Store.flagOn(this, "shared_device", false), new CompoundButton.OnCheckedChangeListener() {
@@ -661,12 +683,172 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         flp.topMargin = dp(32);
         box.addView(footer, flp);
+
+        if (Updater.enabled(this)) {
+            askNotifyPermission();
+            if (Updater.due(this, 6)) checkUpdate(false);
+            else if (Updater.newer(this) && !getIntent().getBooleanExtra(Updater.EXTRA_UPDATE, false)) offerUpdate(Updater.known(this));
+        }
+        if (getIntent().getBooleanExtra(Updater.EXTRA_UPDATE, false)) {
+            if (Updater.newer(this)) startUpdate(Updater.known(this));
+            else checkUpdate(true);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.getBooleanExtra(Updater.EXTRA_UPDATE, false) && Updater.newer(this)) startUpdate(Updater.known(this));
+    }
+
+    // ───────────────────────── 새 버전 ─────────────────────────
+
+    private void askNotifyPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        if (Store.flagOn(this, "noti_asked", false)) return;           // 한 번만 묻는다
+        Store.setFlagOn(this, "noti_asked", true);
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTI);
+    }
+
+    private void showUpdateState() {
+        if (rowUpdate == null) return;
+        int cur = Updater.current(this), latest = Updater.known(this);
+        if (updateBusy) return;
+        if (latest > cur) {
+            rowUpdate.state.setText("새 버전 1.0." + latest + "이 있습니다 (지금 1.0." + cur + ")");
+            rowUpdate.button.setText("설치");
+        } else {
+            rowUpdate.state.setText("지금 1.0." + cur + (latest > 0 ? " · 최신 버전입니다" : ""));
+            rowUpdate.button.setText("확인");
+        }
+    }
+
+    /** 인터넷으로 확인. loud면 결과를 늘 알리고, 아니면 새 버전일 때만 묻는다. */
+    private void checkUpdate(final boolean loud) {
+        if (updateBusy) return;
+        updateBusy = true;
+        rowUpdate.state.setText("확인하는 중…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final int latest = Updater.check(MainActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateBusy = false;
+                        if (isFinishing()) return;
+                        showUpdateState();
+                        if (latest < 0) {
+                            if (loud) Toast.makeText(MainActivity.this, "확인하지 못했습니다. 인터넷 연결을 확인해 주세요", Toast.LENGTH_LONG).show();
+                        } else if (latest > Updater.current(MainActivity.this)) {
+                            offerUpdate(latest);
+                        } else if (loud) {
+                            Toast.makeText(MainActivity.this, "지금 최신 버전입니다", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        }, "update-check").start();
+    }
+
+    private void offerUpdate(final int latest) {
+        new AlertDialog.Builder(this)
+                .setTitle("새 버전 1.0." + latest)
+                .setMessage("새 버전이 나왔습니다. 지금 설치할까요?\n설정·사전·문구는 그대로 남습니다.")
+                .setPositiveButton("설치", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        startUpdate(latest);
+                    }
+                })
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    private void startUpdate(final int latest) {
+        if (updateBusy) return;
+        if (!Updater.canInstall(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("설치 허용이 한 번 필요합니다")
+                    .setMessage("다음 화면에서 '이 출처 허용'(또는 '출처를 알 수 없는 앱 설치')을 켜고 뒤로 돌아오면 바로 설치가 이어집니다.")
+                    .setPositiveButton("허용하러 가기", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            pendingInstall = latest;
+                            startActivity(Updater.allowIntent(MainActivity.this));
+                        }
+                    })
+                    .setNegativeButton("취소", null)
+                    .show();
+            return;
+        }
+        updateBusy = true;
+        rowUpdate.button.setEnabled(false);
+        rowUpdate.state.setText("새 버전 받는 중…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String err = null;
+                try {
+                    Updater.download(MainActivity.this, latest, new Updater.Progress() {
+                        @Override
+                        public void on(final int percent) {
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    rowUpdate.state.setText("새 버전 받는 중… " + percent + "%");
+                                }
+                            });
+                        }
+                    });
+                } catch (Exception e) {
+                    err = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String fail = err;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateBusy = false;
+                        rowUpdate.button.setEnabled(true);
+                        showUpdateState();
+                        if (isFinishing()) return;
+                        if (fail != null) {
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("새 버전을 받지 못했습니다")
+                                    .setMessage(fail + "\n\n인터넷 연결을 확인하거나, 내려받기 페이지에서 직접 받아 설치하세요.")
+                                    .setPositiveButton("내려받기 페이지", new DialogInterface.OnClickListener() {
+                                        @Override
+                                        public void onClick(DialogInterface d, int w) {
+                                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE)));
+                                        }
+                                    })
+                                    .setNegativeButton("닫기", null)
+                                    .show();
+                            return;
+                        }
+                        try {
+                            Updater.install(MainActivity.this);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "설치 화면을 열지 못했습니다", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }, "update-download").start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh();
+        showUpdateState();
+        if (pendingInstall > 0 && Updater.canInstall(this)) {
+            int b = pendingInstall;
+            pendingInstall = 0;
+            startUpdate(b);
+        }
     }
 
     @Override
