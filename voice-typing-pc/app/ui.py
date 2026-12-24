@@ -184,7 +184,8 @@ class App:
                                "gate_db": self.gate_level(),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None,
                                "refine": self.cfg.get("refine", "auto"),
-                               "mic_warm": bool(self.cfg.get("mic_warm", True))}
+                               "mic_warm": bool(self.cfg.get("mic_warm", True)),
+                               "early": bool(self.cfg.get("early_text", True))}
         if not self.cfg.get("mic_warm", True) and not self.dictation.is_listening():
             self.dictation.close_mic()
 
@@ -3722,6 +3723,11 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text="마이크 미리 열기", width=20).grid(row=r, column=0, sticky="w", pady=6)
         ttk.Checkbutton(tab, text="누르자마자 듣도록 마이크를 열어 둡니다 (윈도우에 마이크 사용 표시가 계속 보임)",
                         variable=self.v_warm).grid(row=r, column=1, sticky="w", pady=6)
+        r += 1
+        self.v_early = tk.BooleanVar(value=bool(cfg.get("early_text", True)))
+        ttk.Label(tab, text="빨리 넣기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="말이 멎으면 미리 글자로 바꿔 두고, 문장이 끝났으면 바로 넣습니다 (약 0.4초 빨라짐)",
+                        variable=self.v_early).grid(row=r, column=1, sticky="w", pady=6)
         hint = ("· 뒤에서 다시 고치기: '자동'은 성능 좋은 PC(코어 8개·메모리 8GB 이상)에서만 큰 모델로 다시 들어 고칩니다.\n"
                 "  다른 프로그램이 버벅이면 '안 함'으로 두세요. 빠른 인식만으로 바로 넣습니다.\n"
                 "· 주변 소리 거르기: 마이크 테스트 때 잰 내 목소리보다 작은 소리(옆 사람 말, 복도 소리)는 받아 적지 않습니다.\n"
@@ -3759,6 +3765,7 @@ class SettingsWindow(tk.Toplevel):
                                  "speaker_on": bool(self.v_spk.get()),
                                  "refine": {t: v for v, t in self.REFINE_CHOICES}.get(self.refine_combo.get(), "auto"),
                                  "mic_warm": bool(self.v_warm.get()),
+                                 "early_text": bool(self.v_early.get()),
                                  "idle_off": {t: v for v, t in self.IDLE_CHOICES}.get(self.idle_combo.get(), 60)})
         if self.app.paused:
             self.app._unpause()

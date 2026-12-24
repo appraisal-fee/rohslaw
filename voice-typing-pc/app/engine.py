@@ -121,6 +121,29 @@ def has_fw_small(mdir=None):
     return os.path.exists(os.path.join(mdir or model_dir(), "fw-small", "model.bin"))
 
 
+# 문장이 끝났다고 볼 끝말 (…습니다, …해요, …까?, …죠, 기록체 …함·…음·…됨·…임). '…면·…고·…서' 같은 이음말은 아니다.
+_FINAL_END = set("다요까죠네야지자라함음됨임오군래대냐걸게")
+_NOT_FINAL = ("면", "고", "서", "며", "만", "데", "니", "도", "러", "려", "든", "나", "아서", "어서")
+
+
+def sentence_done(text):
+    """미리 인식한 글이 한 문장으로 끝났는지: 문장부호로 끝나고, 그 앞 낱말이 문장을 맺는 끝말일 때만."""
+    t = (text or "").rstrip()
+    if not t or t[-1] not in ".?!。？！":
+        return False
+    if t[-1] in "?？":
+        return True
+    body = t.rstrip(".?!。？！ ")
+    if not body:
+        return False
+    last = body[-1]
+    if not ("가" <= last <= "힣"):
+        return False           # 영어·숫자로 끝나면 확실하지 않으니 기다린다
+    if any(body.endswith(n) for n in _NOT_FINAL):
+        return False
+    return last in _FINAL_END
+
+
 def strong_pc():
     """뒤에서 큰 모델로 다시 들어 고쳐도 다른 프로그램이 버벅이지 않을 만한 PC (논리 코어 8개 이상, 메모리 8GB 이상)."""
     ram = total_ram_gb()
@@ -604,6 +627,9 @@ class Dictation:
         was_paused = False
 
         PAD = int(RATE * 0.3)      # 말 첫머리가 잘리지 않게 말 구간 앞 0.3초를 붙인다
+        # 미리 인식: 말이 멎으면(조용 0.25초) 말 끝 기다림이 다 지나기 전에 먼저 인식해 둔다.
+        # 그대로 말이 끝나면 그 결과를 바로 쓰고, 다시 말하면 버린다 → 말 끝 기다림이 끝나자마자 글이 들어간다.
+        spec = {"sid": 0, "ok": False, "quiet": 0, "peak": -90.0, "prefix": None}
         hist = np.zeros(0, dtype=np.float32)
         fed = 0
 
@@ -620,7 +646,9 @@ class Dictation:
                 if len(seg) >= RATE * 0.3:
                     with self._lock:
                         self._pending += 1
-                    self._segments.put(seg)
+                    sid = spec["sid"] if spec["ok"] else 0
+                    spec["ok"] = False
+                    self._segments.put(("final", seg, sid))
                     cut("live_cut")
                 else:
                     cut("live_drop")
@@ -725,7 +753,41 @@ class Dictation:
                 speaking = now
                 self._speaking = now
                 live, live_len = ([piece], len(piece)) if now else ([], 0)
+                if now:
+                    # 말 첫머리 0.6초: 이번 조각(live 첫 조각)은 빼고 그 앞까지만 (같은 소리가 두 번 들어가지 않게)
+                    before = hist[:-len(piece)] if len(hist) > len(piece) else np.zeros(0, dtype=np.float32)
+                    spec.update(ok=False, quiet=0, peak=-90.0, prefix=before[-int(RATE * 0.6):].copy())
                 self.on_event("state", "speech" if now else "listening")
+            if speaking and self.opts.get("early", True) and len(piece):
+                db = 10 * np.log10(float(np.mean(piece * piece)) + 1e-10)
+                spec["peak"] = max(spec["peak"], db)
+                if db < max(-50.0, spec["peak"] - 18.0):
+                    spec["quiet"] += len(piece)
+                else:
+                    spec["quiet"] = 0
+                    spec["ok"] = False          # 다시 말하기 시작: 미리 인식한 것은 버린다
+                # 미리 인식한 글이 문장부호(. ? !)로 끝나면 문장이 끝난 것: 0.4초만 조용해도 바로 넣는다
+                # (말 중간의 쉼은 문장부호가 없으므로 말 끝 기다림을 다 채운다 → 문장이 끊기지 않는다)
+                de = getattr(self, "_spec_done", None)
+                if (spec["ok"] and de and de[0] == spec["sid"] and de[1] and sentence_done(de[1])
+                        and spec["quiet"] >= RATE * min(0.4, self.opts.get("end_wait", 0.7))):
+                    vad.flush()
+                    drain()
+                    # 남은 소리 조각이 따로 글이 되지 않게 말 찾기를 새로 시작한다
+                    vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
+                    buf = np.zeros(0, dtype=np.float32)
+                    speaking, live, live_len = False, [], 0
+                    self._speaking = False
+                    spec.update(ok=False, quiet=0, peak=-90.0)
+                    if self._listening and session == self._session:
+                        self.on_event("state", "listening")
+                    continue
+                if (spec["quiet"] >= RATE * 0.25 and not spec["ok"] and live_len >= RATE * 0.4
+                        and self._pending == 0 and self._segments.empty()):
+                    self._spec_seq = getattr(self, "_spec_seq", 0) + 1
+                    spec["sid"], spec["ok"] = self._spec_seq, True
+                    pre = spec["prefix"] if spec["prefix"] is not None else np.zeros(0, dtype=np.float32)
+                    self._segments.put(("spec", session, spec["sid"], np.concatenate([pre] + live)))
             # 말하는 중 미리보기: 인식기가 놀고 있을 때만 지금까지의 말을 한 번 돌려 본다.
             t = time.time()
             if (speaking and self.opts.get("preview") and live_len >= RATE and t - last_preview >= self._preview_every
@@ -766,6 +828,19 @@ class Dictation:
             with self._lock:
                 rec = self.rec
                 quick = getattr(self, "quick", None)
+            sid = 0
+            if isinstance(seg, tuple) and seg[0] == "spec":
+                _k, session, sid, audio = seg
+                if rec is None or session != self._session:
+                    continue
+                try:
+                    txt = recognize(rec, prepare(audio, self.opts.get("agc", True), self.opts.get("denoise", False)))
+                except Exception:  # noqa: BLE001
+                    txt = None
+                self._spec_done = (sid, txt)
+                continue
+            if isinstance(seg, tuple) and seg[0] == "final":
+                _k, seg, sid = seg
             if isinstance(seg, tuple):
                 # 무거운 모델만 있을 때 미리보기는 하지 않는다 (본 인식이 늦어진다).
                 rec = quick
@@ -784,7 +859,12 @@ class Dictation:
                     self.on_event("preview", text)
                 continue
             text = ""
-            if rec is not None:
+            done_early = getattr(self, "_spec_done", None)
+            if sid and done_early and done_early[0] == sid and done_early[1] is not None:
+                text = done_early[1]                 # 미리 인식해 둔 글을 바로 쓴다
+                self._spec_done = None
+                self.early_hits = getattr(self, "early_hits", 0) + 1
+            elif rec is not None:
                 t = time.time()
                 try:
                     text = recognize(rec, prepare(seg, self.opts.get("agc", True), self.opts.get("denoise", False)))

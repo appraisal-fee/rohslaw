@@ -453,6 +453,10 @@ class Drugs:
             if not m:
                 return text
             a, b = m.group(1), m.group(2)
+            # 앞말이 이미 약 이름이거나 뒷말이 숫자 말(오, 이십, 백 …)이면 붙이지 않는다 (암로디핀 오 밀리그램 → '오'가 사라지던 문제)
+            if a in self.core or a in self.words or re.fullmatch(r"[영공일이삼사오육칠팔구십백천만]+", b):
+                pos = m.start(2)
+                continue
             joined = a + b
             stem, tail = joined, ""
             pm = _PARTICLE.search(joined)
