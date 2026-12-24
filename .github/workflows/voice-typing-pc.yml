@@ -44,7 +44,9 @@ jobs:
           }
       - name: 화면·글자 넣기·단축키 시험
         run: python app/main.py --uishot shots
-      - run: Get-Content shots/report.txt -Encoding utf8
+      - run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-Content shots/report.txt -Encoding utf8
       - name: 화면 그림을 임시(비공개 초안) 릴리스에 올리기
         if: contains(github.event.head_commit.message, '[shots]')
         env:
