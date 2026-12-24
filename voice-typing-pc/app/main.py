@@ -872,6 +872,7 @@ def uishot(out_dir):
             text_of(ea), text_of(eb), fg_after == hb))
         shot("8a-lock-bar")
         # 마우스 단추를 누른 채(끌기 중) 끝나지 않으면: 모아 둔 글 창에 보관
+        app.lock["ctrl"] = None                # 창을 바꿔야 넣을 수 있는 칸(웹 방식 메신저)인 셈 치고
         u32.mouse_event(0x0002, 0, 0, 0, 0)    # 왼쪽 단추 누름
         pump(0.2)
         t0 = time.time()
@@ -894,6 +895,41 @@ def uishot(out_dir):
         app._put("넷째는 창 안 바꾸고.")
         pump(0.6)
         report.append("메시지 방식: A=%r, B가 그대로 앞 %r" % (text_of(ea), u32.GetForegroundWindow() == hb))
+        # 칸 지정(핀): 자동 고정을 끄고(그냥 넣기) A 칸을 단축키로 지정 → B를 쓰는 중에도, A를 내려 둬도 A로
+        app.cfg["input_mode"], app.cfg["busy_mode"] = "type", "type"
+        winio.focus_window(ha)
+        winio.set_focus_control(ha, ea)
+        pump(0.5)
+        app.pin_here()
+        report.append("칸 지정: %r, 막대 표시 %r" % (bool(app.pin and app.pin["hwnd"] == ha), app.lock_lbl.cget("text")))
+        app._pin_mark_tick()
+        pump(0.3)
+        report.append("화면 핀 보임: %r" % (app.pin_mark is not None and app.pin_mark.state() != "withdrawn"))
+        shot("8c-pin")
+        winio.focus_window(hb)
+        pump(0.5)
+        app._set_lock()
+        n0 = len(text_of(ea))
+        app._put("핀 고정 말.")
+        pump(0.5)
+        report.append("지정한 칸(B 쓰는 중): A에 들어감 %r, B가 그대로 앞 %r" % (
+            "핀 고정 말." in text_of(ea)[n0:], u32.GetForegroundWindow() == hb))
+        u32.ShowWindow(ctypes.c_void_p(ha), 6)   # A를 작업 표시줄로 내림
+        pump(0.6)
+        app._put("내려 둔 창에도.")
+        pump(0.6)
+        report.append("내려 둔 창에 넣기: %r, A는 그대로 내려가 있음 %r" % (
+            "내려 둔 창에도." in text_of(ea), bool(u32.IsIconic(ctypes.c_void_p(ha)))))
+        u32.ShowWindow(ctypes.c_void_p(ha), 9)
+        winio.focus_window(ha)
+        winio.set_focus_control(ha, ea)
+        pump(0.5)
+        app.pin_here()                         # 같은 칸에서 다시 누르면 풀기
+        report.append("같은 칸에서 다시 누르면 풀림: %r" % (app.pin is None))
+        app.cfg["busy_mode"] = "lock"
+        winio.focus_window(hb)
+        pump(0.4)
+        app._set_lock()
         # A를 닫으면: 보관
         app.cfg["input_mode"] = "type"
         pa.kill()

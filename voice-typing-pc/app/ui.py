@@ -38,6 +38,7 @@ STATUS_W = 34         # 막대 안내 글 칸 너비 (글자 수 기준)
 BAR_BUTTONS = {
     "mode": ("작성 모드", "작성 모드 ↔ 대화 모드 바꾸기", 7),
     "mic": ("말하기", "말하기 켜고 끄기", 5),
+    "pin": ("칸 지정", "말이 들어갈 칸 지정: 누른 뒤 원하는 입력 칸을 클릭 (Ctrl+Alt+L은 지금 칸을 바로 지정)", 6),
     "phrases": ("문구", "자주 쓰는 문구·서식 단추 열기", 5),
     "log": ("기록", "오늘 넣은 글 보기", 5),
     "settings": ("설정", "설정 열기 (늘 둠)", 5),
@@ -85,7 +86,7 @@ VITAL_ORDER = "수축기, 이완기, 맥박, 호흡, 체온, 산소포화도"
 VITAL_SLOTS = {"수축기": ("bp", 0), "이완기": ("bp", 1), "혈압": ("bp", None), "맥박": ("pr", None),
                "호흡": ("rr", None), "체온": ("bt", None), "산소포화도": ("spo2", None), "혈당": ("bst", None),
                "체중": ("bw", None), "키": ("ht", None), "통증": ("nrs", None), "빈칸": (None, None)}
-BAR_DEFAULT = ["mode", "mic", "phrases", "log", "settings", "close"]
+BAR_DEFAULT = ["mode", "mic", "pin", "phrases", "log", "settings", "close"]
 DOT_PAUSE = "#9AA7BA"
 
 
@@ -116,6 +117,9 @@ class App:
         self.watch = None           # 키보드·마우스 사용 감지
         self.paused = False
         self.hold_target = None
+        self.pin = None             # 지정한 칸 (바꿀 때까지 계속): lock과 같은 모양 + "off" (화면 핀 자리)
+        self._pin_pick = None       # '칸 지정'을 누르고 클릭을 기다리는 중: [시작 시각, 단추를 뗀 적 있음, 누름]
+        self.pin_mark = None
         self.lock = None            # 처음 칸에 고정: {"hwnd", "ctrl", "exe", "title"} (말하기를 켤 때의 칸)
         self.lock_off = False       # 이번에는 고정을 풀었다 (막대의 고정 표시를 오른쪽 단추로)
         self.last_other = None      # 사용자가 지금(마지막으로) 쓰던 다른 프로그램 창
@@ -207,7 +211,7 @@ class App:
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
                                      self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
                                      self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"),
-                                     self.cfg.get("hotkey_recapture"))
+                                     self.cfg.get("hotkey_recapture"), self.cfg.get("hotkey_pin"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -276,7 +280,7 @@ class App:
     def _bar_action(self, key):
         {"mode": self.toggle_mode, "mic": self.toggle_listen, "phrases": self.toggle_phrases,
          "log": self.toggle_log, "settings": self.open_settings, "close": self.quit,
-         "undo": self._undo_last, "check": self.check_selection, "lookup": self.lookup_selection,
+         "undo": self._undo_last, "pin": self.start_pin_pick, "check": self.check_selection, "lookup": self.lookup_selection,
          "disease": lambda: (self._note_target(), self.open_disease("")),
          "soap": self._bar_soap, "register": self.register_selection, "redo": self.redo,
          "capture": lambda: self.open_capture(), "camera": lambda: self.open_camera(), "hide": lambda: self.set_bar_visible(False) if self.tray is not None
@@ -407,6 +411,7 @@ class App:
         if not self.headless:
             self._fold_check()
             self._cursor_dot_tick()
+            self._pin_tick()
             self.side.which = self.cfg.get("side_button", "")
             if self.side.poll():
                 self.toggle_listen()
@@ -564,6 +569,8 @@ class App:
             self.redo()
         elif kind == "capture":
             self.open_capture(region=True)
+        elif kind == "pin":
+            self.pin_here()
         elif kind == "camin":
             self._camin(*value)
         elif kind == "recapture":
@@ -630,7 +637,8 @@ class App:
 
     def stop(self):
         self.paused = False
-        self.lock_lbl.grid_remove()        # 남은 마지막 말은 그대로 고정된 칸에 들어간다
+        if self.pin is None:
+            self.lock_lbl.grid_remove()    # 남은 마지막 말은 그대로 고정된 칸에 들어간다 (지정한 칸은 계속 보인다)
         self.btn_mic.configure(text="말하기", bg=KEY)
         if self.dictation.is_listening() and self.cfg.get("sound_on", True) and not self.headless:
             winio.beep("off")
@@ -647,7 +655,13 @@ class App:
 
     # ── 처음 칸에 고정: 마우스·키보드로 다른 곳을 써도 말은 말하기를 켤 때의 칸에 ──
     def _set_lock(self):
-        """지금 쓰던 칸(창 + 그 안의 입력 칸)을 말이 들어갈 곳으로 정한다."""
+        """지금 쓰던 칸(창 + 그 안의 입력 칸)을 말이 들어갈 곳으로 정한다. 지정한 칸이 있으면 그 칸."""
+        if self.pin is not None:
+            if winio.is_window(self.pin["hwnd"]):
+                self.lock, self.lock_off = self.pin, False
+                self._show_lock()
+                return
+            self._unpin("지정했던 칸의 창이 닫혀 고정을 풀었습니다")
         self.lock = None
         if self.busy_mode() != "lock" or self.headless:
             self.lock_lbl.grid_remove()
@@ -672,10 +686,13 @@ class App:
             return
         name = (lk["exe"] or "").rsplit(".", 1)[0]
         title = (lk["title"] or "").strip()
+        where = (name + (" · " + title if title else "")) if name else (title or "처음 칸")
         if self.lock_off:
             text = "고정 풂 · 커서 자리에 넣음 (오른쪽 단추: 다시 고정)"
+        elif lk is self.pin:
+            text = "고정 칸 → " + where
         else:
-            text = "→ " + ((name + (" · " + title if title else "")) if name else (title or "처음 칸"))
+            text = "→ " + where
         self.lock_lbl.configure(text=self._fit(text))
         self.lock_lbl.grid()
 
@@ -686,6 +703,9 @@ class App:
             self._notice("이제 이 칸에 넣습니다", 2500)
 
     def toggle_lock_off(self):
+        if self.pin is not None and self.lock is self.pin:
+            self._unpin("지정한 칸 고정을 풀었습니다")
+            return
         if self.lock is None:
             self._set_lock()
             return
@@ -694,8 +714,110 @@ class App:
         self._notice("고정을 풀었습니다 · 커서가 있는 곳에 넣습니다" if self.lock_off else "다시 처음 칸에 고정합니다", 3000)
 
     def _lock_on(self):
-        return (self.lock is not None and not self.lock_off and self.busy_mode() == "lock"
-                and self.summary is None and not self.headless)
+        return (self.lock is not None and not self.lock_off and self.summary is None and not self.headless
+                and (self.busy_mode() == "lock" or self.lock is self.pin))
+
+    # ── 칸 지정: 마우스 커서와 따로, 말이 들어갈 칸을 정해 둔다 (바꿀 때까지) ──
+    def start_pin_pick(self):
+        """막대의 '칸 지정': 다음에 클릭하는 입력 칸을 넣을 곳으로 정한다."""
+        self._pin_pick = [time.monotonic(), False, False]
+        self._status("넣을 입력 칸을 클릭하세요 · Esc 취소", DOT_BUSY)
+
+    def _pin_tick(self):
+        pick = self._pin_pick
+        if pick is not None:
+            down = bool(winio.user32.GetAsyncKeyState(0x01) & 0x8000)
+            if winio.user32.GetAsyncKeyState(0x1B) & 0x8000 or time.monotonic() - pick[0] > 20:
+                self._pin_pick = None
+                self._notice("칸 지정을 취소했습니다", 2500)
+            elif not down:
+                if pick[2]:                       # 눌렀다 뗐다: 그 칸이 선택된 뒤 정한다
+                    self._pin_pick = None
+                    pt = winio.cursor_pos()
+                    self.root.after(150, lambda: self.pin_here(point=pt, picked=True))
+                pick[1] = True
+            elif pick[1]:
+                pick[2] = True
+        self._pin_mark_tick()
+
+    def pin_here(self, point=None, picked=False):
+        """지금 선택된 입력 칸을 넣을 곳으로 고정한다. 단축키로 같은 칸에서 다시 누르면 푼다."""
+        try:
+            hwnd, exe, title, pid = winio.foreground()
+        except Exception:  # noqa: BLE001
+            return
+        if not hwnd or pid == os.getpid():
+            self._notice("넣을 프로그램의 입력 칸을 먼저 누른 뒤 지정하세요", 3500)
+            return
+        ctrl = winio.focus_control(hwnd)
+        if not picked and self.pin and self.pin["hwnd"] == hwnd and self.pin["ctrl"] == ctrl:
+            self._unpin("지정한 칸 고정을 풀었습니다")
+            return
+        car = winio.caret_screen(hwnd)
+        spot = (car[0], car[1]) if car else (point or winio.cursor_pos())
+        rect = winio.window_rect(hwnd) or (0, 0, 0, 0)
+        self.pin = {"hwnd": hwnd, "ctrl": ctrl, "exe": exe, "title": title,
+                    "off": (spot[0] - rect[0], spot[1] - rect[1])}
+        self.target, self.target_exe, self.target_title = hwnd, exe, title
+        self.lock, self.lock_off = self.pin, False
+        self._show_lock()
+        self._notice("이 칸에 넣습니다 · 바꿀 때까지 계속 (같은 칸에서 %s 다시 누르면 풀기)"
+                     % winio.hotkey_label(self.cfg.get("hotkey_pin") or {"mods": ["ctrl", "alt"], "key": "L"}), 4500)
+        if self.cfg.get("sound_on", True) and not self.headless:
+            winio.beep("on")
+
+    def _unpin(self, msg=None):
+        was = self.pin
+        self.pin = None
+        if self.lock is was:
+            self.lock = None
+            if self.dictation.is_listening():
+                self._set_lock()           # 지금 듣는 중이면 지금 칸으로 (자동 고정)
+            else:
+                self.lock_lbl.grid_remove()
+        if self.pin_mark is not None:
+            self.pin_mark.withdraw()
+        if msg:
+            self._notice(msg, 3000)
+
+    def _pin_mark_tick(self):
+        """화면 핀: 지정한 칸이 화면에 보일 때만 그 자리 옆에 작은 핀을 띄운다."""
+        pin = self.pin
+        show = None
+        if pin is not None and not self.headless and winio.is_window(pin["hwnd"]) and not winio.is_iconic(pin["hwnd"]):
+            rect = winio.window_rect(pin["hwnd"])
+            if rect:
+                x, y = rect[0] + pin["off"][0], rect[1] + pin["off"][1]
+                if winio.root_at(x + 2, y + 6) == pin["hwnd"]:
+                    show = (x, y)
+        if show is None:
+            if self.pin_mark is not None and self.pin_mark.state() != "withdrawn":
+                self.pin_mark.withdraw()
+            return
+        if self.pin_mark is None:
+            d = tk.Toplevel(self.root)
+            d.overrideredirect(True)
+            d.attributes("-topmost", True)
+            d.configure(bg="#010203")
+            try:
+                d.attributes("-transparentcolor", "#010203")
+            except tk.TclError:
+                pass
+            c = tk.Canvas(d, width=20, height=26, bg="#010203", highlightthickness=0)
+            c.pack()
+            c.create_line(10, 12, 10, 25, fill="#5C6573", width=2)          # 핀 바늘
+            c.create_oval(2, 1, 18, 17, fill="#E53E3E", outline="#FFFFFF", width=2)   # 핀 머리
+            d.update_idletasks()
+            winio.make_click_through(winio.hwnd_of(d))
+            self.pin_mark = d
+        d = self.pin_mark
+        if d.state() == "withdrawn":
+            d.deiconify()
+        pos = (show[0] - 22, show[1] - 6)
+        if pos != getattr(self, "_pin_pos", None):
+            self._pin_pos = pos
+            d.geometry("+%d+%d" % pos)
+
 
     def _lock_away(self):
         """고정해 둔 칸과 다른 곳이 지금 선택되어 있는가."""
@@ -738,7 +860,11 @@ class App:
         if not winio.is_window(lk["hwnd"]) or winio.blocked_by_admin(lk["hwnd"]):
             return False
         ctrl = lk.get("ctrl")
-        # 보통 윈도우 입력 칸 + '붙여넣기 메시지' 방식: 창을 바꾸지 않고 그 칸에 바로 넣는다
+        # 보통 윈도우 입력 칸이면 창을 바꾸지 않고 그 칸의 커서 자리에 바로 넣는다 (가려지거나 내려 둔 창도)
+        if ctrl and winio.is_window(ctrl) and winio.text_length(ctrl) is not None:
+            if winio.replace_in_control(ctrl, text, len(live_old) if live_old else 0):
+                return True
+        # '붙여넣기 메시지' 방식: 창을 바꾸지 않고 그 칸에 바로 넣는다
         if eff["input_mode"] == "message" and not live_old and ctrl and winio.is_window(ctrl):
             self._clip_put(text)
             if winio.paste_message(ctrl):
@@ -754,6 +880,9 @@ class App:
             old_clip = self.root.clipboard_get()
         except tk.TclError:
             old_clip = None
+        mini = winio.is_iconic(lk["hwnd"])
+        if mini:
+            winio.show_window(lk["hwnd"], 9)          # 내려 둔 창은 잠깐 올렸다가 다시 내린다
         winio.focus_window(lk["hwnd"])
         winio.set_focus_control(lk["hwnd"], ctrl)
         time.sleep(0.12)
@@ -766,6 +895,8 @@ class App:
         self._clip_put(text)
         winio.send_paste()                            # 한 번에 넣어야 창을 되돌릴 때 글자가 딴 곳으로 새지 않는다
         time.sleep(0.25)
+        if mini:
+            winio.show_window(lk["hwnd"], 7)          # SW_SHOWMINNOACTIVE
         if prev and prev != lk["hwnd"]:
             winio.focus_window(prev)
             winio.set_focus_control(prev, prev_ctrl)
@@ -2446,7 +2577,8 @@ class App:
     def _warn_hotkeys(self, failed):
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
                  "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키",
-                 "capture": "글자 읽어 넣기 단축키", "recapture": "같은 자리 다시 읽기 단축키"}
+                 "capture": "글자 읽어 넣기 단축키", "recapture": "같은 자리 다시 읽기 단축키",
+                 "pin": "넣을 칸 고정 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -3646,7 +3778,8 @@ class SettingsWindow(tk.Toplevel):
                ("hotkey_register", "사전 등록", "R", "잘못 적힌 글을 고르고 바꿀 말을 적어 등록"),
                ("hotkey_redo", "다시 말하기", "D", "방금 넣은 말을 지우고 바로 다시 듣기"),
                ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"),
-               ("hotkey_recapture", "같은 자리 다시 읽기", "P", "마지막에 고른 화면 자리를 다시 읽어 바로 넣기"))
+               ("hotkey_recapture", "같은 자리 다시 읽기", "P", "마지막에 고른 화면 자리를 다시 읽어 바로 넣기"),
+               ("hotkey_pin", "넣을 칸 고정", "L", "지금 커서가 있는 칸을 말이 들어갈 곳으로 고정 (같은 칸에서 다시 누르면 풀기)"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
 
     def _tab_keys(self, book):

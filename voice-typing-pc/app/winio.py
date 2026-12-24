@@ -309,6 +309,67 @@ def is_window(hwnd):
     return bool(hwnd) and bool(user32.IsWindow(ctypes.c_void_p(hwnd)))
 
 
+def caret_screen(hwnd):
+    """창 hwnd의 글자 커서(캐럿) 화면 위치 (x, y, 높이). 알 수 없으면 None."""
+    if not hwnd:
+        return None
+    tid = user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), None)
+    info = _GUITHREADINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if not tid or not user32.GetGUIThreadInfo(tid, ctypes.byref(info)) or not info.hwndCaret:
+        return None
+    l, t, r, b = info.rcCaret
+    if b <= t:
+        return None
+    pt = wintypes.POINT(l, t)
+    user32.ClientToScreen(ctypes.c_void_p(info.hwndCaret), ctypes.byref(pt))
+    return pt.x, pt.y, b - t
+
+
+def window_rect(hwnd):
+    r = wintypes.RECT()
+    if not hwnd or not user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
+        return None
+    return r.left, r.top, r.right, r.bottom
+
+
+def is_iconic(hwnd):
+    return bool(hwnd) and bool(user32.IsIconic(ctypes.c_void_p(hwnd)))
+
+
+def show_window(hwnd, cmd):
+    return bool(user32.ShowWindow(ctypes.c_void_p(hwnd), cmd))
+
+
+def root_at(x, y):
+    """화면 (x, y)에 실제로 보이는 맨 위 창(최상위 창)."""
+    h = user32.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+    return user32.GetAncestor(ctypes.c_void_p(h), 2) if h else None   # GA_ROOT
+
+
+def replace_in_control(ctrl, text, erase=0):
+    """보통 윈도우 입력 칸(Edit·RichEdit)에 창을 바꾸지 않고 글을 넣는다 (커서 자리에).
+    erase만큼 커서 앞 글을 먼저 지운다. 넣었으면 True."""
+    before = text_length(ctrl)
+    if before is None:
+        return False
+    res = ctypes.c_size_t(0)
+    if erase:
+        ok = user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x00B0, 0, 0, 0x0002, 300, ctypes.byref(res))  # EM_GETSEL
+        if not ok:
+            return False
+        end = (res.value >> 16) & 0xFFFF
+        start = max(0, end - erase)
+        user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x00B1, start, end, 0x0002, 300, ctypes.byref(res))  # EM_SETSEL
+    body = text.replace("\r\n", "\n").replace("\n", "\r\n")
+    buf = ctypes.create_unicode_buffer(body)
+    ok = user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x00C2, 1, buf, 0x0002, 800, ctypes.byref(res))  # EM_REPLACESEL
+    if not ok:
+        return False
+    after = text_length(ctrl)
+    return after is not None and after != before or (not body and erase)
+
+
 def set_focus_control(hwnd, ctrl):
     """창 hwnd 안의 칸 ctrl에 포커스를 준다 (같은 창의 다른 칸을 눌렀어도 원래 칸으로)."""
     if not ctrl or ctrl == hwnd or not is_window(ctrl):
@@ -575,7 +636,8 @@ class Hotkeys:
         self._tid = 0
         self.failed = []
 
-    def register(self, toggle, hold, check=None, lookup=None, reg=None, redo=None, capture=None, recapture=None):
+    def register(self, toggle, hold, check=None, lookup=None, reg=None, redo=None, capture=None, recapture=None,
+                 pin=None):
         self.stop()
         ready = threading.Event()
         self.failed = []
@@ -605,6 +667,9 @@ class Hotkeys:
             if recapture and recapture.get("key") and not user32.RegisterHotKey(
                     None, 8, mods_of(recapture["mods"]) | MOD_NOREPEAT, vk_of(recapture["key"])):
                 self.failed.append("recapture")
+            if pin and pin.get("key") and not user32.RegisterHotKey(
+                    None, 9, mods_of(pin["mods"]) | MOD_NOREPEAT, vk_of(pin["key"])):
+                self.failed.append("pin")
             ready.set()
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -624,6 +689,8 @@ class Hotkeys:
                     self.callback("capture")
                 elif msg.wParam == 8:
                     self.callback("recapture")
+                elif msg.wParam == 9:
+                    self.callback("pin")
                 elif msg.wParam == 2:
                     self.callback("hold_start")
                     while user32.GetAsyncKeyState(hold_vk) & 0x8000:
@@ -637,6 +704,7 @@ class Hotkeys:
             user32.UnregisterHotKey(None, 6)
             user32.UnregisterHotKey(None, 7)
             user32.UnregisterHotKey(None, 8)
+            user32.UnregisterHotKey(None, 9)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()

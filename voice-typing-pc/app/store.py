@@ -37,6 +37,7 @@ DEFAULTS = {
     "hotkey_redo": {"mods": ["ctrl", "alt"], "key": "D"},   # 다시 말하기
     "hotkey_capture": {"mods": ["ctrl", "alt"], "key": "O"},   # 화면에서 골라 글자 읽어 넣기
     "hotkey_recapture": {"mods": ["ctrl", "alt"], "key": "P"},   # 같은 자리 다시 읽어 넣기
+    "hotkey_pin": {"mods": ["ctrl", "alt"], "key": "L"},   # 지금 칸을 말이 들어갈 곳으로 고정
     "my_name": "",              # 문구·서식의 {내 이름}
     "side_button": "",          # 마우스 옆 단추로 켜고 끄기: "" / x1 / x2
     "ui_scale": "보통",         # 작게 / 보통 / 크게 / 아주 크게
@@ -57,12 +58,13 @@ DEFAULTS = {
     "recent_apps": [],
     "first_run_done": False,
     "speaker_on": True,
-    "bar_buttons": ["mode", "mic", "phrases", "log", "settings", "close"],   # 막대 단추와 차례
+    "bar_buttons": ["mode", "mic", "pin", "phrases", "log", "settings", "close"],   # 막대 단추와 차례
     "idle_off": 60,
     "eng_terms": True,          # 한글 발음 영어 의학용어 → 영어 (의학용어 모드)
     "mixed_lang": False,        # 영어 섞어 말하기 (인식 엔진이 언어를 스스로 판단)             # 말이 없으면 자동으로 끄기까지 (초, 0 = 끄지 않음)         # 대화 요약에서 화자 구분 (의사·환자)    # 처음 실행 안내(마이크 설정)를 마쳤는지
     "engine": "auto",           # auto(이 PC 메모리에 맞춤) / accurate(정확, 큰 모델) / light(가벼움, 작은 모델) / fastest(아주 빠름)
     "engine_v4": True,
+    "pin_v1": True,
     "busy_v2": True,            # 1.1.76: 키보드·마우스를 써도 '처음 칸에 계속 넣기'를 기본으로 (한 번만)
     "engine_v5": True,          # 1.1.57: 변환이 더디다는 의견으로 '자동' = 빠르게 넣고 뒤에서 정확하게 고치기 (한 번만)          # 1.1.55: 4GB PC에서 버벅인다는 의견으로 '자동'을 기본으로 (한 번만)
     "engine_v2": True,
@@ -160,6 +162,13 @@ def load():
             if not saved.get("engine_v4") and data.get("engine") in ("accurate", "fast"):
                 data["engine"] = "auto"
             data["engine_v4"] = True
+            if not saved.get("pin_v1"):
+                # 1.1.79: 막대에 '칸 지정' 단추를 넣는다 (말하기 바로 뒤)
+                bb = list(data.get("bar_buttons") or [])
+                if "pin" not in bb:
+                    i = bb.index("mic") + 1 if "mic" in bb else len(bb)
+                    data["bar_buttons"] = bb[:i] + ["pin"] + bb[i:]
+                data["pin_v1"] = True
             if not saved.get("busy_v2"):
                 # '처음 칸에 계속 넣기'가 새 기본값: 예전 기본값(모아 두기)을 쓰던 사람만 바꾼다
                 if saved.get("busy_mode", "hold") == "hold":
