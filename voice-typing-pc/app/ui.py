@@ -2522,7 +2522,9 @@ class Editor:
             self.boxes.append(box)
             self.chunks.append([])
             row += 1
-        hint = ("고칠 곳이 있으면 고친 뒤 '넣기'(Ctrl+Enter)를 누르세요. 계속 말하면 뒤에 이어 붙습니다."
+        hint = ("원래 칸에 넣지 못한 말입니다. 고칠 곳은 고친 뒤 넣을 곳을 고르세요. '여기에 넣기'는 지금 쓰던 창에 넣습니다."
+                if away else
+                "고칠 곳이 있으면 고친 뒤 '넣기'(Ctrl+Enter)를 누르세요. 계속 말하면 뒤에 이어 붙습니다."
                 if not template else
                 "말하면 파란 테두리 칸에 들어갑니다. '다음 칸', '이전 칸', '넣기'라고 말해도 됩니다.")
         ttk.Label(body, text=hint, foreground="#5C6573").grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
