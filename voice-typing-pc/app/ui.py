@@ -761,8 +761,7 @@ class App:
         self.target, self.target_exe, self.target_title = hwnd, exe, title
         self.lock, self.lock_off = self.pin, False
         self._show_lock()
-        self._notice("이 칸에 넣습니다 · 바꿀 때까지 계속 (같은 칸에서 %s 다시 누르면 풀기)"
-                     % winio.hotkey_label(self.cfg.get("hotkey_pin") or {"mods": ["ctrl", "alt"], "key": "L"}), 4500)
+        self._notice("이 칸에 넣습니다 · 바꿀 때까지 계속", 4000)
         if self.cfg.get("sound_on", True) and not self.headless:
             winio.beep("on")
 
@@ -786,6 +785,10 @@ class App:
         show = None
         if pin is not None and not self.headless and winio.is_window(pin["hwnd"]) and not winio.is_iconic(pin["hwnd"]):
             rect = winio.window_rect(pin["hwnd"])
+            if rect and winio.user32.GetForegroundWindow() == pin["hwnd"] and winio.focus_control(pin["hwnd"]) == pin["ctrl"]:
+                car = winio.caret_screen(pin["hwnd"])       # 그 칸을 쓰는 중이면 글자 커서를 따라간다
+                if car:
+                    pin["off"] = (car[0] - rect[0], car[1] - rect[1])
             if rect:
                 x, y = rect[0] + pin["off"][0], rect[1] + pin["off"][1]
                 if winio.root_at(x + 2, y + 6) == pin["hwnd"]:
@@ -813,7 +816,7 @@ class App:
         d = self.pin_mark
         if d.state() == "withdrawn":
             d.deiconify()
-        pos = (show[0] - 22, show[1] - 6)
+        pos = (show[0] - 10, show[1] - 27)         # 글자 위에: 바늘 끝이 글자 커서 바로 위
         if pos != getattr(self, "_pin_pos", None):
             self._pin_pos = pos
             d.geometry("+%d+%d" % pos)
