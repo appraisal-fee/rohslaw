@@ -172,6 +172,7 @@ class App:
             if self.cfg.get("update_check", True):
                 root.after(8000, self._check_update)
             root.after(4000, self._cam_autostart)
+            root.after(2500, self._update_result)
             if not self.cfg.get("first_run_done"):
                 root.after(1200, lambda: self.open_settings(first_run=True))
         root.after(30, self._poll)
@@ -696,6 +697,20 @@ class App:
             win.pick_region()
         return win
 
+    def _update_result(self):
+        """지난번 '새 버전 설치' 결과를 알린다."""
+        res = updater.take_result()
+        if not res:
+            return
+        msg, ver = res
+        if msg == "ok":
+            self._notice("새 버전 %s으로 바꿨습니다 (설정·문구·사전은 그대로)" % (ver or ""), 6000)
+        else:
+            messagebox.showwarning("말로 쓰는 키보드 PC",
+                                   "새 버전을 설치하지 못했습니다: %s\n\n지금 쓰던 버전은 그대로 쓸 수 있습니다. "
+                                   "내려받기 페이지에서 설치 프로그램을 받아 '고쳐서 설치'를 고르면 새 버전으로 바뀝니다." % msg,
+                                   parent=self.root)
+
     def install_update(self, build, status=None, ask=True):
         """새 버전(작은 업데이트 파일)을 받아 프로그램을 덮어쓰고 다시 켠다. 설정·사전·문구는 그대로."""
         if not build or not getattr(sys, "frozen", False):
@@ -719,11 +734,13 @@ class App:
         def run():
             try:
                 updater.download_update(build, path, progress)
+                say("새 버전 설치 준비 중… (잠시 뒤 프로그램이 다시 켜집니다)")
+                updater.apply_update(path, "1.1.%d" % build)      # 미리 풀어 두고, 꺼지면 덮어쓰는 일을 맡긴다
             except Exception as e:  # noqa: BLE001
                 self._updating = False
-                say("새 버전을 받지 못했습니다: %s" % str(e)[:40])
+                say("새 버전을 설치하지 못했습니다: %s" % str(e)[:40])
                 return
-            self.root.after(0, lambda: (updater.apply_update(path, "1.1.%d" % build), self.quit()))
+            self.root.after(0, self.quit)
         threading.Thread(target=run, daemon=True).start()
         return True
 
