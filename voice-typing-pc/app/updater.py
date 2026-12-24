@@ -3,7 +3,7 @@ import json
 import re
 import urllib.request
 
-API = "https://api.github.com/repos/appraisal-fee/rohslaw/releases?per_page=50"
+REFS = "https://api.github.com/repos/appraisal-fee/rohslaw/git/matching-refs/tags/voice-typing-pc-v1.1."
 PAGE = "https://appraisal-fee.github.io/rohslaw/voice-typing/"
 TAG = re.compile(r"^voice-typing-pc-v1\.1\.(\d+)$")
 
@@ -18,14 +18,13 @@ def current_build():
 
 
 def latest_build(timeout=8):
-    req = urllib.request.Request(API, headers={"User-Agent": "MalloKeyboardPC", "Accept": "application/vnd.github+json"})
+    """가장 높은 voice-typing-pc-v1.1.N 번호. 태그 목록으로 찾아 배포가 많이 쌓여도 빠지지 않는다."""
+    req = urllib.request.Request(REFS, headers={"User-Agent": "MalloKeyboardPC", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         items = json.loads(r.read().decode("utf-8"))
     best = 0
     for it in items:
-        if it.get("draft") or it.get("prerelease"):
-            continue
-        m = TAG.match(it.get("tag_name") or "")
+        m = TAG.match((it.get("ref") or "").replace("refs/tags/", "", 1))
         if m:
             best = max(best, int(m.group(1)))
     return best
