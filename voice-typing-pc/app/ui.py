@@ -4044,13 +4044,13 @@ class SettingsWindow(tk.Toplevel):
         look.grid(row=4, column=0, columnspan=3, sticky="we", pady=(0, 10))
         cfg = self.app.cfg
         ttk.Label(look, text="화면 크기", width=14).grid(row=0, column=0, sticky="w", pady=4)
-        self.scale_combo = ttk.Combobox(look, values=[n for n, _f in UI_SCALES], state="readonly", width=12)
+        self.scale_combo = ttk.Combobox(look, values=[n for n, _f in UI_SCALES], state="readonly", width=20)
         self.scale_combo.set(cfg.get("ui_scale", "보통"))
         self.scale_combo.grid(row=0, column=1, sticky="w", pady=4)
         ttk.Label(look, text="막대·설정 창 글자가 함께 커집니다 (프로그램을 다시 켜면 적용)",
                   foreground="#5C6573").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=4)
         ttk.Label(look, text="막대 크기", width=14).grid(row=4, column=0, sticky="w", pady=4)
-        self.size_combo = ttk.Combobox(look, values=[t for _v, t in self.SIZE_CHOICES], state="readonly", width=12)
+        self.size_combo = ttk.Combobox(look, values=[t for _v, t in self.SIZE_CHOICES], state="readonly", width=20)
         self.size_combo.set(dict(self.SIZE_CHOICES).get(cfg.get("bar_size", "normal"), self.SIZE_CHOICES[0][1]))
         self.size_combo.grid(row=4, column=1, sticky="w", pady=4)
         ttk.Label(look, text="'작게'는 안내 글과 말하기·최소화(—) 단추만 둡니다", foreground="#5C6573").grid(
