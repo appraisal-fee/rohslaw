@@ -1,6 +1,7 @@
 """UI 자동화(UIA)로 웹 방식 프로그램(네이버웍스·웹 그룹웨어·Chrome·Edge·Electron 앱)의 입력 칸에
 창을 바꾸지 않고 글을 넣어 본다. 안전하게 될 때만 쓰고, 안 되면 False를 돌려준다 (그러면 원래 방식으로)."""
 import threading
+import time
 
 _lock = threading.Lock()
 _uia = None
@@ -101,16 +102,23 @@ def append(el, text):
             if len(before) > MAX_LEN:
                 return False
             want = before + text
-            vp.SetValue(want)
-            after = vp.CurrentValue or ""
             norm = lambda s: s.replace("\r\n", "\n").replace("\u00a0", " ").rstrip("\n")
+            vp.SetValue(want)
+            # 웹 프로그램은 바뀐 값을 조금 늦게 알려 준다: 바뀔 때까지 잠깐 기다린다
+            after = vp.CurrentValue or ""
+            end = time.monotonic() + 0.8
+            while norm(after) == norm(before) and time.monotonic() < end:
+                time.sleep(0.04)
+                after = vp.CurrentValue or ""
             if norm(after) == norm(want):
                 return True
-            if norm(after) != norm(before):
-                try:
-                    vp.SetValue(before)          # 이상하게 들어갔으면 되돌린다
-                except Exception:  # noqa: BLE001
-                    pass
+            if norm(after) == norm(before):
+                # 끝내 그대로: 들어가지 않은 것으로 본다 (그러면 원래 방식으로 넣는다)
+                return False
+            try:
+                vp.SetValue(before)              # 이상하게 들어갔으면 되돌린다
+            except Exception:  # noqa: BLE001
+                pass
             return False
         except Exception:  # noqa: BLE001
             return False
