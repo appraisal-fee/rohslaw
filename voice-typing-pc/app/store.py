@@ -44,6 +44,7 @@ DEFAULTS = {
     "esc_discard": True,        # 말하는 중 Esc: 방금 말 버리기
     "uia_insert": True,         # 웹 방식 메신저도 창을 바꾸지 않고 넣기 시도
     "app_pin": "",              # 고정한 프로그램(실행 파일 이름): 꺼도 기억
+    "app_pin_room": "",         # 그 프로그램에서 정한 대화방(창 제목, 안 읽은 수 뺌)
     "title_pin": True,          # 창 제목줄에 핀 단추 보이기
     "bar_size": "normal",       # 막대 크기: normal / small
     "bar_theme": "dark",        # 막대 색 (ui.THEMES)

@@ -864,7 +864,7 @@ class App:
         elif lk is self.pin:
             text = "고정 칸 → " + where
         elif lk.get("app"):
-            text = "고정 프로그램 → " + (name or where)
+            text = "고정 → " + name + (" · " + lk["room"] if lk.get("room") else "")
         else:
             text = "→ " + where
         self.lock_lbl.configure(text=self._fit_lock(text))
@@ -961,18 +961,30 @@ class App:
             winio.beep("on")
 
     # ── 프로그램 고정: 창 제목줄의 핀 단추로 그 프로그램을 말이 들어갈 곳으로 (꺼도 기억) ──
+    @staticmethod
+    def _room(title):
+        """창 제목에서 대화방 이름만: 앞의 안 읽은 수 '(3)'·'[3]'과 앞뒤 빈칸을 뗀다."""
+        return re.sub(r"^\s*[\(\[]\d+[\)\]]\s*", "", title or "").strip()
+
+    def _room_window(self, exe, room):
+        """그 프로그램에서 그 대화방(창 제목)인 창. 대화방을 정하지 않았으면 맨 앞 창."""
+        for h in winio.windows_of(exe):
+            if not room or self._room(winio.window_info(h)[1]) == room:
+                return h
+        return None
+
     def _app_lock_now(self):
         exe = self.cfg.get("app_pin") or ""
         if not exe:
             self.app_lock = None
             return None
-        if self.app_lock is None or self.app_lock["exe"] != exe:
-            self.app_lock = {"app": True, "exe": exe, "hwnd": None, "ctrl": None, "uia": None, "title": ""}
+        room = self.cfg.get("app_pin_room") or ""
+        if self.app_lock is None or self.app_lock["exe"] != exe or self.app_lock.get("room") != room:
+            self.app_lock = {"app": True, "exe": exe, "room": room, "hwnd": None, "ctrl": None, "uia": None, "title": room}
         lk = self.app_lock
-        if not winio.is_window(lk["hwnd"]):
-            wins = winio.windows_of(exe)
-            lk.update(hwnd=wins[0] if wins else None, ctrl=None, uia=None,
-                      title=winio.window_info(wins[0])[1] if wins else "")
+        if not winio.is_window(lk["hwnd"]) or (room and self._room(winio.window_info(lk["hwnd"])[1]) != room):
+            h = self._room_window(exe, room)
+            lk.update(hwnd=h, ctrl=None, uia=None)
         return lk
 
     def _show_app_pin(self):
@@ -982,8 +994,9 @@ class App:
             self._show_lock()
 
     def set_app_pin(self, exe, hwnd=None):
-        """프로그램을 고정하거나(exe) 푼다(빈 값). 지정한 칸이 있으면 프로그램 고정이 새 뜻이므로 칸 지정은 푼다."""
+        """프로그램(과 그 창의 대화방)을 고정하거나(exe) 푼다(빈 값). 지정한 칸이 있으면 칸 지정은 푼다."""
         self.cfg["app_pin"] = exe or ""
+        self.cfg["app_pin_room"] = self._room(winio.window_info(hwnd)[1]) if exe and hwnd else ""
         store.save(self.cfg)
         self.app_lock = None
         if exe:
@@ -995,7 +1008,7 @@ class App:
                 lk["uia"] = self._uia_of(hwnd, lk["ctrl"])
             self.lock, self.lock_off = lk, False
             self._show_lock()
-            self._notice("이 프로그램에 넣습니다 · 프로그램을 꺼도 기억 (핀을 다시 누르면 풀기)", 4000)
+            self._notice("이 창(대화방)에 넣습니다 · 프로그램을 꺼도 기억 (핀을 다시 누르면 풀기)", 4000)
             if self.cfg.get("sound_on", True) and not self.headless:
                 winio.beep("on")
         else:
@@ -1019,7 +1032,7 @@ class App:
         except Exception:  # noqa: BLE001
             return
         lk = self.app_lock
-        if lk is not None and fg and exe == lk["exe"]:
+        if lk is not None and fg and exe == lk["exe"] and (not lk.get("room") or self._room(title) == lk["room"]):
             ctrl = winio.focus_control(fg)
             if fg != lk["hwnd"] or ctrl != lk["ctrl"]:
                 lk.update(hwnd=fg, ctrl=ctrl, title=title)
@@ -1065,15 +1078,19 @@ class App:
         if geo != getattr(self, "_tpin_geo", None):
             self._tpin_geo = geo
             d.geometry(geo)
-        if fg != self._tpin_for or size != self._tpin_size or exe != getattr(self, "_tpin_exe", None):
-            self._tpin_for, self._tpin_size, self._tpin_exe = fg, size, exe
+        title = winio.window_info(fg)[1]
+        if (fg != self._tpin_for or size != self._tpin_size or exe != getattr(self, "_tpin_exe", None)
+                or title != getattr(self, "_tpin_title", None)):
+            self._tpin_for, self._tpin_size, self._tpin_exe, self._tpin_title = fg, size, exe, title
             self._tpin_draw(fg)
 
     def _tpin_draw(self, fg):
         if self.tpin is None or not fg:
             return
         c, n = self._tpin_canvas, self._tpin_size
-        pinned = bool(self.cfg.get("app_pin")) and getattr(self, "_tpin_exe", None) == self.cfg.get("app_pin")
+        pinned = (bool(self.cfg.get("app_pin")) and getattr(self, "_tpin_exe", None) == self.cfg.get("app_pin")
+                  and (not self.cfg.get("app_pin_room")
+                       or self._room(winio.window_info(fg)[1]) == self.cfg.get("app_pin_room")))
         c.delete("all")
         c.configure(bg="#FDE2E2" if pinned else "#F3F4F6")
         k = n / 22.0
@@ -1086,11 +1103,12 @@ class App:
         hwnd = self._tpin_for
         if not hwnd:
             return
-        exe = winio.window_info(hwnd)[0]
-        if exe and exe == self.cfg.get("app_pin"):
-            self.set_app_pin("")
+        exe, title = winio.window_info(hwnd)
+        same_room = not self.cfg.get("app_pin_room") or self._room(title) == self.cfg.get("app_pin_room")
+        if exe and exe == self.cfg.get("app_pin") and same_room:
+            self.set_app_pin("")                 # 같은 대화방의 핀을 다시 누르면 풀기
         elif exe:
-            self.set_app_pin(exe, hwnd)
+            self.set_app_pin(exe, hwnd)          # 다른 프로그램·다른 대화방이면 거기로 바꾸기
 
     def _unpin(self, msg=None):
         was = self.pin
@@ -1160,8 +1178,8 @@ class App:
         if not fg or pid == os.getpid():
             return False
         if self.lock.get("app"):
-            # 고정한 프로그램: 그 프로그램 안이면 어느 창·칸이든 그대로 넣는다
-            return _exe != self.lock["exe"]
+            # 고정한 프로그램: 그 대화방(창) 안이면 어느 칸이든 그대로 넣는다
+            return _exe != self.lock["exe"] or bool(self.lock.get("room")) and self._room(_title) != self.lock["room"]
         if fg != self.lock["hwnd"]:
             return True
         ctrl = self.lock.get("ctrl")
@@ -1174,7 +1192,7 @@ class App:
         if lk.get("app"):
             try:
                 fg, exe, title, _pid = winio.foreground()
-                if exe == lk["exe"]:
+                if exe == lk["exe"] and (not lk.get("room") or self._room(title) == lk["room"]):
                     self.target, self.target_exe, self.target_title = fg, exe, title   # 그 프로그램을 쓰는 중: 지금 창
                     return
             except Exception:  # noqa: BLE001
@@ -1198,9 +1216,10 @@ class App:
     def _deliver_away(self, text, eff, live_old):
         """고정해 둔 칸에 넣고, 쓰던 곳으로 바로 되돌아온다. 넣었으면 True."""
         lk = self.lock
-        if lk.get("app") and not winio.is_window(lk["hwnd"]):
-            wins = winio.windows_of(lk["exe"])          # 프로그램을 다시 켰으면 그 창을 찾는다
-            lk.update(hwnd=wins[0] if wins else None, ctrl=None, uia=None)
+        if lk.get("app") and (not winio.is_window(lk["hwnd"]) or
+                              lk.get("room") and self._room(winio.window_info(lk["hwnd"])[1]) != lk["room"]):
+            # 프로그램을 다시 켰거나 창이 다른 대화방으로 바뀌었으면, 정한 대화방 창을 다시 찾는다 (없으면 모아 둔다)
+            lk.update(hwnd=self._room_window(lk["exe"], lk.get("room")), ctrl=None, uia=None)
         if not winio.is_window(lk["hwnd"]) or winio.blocked_by_admin(lk["hwnd"]):
             return False
         ctrl = lk.get("ctrl")

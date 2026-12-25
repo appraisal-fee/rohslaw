@@ -1134,6 +1134,49 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
         app._tpin_exe = "notepad.exe"
         app._tpin_click()
         report.append("핀 다시 누름 → 풀림 %r" % (app.cfg.get("app_pin") == ""))
+        # 대화방이 여러 개: 같은 프로그램의 창 두 개(방1·방2) 중 방1에 고정 → 방2를 쓰는 중에도 방1로, 방1을 닫으면 모아 둠
+        import tempfile
+        tdir = tempfile.mkdtemp()
+        files = []
+        for nm in ("방1.txt", "방2.txt"):
+            fp = os.path.join(tdir, nm)
+            open(fp, "w", encoding="utf-8").close()
+            files.append(fp)
+        r1 = subprocess.Popen(["notepad.exe", files[0]])
+        g1 = np_window(r1.pid)
+        r2 = subprocess.Popen(["notepad.exe", files[1]])
+        g2 = np_window(r2.pid)
+        pump(0.8)
+        app._tpin_for = g1
+        app._tpin_click()
+        report.append("방1 고정: 프로그램 %r, 대화방 %r, 막대 %r" % (
+            app.cfg.get("app_pin"), app.cfg.get("app_pin_room"), app.lock_lbl.cget("text")))
+        winio.focus_window(g2)
+        pump(0.6)
+        app._set_lock()
+        app.last_out = ""
+        app._put("방1로 가야 함.")
+        pump(0.6)
+        report.append("방2를 쓰는 중 넣기: 방1 %r, 방2 %r" % (np_text(g1), np_text(g2)))
+        winio.focus_window(g1)
+        pump(0.6)
+        app.last_out = ""
+        app._put("방1에서 바로.")
+        pump(0.6)
+        report.append("방1을 쓰는 중 넣기: 방1 %r" % np_text(g1))
+        r1.kill()
+        pump(0.8)
+        winio.focus_window(g2)
+        pump(0.6)
+        app.last_out = ""
+        app._put("방1이 닫힘.")
+        pump(0.6)
+        report.append("방1을 닫은 뒤: 모아 둔 글 창 %r, 방2 %r" % (app.editor is not None, np_text(g2)))
+        if app.editor is not None:
+            app.editor.close()
+            app.editor = None
+        r2.kill()
+        app.set_app_pin("")
         for pp in (p2, pc):
             pp.kill()
         app.dictation.is_listening = real_listen
