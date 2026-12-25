@@ -214,6 +214,7 @@ class App:
             self._show_idle()
         else:
             self._status("인식 엔진을 준비하는 중입니다…", DOT_BUSY)
+            engine.THREAD_CAP = 2 if self.cfg.get("save_cpu") else None
             self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
             if failed:
                 root.after(300, lambda: self._warn_hotkeys(failed))
@@ -236,7 +237,7 @@ class App:
                                "live": bool(self.cfg.get("live_type")),
                                "gate_db": self.gate_level(),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None,
-                               "refine": self.cfg.get("refine", "auto"),
+                               "refine": self.cfg.get("refine", "auto"), "save_cpu": bool(self.cfg.get("save_cpu")),
                                "mic_warm": bool(self.cfg.get("mic_warm", True)),
                                "early": bool(self.cfg.get("early_text", True))}
         if not self.cfg.get("mic_warm", True) and not self.dictation.is_listening():
@@ -963,8 +964,9 @@ class App:
     # ── 프로그램 고정: 창 제목줄의 핀 단추로 그 프로그램을 말이 들어갈 곳으로 (꺼도 기억) ──
     @staticmethod
     def _room(title):
-        """창 제목에서 대화방 이름만: 앞의 안 읽은 수 '(3)'·'[3]'과 앞뒤 빈칸을 뗀다."""
-        return re.sub(r"^\s*[\(\[]\d+[\)\]]\s*", "", title or "").strip()
+        """창 제목에서 대화방 이름만: 안 읽은 수 '(3)'·'[3]', 바뀜 표시 '*'·'●', 앞뒤 빈칸을 뗀다."""
+        t = re.sub(r"^[\s*●•]*(?:[\(\[]\d+\+?[\)\]])?[\s*●•]*", "", title or "")     # 앞의 안 읽은 수·바뀜 표시(*)
+        return re.sub(r"[\s*●•]+$", "", t).strip()
 
     def _room_window(self, exe, room):
         """그 프로그램에서 그 대화방(창 제목)인 창. 대화방을 정하지 않았으면 맨 앞 창."""
@@ -2944,7 +2946,8 @@ class App:
     def apply_settings(self, new):
         engine_changed = (new.get("engine", self.cfg["engine"]) != self.cfg["engine"]
                           or bool(new.get("mixed_lang", self.cfg.get("mixed_lang"))) != bool(self.cfg.get("mixed_lang"))
-                          or new.get("refine", self.cfg.get("refine", "auto")) != self.cfg.get("refine", "auto"))
+                          or new.get("refine", self.cfg.get("refine", "auto")) != self.cfg.get("refine", "auto")
+                          or bool(new.get("save_cpu", self.cfg.get("save_cpu"))) != bool(self.cfg.get("save_cpu")))
         self.cfg.update(new)
         store.save(self.cfg)
         self._sync_audio()
@@ -2953,6 +2956,7 @@ class App:
             self.dictation.stop()
             self.ready = False
             self._status("인식 엔진을 바꾸는 중입니다…", DOT_BUSY)
+            engine.THREAD_CAP = 2 if self.cfg.get("save_cpu") else None
             self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
         elif not self.dictation.is_listening():
             self._show_idle()
@@ -3608,8 +3612,12 @@ class SettingsWindow(tk.Toplevel):
             self.hk[key] = (vars_, combo)
 
         self.v_engine = tk.StringVar(value=cfg["engine"])
-        self._radio_row(tab, 2, "인식 방식", self.v_engine,
-                        (("auto", "자동"), ("accurate", "정확"), ("light", "가벼움"), ("sensevoice", "빠름")))
+        ttk.Label(tab, text="인식 방식", width=20).grid(row=2, column=0, sticky="w", pady=6)
+        self.engine_combo = ttk.Combobox(tab, values=[t for _v, t in self.ENGINE_CHOICES], state="readonly")
+        self.engine_combo.set(dict(self.ENGINE_CHOICES).get(cfg["engine"], self.ENGINE_CHOICES[0][1]))
+        self.engine_combo.grid(row=2, column=1, columnspan=4, sticky="we", pady=6)
+        self.engine_combo.bind("<<ComboboxSelected>>", lambda e: self.v_engine.set(
+            {t: v for v, t in self.ENGINE_CHOICES}.get(self.engine_combo.get(), "auto")))
         self.v_input = tk.StringVar(value=cfg["input_mode"])
         self._radio_row(tab, 3, "글자 넣는 방식", self.v_input,
                         (("type", "직접 입력 (기본)"), ("paste", "붙여넣기")))
@@ -4510,6 +4518,11 @@ class SettingsWindow(tk.Toplevel):
         self.refine_combo.set(dict(self.REFINE_CHOICES).get(cfg.get("refine", "auto"), self.REFINE_CHOICES[0][1]))
         self.refine_combo.grid(row=r, column=1, sticky="w", pady=6)
         r += 1
+        self.v_save = tk.BooleanVar(value=bool(cfg.get("save_cpu")))
+        ttk.Label(tab, text="아껴 쓰기", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="다른 프로그램이 느려지지 않게: 뒤에서 고치기 끄고 인식에 코어 2개만 쓰기",
+                        variable=self.v_save).grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
+        r += 1
         self.v_warm = tk.BooleanVar(value=bool(cfg.get("mic_warm", True)))
         ttk.Label(tab, text="마이크 미리 열기", width=20).grid(row=r, column=0, sticky="w", pady=6)
         ttk.Checkbutton(tab, text="누르자마자 듣도록 마이크를 열어 둡니다 (윈도우에 마이크 사용 표시가 계속 보임)",
@@ -4530,6 +4543,11 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     END_CHOICES = ((0.45, "짧게"), (0.7, "보통 (기본)"), (1.0, "길게"), (1.3, "아주 길게"))
+    ENGINE_CHOICES = (("auto", "자동 — 빠르게 넣고, 성능 좋은 PC면 뒤에서 더 정확하게 고침 (기본)"),
+                      ("sensevoice", "빠름 — 빠른 엔진만"),
+                      ("tiny", "아주 가벼움 — 메모리·CPU를 가장 적게 씀 (한국어 전용)"),
+                      ("light", "가벼움 — 위스퍼 작은 모델 (느림)"),
+                      ("accurate", "정확 — 위스퍼 큰 모델 (무거움)"))
     REFINE_CHOICES = (("auto", "자동 (성능 좋은 PC에서만, 기본)"), ("on", "늘 고치기 (정확, 느린 PC는 버벅임)"),
                       ("off", "안 함 (가장 빠름)"))
     IDLE_CHOICES = ((0, "끄지 않음"), (30, "30초"), (60, "1분"), (120, "2분"), (300, "5분"), (600, "10분"))
@@ -4548,6 +4566,7 @@ class SettingsWindow(tk.Toplevel):
                                  "pause_secs": int(self.pause_combo.get().rstrip("초") or 2),
                                  "speaker_on": bool(self.v_spk.get()),
                                  "refine": {t: v for v, t in self.REFINE_CHOICES}.get(self.refine_combo.get(), "auto"),
+                                 "save_cpu": bool(self.v_save.get()),
                                  "mic_warm": bool(self.v_warm.get()),
                                  "early_text": bool(self.v_early.get()),
                                  "idle_off": {t: v for v, t in self.IDLE_CHOICES}.get(self.idle_combo.get(), 60)})

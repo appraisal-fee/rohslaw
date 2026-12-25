@@ -24,8 +24,13 @@ def model_dir():
     return os.path.join(base, "models")
 
 
+THREAD_CAP = None     # 아껴 쓰기: 인식에 쓰는 코어 수 상한 (불러오기 전에 정한다)
+
+
 def _threads():
     n = os.cpu_count() or 2
+    if THREAD_CAP:
+        return max(1, min(THREAD_CAP, n))     # '아껴 쓰기': 다른 프로그램이 먼저 돌도록 코어를 적게 쓴다
     # 논리 코어가 많으면 하이퍼스레딩이 섞여 있으므로 절반(실제 코어 수 가까이)만 쓴다.
     return max(1, min(8, n // 2 if n >= 8 else min(4, n)))
 
@@ -187,6 +192,8 @@ LIGHT_RAM_GB = 6.5     # 이보다 메모리가 적은 PC는 '자동'에서 가�
 
 def resolve_kind(kind, mdir=None):
     """'자동'을 이 PC에 맞는 실제 방식으로 바꾼다."""
+    if kind == "tiny":
+        return "tiny" if has_fastest(mdir) else "sensevoice"
     if kind == "fast":
         kind = "light"           # 예전 설정 '빠름'
     if kind == "fastest":
@@ -209,6 +216,8 @@ def resolve_kind(kind, mdir=None):
 def load_recognizer(kind, mdir=None, lang="ko"):
     """lang='ko'이면 한국어로 고정, ''이면 말마다 언어를 스스로 판단 (영어 섞어 말하기)."""
     mdir = mdir or model_dir()
+    if kind == "tiny" and has_fastest(mdir):
+        return _zipformer(mdir)          # 아주 가벼움: 한국어 전용 Zipformer (메모리·CPU 가장 적게)
     if kind == "fastest" and has_fastest(mdir):
         return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
     kind = resolve_kind(kind, mdir)
@@ -489,7 +498,7 @@ class Dictation:
                 # 첫 인식이 느리지 않도록 미리 한 번 돌려 둔다.
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
                 # 미리보기는 늘 가벼운 한국어 모델로 돌린다: 미리보기가 본 인식을 붙잡아 글이 늦게 들어가는 일을 막는다.
-                quick = rec if resolve_kind(kind) in ("auto", "sensevoice", "fastest") else None
+                quick = rec if resolve_kind(kind) in ("auto", "sensevoice", "fastest", "tiny") else None
                 # 실시간 입력이 켜져 있으면 막대 미리보기는 실시간 글로 보여 주므로 미리보기 모델을 따로 띄우지 않는다 (메모리 약 140MB 절약).
                 if quick is None and has_fastest() and not self.opts.get("live"):
                     try:
@@ -503,7 +512,7 @@ class Dictation:
                 if self.opts.get("mic_warm"):
                     self._warm_mic()            # 마이크를 미리 열어 두어 누르자마자 듣는다
                 refine = self.opts.get("refine", "auto")
-                want = refine == "on" or (refine == "auto" and strong_pc())
+                want = (refine == "on" or (refine == "auto" and strong_pc())) and not self.opts.get("save_cpu")
                 if resolve_kind(kind) == "auto" and want:
                     # 정확한 모델은 준비가 끝난 뒤 뒤에서 불러온다 (그동안에도 빠른 인식으로 바로 쓸 수 있다).
                     try:
