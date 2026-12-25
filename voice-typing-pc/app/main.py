@@ -252,7 +252,7 @@ def uishot(out_dir):
     app.settings.first_run = False
     app.settings.destroy()
     app.open_settings()
-    book = app.settings.winfo_children()[0]
+    book = app.settings.book
     for i, name in enumerate(("3-general", "3b-extra", "3h-keys", "3e-sound", "3c-apps", "3f-bar", "3g-safety", "4-phrases", "4b-templates", "5-dict",
                               "6-medical", "6c-ai", "6b-move", "7-about")):
         book.select(i)
@@ -311,7 +311,59 @@ def uishot(out_dir):
     report.append("날짜·숫자: %s → %s" % (sample, numfmt.apply(sample, "dot")))
     app.settings._app_dialog(None, lambda r: None)
     shot("3d-appdialog")
+    for w in app.settings.winfo_children():
+        if isinstance(w, tk.Toplevel):
+            w.destroy()
+    # 설정 찾기
+    try:
+        app.settings.find_var.set("비밀번호")
+        pump(0.4)
+        shot("3i-find")
+        report.append("설정 찾기 '비밀번호': %r" % [h[2] for h in getattr(app.settings, "_find_hits", [])][:5])
+        app.settings._find_go(0)
+        pump(0.4)
+        shot("3j-find-go")
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("설정 찾기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
     app.settings.destroy()
+    # 처음 길잡이 다섯 단계
+    try:
+        g = app.open_guide()
+        for i in range(5):
+            pump(0.3)
+            shot("0g-guide-%d" % (i + 1))
+            g.go(1) if i < 4 else None
+        g.finish()
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("길잡이 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+    # 개인정보 경고 · 한영 바꾸기 · 자동 채움 · 고친 것 찾기 · 내 단어 목록 · 문제 보고서
+    try:
+        import hanen
+        app.target_exe, app.target_title = "naverworks.exe", "김간호사"
+        app._privacy_test = "mask"
+        report.append("개인정보 가리기(메신저): %r" % app._privacy_check("환자 주민번호 900101-1234567, 연락처 010-1234-5678 입니다."))
+        app.target_exe, app.target_title = "notepad.exe", "메모"
+        report.append("개인정보(메신저 아님): %r" % app._privacy_check("900101-1234567"))
+        app._privacy_test = None
+        report.append("한영 바꾸기: %r %r" % (hanen.convert("dkssudgktpdy"), hanen.convert("안녕")))
+        app.cfg["my_dept"], app.cfg["my_phone"] = "원무팀", "2349"
+        report.append("자동 채움: %s" % app.fill_vars("{오늘}({요일}) 어제 {어제} 내일 {내일} {부서} {내 전화}"))
+        report.append("고친 것 찾기: %r" % app.learn_pairs("처방: 암노디핀을 복용, 반코미신 투여", "처방: 암로디핀을 복용, 반코마이신 투여",
+                                                        "암노디핀을 복용, 반코미신 투여"))
+        app.cfg["dict"] = [["암노디핀", "암로디핀"], ["반코미신", "반코마이신"]]
+        hp = app._write_hotwords()
+        n = sum(1 for _ in open(hp, encoding="utf-8")) if hp else 0
+        report.append("내 단어 목록: %s줄 (첫 줄 %r)" % (n, open(hp, encoding="utf-8").readline().strip() if hp else None))
+        app.cfg["dict"] = []
+        import report as rpt
+        import zipfile
+        rp = rpt.make(app, os.environ.get("TEMP", "."))
+        report.append("문제 보고서: %s, 들어 있는 것 %r" % (os.path.basename(rp), zipfile.ZipFile(rp).namelist()))
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("새 기능 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
     # 글자 넣기 시험: 입력 칸을 띄워 놓고 한글·영문·숫자·줄바꿈을 넣어 본다.
     win = tk.Toplevel(root)
@@ -1200,6 +1252,72 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
     except Exception as e:  # noqa: BLE001
         import traceback
         report.append("휴대폰 받기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+
+    # 고친 것 자동 학습 (메모장) · 비밀번호 칸 막기 (윈폼 비밀번호 칸)
+    try:
+        import ctypes
+        import subprocess
+        u32 = winio.user32
+        app.headless, app._learn_test = False, True
+        app.cfg["busy_mode"], app.cfg["live_type"], app.cfg["input_mode"] = "type", False, "type"
+        app.pin, app.lock, app.app_lock, app.cfg["app_pin"] = None, None, None, ""
+        pn = subprocess.Popen(["notepad.exe"])
+        hn = None
+        for _ in range(40):
+            pump(0.2)
+            for h in winio.windows_of("notepad.exe"):
+                hn = h
+            if hn:
+                break
+        en = u32.FindWindowExW(ctypes.c_void_p(hn), None, "Edit", None)
+        winio.focus_window(hn)
+        winio.set_focus_control(hn, en)
+        pump(0.6)
+        app.last_out, app.history = "", []
+        app._put("처방: 암노디핀을 복용.")
+        pump(0.8)
+        cur = winio.get_text(en) or ""
+        u32.SendMessageW(ctypes.c_void_p(en), 0x000C, 0, ctypes.c_wchar_p(cur.replace("암노디핀", "암로디핀")))
+        asked = []
+        real_ask = app._learn_ask
+        app._learn_ask = lambda pairs: asked.append(pairs)
+        app._learn_check()
+        app._learn_ask = real_ask
+        report.append("고친 것 자동 학습 (메모장): 넣은 글 %r → 물은 것 %r" % (cur, asked))
+        app._learn_ask([["암노디핀", "암로디핀"]])
+        pump(0.4)
+        shot("9j-learn-ask")
+        try:
+            app._learn_win.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+        pn.kill()
+        ps = os.path.join(os.environ.get("TEMP", "."), "pwform.ps1")
+        with open(ps, "w", encoding="utf-8-sig") as f:
+            f.write("Add-Type -AssemblyName System.Windows.Forms\n$f = New-Object Windows.Forms.Form\n$f.Text = 'pwtest'\n"
+                    "$t = New-Object Windows.Forms.TextBox\n$t.UseSystemPasswordChar = $true\n$t.Width = 200\n$f.Controls.Add($t)\n"
+                    "$f.Add_Shown({ $f.Activate(); $t.Focus() })\n[void]$f.ShowDialog()\n")
+        pp = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps])
+        hp = None
+        for _ in range(60):
+            pump(0.25)
+            hp = u32.FindWindowW(None, "pwtest")
+            if hp:
+                break
+        winio.focus_window(hp)
+        pump(0.8)
+        ctl = winio.focus_control(hp)
+        blocked = app._password_target()
+        app.last_out = ""
+        app._put("비밀번호 말함")
+        pump(0.5)
+        report.append("비밀번호 칸: 찾음 %r (칸 종류 %s), 넣은 글자 수 %r" % (blocked, winio.class_name(ctl or 0), winio.text_length(ctl) if ctl else None))
+        pp.kill()
+        app.headless, app._learn_test = True, False
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("학습·비밀번호 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+        app.headless = True
 
     # 마우스 옆 단추: 가로채서(뒤로 가기 막기) 누름·뗌을 알리는가
     try:

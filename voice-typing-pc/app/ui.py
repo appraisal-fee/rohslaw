@@ -200,6 +200,11 @@ class App:
         root.option_add("*Font", FONT)
         ttk.Style().configure(".", font=FONT)
         self._build_bar()
+        try:
+            import report
+            report.install_hooks(self.root)
+        except Exception:  # noqa: BLE001
+            pass
 
         medterms.DRUG_USER_DIR = store.data_dir()
         self.dictation = engine.Dictation(lambda kind, value: self.events.put((kind, value)))
@@ -215,6 +220,7 @@ class App:
         else:
             self._status("인식 엔진을 준비하는 중입니다…", DOT_BUSY)
             engine.THREAD_CAP = 2 if self.cfg.get("save_cpu") else None
+            engine.HOTWORDS = self._write_hotwords()
             self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
             if failed:
                 root.after(300, lambda: self._warn_hotkeys(failed))
@@ -229,14 +235,16 @@ class App:
             if self.cfg.get("phone_link"):
                 root.after(3000, lambda: self.set_phone_link(True, quiet=True))
             if not self.cfg.get("first_run_done"):
-                root.after(1200, lambda: self.open_settings(first_run=True))
+                root.after(1200, self.open_guide)
         root.after(30, self._poll)
 
     def _sync_audio(self):
         self.dictation.opts = {"agc": bool(self.cfg.get("agc", True)), "denoise": bool(self.cfg.get("denoise")),
                                "preview": bool(self.cfg.get("preview", True)),
                                "end_wait": float(self.cfg.get("end_wait", 0.7)),
-                               "live": bool(self.cfg.get("live_type")),
+                               "live": bool(self.cfg.get("live_type")) and not self._my_voice_only(),
+                               "my_voice": store.load_voice() if self._my_voice_only() else None,
+                               "my_voice_only": self._my_voice_only(),
                                "gate_db": self.gate_level(),
                                "speaker": bool(self.cfg.get("speaker_on", True)) and getattr(self, "summary", None) is not None,
                                "refine": self.cfg.get("refine", "auto"), "save_cpu": bool(self.cfg.get("save_cpu")),
@@ -256,11 +264,17 @@ class App:
         return float(base) + self.GATE_OFFSET[level]
 
     def _register_hotkeys(self):
+        self._hk_failed = None
+        failed = self._register_hotkeys_raw()
+        self._hk_failed = failed
+        return failed
+
+    def _register_hotkeys_raw(self):
         return self.hotkeys.register(self.cfg["hotkey_toggle"], self.cfg["hotkey_hold"], self.cfg.get("hotkey_check"),
                                      self.cfg.get("hotkey_lookup"), self.cfg.get("hotkey_register"),
                                      self.cfg.get("hotkey_redo"), self.cfg.get("hotkey_capture"),
                                      self.cfg.get("hotkey_recapture"), self.cfg.get("hotkey_pin"),
-                                     self.cfg.get("hotkey_autolock"))
+                                     self.cfg.get("hotkey_autolock"), self.cfg.get("hotkey_hanen"))
 
     # ───────────────────────── 떠 있는 막대 ─────────────────────────
 
@@ -707,6 +721,8 @@ class App:
             self._refine(*value)
         elif kind == "refine_ready":
             pass
+        elif kind == "other_voice":
+            self._notice("다른 사람 목소리로 보여 넣지 않았습니다 (닮은 정도 %.2f)" % value, 2500)
         elif kind == "seg_done":
             if self.live_pending is not None:      # 최종 글 없이 끝난 덩이: 실시간 글을 지운다
                 self._live_clear_windows()
@@ -737,6 +753,8 @@ class App:
             self.pin_here()
         elif kind == "autolock":
             self.toggle_autolock()
+        elif kind == "hanen":
+            self.hanen_selection()
         elif kind == "camin":
             self._camin(*value)
         elif kind == "recapture":
@@ -1666,6 +1684,9 @@ class App:
                 eff["newline"] = r[3]
             if len(r) > 4 and str(r[4]).strip():
                 eff["vital_order"] = str(r[4]).strip()
+            for i, k in ((5, "punct"), (6, "end_dot"), (7, "privacy")):
+                if len(r) > i and r[i]:
+                    eff[k] = r[i]
             break
         return eff
 
@@ -1721,8 +1742,8 @@ class App:
             fg = winio.foreground()[0]
         except Exception:  # noqa: BLE001
             fg = None
-        if self._lock_away():
-            return            # 다른 곳을 쓰는 중: 실시간 글은 멈추고, 말이 끝나면 처음 칸에 한 번에 넣는다
+        if self._lock_away() or self._password_target():
+            return            # 다른 곳을 쓰는 중(또는 비밀번호 칸): 실시간 글은 멈추고, 말이 끝나면 처음 칸에 한 번에 넣는다
         if not self.live_typed:
             self._note_target()
             self.live_target = fg
@@ -1821,7 +1842,8 @@ class App:
     def _process(self, raw):
         """받아쓴 말 → 넣을 글 (교정 사전·숫자·의학용어·맞춤법)."""
         eff = self.rule()
-        out = textproc.apply(textproc.drop_repeat_tail(raw), self.cfg["dict"], self.cfg["punct"])
+        punct = self.cfg["punct"] if eff.get("punct") not in ("on", "off") else eff["punct"] == "on"
+        out = textproc.apply(textproc.drop_repeat_tail(raw), self.all_dict(), punct)
         if self.cfg.get("numfmt", True):
             out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
         if eff["medical"]:
@@ -1830,7 +1852,96 @@ class App:
                 out = engterms.terms().apply(out)
         if self.cfg.get("grammar", True):
             out = grammar.fix_text(out)[0]
+        if eff.get("end_dot") == "drop":
+            out = re.sub(r"(?<=[가-힣a-zA-Z0-9])\.(\s*)$", r"\1", out)        # 메신저: 끝 마침표 빼기
         return out
+
+    def all_dict(self):
+        """교정 사전: 내 사전 + 팀 공용 사전(공유 폴더 파일). 내 것이 앞선다."""
+        mine = [list(x) for x in self.cfg.get("dict") or []]
+        have = {x[0] for x in mine if x}
+        return mine + [list(x) for x in self.shared().get("dict", []) if x and x[0] not in have]
+
+    def add_shared_dict(self, pairs):
+        """팀 공용 사전에 낱말을 올린다 (공유 폴더 파일에 더한다). 올린 개수 또는 오류 문장."""
+        path = (self.cfg.get("shared_path") or "").strip()
+        if not path:
+            return "설정 › 문구 탭에서 '공용 파일'(공유 폴더)을 먼저 정해 주세요."
+        try:
+            try:
+                with open(path, encoding="utf-8-sig") as f:
+                    obj = json.load(f)
+            except FileNotFoundError:
+                obj = {"kind": "malo-keyboard-pc-shared", "phrases": [], "templates": []}
+            cur = store._pairs(obj.get("dict"))
+            have = {x[0] for x in cur}
+            new = [list(p) for p in pairs if p and p[0] and p[0] not in have]
+            obj["dict"] = cur + new
+            tmp = path + ".tmp%d" % os.getpid()
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(obj, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, path)          # 다른 PC가 읽다 반쯤 쓴 파일을 보지 않게 한 번에 바꾼다
+            self._shared = None
+            return len(new)
+        except OSError as e:
+            return "공용 파일에 쓰지 못했습니다: %s" % e
+
+    def refresh_hotwords_later(self):
+        """사전이 바뀌면 잠시 뒤 낱말 목록을 다시 쓰고, '아주 가벼움' 엔진이면 다시 불러 바로 적용한다."""
+        if getattr(self, "_hot_job", None):
+            self.root.after_cancel(self._hot_job)
+        self._hot_job = self.root.after(3000, self._refresh_hotwords)
+
+    def _refresh_hotwords(self):
+        self._hot_job = None
+        path = os.path.join(store.data_dir(), "hotwords.txt")
+        try:
+            with open(path, encoding="utf-8") as f:
+                old = f.read()
+        except OSError:
+            old = None
+        new_path = self._write_hotwords()
+        try:
+            with open(path, encoding="utf-8") as f:
+                new = f.read() if new_path else None
+        except OSError:
+            new = None
+        if old == new or self.headless or self.dictation.is_listening():
+            return
+        if engine.resolve_kind(self.cfg["engine"]) == "tiny":
+            self.ready = False
+            self._status("내 단어를 적용하는 중입니다…", DOT_BUSY)
+            engine.HOTWORDS = new_path
+            self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
+
+    def _write_hotwords(self):
+        """내 단어 우선 인식: 교정 사전(내·팀)의 바꿀 말, 내 의학용어, 원내 약품, 자주 쓰는 약 이름을 목록 파일로."""
+        if not self.cfg.get("hotwords", True):
+            return None
+        words = []
+        for pair in self.all_dict() + [list(x) for x in self.cfg.get("med_terms") or []]:
+            if len(pair) > 1:
+                words.append(str(pair[1]))
+        for path in (medterms.user_drug_file(store.data_dir()), os.path.join(os.path.dirname(medterms.__file__), "data", "drug_core.txt")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    words += [w.strip() for w in f if w.strip() and not w.startswith("#")]
+            except OSError:
+                pass
+        seen, out = set(), []
+        for w in words:
+            w = re.sub(r"[^가-힣a-zA-Z0-9 ]", " ", w).strip()
+            w = re.sub(r"\s+", " ", w)
+            if 2 <= len(w) <= 20 and re.search(r"[가-힣]", w) and w not in seen:
+                seen.add(w)
+                out.append(w)
+        path = os.path.join(store.data_dir(), "hotwords.txt")
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(out[:3000]) + "\n")
+        except OSError:
+            return None
+        return path if out else None
 
     def _refine(self, uid, raw):
         """빠른 인식으로 넣은 글을 정확한 모델이 다시 들은 글로 고친다.
@@ -1912,11 +2023,250 @@ class App:
             return
         if attach and self.last_out and not self.last_out[-1].isspace() and not textproc.starts_attached(out):
             out = " " + out
+        self._learn_check()
+        out = self._privacy_check(out)
+        if out is None:
+            return
         if self._emit(out) == "held":
             return
+        self._learn_snap(out)
         self._record(out)
         self._flash(out)
         self._check_alert(out)
+
+    # ── 안전: 비밀번호 칸 막기 · 메신저로 가는 개인정보 경고 ──
+    PRIVATE_PATS = (
+        ("주민등록번호", re.compile(r"(?<!\d)(\d{6})\s*-?\s*([1-8])(\d{6})(?!\d)")),
+        ("휴대폰 번호", re.compile(r"(?<!\d)(01[016789])\s*-?\s*(\d{3,4})\s*-?\s*(\d{4})(?!\d)")),
+        ("카드 번호", re.compile(r"(?<!\d)(\d{4})[\s-]?(\d{4})[\s-]?(\d{4})[\s-]?(\d{4})(?!\d)")),
+    )
+    MESSENGERS = ("kakaotalk", "naverworks", "lineworks", "line.exe", "telegram", "slack", "teams", "messenger",
+                  "메신저", "카카오톡", "네이버웍스", "jandi", "dooray", "flow.exe")
+
+    def _my_voice_only(self):
+        return bool(self.cfg.get("my_voice_only")) and store.load_voice() is not None
+
+    def _password_target(self):
+        """지금 글이 들어갈 칸이 비밀번호 칸인가 (보통 윈도우 칸의 비밀번호 표시, 웹·새 프로그램은 UI 자동화로)."""
+        if not self.cfg.get("block_password", True) or self.headless:
+            return False
+        try:
+            fg = winio.user32.GetForegroundWindow()
+            ctrl = winio.focus_control(fg)
+            if ctrl and winio.is_password_control(ctrl):
+                return True
+            import winuia
+            return winuia.focused_is_password()
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _is_messenger(self, eff=None):
+        eff = eff or self.rule()
+        if eff.get("privacy") in ("on", "off"):
+            return eff["privacy"] == "on"
+        name = (self.target_exe + " " + self.target_title).lower()
+        return eff.get("newline") == "shift_enter" or any(k in name for k in self.MESSENGERS)
+
+    def _privacy_check(self, out):
+        """메신저로 가는 글에 주민등록번호·휴대폰·카드 번호 모양이 있으면 넣기 전에 묻는다. 넣을 글(또는 None)."""
+        if not self.cfg.get("privacy_warn", True) or self.headless and not getattr(self, "_privacy_test", None):
+            return out
+        if not self._is_messenger():
+            return out
+        found = [name for name, pat in self.PRIVATE_PATS if pat.search(out)]
+        if not found:
+            return out
+        masked = out
+        for name, pat in self.PRIVATE_PATS:
+            if name == "주민등록번호":
+                masked = pat.sub(lambda m: "%s-%s******" % (m.group(1), m.group(2)), masked)
+            elif name == "휴대폰 번호":
+                masked = pat.sub(lambda m: "%s-****-%s" % (m.group(1), m.group(3)), masked)
+            else:
+                masked = pat.sub(lambda m: "%s-****-****-%s" % (m.group(1), m.group(4)), masked)
+        test = getattr(self, "_privacy_test", None)
+        choice = test if test else self._ask_privacy(", ".join(found), out, masked)
+        if choice == "mask":
+            return masked
+        if choice == "keep":
+            return out
+        self._notice("넣지 않았습니다 (개인정보 경고)", 3000)
+        return None
+
+    def _ask_privacy(self, what, out, masked):
+        win = tk.Toplevel(self.root)
+        win.title("개인정보 확인")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        body = ttk.Frame(win, padding=16)
+        body.pack()
+        ttk.Label(body, text="메신저로 보내려는 글에 %s처럼 보이는 숫자가 있습니다." % what,
+                  font=("맑은 고딕", 10, "bold")).grid(row=0, column=0, columnspan=3, sticky="w")
+        ttk.Label(body, text="받은 글: " + (out.strip() if len(out) < 70 else out.strip()[:69] + "…"),
+                  foreground="#5C6573").grid(row=1, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        ttk.Label(body, text="가린 글: " + (masked.strip() if len(masked) < 70 else masked.strip()[:69] + "…"),
+                  foreground="#5C6573").grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 10))
+        res = {"v": "drop"}
+
+        def pick(v):
+            res["v"] = v
+            win.destroy()
+        for c, (text, v) in enumerate((("가려서 넣기", "mask"), ("그대로 넣기", "keep"), ("넣지 않기", "drop"))):
+            ttk.Button(body, text=text, width=12, command=lambda v=v: pick(v)).grid(row=3, column=c, padx=4)
+        win.bind("<Escape>", lambda e: pick("drop"))
+        win.update_idletasks()
+        x = self.root.winfo_x()
+        y = max(0, self.root.winfo_y() - win.winfo_height() - 12)
+        win.geometry("+%d+%d" % (x, y))
+        win.grab_set()
+        win.focus_force()
+        self.root.wait_window(win)
+        return res["v"]
+
+    # ── 고친 것 자동 학습: 넣은 뒤 손으로 고친 낱말을 교정 사전에 넣을지 묻는다 ──
+    def _learn_read(self, snap):
+        if snap["kind"] == "win32":
+            return winio.get_text(snap["ctrl"]) if winio.is_window(snap["ctrl"]) else None
+        import winuia
+        return winuia.value(snap["el"])
+
+    def _learn_snap(self, out):
+        self._learn = None
+        if not self.cfg.get("learn_edits", True) or self.headless and not getattr(self, "_learn_test", False):
+            return
+        if self._lock_away() or not out.strip():
+            return
+        try:
+            fg = winio.user32.GetForegroundWindow()
+            ctrl = winio.focus_control(fg)
+            if ctrl and winio.text_length(ctrl) is not None:
+                snap = {"kind": "win32", "ctrl": ctrl}
+            else:
+                import winuia
+                el = winuia.focused()
+                if el is None:
+                    return
+                snap = {"kind": "uia", "el": el}
+            self.root.update_idletasks()
+            time.sleep(0.05)
+            snap["v1"] = self._learn_read(snap)
+            snap["out"] = out.strip()
+            if not snap["v1"] or snap["out"] not in snap["v1"]:
+                return
+            self._learn = snap
+            if getattr(self, "_learn_job", None):
+                self.root.after_cancel(self._learn_job)
+            self._learn_job = self.root.after(20000, self._learn_check)
+        except Exception:  # noqa: BLE001
+            self._learn = None
+
+    def _learn_check(self):
+        snap, self._learn = getattr(self, "_learn", None), None
+        if not snap:
+            return
+        try:
+            v2 = self._learn_read(snap)
+        except Exception:  # noqa: BLE001
+            return
+        if not v2 or v2 == snap["v1"]:
+            return
+        pairs = self.learn_pairs(snap["v1"], v2, snap["out"])
+        refused = set(map(tuple, self.cfg.get("learn_no") or []))
+        have = {p[0] for p in self.cfg.get("dict") or [] if p}
+        pairs = [p for p in pairs if tuple(p) not in refused and p[0] not in have]
+        if pairs:
+            self._learn_ask(pairs)
+
+    @staticmethod
+    def learn_pairs(v1, v2, out):
+        """넣은 직후 글(v1)과 지금 글(v2)을 견주어, 넣은 부분에서 손으로 바꾼 낱말 [틀린 말, 고친 말]을 찾는다."""
+        import difflib
+        idx = v1.rfind(out)
+        if idx < 0:
+            return []
+        tok = lambda t: [(m.group(0), m.start()) for m in re.finditer(r"\S+", t)]
+        a, b = tok(v1), tok(v2)
+        sm = difflib.SequenceMatcher(None, [w for w, _ in a], [w for w, _ in b], autojunk=False)
+        found = []
+        strip = lambda w: re.sub(r"^[^\w가-힣]+|[^\w가-힣]+$", "", w)
+        for op, i1, i2, j1, j2 in sm.get_opcodes():
+            if op != "replace" or not (1 <= i2 - i1 <= 3 and 1 <= j2 - j1 <= 3):
+                continue
+            start = a[i1][1]
+            if not (idx <= start < idx + len(out)):
+                continue                                    # 넣은 글 밖에서 고친 것은 보지 않는다
+            old = strip(" ".join(w for w, _ in a[i1:i2]))
+            new = strip(" ".join(w for w, _ in b[j1:j2]))
+            if len(old) < 2 or len(new) < 2 or old == new or not re.search(r"[가-힣A-Za-z]", new):
+                continue
+            if difflib.SequenceMatcher(None, old, new).ratio() < 0.34:
+                continue                                    # 아예 다른 말로 바꿔 쓴 것은 오인식이 아니다
+            # 붙은 조사가 같으면 떼고 낱말만 (암노디핀을 → 암로디핀을 ⇒ 암노디핀 → 암로디핀)
+            for j in ("으로", "에서", "을", "를", "이", "가", "은", "는", "의", "에", "와", "과", "로", "도"):
+                if old.endswith(j) and new.endswith(j) and len(old) > len(j) + 1 and len(new) > len(j) + 1:
+                    old, new = old[:-len(j)], new[:-len(j)]
+                    break
+            if [old, new] not in found:
+                found.append([old, new])
+        return found[:3]
+
+    def _learn_ask(self, pairs):
+        win = tk.Toplevel(self.root)
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg=BG)
+        box = tk.Frame(win, bg=BG, padx=12, pady=10, highlightthickness=2, highlightbackground=LOCK_FG)
+        box.pack()
+        tk.Label(box, text="방금 손으로 고친 말을 교정 사전에 넣을까요?", bg=BG, fg=FG, font=FONT_BOLD).grid(
+            row=0, column=0, columnspan=3, sticky="w")
+        vars_ = []
+        for i, (old, new) in enumerate(pairs, start=1):
+            v = tk.BooleanVar(value=True)
+            tk.Checkbutton(box, text="%s  →  %s" % (old, new), variable=v, bg=BG, fg=FG, selectcolor=KEY,
+                           activebackground=BG, activeforeground=FG, font=FONT, anchor="w").grid(
+                row=i, column=0, columnspan=3, sticky="w")
+            vars_.append(v)
+
+        def close():
+            try:
+                win.destroy()
+            except tk.TclError:
+                pass
+
+        def add():
+            picked = [p for p, v in zip(pairs, vars_) if v.get()]
+            d = self.cfg.setdefault("dict", [])
+            for p in picked:
+                if p[0] not in {x[0] for x in d}:
+                    d.append(list(p))
+            store.save(self.cfg)
+            self.refresh_hotwords_later()
+            close()
+            if picked:
+                self._notice("교정 사전에 %d개 넣었습니다 · 다음부터 바로 고쳐 적습니다" % len(picked), 3500)
+
+        def no():
+            no_ = self.cfg.setdefault("learn_no", [])
+            no_ += [list(p) for p in pairs if list(p) not in no_]
+            del no_[:-200]
+            store.save(self.cfg)
+            close()
+        row = len(pairs) + 1
+        for c, (text, cmd) in enumerate((("넣기", add), ("아니요", no), ("나중에", close))):
+            tk.Button(box, text=text, width=8, command=cmd, bg=KEY, fg=FG, relief="flat", font=FONT,
+                      activebackground=KEY_HOVER, activeforeground=FG).grid(row=row, column=c, padx=(0, 6), pady=(8, 0), sticky="w")
+        win.update_idletasks()
+        x = self.root.winfo_x()
+        y = self.root.winfo_y() - win.winfo_height() - 8
+        if y < 0:
+            y = self.root.winfo_y() + self.root.winfo_height() + 8
+        win.geometry("+%d+%d" % (x, y))
+        try:
+            winio.make_noactivate(win)
+        except Exception:  # noqa: BLE001
+            pass
+        self.root.after(20000, close)
+        self._learn_win = win
 
     def _record(self, out):
         """넣은 글을 기억한다 (말로 고치기, 오늘 넣은 글 목록)."""
@@ -2070,10 +2420,20 @@ class App:
             return content
         now = time.localtime()
         today = numfmt.fmt_date(now.tm_year, now.tm_mon, now.tm_mday, self.cfg.get("date_fmt", "dot"))
+        day = lambda k: time.localtime(time.time() + k * 86400)
+        fmt = lambda t: numfmt.fmt_date(t.tm_year, t.tm_mon, t.tm_mday, self.cfg.get("date_fmt", "dot"))
+        try:
+            clip = self.root.clipboard_get()
+        except tk.TclError:
+            clip = ""
         values = {"오늘": today, "날짜": today, "지금": time.strftime("%H:%M", now), "시간": time.strftime("%H:%M", now),
+                  "시각": time.strftime("%H:%M", now), "어제": fmt(day(-1)), "내일": fmt(day(1)), "모레": fmt(day(2)),
                   "요일": "월화수목금토일"[now.tm_wday] + "요일", "내 이름": self.cfg.get("my_name", ""),
-                  "내이름": self.cfg.get("my_name", ""), "이름": self.cfg.get("my_name", "")}
-        return re.sub(r"\{\s*([^{}]{1,6}?)\s*\}", lambda m: values.get(m.group(1), m.group(0)), content)
+                  "내이름": self.cfg.get("my_name", ""), "이름": self.cfg.get("my_name", ""),
+                  "부서": self.cfg.get("my_dept", ""), "내 부서": self.cfg.get("my_dept", ""),
+                  "내 전화": self.cfg.get("my_phone", ""), "전화": self.cfg.get("my_phone", ""),
+                  "복사한 글": clip[:2000], "클립보드": clip[:2000]}
+        return re.sub(r"\{\s*([^{}]{1,8}?)\s*\}", lambda m: values.get(m.group(1), m.group(0)), content)
 
     CMD_DIALOG = re.compile(r"^대화\s*(넣기|넣어|입력|입력해)\s*(줘|주세요)?[.!]?$")
     CMD_SUMMARY_CLOSE = re.compile(r"^요약\s*(닫기|닫아|취소)\s*(줘|주세요)?[.!]?$")
@@ -2340,7 +2700,7 @@ class App:
     # ── 문구·서식 (내 것 + 공용) ──
     def shared(self):
         """공유폴더의 공용 문구·서식 파일 (읽기만 한다)."""
-        empty = {"phrases": [], "templates": []}
+        empty = {"phrases": [], "templates": [], "dict": []}
         path = (self.cfg.get("shared_path") or "").strip()
         if not path:
             return empty
@@ -2353,7 +2713,8 @@ class App:
         try:
             with open(path, encoding="utf-8-sig") as f:
                 obj = json.load(f)
-            data = {"phrases": store._pairs(obj.get("phrases")), "templates": store._pairs(obj.get("templates"))}
+            data = {"phrases": store._pairs(obj.get("phrases")), "templates": store._pairs(obj.get("templates")),
+                    "dict": store._pairs(obj.get("dict"))}
         except (OSError, ValueError, AttributeError):
             data = empty
         self._shared = (stamp, data)
@@ -2537,6 +2898,38 @@ class App:
         winio.send_ctrl(ord("C"))
         self.root.after(300, lambda: self._check_after(old))
 
+    def hanen_selection(self):
+        """고른 글을 한영 자판으로 바꾼다 (영문으로 잘못 친 한글 dkssud → 안녕, 그 반대도). 고른 글이 없으면 커서 앞 낱말."""
+        try:
+            old = self.root.clipboard_get()
+        except tk.TclError:
+            old = None
+        self.root.clipboard_clear()
+        self.root.update()
+        winio.wait_modifiers_released()
+        winio.send_ctrl(ord("C"))
+        self.root.after(300, lambda: self._hanen_after(old))
+
+    def _hanen_after(self, old):
+        import hanen
+        try:
+            sel = self.root.clipboard_get()
+        except tk.TclError:
+            sel = ""
+        if not sel.strip():
+            self._restore_clip(old)
+            self._notice("바꿀 글을 마우스로 고른 뒤 %s를 누르세요" % winio.hotkey_label(self.cfg["hotkey_hanen"]))
+            return
+        new = hanen.convert(sel)
+        if new == sel:
+            self._restore_clip(old)
+            self._notice("바꿀 것이 없습니다")
+            return
+        self._clip_put(new)
+        winio.send_paste()
+        self.root.after(700, lambda: self._restore_clip(old))
+        self._notice("한영을 바꿨습니다: " + new[:20] + " · 되돌리려면 Ctrl+Z", 3500)
+
     def _restore_clip(self, old):
         """원래 클립보드 내용으로 되돌린다 (원래 비어 있었으면 비운다: 넣은 글이 남지 않게)."""
         self._clip_put(old, mine=False) if old is not None else self._clip_put(None)
@@ -2584,6 +2977,10 @@ class App:
             self.open_camera()
         elif action == "phone":
             self.set_phone_link(not self.cfg.get("phone_link"))
+        elif action == "guide":
+            self.open_guide()
+        elif action == "report":
+            self.make_report()
         elif action == "fixapp":
             self.fix_app_input()
         elif action == "admin":
@@ -2652,6 +3049,10 @@ class App:
     def _emit(self, text, eff=None):
         """지금 선택된 프로그램의 커서 자리에 글자를 넣는다."""
         eff = eff or self.rule()
+        if not self._lock_away() and self._password_target():
+            self._live_erase = None
+            self._notice("🔒 비밀번호 칸에는 말을 넣지 않습니다", 3000)
+            return "held"
         live, self._live_erase = self._live_erase, None
         if self._lock_away():
             old = live if (live and not self.live_frozen) else None
@@ -2723,6 +3124,33 @@ class App:
         self.cfg["app_rules"] = rules
         store.save(self.cfg)
         return exe
+
+    def open_guide(self):
+        import guide
+        g = getattr(self, "guide", None)
+        if g is not None:
+            try:
+                g.win.lift()
+                return g
+            except tk.TclError:
+                pass
+        self.guide = guide.GuideWindow(self)
+        return self.guide
+
+    def make_report(self):
+        import report
+        try:
+            path = report.make(self)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showwarning("문제 보고서", "만들지 못했습니다: %s" % e, parent=self.root)
+            return None
+        messagebox.showinfo("문제 보고서", "바탕 화면에 만들었습니다:\n%s\n\n음성·받아쓴 글·API 키는 들어 있지 않습니다.\n"
+                            "이 파일을 개발자에게 보내 주세요." % os.path.basename(path), parent=self.root)
+        try:
+            os.startfile(os.path.dirname(path))
+        except Exception:  # noqa: BLE001
+            pass
+        return path
 
     def set_phone_link(self, on, quiet=False):
         """휴대폰 '말로 쓰는 키보드' 앱이 휴대폰 음성 인식으로 받아 적은 글을 블루투스로 받는다."""
@@ -3001,6 +3429,7 @@ class App:
             self.ready = False
             self._status("인식 엔진을 바꾸는 중입니다…", DOT_BUSY)
             engine.THREAD_CAP = 2 if self.cfg.get("save_cpu") else None
+            engine.HOTWORDS = self._write_hotwords()
             self.dictation.load(self.cfg["engine"], "" if self.cfg.get("mixed_lang") else "ko")
         elif not self.dictation.is_listening():
             self._show_idle()
@@ -3011,7 +3440,7 @@ class App:
         names = {"toggle": "켜고 끄는 단축키", "hold": "누르고 말하기 단축키", "check": "맞춤법 검사 단축키",
                  "lookup": "의학용어 찾기 단축키", "register": "사전 등록 단축키", "redo": "다시 말하기 단축키",
                  "capture": "글자 읽어 넣기 단축키", "recapture": "같은 자리 다시 읽기 단축키",
-                 "pin": "넣을 칸 고정 단축키", "autolock": "자동 고정 켜고 끄기 단축키"}
+                 "pin": "넣을 칸 고정 단축키", "autolock": "자동 고정 켜고 끄기 단축키", "hanen": "한영 바꾸기 단축키"}
         messagebox.showwarning(
             "말로 쓰는 키보드 PC",
             "%s를 등록하지 못했습니다.\n다른 프로그램이 이미 쓰는 단축키일 수 있습니다. 설정에서 다른 키로 바꿔 주세요."
@@ -3594,9 +4023,15 @@ def mic_names():
 
 class SettingsWindow(tk.Toplevel):
     DEFAULT_MIC = "기본 마이크"
-    TEST_SECONDS = 5
-    QUIET_SECONDS = 3
-    TEST_IDLE = "마이크를 고르고 '테스트'를 누른 뒤 3초 조용히 있다가 5초 동안 말해 보세요.\n소리 크기와 인식된 글을 보여 줍니다."
+    TEST_SECONDS = 15
+    QUIET_SECONDS = 6
+    TEST_IDLE = ("마이크를 고르고 '테스트'를 누르세요. 6초 동안 주변 소리(옆 사람 말소리 포함)를 잰 뒤,\n"
+                 "15초 동안 보이는 문장을 읽으면 주변 목소리는 거르고 내 목소리만 듣도록 맞춥니다.")
+    TEST_LINES = ("오늘 오후 두 시에 회의가 있습니다.",
+                  "환자분 혈압은 백이십에 팔십입니다.",
+                  "확인 후 다시 연락드리겠습니다.",
+                  "자료는 공유 폴더에 올려 두었습니다.",
+                  "내일 오전 진료는 아홉 시에 시작합니다.")
 
     def __init__(self, app, first_run=False):
         super().__init__(app.root)
@@ -3609,8 +4044,20 @@ class SettingsWindow(tk.Toplevel):
         if first_run:
             self._first_run_banner()
             self.protocol("WM_DELETE_WINDOW", self._first_run_later)
+        top = ttk.Frame(self)
+        top.pack(fill="x", padx=10, pady=(8, 0))
+        ttk.Label(top, text="🔍 설정 찾기").pack(side="left")
+        self.find_var = tk.StringVar()
+        find = ttk.Entry(top, textvariable=self.find_var, width=30)
+        find.pack(side="left", padx=(6, 0))
+        ttk.Label(top, text="예: 핀, 엔터, 마이크, 비밀번호, 색", foreground="#5C6573").pack(side="left", padx=(8, 0))
+        self.find_var.trace_add("write", lambda *a: self._find())
+        find.bind("<Down>", lambda e: self._find_list.focus_set() if getattr(self, "_find_list", None) else None)
+        find.bind("<Return>", lambda e: self._find_go(0))
+        self._find_entry = find
         book = ttk.Notebook(self)
-        book.pack(fill="both", expand=True, padx=10, pady=10)
+        book.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+        self.book = book
         self._tab_general(book)
         self._tab_extra(book)
         self._tab_keys(book)
@@ -3713,13 +4160,79 @@ class SettingsWindow(tk.Toplevel):
                 row=row, column=col, columnspan=span, sticky="w", pady=6)
 
     # ── 처음 실행 안내 ──
+    # ── 설정 찾기: 모든 탭의 글자에서 찾아 그 탭으로 데려간다 ──
+    def _find_index(self):
+        if getattr(self, "_findx", None) is None:
+            items = []
+
+            def walk(w, tab):
+                for c in w.winfo_children():
+                    try:
+                        t = c.cget("text")
+                    except tk.TclError:
+                        t = ""
+                    if isinstance(t, str) and t.strip() and c.winfo_class() in (
+                            "TLabel", "Label", "TCheckbutton", "TRadiobutton", "TButton", "TLabelframe"):
+                        items.append((tab, c, re.sub(r"\s+", " ", t.strip())))
+                    walk(c, tab)
+            for i, tab_id in enumerate(self.book.tabs()):
+                walk(self.nametowidget(tab_id), i)
+            self._findx = items
+        return self._findx
+
+    def _find(self):
+        q = re.sub(r"\s", "", self.find_var.get()).lower()
+        lst = getattr(self, "_find_list", None)
+        if not q:
+            if lst is not None:
+                lst.destroy()
+                self._find_list = None
+            return
+        hits = []
+        for tab, w, t in self._find_index():
+            if q in re.sub(r"\s", "", t).lower():
+                name = self.book.tab(tab, "text").strip()
+                hits.append((tab, w, "%s › %s" % (name, t if len(t) <= 60 else t[:59] + "…")))
+        self._find_hits = hits[:12]
+        if lst is None:
+            lst = self._find_list = tk.Listbox(self, height=8, width=80, font=FONT, activestyle="dotbox")
+            lst.bind("<Return>", lambda e: self._find_go(lst.curselection()[0] if lst.curselection() else 0))
+            lst.bind("<Double-1>", lambda e: self._find_go(lst.curselection()[0] if lst.curselection() else 0))
+            lst.bind("<Escape>", lambda e: self.find_var.set(""))
+        lst.delete(0, "end")
+        for _t, _w, label in self._find_hits:
+            lst.insert("end", label)
+        if not self._find_hits:
+            lst.insert("end", "찾는 설정이 없습니다")
+        e = self._find_entry
+        lst.place(x=e.winfo_x() + 10, y=e.winfo_y() + e.winfo_height() + 10)
+        lst.lift()
+
+    def _find_go(self, i):
+        hits = getattr(self, "_find_hits", [])
+        if not hits or i >= len(hits):
+            return
+        tab, w, _label = hits[i]
+        self.find_var.set("")
+        self.book.select(tab)
+        self.update_idletasks()
+        try:
+            w.focus_set()
+        except tk.TclError:
+            pass
+        mark = tk.Label(self, text=" ◀ 여기 ", bg="#FDE047", fg="#000000", font=FONT_BOLD)
+        x = w.winfo_rootx() - self.winfo_rootx() + w.winfo_width() + 6
+        y = w.winfo_rooty() - self.winfo_rooty()
+        mark.place(x=min(x, self.winfo_width() - 70), y=y)
+        self.after(2500, mark.destroy)
+
     def _first_run_banner(self):
         banner = tk.Frame(self, bg="#E8EFFD", padx=14, pady=10)
         banner.pack(fill="x", padx=10, pady=(10, 0))
         banner.columnconfigure(0, weight=1)
         tk.Label(banner, text="처음 설정 · 마이크부터 맞춥니다", bg="#E8EFFD", fg="#1E3A8A",
                  font=FONT_BOLD, anchor="w").grid(row=0, column=0, sticky="w")
-        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 3초 조용히, 5초 말하기  →  ③ 글이 나오면 '저장'\n"
+        tk.Label(banner, text="① 마이크 고르기  →  ② '테스트' 누르고 6초 그대로, 15초 문장 읽기  →  ③ 글이 나오면 '저장'\n"
                               "④ '옮기기' 탭의 직종별 시작 세트(내과·외과·치과의사·간호사)로 서식·문구를 한 번에 넣을 수 있습니다",
                  bg="#E8EFFD", fg="#28467E", font=FONT, anchor="w", justify="left").grid(row=1, column=0, sticky="w", pady=(4, 0))
         ttk.Button(banner, text="나중에 하기", width=12, command=self._first_run_later).grid(row=0, column=1, rowspan=2, sticky="e")
@@ -3767,7 +4280,7 @@ class SettingsWindow(tk.Toplevel):
 
     # ── 마이크 테스트 ──
     def _mic_test(self):
-        """고른 마이크로 5초 동안 듣고, 소리 크기와 인식된 글을 보여 준다."""
+        """주변 소리를 6초 재고, 15초 동안 문장을 읽게 해 주변 목소리를 거를 기준을 맞추고 내 목소리를 등록한다."""
         if self._test is not None:
             return
         app = self.app
@@ -3807,8 +4320,8 @@ class SettingsWindow(tk.Toplevel):
         if quiet:
             left = self.QUIET_SECONDS - (time.time() - test["start"])
             if left > 0:
-                self.test_text.configure(text="① 주변 소리 재는 중… 말하지 말고 %d초만 조용히 계세요.\n"
-                                              "(평소 진료실처럼 주변 소리는 그대로 두세요)" % math.ceil(left))
+                self.test_text.configure(text="① 주변 소리 재는 중… 말하지 말고 %d초만 그대로 계세요.\n"
+                                              "(옆 사람 대화·전화 소리도 평소처럼 그대로 두세요. 그 소리를 거르도록 맞춥니다)" % math.ceil(left))
                 self.after(50, self._test_tick)
                 return
             test["phase"], test["start"] = "voice", time.time()
@@ -3816,7 +4329,9 @@ class SettingsWindow(tk.Toplevel):
             return
         left = self.TEST_SECONDS - (time.time() - test["start"])
         if left > 0:
-            self.test_text.configure(text="② 이제 평소 크기로 말해 보세요… %d초 남음\n막대가 움직이면 이 마이크로 소리가 들어오는 것입니다." % math.ceil(left))
+            line = self.TEST_LINES[min(len(self.TEST_LINES) - 1, int((self.TEST_SECONDS - left) / 3))]
+            self.test_text.configure(text="② 평소 크기로 읽어 주세요 (%d초 남음):  「%s」\n막대가 움직이면 이 마이크로 소리가 들어오는 것입니다."
+                                          % (math.ceil(left), line))
             self.after(50, self._test_tick)
             return
         self._close_test_stream()
@@ -3840,6 +4355,16 @@ class SettingsWindow(tk.Toplevel):
 
         def work():
             try:
+                # 읽은 소리로 내 목소리도 등록한다 (다른 사람 목소리 거르기·대화 모드 화자 구분)
+                try:
+                    segs0 = engine.split_speech(engine.new_vad(), voice_s)
+                    speech = np.concatenate(segs0) if segs0 else np.zeros(0, np.float32)
+                    if len(speech) >= engine.RATE * 4 and self.app.dictation.speakers.available():
+                        vec = self.app.dictation.speakers.embed(speech)
+                        if vec is not None:
+                            test["voice_vec"] = vec
+                except Exception:  # noqa: BLE001
+                    pass
                 samples = engine.NoiseGate(gate).process(voice_s)    # 실제 쓸 때처럼 주변 소리를 거른 뒤 인식
                 opts = self.app.dictation.opts
                 parts = [engine.recognize(rec, engine.prepare(seg, opts.get("agc", True), opts.get("denoise", False)))
@@ -3858,6 +4383,13 @@ class SettingsWindow(tk.Toplevel):
         if test["result"] is None:
             self.after(100, self._test_wait)
             return
+        if test.get("voice_vec") is not None:
+            store.save_voice(test["voice_vec"])
+            test["level"] += "\n내 목소리도 등록했습니다 (설정 › 안전에서 '다른 사람 목소리 넣지 않기'를 켜면 거릅니다)."
+            try:
+                self._voice_status()
+            except Exception:  # noqa: BLE001
+                pass
         if test["result"]:
             shown = test["result"] if len(test["result"]) <= 60 else test["result"][:59] + "…"
             self._test_done("이 마이크를 쓰려면 '저장'을 누르세요. 인식된 글: %s\n%s" % (shown, test["level"]))
@@ -3985,6 +4517,8 @@ class SettingsWindow(tk.Toplevel):
             if select is not None and 0 <= select < len(items):
                 tree.selection_set(str(select))
             store.save(self.app.cfg)
+            if key == "dict":
+                self.app.refresh_hotwords_later()
 
         def current():
             sel = tree.selection()
@@ -4016,6 +4550,33 @@ class SettingsWindow(tk.Toplevel):
                                              ("위로", lambda: move(-1)), ("아래로", lambda: move(1)))):
             ttk.Button(side, text=text, width=10, command=command).grid(row=r, column=0, pady=3)
         tree.bind("<Double-1>", lambda e: edit())
+        if key == "dict":
+            def share():
+                i = current()
+                pairs = [items[i]] if i is not None else list(items)
+                if not pairs:
+                    return
+                if i is None and not messagebox.askyesno("팀 공용 사전", "내 교정 사전 %d개를 모두 팀 공용 사전에 올릴까요?" % len(pairs),
+                                                         parent=self):
+                    return
+                res = self.app.add_shared_dict(pairs)
+                if isinstance(res, int):
+                    messagebox.showinfo("팀 공용 사전", "%d개를 올렸습니다 (이미 있던 것은 건너뜀).\n같은 공용 파일을 쓰는 PC에 곧 적용됩니다." % res,
+                                        parent=self)
+                    team.config(text="팀 공용 사전: %d개" % len(self.app.shared().get("dict", [])))
+                else:
+                    messagebox.showwarning("팀 공용 사전", res, parent=self)
+            ttk.Button(side, text="팀에 올리기", width=10, command=share).grid(row=6, column=0, pady=(14, 3))
+            team = ttk.Label(side, text="팀 공용 사전: %d개" % len(self.app.shared().get("dict", [])), foreground="#5C6573")
+            team.grid(row=7, column=0, pady=3)
+            self.v_hot = tk.BooleanVar(value=bool(self.app.cfg.get("hotwords", True)))
+
+            def hot():
+                self.app.cfg["hotwords"] = bool(self.v_hot.get())
+                store.save(self.app.cfg)
+                self.app.refresh_hotwords_later()
+            ttk.Checkbutton(tab, text="내 단어 우선 인식: 바꿀 말·의학용어·약 이름을 인식할 때부터 우대 (인식 방식 '아주 가벼움'일 때)",
+                            variable=self.v_hot, command=hot).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
         refresh()
 
     def _edit_dialog(self, headings, multiline, pair, on_save):
@@ -4100,8 +4661,19 @@ class SettingsWindow(tk.Toplevel):
         self.name_entry.insert(0, cfg.get("my_name", ""))
         self.name_entry.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
         ttk.Label(tab, text="문구·서식의 {내 이름}에 들어갑니다", foreground="#5C6573").grid(row=r, column=4, sticky="w", pady=6)
+        r += 1
+        ttk.Label(tab, text="부서 · 전화", width=20).grid(row=r, column=0, sticky="w", pady=6)
+        dp = ttk.Frame(tab)
+        dp.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
+        self.dept_entry = ttk.Entry(dp, width=12)
+        self.dept_entry.insert(0, cfg.get("my_dept", ""))
+        self.dept_entry.grid(row=0, column=0)
+        self.phone_entry = ttk.Entry(dp, width=9)
+        self.phone_entry.insert(0, cfg.get("my_phone", ""))
+        self.phone_entry.grid(row=0, column=1, padx=(4, 0))
+        ttk.Label(tab, text="{부서} {내 전화}에 들어갑니다", foreground="#5C6573").grid(row=r, column=4, sticky="w", pady=6)
 
-        hint = ("· 문구·서식에 {오늘} {지금} {요일} {내 이름}을 넣어 두면 넣을 때 날짜·시간·이름으로 바뀝니다.\n"
+        hint = ("· 문구·서식에 {오늘} {어제} {내일} {지금} {요일} {내 이름} {부서} {내 전화} {복사한 글}을 넣어 두면 넣을 때 바뀝니다.\n"
                 "· 말로 고치기는 이번에 말로 넣은 글 안에서만 됩니다. 단축키는 '단축키' 탭에서 바꿉니다.")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(
             row=r + 1, column=0, columnspan=5, sticky="w", pady=(10, 10))
@@ -4141,6 +4713,7 @@ class SettingsWindow(tk.Toplevel):
         new = {"confirm": bool(self.v_confirm.get()), "grammar": bool(self.v_grammar.get()),
                "voice_cmd": bool(self.v_cmd.get()), "hide_bar": bool(self.v_hide.get()),
                "update_check": bool(self.v_update.get()), "update_ask": bool(self.v_upd_ask.get()), "my_name": self.name_entry.get().strip(),
+               "my_dept": self.dept_entry.get().strip(), "my_phone": self.phone_entry.get().strip(),
                "learn": bool(self.v_learn.get()), "numfmt": bool(self.v_num.get()), "log_today": bool(self.v_log.get()),
                "date_fmt": {t: v for v, t in numfmt.FORMATS}.get(self.date_combo.get(), "dot")}
         if not new["log_today"]:
@@ -4217,7 +4790,8 @@ class SettingsWindow(tk.Toplevel):
                ("hotkey_capture", "글자 읽어 넣기", "O", "화면에서 끌어 고른 곳의 글자를 읽어 커서 자리에 넣기"),
                ("hotkey_recapture", "같은 자리 다시 읽기", "P", "마지막에 고른 화면 자리를 다시 읽어 바로 넣기"),
                ("hotkey_pin", "넣을 칸 고정", "L", "지금 커서가 있는 칸을 말이 들어갈 곳으로 고정 (같은 칸에서 다시 누르면 풀기)"),
-               ("hotkey_autolock", "자동 고정 켜고 끄기", "J", "말하기를 켤 때의 칸에 자동으로 고정하는 기능을 켜고 끄기"))
+               ("hotkey_autolock", "자동 고정 켜고 끄기", "J", "말하기를 켤 때의 칸에 자동으로 고정하는 기능을 켜고 끄기"),
+               ("hotkey_hanen", "잘못 친 한영 바꾸기", "H", "고른 글을 한글↔영문 자판으로 바꾸기 (dkssud → 안녕)"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
     SIDE_MODES = (("hold", "누르는 동안만 말하기"), ("toggle", "누를 때마다 켜고 끄기"))
 
@@ -4313,6 +4887,18 @@ class SettingsWindow(tk.Toplevel):
         self.talk_combo = ttk.Combobox(tab, values=[t for _v, t in self.TALK_CHOICES], state="readonly", width=12)
         self.talk_combo.set(dict(self.TALK_CHOICES).get(int(cfg.get("talk_max", 15) or 0), "15분"))
         self.talk_combo.grid(row=3, column=1, sticky="w", pady=6)
+        self.v_pw = tk.BooleanVar(value=bool(cfg.get("block_password", True)))
+        self.v_pv = tk.BooleanVar(value=bool(cfg.get("privacy_warn", True)))
+        self.v_mine = tk.BooleanVar(value=bool(cfg.get("my_voice_only")))
+        ttk.Label(tab, text="비밀번호 칸", width=20).grid(row=4, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="커서가 비밀번호 칸에 있으면 말을 넣지 않기 (🔒 표시)",
+                        variable=self.v_pw).grid(row=4, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text="개인정보 경고", width=20).grid(row=5, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="메신저로 가는 글에 주민등록번호·휴대폰·카드 번호가 있으면 넣기 전에 묻기",
+                        variable=self.v_pv).grid(row=5, column=1, sticky="w", pady=6)
+        ttk.Label(tab, text="다른 사람 목소리", width=20).grid(row=6, column=0, sticky="w", pady=6)
+        ttk.Checkbutton(tab, text="등록한 내 목소리와 다른 말은 넣지 않기 (켜면 실시간 입력은 쉼)",
+                        variable=self.v_mine).grid(row=6, column=1, sticky="w", pady=6)
         hint = ("· 받아쓰기는 '없음'을 '있음'으로, 15를 50으로 잘못 적을 수 있습니다.\n"
                 "  노란 알림이 뜨면 저장 전에 꼭 읽어 보세요.\n"
                 "· 복사한 글 지우기: '기록'에서 복사한 글 등을 정한 시간 뒤 클립보드에서 지웁니다.\n"
@@ -4320,9 +4906,11 @@ class SettingsWindow(tk.Toplevel):
                 "· 대화 모드 최대 시간: 켜 둔 채 잊어 다른 대화가 들어가지 않도록 듣기를 끕니다.\n"
                 "· 다인실·처치실에서는 다른 사람끼리의 대화도 받아 적힐 수 있으니 쓰지 않을 때는 꺼 두세요.\n"
                 "· 대화 모드로 환자 말을 받아 적을 때는 미리 알려 주세요. 소리는 저장하지 않습니다.")
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 10))
+        hint += ("\n· 다른 사람 목소리: '일반 › 마이크 테스트'나 '소리 › 내 목소리 등록'으로 내 목소리를 먼저 등록하세요."
+                 "\n  메신저는 프로그램별 설정에서 따로 정할 수 있습니다 (개인정보 경고 켜기·끄기).")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e")
+        buttons.grid(row=8, column=0, columnspan=2, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save_safety).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
@@ -4330,7 +4918,12 @@ class SettingsWindow(tk.Toplevel):
         self.app.apply_settings({
             "check_alert": bool(self.v_alert.get()), "clip_private": bool(self.v_private.get()),
             "clip_clear": {t: v for v, t in self.CLIP_CHOICES}.get(self.clip_combo.get(), 30),
-            "talk_max": {t: v for v, t in self.TALK_CHOICES}.get(self.talk_combo.get(), 15)})
+            "talk_max": {t: v for v, t in self.TALK_CHOICES}.get(self.talk_combo.get(), 15),
+            "block_password": bool(self.v_pw.get()), "privacy_warn": bool(self.v_pv.get()),
+            "my_voice_only": bool(self.v_mine.get())})
+        if self.v_mine.get() and store.load_voice() is None:
+            messagebox.showinfo("다른 사람 목소리", "내 목소리가 아직 등록되지 않아 지금은 거르지 않습니다.\n"
+                                "'일반 › 마이크 테스트'를 하면 함께 등록됩니다.", parent=self)
         messagebox.showinfo("설정", "저장했습니다.", parent=self)
 
     # ── 막대 단추 ──
@@ -4576,9 +5169,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text="빨리 넣기", width=20).grid(row=r, column=0, sticky="w", pady=6)
         ttk.Checkbutton(tab, text="말이 멎으면 미리 글자로 바꿔 두고, 문장이 끝났으면 바로 넣습니다 (약 0.4초 빨라짐)",
                         variable=self.v_early).grid(row=r, column=1, sticky="w", pady=6)
-        hint = ("· 다른 프로그램이 버벅이면 '뒤에서 다시 고치기'를 '안 함'으로 두세요.\n"
-                "· 주변 소리 거르기: 내 말이 빠지면 '약하게', 옆 사람 말이 들어가면 '강하게'.\n"
-                "· 말 끝 기다림: 짧을수록 빨리 들어가지만, 말 중간에 오래 쉬면 나눠 들어갈 수 있습니다.\n"
+        hint = ("· 버벅이면 '아껴 쓰기'를 켜세요. 주변 소리 거르기: 내 말이 빠지면 '약하게', 옆 사람 말이 들어가면 '강하게'.\n"
                 "· 내 목소리: 대화 모드에서 내 말은 '의사', 다른 목소리는 '환자'로 적습니다 (이 PC에만 저장).")
         ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=2, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
@@ -4623,6 +5214,9 @@ class SettingsWindow(tk.Toplevel):
         "medical": (("", "그대로"), ("on", "켜기"), ("off", "끄기")),
         "input": (("", "그대로"), ("type", "직접 입력"), ("paste", "붙여넣기")),
         "newline": (("", "그대로"), ("enter", "Enter"), ("shift_enter", "Shift+Enter")),
+        "punct": (("", "그대로"), ("on", "기호로 바꾸기"), ("off", "바꾸지 않기")),
+        "end_dot": (("", "그대로"), ("drop", "빼기")),
+        "privacy": (("", "자동 (메신저면)"), ("on", "켜기"), ("off", "끄기")),
     }
 
     def _tab_apps(self, book):
@@ -4631,9 +5225,9 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text=("글자를 넣는 프로그램에 따라 설정을 자동으로 바꿉니다. 예: 전자의무기록 프로그램에서는 의학용어 켜기,\n"
                              "메신저에서는 줄바꿈 키 Shift+Enter. 프로그램은 실행 파일 이름이나 창 제목에 들어간 말로 찾습니다."),
                   foreground="#5C6573", justify="left").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
-        tree = ttk.Treeview(tab, columns=("a", "b", "c", "d", "e"), show="headings", height=10, selectmode="browse")
-        for col, head, width in (("a", "프로그램", 200), ("b", "의학용어", 90), ("c", "글자 넣는 방식", 110), ("d", "줄바꿈 키", 100),
-                                 ("e", "칸 순서", 150)):
+        tree = ttk.Treeview(tab, columns=("a", "b", "c", "d", "f", "e"), show="headings", height=10, selectmode="browse")
+        for col, head, width in (("a", "프로그램", 170), ("b", "의학용어", 70), ("c", "글자 넣는 방식", 100), ("d", "줄바꿈 키", 90),
+                                 ("f", "그 밖", 130), ("e", "칸 순서", 110)):
             tree.heading(col, text=head)
             tree.column(col, width=width, anchor="w")
         tree.grid(row=1, column=0, sticky="nsew")
@@ -4645,8 +5239,15 @@ class SettingsWindow(tk.Toplevel):
         def refresh(select=None):
             tree.delete(*tree.get_children())
             for i, r in enumerate(rules):
+                extra = []
+                if len(r) > 5 and r[5]:
+                    extra.append("부호 " + ("켬" if r[5] == "on" else "끔"))
+                if len(r) > 6 and r[6]:
+                    extra.append("끝 . 뺌")
+                if len(r) > 7 and r[7]:
+                    extra.append("개인정보 " + ("켬" if r[7] == "on" else "끔"))
                 tree.insert("", "end", iid=str(i), values=(r[0], label("medical", r[1]), label("input", r[2]), label("newline", r[3]),
-                                                           (r[4] if len(r) > 4 and r[4] else "기본")))
+                                                           " · ".join(extra) or "-", (r[4] if len(r) > 4 and r[4] else "기본")))
             if select is not None and 0 <= select < len(rules):
                 tree.selection_set(str(select))
             store.save(self.app.cfg)
@@ -4688,22 +5289,25 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(body, text="최근에 글자를 넣은 프로그램을 고르거나, 창 제목에 들어간 말을 적으세요.",
                   foreground="#5C6573").grid(row=1, column=1, sticky="w", pady=(0, 6))
         combos = {}
-        for r, (kind, head) in enumerate((("medical", "의학용어"), ("input", "글자 넣는 방식"), ("newline", "줄바꿈 키")), start=2):
+        for r, (kind, head) in enumerate((("medical", "의학용어"), ("input", "글자 넣는 방식"), ("newline", "줄바꿈 키"),
+                                          ("punct", "말로 문장부호"), ("end_dot", "끝 마침표"), ("privacy", "개인정보 경고")), start=7):
             ttk.Label(body, text=head, width=16).grid(row=r, column=0, sticky="w", pady=6)
             combo = ttk.Combobox(body, values=[t for _v, t in self.APP_CHOICES[kind]], state="readonly", width=14)
             combo.grid(row=r, column=1, sticky="w", pady=6)
             combos[kind] = combo
-        ttk.Label(body, text="칸 순서", width=16).grid(row=5, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(body, text="칸 순서", width=16).grid(row=13, column=0, sticky="w", pady=(6, 0))
         order = ttk.Entry(body, width=36)
-        order.grid(row=5, column=1, sticky="w", pady=(6, 0))
+        order.grid(row=13, column=1, sticky="w", pady=(6, 0))
         ttk.Label(body, text="'칸 채우기' 말 명령에서 Tab으로 넘어갈 칸의 차례. 비우면 기본\n(%s)\n"
                              "쓸 수 있는 이름: 수축기 이완기 혈압 맥박 호흡 체온 산소포화도 혈당 체중 키 통증 빈칸" % VITAL_ORDER,
-                  foreground="#5C6573", justify="left").grid(row=6, column=1, sticky="w", pady=(0, 6))
-        values = list(rule or ["", "", "", ""]) + [""] * 5
+                  foreground="#5C6573", justify="left").grid(row=14, column=1, sticky="w", pady=(0, 6))
+        values = list(rule or ["", "", "", ""]) + [""] * 8
         name.set(values[0])
         order.insert(0, values[4])
         for kind, value in zip(("medical", "input", "newline"), values[1:]):
             combos[kind].set(dict(self.APP_CHOICES[kind]).get(value, "그대로"))
+        for kind, value in zip(("punct", "end_dot", "privacy"), values[5:8]):
+            combos[kind].set(dict(self.APP_CHOICES[kind]).get(value, self.APP_CHOICES[kind][0][1]))
 
         def save():
             key = name.get().strip()
@@ -4716,10 +5320,11 @@ class SettingsWindow(tk.Toplevel):
                 messagebox.showwarning("입력", "칸 순서에 모르는 이름이 있습니다: %s" % ", ".join(bad), parent=win)
                 return
             win.destroy()
-            on_save([key, back("medical"), back("input"), back("newline"), order.get().strip()])
+            on_save([key, back("medical"), back("input"), back("newline"), order.get().strip(),
+                     back("punct"), back("end_dot"), back("privacy")])
 
         buttons = ttk.Frame(body)
-        buttons.grid(row=7, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.grid(row=15, column=0, columnspan=2, sticky="e", pady=(10, 0))
         ttk.Button(buttons, text="저장", width=10, command=save).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="취소", width=10, command=win.destroy).grid(row=0, column=1, padx=4)
         name.focus_set()

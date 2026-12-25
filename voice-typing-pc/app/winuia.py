@@ -64,6 +64,19 @@ def focused():
             return None
 
 
+def focused_is_password():
+    """지금 포커스가 비밀번호 칸인가 (웹 페이지·새 방식 프로그램)."""
+    with _lock:
+        uia = _get()
+        if uia is None:
+            return False
+        try:
+            el = uia.GetFocusedElement()
+            return bool(el is not None and el.CurrentIsPassword)
+        except Exception:  # noqa: BLE001
+            return False
+
+
 def _value_pattern(el):
     pat = el.GetCurrentPattern(UIA_ValuePatternId)
     if not pat:

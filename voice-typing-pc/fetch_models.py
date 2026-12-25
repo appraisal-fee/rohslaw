@@ -59,6 +59,12 @@ def main():
     get(GESTURE_URL, os.path.join(OUT, "gesture_recognizer.task"))
     # 자리 비움 감지: MediaPipe 얼굴 찾기 BlazeFace (Google, Apache-2.0)
     get(FACE_URL, os.path.join(OUT, "face_detector.tflite"))
+    # 내 단어 우선 인식(핫워드)용 낱말 조각 목록: Zipformer bpe.model에서 뽑아 저장소에 둔 것
+    zk = os.path.join(OUT, "zipformer-ko")
+    os.makedirs(zk, exist_ok=True)
+    import shutil
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "zipformer-ko-bpe.vocab"),
+                os.path.join(zk, "bpe.vocab"))
     if "--speaker-only" in sys.argv:
         return 0
     fw = os.path.join(OUT, "fw-turbo")

@@ -44,6 +44,15 @@ DEFAULTS = {
     "esc_discard": True,        # 말하는 중 Esc: 방금 말 버리기
     "uia_insert": True,         # 웹 방식 메신저도 창을 바꾸지 않고 넣기 시도
     "phone_link": False,        # 휴대폰 음성 인식 글을 블루투스로 받기
+    "block_password": True,     # 비밀번호 칸에는 말을 넣지 않기
+    "privacy_warn": True,       # 메신저로 가는 글에 주민등록번호·휴대폰·카드 번호가 있으면 묻기
+    "my_voice_only": False,     # 등록한 내 목소리와 다른 말은 넣지 않기
+    "hotwords": True,           # 내 단어 우선 인식 (아주 가벼움 엔진)
+    "my_dept": "",              # 문구·서식의 {부서}
+    "my_phone": "",             # 문구·서식의 {내 전화}
+    "hotkey_hanen": {"mods": ["ctrl", "alt"], "key": "H"},   # 고른 글 한영 자판 바꾸기
+    "learn_edits": True,
+    "learn_no": [],             # '아니요'라고 한 고침 (다시 묻지 않는다)        # 넣은 뒤 손으로 고친 낱말을 사전에 넣을지 묻기
     "save_cpu": False,          # 아껴 쓰기: 뒤에서 고치기 끔 + 인식에 코어 2개만
     "app_pin": "",              # 고정한 프로그램(실행 파일 이름): 꺼도 기억
     "app_pin_room": "",         # 그 프로그램에서 정한 대화방(창 제목, 안 읽은 수 뺌)
@@ -290,7 +299,8 @@ def import_all(file_path, data):
 
 def export_shared(file_path, data):
     """공유폴더에 둘 공용 문구·서식 파일을 만든다."""
-    obj = {"kind": "malo-keyboard-pc-shared", "phrases": _pairs(data.get("phrases")), "templates": _pairs(data.get("templates"))}
+    obj = {"kind": "malo-keyboard-pc-shared", "phrases": _pairs(data.get("phrases")), "templates": _pairs(data.get("templates")),
+           "dict": _pairs(data.get("dict"))}
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
 

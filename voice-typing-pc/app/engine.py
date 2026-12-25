@@ -35,12 +35,21 @@ def _threads():
     return max(1, min(8, n // 2 if n >= 8 else min(4, n)))
 
 
+HOTWORDS = None      # 내 단어 우선 인식: 낱말 목록 파일 (아주 가벼움 엔진에서 쓴다, 불러오기 전에 정한다)
+
+
 def _zipformer(mdir):
     d = os.path.join(mdir, "zipformer-ko")
+    kw = {}
+    vocab = os.path.join(d, "bpe.vocab")
+    if HOTWORDS and os.path.exists(HOTWORDS) and os.path.getsize(HOTWORDS) > 0 and os.path.exists(vocab):
+        # 사전에 넣은 낱말을 인식할 때부터 우대한다 (일반 문장 120개 시험: 놓친 낱말 19→40개, 다른 글은 나빠지지 않음)
+        kw = {"decoding_method": "modified_beam_search", "hotwords_file": HOTWORDS, "hotwords_score": 1.5,
+              "modeling_unit": "bpe", "bpe_vocab": vocab}
     return sherpa_onnx.OfflineRecognizer.from_transducer(
         encoder=os.path.join(d, "encoder-epoch-99-avg-1.int8.onnx"), decoder=os.path.join(d, "decoder-epoch-99-avg-1.int8.onnx"),
         joiner=os.path.join(d, "joiner-epoch-99-avg-1.int8.onnx"), tokens=os.path.join(d, "tokens.txt"),
-        num_threads=_threads())
+        num_threads=_threads(), **kw)
 
 
 def has_live(mdir=None):
@@ -273,6 +282,9 @@ class Speakers:
         return v / n if n > 0 else None
 
 
+MY_VOICE_MIN = 0.40     # 내 목소리와 이만큼 닮지 않으면 다른 사람 말로 본다 (FLEURS 시험: 같은 사람 최저 0.57, 다른 사람 최대 0.38)
+
+
 def similarity(a, b):
     return float(np.dot(a, b)) if a is not None and b is not None else -1.0
 
@@ -384,12 +396,13 @@ def calibrate(quiet, voice):
     (기준, 주변 소리 dB, 목소리 dB)를 돌려준다."""
     q = frame_db(quiet)
     v = frame_db(voice)
-    noise = float(np.percentile(q, 90)) if len(q) else -60.0
+    # 주변 소리: 옆 사람 말소리까지 넣어 잰다 (95번째 값 = 주변에서 가장 큰 축의 소리)
+    noise = float(np.percentile(q, 95)) if len(q) else -60.0
     loud = v[v > noise + 6]
-    talk = float(np.percentile(loud, 80)) if len(loud) >= 5 else float(np.percentile(v, 95)) if len(v) else noise
-    gate = noise + 0.35 * (talk - noise)
-    gate = min(gate, talk - 14.0)         # 작게 말한 낱말·말끝이 잘리지 않게
-    gate = max(gate, noise + 4.0)
+    talk = float(np.percentile(loud, 70)) if len(loud) >= 10 else float(np.percentile(v, 95)) if len(v) else noise
+    gate = noise + 0.45 * (talk - noise)
+    gate = min(gate, talk - 12.0)         # 작게 말한 낱말·말끝이 잘리지 않게
+    gate = max(gate, noise + 3.0)         # 주변 목소리보다는 늘 높게
     return round(gate, 1), round(noise, 1), round(talk, 1)
 
 
@@ -889,6 +902,16 @@ class Dictation:
                     self.on_event("preview", text)
                 continue
             text = ""
+            mine = self.opts.get("my_voice")
+            if (epoch == self._epoch and mine is not None and self.opts.get("my_voice_only")
+                    and isinstance(seg, np.ndarray) and len(seg) >= RATE * 1.2):
+                try:
+                    sim = similarity(self.speakers.embed(seg), mine)
+                except Exception:  # noqa: BLE001
+                    sim = 1.0
+                if -1.0 < sim < MY_VOICE_MIN:          # 다른 사람 목소리: 넣지 않는다
+                    self.on_event("other_voice", round(sim, 2))
+                    epoch = -1
             if epoch != self._epoch:            # Esc로 버린 말: 글로 바꾸지 않는다
                 self.on_event("seg_done", None)
                 with self._lock:

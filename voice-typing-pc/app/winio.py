@@ -397,6 +397,34 @@ def dpi_scale(hwnd):
         return 1.0
 
 
+def get_text(ctrl):
+    """보통 윈도우 입력 칸의 글 (읽을 수 없으면 None)."""
+    n = text_length(ctrl)
+    if n is None:
+        return None
+    buf = ctypes.create_unicode_buffer(n + 2)
+    res = ctypes.c_size_t(0)
+    if not user32.SendMessageTimeoutW(ctypes.c_void_p(ctrl), 0x000D, n + 1, buf, 0x0002, 300, ctypes.byref(res)):
+        return None
+    return buf.value
+
+
+def is_password_control(ctrl):
+    """보통 윈도우 입력 칸이 비밀번호 칸(글자가 ●로 보이는 칸)인가."""
+    if not ctrl:
+        return False
+    cls = class_name(ctrl).lower()
+    if "edit" not in cls:
+        return False
+    style = user32.GetWindowLongW(ctypes.c_void_p(ctrl), -16)
+    if style & 0x0020:                       # ES_PASSWORD
+        return True
+    try:
+        return bool(user32.SendMessageW(ctypes.c_void_p(ctrl), 0x00D2, 0, 0))   # EM_GETPASSWORDCHAR
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def is_iconic(hwnd):
     return bool(hwnd) and bool(user32.IsIconic(ctypes.c_void_p(hwnd)))
 
@@ -701,7 +729,7 @@ class Hotkeys:
         self.failed = []
 
     def register(self, toggle, hold, check=None, lookup=None, reg=None, redo=None, capture=None, recapture=None,
-                 pin=None, autolock=None):
+                 pin=None, autolock=None, hanen=None):
         self.stop()
         ready = threading.Event()
         self.failed = []
@@ -737,6 +765,9 @@ class Hotkeys:
             if autolock and autolock.get("key") and not user32.RegisterHotKey(
                     None, 10, mods_of(autolock["mods"]) | MOD_NOREPEAT, vk_of(autolock["key"])):
                 self.failed.append("autolock")
+            if hanen and hanen.get("key") and not user32.RegisterHotKey(
+                    None, 11, mods_of(hanen["mods"]) | MOD_NOREPEAT, vk_of(hanen["key"])):
+                self.failed.append("hanen")
             ready.set()
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -760,6 +791,8 @@ class Hotkeys:
                     self.callback("pin")
                 elif msg.wParam == 10:
                     self.callback("autolock")
+                elif msg.wParam == 11:
+                    self.callback("hanen")
                 elif msg.wParam == 2:
                     self.callback("hold_start")
                     while user32.GetAsyncKeyState(hold_vk) & 0x8000:
@@ -775,6 +808,7 @@ class Hotkeys:
             user32.UnregisterHotKey(None, 8)
             user32.UnregisterHotKey(None, 9)
             user32.UnregisterHotKey(None, 10)
+            user32.UnregisterHotKey(None, 11)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()

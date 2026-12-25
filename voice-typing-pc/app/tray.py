@@ -31,6 +31,8 @@ def start(put):
         item("이 프로그램에 글이 안 들어가요", "fixapp"),
         item("관리자 권한으로 다시 켜기", "admin"),
         item("설정", "settings"),
+        item("처음 길잡이", "guide"),
+        item("문제 보고서 만들기", "report"),
         item("새 버전 설치", "update"),
         pystray.Menu.SEPARATOR,
         item("끝내기", "quit"),
