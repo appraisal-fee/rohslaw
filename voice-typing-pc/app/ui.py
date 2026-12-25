@@ -226,6 +226,8 @@ class App:
             root.after(4000, self._cam_autostart)
             root.after(2500, self._update_result)
             root.after(1500, self._show_app_pin)
+            if self.cfg.get("phone_link"):
+                root.after(3000, lambda: self.set_phone_link(True, quiet=True))
             if not self.cfg.get("first_run_done"):
                 root.after(1200, lambda: self.open_settings(first_run=True))
         root.after(30, self._poll)
@@ -677,6 +679,17 @@ class App:
                     self.dot.itemconfigure(self.dot_id, fill=DOT_IDLE)
         elif kind == "text":
             self._output(value)
+        elif kind == "phone_text":
+            self._notice("휴대폰에서 받음: " + value[:30], 2000)
+            self._output(value)
+        elif kind == "phone":
+            state, info = value
+            self.phone_state = state
+            if state == "connected":
+                self._notice("휴대폰이 연결되었습니다 · 휴대폰에서 말하면 여기에 들어갑니다", 4000)
+            elif state == "waiting" and getattr(self, "_phone_was", None) == "connected":
+                self._notice("휴대폰 연결이 끊겼습니다 (다시 연결을 기다립니다)", 3500)
+            self._phone_was = state
         elif kind == "live":
             self._on_live(value)
         elif kind == "live_cut":
@@ -2571,6 +2584,8 @@ class App:
             self.open_capture()
         elif action == "camera":
             self.open_camera()
+        elif action == "phone":
+            self.set_phone_link(not self.cfg.get("phone_link"))
         elif action == "fixapp":
             self.fix_app_input()
         elif action == "admin":
@@ -2710,6 +2725,37 @@ class App:
         self.cfg["app_rules"] = rules
         store.save(self.cfg)
         return exe
+
+    def set_phone_link(self, on, quiet=False):
+        """휴대폰 '말로 쓰는 키보드' 앱이 휴대폰 음성 인식으로 받아 적은 글을 블루투스로 받는다."""
+        import btlink
+        if on:
+            if getattr(self, "phone", None) is None:
+                self.phone = btlink.PhoneLink(lambda t: self.events.put(("phone_text", t)),
+                                              lambda st, info=None: self.events.put(("phone", (st, info))))
+            ok = self.phone.start()
+            if not ok:
+                err = self.phone.error or "블루투스를 쓸 수 없습니다"
+                self.phone = None
+                self.cfg["phone_link"] = False
+                store.save(self.cfg)
+                if not quiet:
+                    messagebox.showwarning("말로 쓰는 키보드 PC", "휴대폰에서 받기를 켜지 못했습니다.\n\n%s\n\n"
+                                           "PC에 블루투스가 없으면 USB 블루투스 동글을 꽂아 주세요." % err)
+                return False
+            self.cfg["phone_link"] = True
+            store.save(self.cfg)
+            if not quiet:
+                self._notice("휴대폰에서 받기를 켰습니다 · 휴대폰 앱 › 'PC에 말하기'에서 이 PC를 고르세요", 6000)
+            return True
+        if getattr(self, "phone", None) is not None:
+            self.phone.stop()
+            self.phone = None
+        self.cfg["phone_link"] = False
+        store.save(self.cfg)
+        if not quiet:
+            self._notice("휴대폰에서 받기를 껐습니다", 3000)
+        return False
 
     def fix_app_input(self):
         """'이 프로그램에 글이 안 들어가요': 마지막에 글을 넣으려던 프로그램을 살펴 알맞게 바꾼다."""

@@ -27,6 +27,7 @@ def start(put):
         item("오늘 넣은 글", "log"),
         item("글자 읽어 넣기 (화면·그림)", "capture"),
         item("카메라 입력 (손짓·종이 키보드)", "camera"),
+        item("휴대폰에서 받기 (블루투스) 켜기 / 끄기", "phone"),
         item("이 프로그램에 글이 안 들어가요", "fixapp"),
         item("관리자 권한으로 다시 켜기", "admin"),
         item("설정", "settings"),

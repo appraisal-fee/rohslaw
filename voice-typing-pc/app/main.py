@@ -1190,6 +1190,17 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
         report.append("프로그램 고정 시험 오류: %r\n%s" % (e, traceback.format_exc()))
         app.headless = True
 
+    # 휴대폰 받기 (블루투스): 블루투스가 없는 PC에서도 오류 없이 안내하는가, 받은 글 처리 경로
+    try:
+        import btlink
+        report.append("휴대폰 받기: 블루투스 있음 %r" % btlink.available())
+        ok = app.set_phone_link(True, quiet=True)
+        report.append("휴대폰 받기 켜기: %r (%s)" % (ok, getattr(getattr(app, "phone", None), "error", "")))
+        app.set_phone_link(False, quiet=True)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("휴대폰 받기 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+
     # 마우스 옆 단추: 가로채서(뒤로 가기 막기) 누름·뗌을 알리는가
     try:
         sb = winio.SideButton()

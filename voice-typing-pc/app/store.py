@@ -43,6 +43,7 @@ DEFAULTS = {
     "side_block": True,         # 옆 단추 본래 동작(브라우저 뒤로 가기 등) 막기
     "esc_discard": True,        # 말하는 중 Esc: 방금 말 버리기
     "uia_insert": True,         # 웹 방식 메신저도 창을 바꾸지 않고 넣기 시도
+    "phone_link": False,        # 휴대폰 음성 인식 글을 블루투스로 받기
     "save_cpu": False,          # 아껴 쓰기: 뒤에서 고치기 끔 + 인식에 코어 2개만
     "app_pin": "",              # 고정한 프로그램(실행 파일 이름): 꺼도 기억
     "app_pin_room": "",         # 그 프로그램에서 정한 대화방(창 제목, 안 읽은 수 뺌)
