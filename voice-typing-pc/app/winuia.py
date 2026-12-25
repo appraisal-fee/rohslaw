@@ -6,6 +6,7 @@ _lock = threading.Lock()
 _uia = None
 _mod = None
 _failed = False
+_error = ""
 
 UIA_ValuePatternId = 10002
 UIA_EditControlTypeId = 50004
@@ -14,7 +15,7 @@ MAX_LEN = 4000          # 칸에 이미 글이 이렇게 많으면 손대지 않
 
 
 def _get():
-    global _uia, _mod, _failed
+    global _uia, _mod, _failed, _error
     if _uia is not None or _failed:
         return _uia
     try:
@@ -27,10 +28,24 @@ def _get():
             mod = comtypes.client.GetModule("UIAutomationCore.dll")
         _mod = mod
         _uia = comtypes.client.CreateObject(mod.CUIAutomation, interface=mod.IUIAutomation)
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         _failed = True
+        _error = repr(e)
         _uia = None
     return _uia
+
+
+def diag():
+    """시험용: 지금 포커스 요소가 어떻게 보이는지."""
+    uia = _get()
+    if uia is None:
+        return "UIA 못 씀: %s" % _error
+    try:
+        el = uia.GetFocusedElement()
+        return "포커스 요소: 종류 %s, 이름 %r, 클래스 %r, %s" % (el.CurrentControlType, el.CurrentName, el.CurrentClassName,
+                                                       describe(el))
+    except Exception as e:  # noqa: BLE001
+        return "포커스 요소 읽기 실패: %r" % e
 
 
 def focused():

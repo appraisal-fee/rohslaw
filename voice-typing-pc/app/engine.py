@@ -586,7 +586,7 @@ class Dictation:
         with self._lock:
             self._epoch += 1
             self._discard_req = True
-            busy = self._speaking or self._pending > 0
+            busy = bool(getattr(self, "_speaking", False)) or self._pending > 0
         return busy
 
     def pause(self):

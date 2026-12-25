@@ -1026,6 +1026,7 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
             winio.focus_window(he)
             pump(1.5)
             app.pin = None
+            report.append("웹 칸(%s) 앞 창 맞음 %r · %s" % (which, u32.GetForegroundWindow() == he, winuia.diag()))
             app._set_lock()
             el = app.lock.get("uia") if app.lock else None
             report.append("웹 칸(%s) 기억: %r, %s" % (which, el is not None, winuia.describe(el) if el is not None else "-"))
