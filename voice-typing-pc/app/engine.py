@@ -501,6 +501,15 @@ class Dictation:
         self._uid = 0
         threading.Thread(target=self._refine_loop, daemon=True).start()
         self.post = None          # 최종 글을 한 번 더 다듬는 함수 (AI 교정). 인식 스레드에서 부른다.
+        # 내 단어 살리기: 받아쓴 글에서 내 단어와 비슷하게 잘못 적힌 말을 바로잡는다 (mywords.Fixer).
+        # 바로 고치지 못한 곳은 가벼운 엔진이 내 단어를 우대해 다시 들어 본 뒤 뒤에서 고친다.
+        self.fixer = None
+        self.pcsound = None       # PC 소리 무시하기 (pcsound.Loopback)
+        self._confirm_q = queue.Queue()
+        self._confirm_rec = None
+        self._confirmed = {}
+        self.confirm_runs = 0
+        threading.Thread(target=self._confirm_loop, daemon=True).start()
         threading.Thread(target=self._recognize_loop, daemon=True).start()
 
     # ── 엔진 ──
@@ -670,6 +679,8 @@ class Dictation:
                 seg = np.array(vad.front.samples, dtype=np.float32)
                 start = vad.front.start
                 vad.pop()
+                # 이 말이 끝난 시각 (PC 소리와 견줄 때 쓴다): 마지막으로 받은 소리 시각에서 아직 처리 안 한 만큼 뺀다
+                t_end = last_audio - len(buf) / RATE - max(0, fed - (start + len(seg))) / RATE
                 lo = max(0, start - PAD)
                 first = fed - len(hist)          # hist가 담고 있는 첫 표본 위치
                 if start > first and lo < start:
@@ -680,7 +691,7 @@ class Dictation:
                         self._pending += 1
                     sid = spec["sid"] if spec["ok"] else 0
                     spec["ok"] = False
-                    self._segments.put(("final", seg, sid, self._epoch))
+                    self._segments.put(("final", seg, sid, self._epoch, t_end))
                     cut("live_cut")
                 else:
                     cut("live_drop")
@@ -862,7 +873,66 @@ class Dictation:
             finally:
                 _set_priority(False)
             if text:
+                text = self._apply_mine(uid, text)
                 self.on_event("refine", (uid, text))
+
+    def _apply_mine(self, uid, text):
+        """뒤에서 다시 들은 글에도 내 단어 고침을 똑같이 적용한다."""
+        fixer = self.fixer
+        if fixer is None:
+            return text
+        try:
+            for a, b in self._confirmed.get(uid, ()):
+                text = text.replace(a, b)
+            return fixer.fix(text)[0]
+        except Exception:  # noqa: BLE001
+            return text
+
+    def _confirm_loop(self):
+        """내 단어와 비슷한 말이 있는데 확신이 없을 때: 그 덩이를 가벼운 엔진이 내 단어를 우대해 다시 듣는다 (약 0.5초)."""
+        while True:
+            uid, seg, text = self._confirm_q.get()
+            while self._confirm_q.qsize() > 3:
+                uid, seg, text = self._confirm_q.get()
+            fixer = self.fixer
+            if fixer is None:
+                continue
+            waited = 0.0
+            while getattr(self, "_speaking", False) and waited < 10.0:
+                time.sleep(0.2)
+                waited += 0.2
+            try:
+                if self._confirm_rec is None:
+                    d = os.path.join(model_dir(), "zipformer-ko")
+                    empty = os.path.join(d, "bpe.vocab")
+                    hw = os.path.join(os.environ.get("TEMP") or os.path.dirname(os.path.abspath(__file__)), "malo_hot_empty.txt")
+                    open(hw, "w").close()
+                    self._confirm_rec = sherpa_onnx.OfflineRecognizer.from_transducer(
+                        encoder=os.path.join(d, "encoder-epoch-99-avg-1.int8.onnx"),
+                        decoder=os.path.join(d, "decoder-epoch-99-avg-1.int8.onnx"),
+                        joiner=os.path.join(d, "joiner-epoch-99-avg-1.int8.onnx"), tokens=os.path.join(d, "tokens.txt"),
+                        num_threads=min(2, _threads()), decoding_method="modified_beam_search", hotwords_file=hw,
+                        hotwords_score=1.5, modeling_unit="bpe", bpe_vocab=empty)
+                words = [w for w in fixer.hotwords() if "/" not in w][:400]
+                x = prepare(seg, self.opts.get("agc", True), self.opts.get("denoise", False))
+                x = np.concatenate([np.zeros(int(RATE * 0.2), dtype=np.float32), x, np.zeros(int(RATE * 0.5), dtype=np.float32)])
+                _set_priority(True)
+                try:
+                    st = self._confirm_rec.create_stream("/".join(words))
+                    st.accept_waveform(RATE, x)
+                    self._confirm_rec.decode_stream(st)
+                    heard = st.result.text
+                finally:
+                    _set_priority(False)
+                self.confirm_runs += 1
+                new, ch = fixer.fix(text, confirm=heard)
+                if ch:
+                    self._confirmed[uid] = ch
+                    if len(self._confirmed) > 200:
+                        self._confirmed.pop(next(iter(self._confirmed)))
+                    self.on_event("refine", (uid, new))
+            except Exception:  # noqa: BLE001
+                continue
 
     def _recognize_loop(self):
         while True:
@@ -882,8 +952,9 @@ class Dictation:
                 self._spec_done = (sid, txt)
                 continue
             epoch = self._epoch
+            t_end = None
             if isinstance(seg, tuple) and seg[0] == "final":
-                _k, seg, sid, epoch = seg
+                _k, seg, sid, epoch, t_end = seg if len(seg) == 5 else (seg + (None,))
             if isinstance(seg, tuple):
                 # 무거운 모델만 있을 때 미리보기는 하지 않는다 (본 인식이 늦어진다).
                 rec = quick
@@ -912,6 +983,15 @@ class Dictation:
                 if -1.0 < sim < MY_VOICE_MIN:          # 다른 사람 목소리: 넣지 않는다
                     self.on_event("other_voice", round(sim, 2))
                     epoch = -1
+            pcs = self.pcsound
+            if epoch == self._epoch and pcs is not None and t_end is not None and self.opts.get("pc_sound", True):
+                try:
+                    echo, sim = pcs.is_echo(seg, RATE, t_end)
+                except Exception:  # noqa: BLE001
+                    echo, sim = False, 0.0
+                if echo:                               # 스피커로 나간 PC 소리가 마이크에 들어온 것: 넣지 않는다
+                    self.on_event("pc_sound", sim)
+                    epoch = -1
             if epoch != self._epoch:            # Esc로 버린 말: 글로 바꾸지 않는다
                 self.on_event("seg_done", None)
                 with self._lock:
@@ -935,6 +1015,18 @@ class Dictation:
                 self._slow = self._slow + 1 if took > dur * 1.2 else 0
                 if self._slow == 3 and self.kind in ("accurate", "fast"):
                     self.on_event("slow", None)
+            want_confirm = False
+            fixer = self.fixer
+            if text and fixer is not None:
+                try:
+                    text, ch = fixer.fix(text)
+                    if ch:
+                        self.on_event("myfix", ch)
+                    want_confirm = (bool(self.opts.get("confirm")) and not self.opts.get("save_cpu")
+                                    and resolve_kind(self.kind or "") != "tiny" and has_fastest()
+                                    and isinstance(seg, np.ndarray) and fixer.needs_confirm(text))
+                except Exception:  # noqa: BLE001
+                    want_confirm = False
             if text and self.post is not None:
                 try:
                     text = self.post(text) or text
@@ -948,10 +1040,15 @@ class Dictation:
             if text:
                 with self._lock:
                     refiner = self.refiner
-                if refiner is not None:
+                if refiner is not None or want_confirm:
                     self._uid += 1
                     self.on_event("seg_id", self._uid)      # 바로 뒤의 글이 몇 번째 덩이인지 (뒤에서 고칠 때 찾으려고)
-                    self._refine_q.put((self._uid, seg, refiner))
+                    if want_confirm:
+                        self._confirm_q.put((self._uid, seg, text))
+                    if refiner is not None:
+                        self._refine_q.put((self._uid, seg, refiner))
+                if isinstance(seg, np.ndarray):
+                    self.on_event("spoke", round(len(seg) / RATE, 1))     # 말로 쓴 양: 말한 시간
                 self.on_event("text", text)
             self.on_event("seg_done", None)     # 실시간 입력: 이 덩이의 최종 글 처리가 끝났다
             with self._lock:

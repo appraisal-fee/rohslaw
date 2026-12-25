@@ -135,6 +135,7 @@ def uishot(out_dir):
     import winio
     import ui
     from ui import App
+    import stats
     winio.set_dpi_aware()
     root = tk.Tk()
     app = App(root, headless=True)
@@ -364,6 +365,78 @@ def uishot(out_dir):
     except Exception as e:  # noqa: BLE001
         import traceback
         report.append("새 기능 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+    # 내 단어 살리기 · 칸 안 낱말 · PC 소리 · 말로 쓴 양 · 사용자 · 인식률 점검 · 고친 낱말 보이기
+    try:
+        import mywords
+        import numpy as np
+        app.cfg["dict"] = [["아목시실린", "아목시실린"], ["반코마이신", "반코마이신"], ["원무팀", "원무팀"]]
+        app._write_hotwords()
+        report.append("내 단어 살리기: %r" % (app.fixer.fix("아목시시린을 처방하고 반코마이씬 투여, 원무팀에 연락")[0],))
+        report.append("흔한 말 보호: %r" % (app.fixer.fix("있지만 하는 일은 그대로")[0],))
+        app.fixer.set_context(mywords.context_words("부에노스아이레스 출장 보고서. 가문비나무 조사 결과를 정리했습니다."))
+        report.append("칸 안 낱말: %r (우대 낱말 %d개)" % (app.fixer.fix("부에노스아레스로 출장")[0], len(app.fixer.context)))
+        report.append("확인 글로 고침: %r" % (app.fixer.fix("가뭄비나무를 조사", confirm="가문비나무를 조사")[0],))
+        app.fixer.set_context([])
+        app.cfg["dict"] = []
+        app._write_hotwords()
+        report.append("고친 낱말 찾기: %r" % app.changed_words("고열압 환자입니다.", "고혈압 환자입니다."))
+        app._fixed_notice([("아목시시린", "아목시실린")])
+        shot("9n-fixed-notice")
+        import pcsound
+        rng = np.random.default_rng(3)
+        env = np.repeat((rng.random(60) > 0.45).astype(np.float32), 1600)
+        sig = (rng.standard_normal(len(env)).astype(np.float32) * env * 0.3)
+        sig = np.convolve(sig, np.hanning(30), "same").astype(np.float32)
+        other = np.roll(sig, 40000) * 0.9
+        lb = pcsound.Loopback()
+        lb.ok = True
+        t0 = 1000.0
+        spk = pcsound.bands(sig, 16000)
+        for i, v in enumerate(spk):
+            lb._frames.append((t0 + i * 0.01, v))
+        mic = np.concatenate([np.zeros(2400, np.float32), sig])[:len(sig)] * 0.2      # 0.15초 늦게 작게 들어옴
+        e1 = lb.is_echo(mic[16000:64000], 16000, t0 + 4.0)
+        e2 = lb.is_echo(other[16000:64000], 16000, t0 + 4.0)
+        report.append("PC 소리 견주기: 같은 소리 %r, 다른 소리 %r" % (e1, e2))
+        real = pcsound.Loopback()
+        real.start()
+        pump(2.5)
+        report.append("스피커 소리 듣기: ok=%s 칸 %d개 %s" % (real.ok, len(real._frames), real.err[:80]))
+        real.stop()
+        app.stats.add("오늘 말로 넣은 글입니다", 2.0)
+        app.stats.add("환자분 혈압은 정상입니다", 1.8)
+        sw = stats.StatsWindow(app, app.stats)
+        pump(0.3)
+        shot("9k-stats")
+        report.append("말로 쓴 양: 오늘 %r" % (app.stats.summary(1),))
+        sw.win.destroy()
+        import store as st
+        report.append("사용자 추가: %r, %r" % (st.add_user("김간호"), st.profiles()))
+        uw = app.open_users() or None
+        pump(0.3)
+        shot("9l-users")
+        for w in root.winfo_children():
+            if isinstance(w, tk.Toplevel) and w.title().endswith("사용자"):
+                w.destroy()
+        app.switch_user("김간호")
+        d1 = st.data_dir()
+        app.switch_user("기본")
+        report.append("사용자 바꾸기: %s → %s (이름 칸 %r)" % (os.path.basename(d1), os.path.basename(st.data_dir()), app.cfg.get("my_name")))
+        import acccheck
+        res = [("자동·빠름", "fast", 6.2, 0.41), ("아주 가벼움", "tiny", 9.8, 0.30), ("뒤에서 고친 결과", "refine", 5.9, 1.8)]
+        report.append("인식률 추천: %r / %r" % (acccheck.recommend(res), acccheck.recommend([("자동·빠름", "fast", 7.0, 0.4), ("아주 가벼움", "tiny", 7.2, 0.3)])))
+        report.append("오류율 계산: %.1f%%" % acccheck.error_rate(["고혈압과 당뇨로"], ["고혈압과 당뇨로"]))
+        aw = acccheck.AccuracyWindow(app)
+        pump(0.3)
+        shot("9m-acc-intro")
+        aw.close()
+        aw = acccheck.AccuracyWindow(app, test_results=res)
+        pump(0.3)
+        shot("9m-acc-result")
+        aw.close()
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("고도화 기능 시험 오류: %r\n%s" % (e, traceback.format_exc()))
 
     # 글자 넣기 시험: 입력 칸을 띄워 놓고 한글·영문·숫자·줄바꿈을 넣어 본다.
     win = tk.Toplevel(root)

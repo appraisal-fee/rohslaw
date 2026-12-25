@@ -3,6 +3,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 
 DEFAULTS = {
     "hotkey_toggle": {"mods": ["ctrl", "alt"], "key": "Space"},
@@ -113,6 +114,9 @@ DEFAULTS = {
     ],
     "dict": [],
     "cleaned_v3": True,
+    "pc_sound": True,           # PC에서 나는 소리(동영상·화상회의)가 마이크에 들어오면 넣지 않기
+    "field_words": True,        # 지금 쓰는 칸에 이미 있는 낱말을 우대 (내 단어 살리기)
+    "show_fixes": True,         # 내 단어로 고치거나 뒤에서 고친 낱말을 막대에 잠깐 보이기
 }
 
 
@@ -120,9 +124,100 @@ def data_dir():
     return _dir()
 
 
-def _dir():
+def root_dir():
     base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
     path = os.path.join(base, "MalloKeyboardPC")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+# ── 사용자 (공용 PC에서 사람마다 목소리·사전·설정을 따로) ──
+DEFAULT_USER = "기본"
+
+
+def _profiles_path():
+    return os.path.join(root_dir(), "profiles.json")
+
+
+def profiles():
+    """{"current": 이름, "names": [이름…]}"""
+    try:
+        with open(_profiles_path(), encoding="utf-8") as f:
+            obj = json.load(f)
+        names = [n for n in obj.get("names", []) if isinstance(n, str) and n.strip()]
+        if DEFAULT_USER not in names:
+            names.insert(0, DEFAULT_USER)
+        cur = obj.get("current") if obj.get("current") in names else DEFAULT_USER
+        return {"current": cur, "names": names}
+    except (OSError, ValueError):
+        return {"current": DEFAULT_USER, "names": [DEFAULT_USER]}
+
+
+def _write_profiles(obj):
+    tmp = _profiles_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, _profiles_path())
+
+
+def safe_name(name):
+    return re.sub(r'[\\/:*?"<>|.]', "_", (name or "").strip())[:20]
+
+
+def profile_dir(name):
+    """'기본' 사용자는 예전 자리 그대로, 다른 사용자는 profiles\이름 폴더."""
+    if not name or name == DEFAULT_USER:
+        return root_dir()
+    return os.path.join(root_dir(), "profiles", safe_name(name))
+
+
+def current_user():
+    return profiles()["current"]
+
+
+def add_user(name):
+    """새 사용자를 만든다. 이 PC 기기 설정(마이크·엔진·소리 거르기)만 지금 사용자에게서 옮긴다. 성공하면 None, 아니면 오류 문장."""
+    name = safe_name(name)
+    if not name:
+        return "이름을 적어 주세요."
+    obj = profiles()
+    if name in obj["names"]:
+        return "이미 있는 이름입니다."
+    d = profile_dir(name)
+    os.makedirs(d, exist_ok=True)
+    cur = load()
+    seed = {k: cur[k] for k in ("mic", "engine", "gate_db", "refine", "save_cpu", "mic_warm", "ui_scale") if k in cur}
+    seed["my_name"] = name
+    with open(os.path.join(d, "settings.json"), "w", encoding="utf-8") as f:
+        json.dump(seed, f, ensure_ascii=False, indent=2)
+    obj["names"].append(name)
+    _write_profiles(obj)
+    return None
+
+
+def set_user(name):
+    obj = profiles()
+    if name in obj["names"]:
+        obj["current"] = name
+        _write_profiles(obj)
+
+
+def remove_user(name):
+    """사용자를 목록에서 지우고 그 사람 폴더도 지운다 ('기본'은 지우지 않는다)."""
+    if name == DEFAULT_USER:
+        return
+    obj = profiles()
+    if name in obj["names"]:
+        obj["names"].remove(name)
+        if obj["current"] == name:
+            obj["current"] = DEFAULT_USER
+        _write_profiles(obj)
+        import shutil
+        shutil.rmtree(profile_dir(name), ignore_errors=True)
+
+
+def _dir():
+    path = profile_dir(current_user())
     os.makedirs(path, exist_ok=True)
     return path
 
