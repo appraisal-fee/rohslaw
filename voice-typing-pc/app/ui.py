@@ -159,6 +159,10 @@ class App:
         self.pin = None             # 지정한 칸 (바꿀 때까지 계속): lock과 같은 모양 + "off" (화면 핀 자리)
         self._pin_pick = None       # '칸 지정'을 누르고 클릭을 기다리는 중: [시작 시각, 단추를 뗀 적 있음, 누름]
         self.pin_mark = None
+        self.app_lock = None        # 고정한 프로그램: lock과 같은 모양 + "app": True (그 프로그램에서 마지막으로 쓴 창·칸)
+        self.tpin = None            # 창 제목줄 핀 단추
+        self._tpin_for = None
+        self._tpin_tick_at = 0.0
         self.lock = None            # 처음 칸에 고정: {"hwnd", "ctrl", "exe", "title"} (말하기를 켤 때의 칸)
         self.lock_off = False       # 이번에는 고정을 풀었다 (막대의 고정 표시를 오른쪽 단추로)
         self.last_other = None      # 사용자가 지금(마지막으로) 쓰던 다른 프로그램 창
@@ -220,6 +224,7 @@ class App:
                 root.after(8000, self._check_update)
             root.after(4000, self._cam_autostart)
             root.after(2500, self._update_result)
+            root.after(1500, self._show_app_pin)
             if not self.cfg.get("first_run_done"):
                 root.after(1200, lambda: self.open_settings(first_run=True))
         root.after(30, self._poll)
@@ -510,6 +515,7 @@ class App:
             self._fold_check()
             self._cursor_dot_tick()
             self._pin_tick()
+            self._app_pin_tick()
             self.side.set(self.cfg.get("side_button", ""), self.cfg.get("side_block", True))
             ev = self.side.poll()
             if ev:
@@ -783,7 +789,7 @@ class App:
 
     def stop(self):
         self.paused = False
-        if self.pin is None:
+        if self.pin is None and not (self.lock is not None and self.lock.get("app")):
             self.lock_lbl.grid_remove()    # 남은 마지막 말은 그대로 고정된 칸에 들어간다 (지정한 칸은 계속 보인다)
         self.btn_mic.configure(text="말하기", bg=KEY)
         if self.dictation.is_listening() and self.cfg.get("sound_on", True) and not self.headless:
@@ -808,6 +814,11 @@ class App:
                 self._show_lock()
                 return
             self._unpin("지정했던 칸의 창이 닫혀 고정을 풀었습니다")
+        ap = self._app_lock_now()
+        if ap is not None:
+            self.lock, self.lock_off = ap, False
+            self._show_lock()
+            return
         self.lock = None
         if self.busy_mode() != "lock" or self.headless:
             self.lock_lbl.grid_remove()
@@ -852,6 +863,8 @@ class App:
             text = "고정 풂 · 커서 자리에 넣음 (오른쪽 단추: 다시 고정)"
         elif lk is self.pin:
             text = "고정 칸 → " + where
+        elif lk.get("app"):
+            text = "고정 프로그램 → " + (name or where)
         else:
             text = "→ " + where
         self.lock_lbl.configure(text=self._fit_lock(text))
@@ -867,6 +880,9 @@ class App:
     def toggle_lock_off(self):
         if self.pin is not None and self.lock is self.pin:
             self._unpin("지정한 칸 고정을 풀었습니다")
+            return
+        if self.lock is not None and self.lock.get("app"):
+            self.set_app_pin("")
             return
         if self.lock is None:
             self._set_lock()
@@ -894,7 +910,7 @@ class App:
 
     def _lock_on(self):
         return (self.lock is not None and not self.lock_off and self.summary is None and not self.headless
-                and (self.busy_mode() == "lock" or self.lock is self.pin))
+                and (self.busy_mode() == "lock" or self.lock is self.pin or bool(self.lock.get("app"))))
 
     # ── 칸 지정: 마우스 커서와 따로, 말이 들어갈 칸을 정해 둔다 (바꿀 때까지) ──
     def start_pin_pick(self):
@@ -943,6 +959,138 @@ class App:
         self._notice("이 칸에 넣습니다 · 바꿀 때까지 계속", 4000)
         if self.cfg.get("sound_on", True) and not self.headless:
             winio.beep("on")
+
+    # ── 프로그램 고정: 창 제목줄의 핀 단추로 그 프로그램을 말이 들어갈 곳으로 (꺼도 기억) ──
+    def _app_lock_now(self):
+        exe = self.cfg.get("app_pin") or ""
+        if not exe:
+            self.app_lock = None
+            return None
+        if self.app_lock is None or self.app_lock["exe"] != exe:
+            self.app_lock = {"app": True, "exe": exe, "hwnd": None, "ctrl": None, "uia": None, "title": ""}
+        lk = self.app_lock
+        if not winio.is_window(lk["hwnd"]):
+            wins = winio.windows_of(exe)
+            lk.update(hwnd=wins[0] if wins else None, ctrl=None, uia=None,
+                      title=winio.window_info(wins[0])[1] if wins else "")
+        return lk
+
+    def _show_app_pin(self):
+        """켤 때: 고정한 프로그램이 있으면 막대에 보여 준다."""
+        if self.pin is None and self._app_lock_now() is not None:
+            self.lock, self.lock_off = self.app_lock, False
+            self._show_lock()
+
+    def set_app_pin(self, exe, hwnd=None):
+        """프로그램을 고정하거나(exe) 푼다(빈 값). 지정한 칸이 있으면 프로그램 고정이 새 뜻이므로 칸 지정은 푼다."""
+        self.cfg["app_pin"] = exe or ""
+        store.save(self.cfg)
+        self.app_lock = None
+        if exe:
+            if self.pin is not None:
+                self._unpin()
+            lk = self._app_lock_now()
+            if hwnd:
+                lk.update(hwnd=hwnd, ctrl=winio.focus_control(hwnd), title=winio.window_info(hwnd)[1])
+                lk["uia"] = self._uia_of(hwnd, lk["ctrl"])
+            self.lock, self.lock_off = lk, False
+            self._show_lock()
+            self._notice("이 프로그램에 넣습니다 · 프로그램을 꺼도 기억 (핀을 다시 누르면 풀기)", 4000)
+            if self.cfg.get("sound_on", True) and not self.headless:
+                winio.beep("on")
+        else:
+            if self.lock is not None and self.lock.get("app"):
+                self.lock = None
+                if self.dictation.is_listening():
+                    self._set_lock()
+                else:
+                    self.lock_lbl.grid_remove()
+            self._notice("프로그램 고정을 풀었습니다", 3000)
+        self._tpin_draw(self._tpin_for)
+
+    def _app_pin_tick(self):
+        """고정한 프로그램을 쓰는 중이면 그 창·칸을 계속 기억한다. 창 제목줄 핀 단추도 옮긴다."""
+        now = time.monotonic()
+        if now - self._tpin_tick_at < 0.1:
+            return
+        self._tpin_tick_at = now
+        try:
+            fg, exe, title, pid = winio.foreground()
+        except Exception:  # noqa: BLE001
+            return
+        lk = self.app_lock
+        if lk is not None and fg and exe == lk["exe"]:
+            ctrl = winio.focus_control(fg)
+            if fg != lk["hwnd"] or ctrl != lk["ctrl"]:
+                lk.update(hwnd=fg, ctrl=ctrl, title=title)
+                lk["uia"] = self._uia_of(fg, ctrl)
+        self._tpin_place(fg, exe, pid)
+
+    def _tpin_place(self, fg, exe, pid):
+        show = (self.cfg.get("title_pin", True) and fg and pid != os.getpid() and exe
+                and exe not in ("explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe")
+                and winio.has_caption(fg) and not winio.is_iconic(fg))
+        pos = None
+        if show:
+            rect = winio.window_rect(fg)
+            if rect and rect[2] - rect[0] > 300 and rect[3] - rect[1] > 80:
+                sc = winio.dpi_scale(fg)
+                size = int(22 * sc)
+                cb = winio.caption_buttons(fg)
+                if cb:
+                    x, y = cb[0] - size - int(8 * sc), cb[1] + max(0, (cb[3] - cb[1] - size) // 2)
+                else:
+                    x, y = rect[2] - int(46 * 3 * sc) - size - int(12 * sc), rect[1] + int(5 * sc)
+                pos = (x, max(rect[1], y), size)
+        if pos is None:
+            if self.tpin is not None and self.tpin.state() != "withdrawn":
+                self.tpin.withdraw()
+            self._tpin_for = None
+            return
+        if self.tpin is None:
+            d = tk.Toplevel(self.root)
+            d.overrideredirect(True)
+            d.attributes("-topmost", True)
+            c = tk.Canvas(d, highlightthickness=0, cursor="hand2", bd=0)
+            c.pack(fill="both", expand=True)
+            c.bind("<Button-1>", lambda e: self._tpin_click())
+            d.update_idletasks()
+            winio.make_noactivate(d)
+            self.tpin, self._tpin_canvas, self._tpin_size = d, c, 0
+        d = self.tpin
+        if d.state() == "withdrawn":
+            d.deiconify()
+        x, y, size = pos
+        geo = "%dx%d+%d+%d" % (size, size, x, y)
+        if geo != getattr(self, "_tpin_geo", None):
+            self._tpin_geo = geo
+            d.geometry(geo)
+        if fg != self._tpin_for or size != self._tpin_size or exe != getattr(self, "_tpin_exe", None):
+            self._tpin_for, self._tpin_size, self._tpin_exe = fg, size, exe
+            self._tpin_draw(fg)
+
+    def _tpin_draw(self, fg):
+        if self.tpin is None or not fg:
+            return
+        c, n = self._tpin_canvas, self._tpin_size
+        pinned = bool(self.cfg.get("app_pin")) and getattr(self, "_tpin_exe", None) == self.cfg.get("app_pin")
+        c.delete("all")
+        c.configure(bg="#FDE2E2" if pinned else "#F3F4F6")
+        k = n / 22.0
+        col = "#DC2626" if pinned else "#6B7280"
+        c.create_rectangle(0, 0, n - 1, n - 1, outline=col, width=1)
+        c.create_line(11 * k, 12 * k, 11 * k, 20 * k, fill=col, width=max(1, int(2 * k)))           # 핀 바늘
+        c.create_oval(5 * k, 3 * k, 17 * k, 14 * k, fill=col if pinned else "", outline=col, width=max(1, int(2 * k)))
+
+    def _tpin_click(self):
+        hwnd = self._tpin_for
+        if not hwnd:
+            return
+        exe = winio.window_info(hwnd)[0]
+        if exe and exe == self.cfg.get("app_pin"):
+            self.set_app_pin("")
+        elif exe:
+            self.set_app_pin(exe, hwnd)
 
     def _unpin(self, msg=None):
         was = self.pin
@@ -1011,6 +1159,9 @@ class App:
             return False
         if not fg or pid == os.getpid():
             return False
+        if self.lock.get("app"):
+            # 고정한 프로그램: 그 프로그램 안이면 어느 창·칸이든 그대로 넣는다
+            return _exe != self.lock["exe"]
         if fg != self.lock["hwnd"]:
             return True
         ctrl = self.lock.get("ctrl")
@@ -1020,6 +1171,14 @@ class App:
 
     def _use_lock_target(self):
         lk = self.lock
+        if lk.get("app"):
+            try:
+                fg, exe, title, _pid = winio.foreground()
+                if exe == lk["exe"]:
+                    self.target, self.target_exe, self.target_title = fg, exe, title   # 그 프로그램을 쓰는 중: 지금 창
+                    return
+            except Exception:  # noqa: BLE001
+                pass
         self.target, self.target_exe, self.target_title = lk["hwnd"], lk["exe"], lk["title"]
 
     def _wait_hands_free(self, limit=2.5):
@@ -1039,6 +1198,9 @@ class App:
     def _deliver_away(self, text, eff, live_old):
         """고정해 둔 칸에 넣고, 쓰던 곳으로 바로 되돌아온다. 넣었으면 True."""
         lk = self.lock
+        if lk.get("app") and not winio.is_window(lk["hwnd"]):
+            wins = winio.windows_of(lk["exe"])          # 프로그램을 다시 켰으면 그 창을 찾는다
+            lk.update(hwnd=wins[0] if wins else None, ctrl=None, uia=None)
         if not winio.is_window(lk["hwnd"]) or winio.blocked_by_admin(lk["hwnd"]):
             return False
         ctrl = lk.get("ctrl")
@@ -4137,6 +4299,9 @@ class SettingsWindow(tk.Toplevel):
         self.scale_combo.grid(row=0, column=1, sticky="w", pady=4)
         ttk.Label(look, text="막대·설정 창 글자가 함께 커집니다 (프로그램을 다시 켜면 적용)",
                   foreground="#5C6573").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=4)
+        self.v_tpin = tk.BooleanVar(value=bool(cfg.get("title_pin", True)))
+        ttk.Checkbutton(look, text="창 제목줄에 핀 단추 보이기 (누르면 그 프로그램에 말을 넣음, 꺼도 기억)",
+                        variable=self.v_tpin).grid(row=6, column=0, columnspan=3, sticky="w", pady=4)
         ttk.Label(look, text="막대 크기", width=14).grid(row=4, column=0, sticky="w", pady=4)
         self.size_combo = ttk.Combobox(look, values=[t for _v, t in self.SIZE_CHOICES], state="readonly", width=20)
         self.size_combo.set(dict(self.SIZE_CHOICES).get(cfg.get("bar_size", "normal"), self.SIZE_CHOICES[0][1]))
@@ -4246,7 +4411,8 @@ class SettingsWindow(tk.Toplevel):
         cfg.update({"bar_buttons": list(self._bar_keys), "ui_scale": self.scale_combo.get(), "bar_fold": bool(self.v_fold.get()),
                     "sound_on": bool(self.v_sound.get()), "cursor_dot": bool(self.v_cdot.get()),
                     "bar_size": {t: v for v, t in self.SIZE_CHOICES}.get(self.size_combo.get(), "normal"),
-                    "bar_theme": self._theme_key(), "bar_colors": dict(self._custom)})
+                    "bar_theme": self._theme_key(), "bar_colors": dict(self._custom),
+                    "title_pin": bool(self.v_tpin.get())})
         store.save(cfg)
         self.app.minimized = False
         self.app.unfold()

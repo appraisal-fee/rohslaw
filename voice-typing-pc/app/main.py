@@ -1062,6 +1062,89 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
         report.append("웹 칸 시험 오류: %r\n%s" % (e, traceback.format_exc()))
         app.headless = True
 
+    # 프로그램 고정: 메모장 제목줄 핀 단추를 눌러 고정 → 다른 프로그램을 쓰는 중에도, 메모장을 껐다 켜도 메모장으로
+    try:
+        import ctypes
+        import subprocess
+        u32 = winio.user32
+
+        def np_window(pid, wait=8.0):
+            end = time.time() + wait
+            while time.time() < end:
+                for h in winio.windows_of("notepad.exe"):
+                    p_ = ctypes.c_ulong()
+                    u32.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(p_))
+                    if p_.value == pid:
+                        return h
+                pump(0.2)
+            return None
+
+        def np_text(h):
+            e = u32.FindWindowExW(ctypes.c_void_p(h), None, "Edit", None)
+            n = winio.text_length(e) or 0
+            buf = ctypes.create_unicode_buffer(n + 2)
+            u32.SendMessageW(ctypes.c_void_p(e), 0x000D, n + 1, buf)
+            return buf.value
+
+        app.headless = False
+        app.cfg["app_pin"], app.cfg["title_pin"] = "", True
+        app.cfg["busy_mode"], app.cfg["input_mode"], app.cfg["live_type"] = "type", "type", False
+        app.pin, app.lock, app.app_lock = None, None, None
+        real_listen = app.dictation.is_listening
+        app.dictation.is_listening = lambda: True
+        p1 = subprocess.Popen(["notepad.exe"])
+        h1 = np_window(p1.pid)
+        u32.MoveWindow(ctypes.c_void_p(h1), 100, 80, 700, 360, True)
+        winio.focus_window(h1)
+        pump(0.6)
+        app._tpin_tick_at = 0
+        app._app_pin_tick()
+        pump(0.3)
+        cb = winio.caption_buttons(h1)
+        report.append("제목줄 핀 단추: 보임 %r, 자리 %r, 제목줄 단추 %r" % (
+            app.tpin is not None and app.tpin.state() != "withdrawn", getattr(app, "_tpin_geo", None), cb))
+        app._tpin_click()
+        pump(0.3)
+        report.append("핀 누름 → 고정 프로그램 %r, 막대 %r" % (app.cfg.get("app_pin"), app.lock_lbl.cget("text")))
+        shot("8e-title-pin")
+        pc = subprocess.Popen(["cmd.exe", "/k", "title 다른 프로그램"], creationflags=0x10)    # CREATE_NEW_CONSOLE
+        pump(2.0)
+        app._set_lock()
+        app.last_out, app.history = "", []
+        app._put("다른 프로그램 쓰는 중.")
+        pump(0.6)
+        report.append("다른 프로그램 쓰는 중 넣기: 메모장 %r, 방법 %s" % (np_text(h1), getattr(app, "_away_how", "?")))
+        p1.kill()
+        pump(0.8)
+        p2 = subprocess.Popen(["notepad.exe"])
+        h2 = np_window(p2.pid)
+        pump(0.5)
+        try:
+            subprocess.call(["powershell", "-NoProfile", "-Command",
+                             "(New-Object -ComObject WScript.Shell).AppActivate('다른 프로그램')"])
+        except Exception:  # noqa: BLE001
+            pass
+        pump(0.8)
+        app.last_out = ""
+        app._put("다시 켠 메모장에도.")
+        pump(0.8)
+        report.append("메모장을 껐다 켠 뒤: 새 메모장 %r, 앞 창이 메모장 아님 %r" % (
+            np_text(h2), winio.foreground()[1] != "notepad.exe"))
+        app._tpin_for = h2
+        app._tpin_exe = "notepad.exe"
+        app._tpin_click()
+        report.append("핀 다시 누름 → 풀림 %r" % (app.cfg.get("app_pin") == ""))
+        for pp in (p2, pc):
+            pp.kill()
+        app.dictation.is_listening = real_listen
+        if app.tpin is not None:
+            app.tpin.withdraw()
+        app.headless, app.lock, app.app_lock = True, None, None
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("프로그램 고정 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+        app.headless = True
+
     # 마우스 옆 단추: 가로채서(뒤로 가기 막기) 누름·뗌을 알리는가
     try:
         sb = winio.SideButton()

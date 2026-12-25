@@ -43,6 +43,8 @@ DEFAULTS = {
     "side_block": True,         # 옆 단추 본래 동작(브라우저 뒤로 가기 등) 막기
     "esc_discard": True,        # 말하는 중 Esc: 방금 말 버리기
     "uia_insert": True,         # 웹 방식 메신저도 창을 바꾸지 않고 넣기 시도
+    "app_pin": "",              # 고정한 프로그램(실행 파일 이름): 꺼도 기억
+    "title_pin": True,          # 창 제목줄에 핀 단추 보이기
     "bar_size": "normal",       # 막대 크기: normal / small
     "bar_theme": "dark",        # 막대 색 (ui.THEMES)
     "bar_colors": {},           # '직접 고르기' 색: bg, fg, edge, lock

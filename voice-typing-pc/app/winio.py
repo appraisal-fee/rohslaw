@@ -333,6 +333,70 @@ def window_rect(hwnd):
     return r.left, r.top, r.right, r.bottom
 
 
+def window_info(hwnd):
+    """(실행 파일 이름 소문자, 창 제목)."""
+    if not hwnd:
+        return "", ""
+    buf = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(ctypes.c_void_p(hwnd), buf, 512)
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+    exe = ""
+    handle = kernel32.OpenProcess(0x1000, False, pid.value)
+    if handle:
+        size = wintypes.DWORD(1024)
+        path = ctypes.create_unicode_buffer(1024)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)):
+            exe = path.value.replace("/", "\\").split("\\")[-1].lower()
+        kernel32.CloseHandle(handle)
+    return exe, buf.value
+
+
+def windows_of(exe):
+    """그 프로그램(실행 파일 이름)의 보이는 최상위 창들, 앞에 있는 것부터."""
+    out = []
+    proto = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def cb(h, _l):
+        if user32.IsWindowVisible(ctypes.c_void_p(h)) and not user32.GetWindow(ctypes.c_void_p(h), 4):   # 주인 창 없는 것
+            n = user32.GetWindowTextLengthW(ctypes.c_void_p(h))
+            if n > 0 and window_info(h)[0] == exe:
+                out.append(h)
+        return True
+    user32.EnumWindows(proto(cb), 0)
+    return out
+
+
+def has_caption(hwnd):
+    style = user32.GetWindowLongW(ctypes.c_void_p(hwnd), -16)
+    return bool(style & 0x00C00000) or bool(style & 0x00040000)     # WS_CAPTION 또는 크기 조절 테두리
+
+
+def caption_buttons(hwnd):
+    """제목줄 최소화·최대화·닫기 단추 자리 (화면 좌표 l, t, r, b). 모르면 None."""
+    r = wintypes.RECT()
+    try:
+        dwm = ctypes.WinDLL("dwmapi")
+        if dwm.DwmGetWindowAttribute(ctypes.c_void_p(hwnd), 5, ctypes.byref(r), ctypes.sizeof(r)) != 0:
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    if r.right <= r.left or r.bottom <= r.top:
+        return None
+    wr = window_rect(hwnd)
+    if not wr:
+        return None
+    return wr[0] + r.left, wr[1] + r.top, wr[0] + r.right, wr[1] + r.bottom
+
+
+def dpi_scale(hwnd):
+    try:
+        d = user32.GetDpiForWindow(ctypes.c_void_p(hwnd))
+        return d / 96.0 if d else 1.0
+    except Exception:  # noqa: BLE001
+        return 1.0
+
+
 def is_iconic(hwnd):
     return bool(hwnd) and bool(user32.IsIconic(ctypes.c_void_p(hwnd)))
 
