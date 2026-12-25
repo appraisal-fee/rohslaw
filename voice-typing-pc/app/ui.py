@@ -1051,7 +1051,17 @@ class App:
         if lk.get("uia") is not None and not live_old and self.cfg.get("uia_insert", True):
             try:
                 import winuia
-                if winuia.append(lk["uia"], text):
+                here = winio.user32.GetForegroundWindow()
+                here_ctrl = winio.focus_control(here)
+                ok = winuia.append(lk["uia"], text)
+                if not ok:
+                    v = winuia.value(lk["uia"]) or ""
+                    ok = v.replace("\r\n", "\n").rstrip("\n").endswith(text.rstrip("\n"))   # 늦게라도 들어갔으면
+                if ok:
+                    # 웹 프로그램이 넣으면서 제 창을 앞으로 끌어오면, 쓰던 창으로 바로 돌려놓는다
+                    if here and winio.user32.GetForegroundWindow() != here:
+                        winio.focus_window(here)
+                        winio.set_focus_control(here, here_ctrl)
                     self._away_how = "UI 자동화"
                     return True
             except Exception:  # noqa: BLE001

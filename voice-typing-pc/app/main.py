@@ -1040,6 +1040,8 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
             pump(0.6)
             app.last_out, app.history = "", []
             app._put("창 안 바꾸고 넣음.")
+            fg_now = u32.GetForegroundWindow()
+            report.append("웹 칸(%s) 넣은 직후 앞 창: 메모장 %r, Edge %r" % (which, fg_now == hn, fg_now == he))
             pump(1.0)
             buf = ctypes.create_unicode_buffer(256)
             u32.GetWindowTextW(ctypes.c_void_p(he), buf, 256)
