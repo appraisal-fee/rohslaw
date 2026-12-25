@@ -4220,10 +4220,10 @@ class SettingsWindow(tk.Toplevel):
             w.focus_set()
         except tk.TclError:
             pass
-        mark = tk.Label(self, text=" ◀ 여기 ", bg="#FDE047", fg="#000000", font=FONT_BOLD)
-        x = w.winfo_rootx() - self.winfo_rootx() + w.winfo_width() + 6
-        y = w.winfo_rooty() - self.winfo_rooty()
-        mark.place(x=min(x, self.winfo_width() - 70), y=y)
+        mark = tk.Label(self, text="▶", bg="#FDE047", fg="#000000", font=FONT_BOLD)
+        x = w.winfo_rootx() - self.winfo_rootx() - 24       # 항목 바로 왼쪽에 (가리지 않게)
+        y = w.winfo_rooty() - self.winfo_rooty() + max(0, (w.winfo_height() - 22) // 2)
+        mark.place(x=max(2, x), y=y)
         self.after(2500, mark.destroy)
 
     def _first_run_banner(self):
