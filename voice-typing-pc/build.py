@@ -126,13 +126,15 @@ def write_build_number():
 
 def main():
     write_build_number()
+    # UI 자동화(웹 메신저에 창 안 바꾸고 넣기)용 COM 정의를 미리 만들어 exe에 넣는다.
+    subprocess.call([sys.executable, "-c", "import comtypes.client as c; c.GetModule('UIAutomationCore.dll')"])
     # 질병명 목록 (건강보험심사평가원 상병마스터, 공공누리 제1유형). 받지 못해도 빌드는 계속한다.
     subprocess.call([sys.executable, os.path.join(HERE, "tools_fetch_kcd.py")])
     subprocess.check_call([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--noconsole", "--onedir",
         "--name", "VoiceTyping", "--paths", "app", "--collect-all", "sherpa_onnx",
         "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "tokenizers", "--collect-all", "av",
-        "--hidden-import", "pystray._win32", "--hidden-import", "capture_ui", "--hidden-import", "ocr", "--hidden-import", "camin", "--hidden-import", "camin_ui", "--collect-all", "mediapipe", "--hidden-import", "PIL.ImageTk", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
+        "--hidden-import", "pystray._win32", "--hidden-import", "capture_ui", "--hidden-import", "ocr", "--hidden-import", "camin", "--hidden-import", "camin_ui", "--hidden-import", "winuia", "--collect-all", "comtypes", "--collect-all", "mediapipe", "--hidden-import", "PIL.ImageTk", "--add-data", os.path.join("app", "data") + os.pathsep + "data",
         os.path.join("app", "main.py"),
     ], cwd=HERE)
     # 음성 모델은 프로그램 옆 models 폴더에 둔다: 작은 업데이트(프로그램만)로 바꿔도 모델은 그대로 쓴다.

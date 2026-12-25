@@ -464,6 +464,8 @@ class Dictation:
         self._listening = False
         self._paused = False
         self._pending = 0
+        self._epoch = 0             # 'Esc로 방금 말 버리기': 이 번호가 바뀌면 그 앞의 말은 버린다
+        self._discard_req = False
         self._slow = 0
         # 소리 다듬기·미리보기 설정 (화면에서 바꾼다)
         self.opts = {"agc": True, "denoise": False, "preview": True, "speaker": False}
@@ -579,6 +581,14 @@ class Dictation:
         self._listening = True
         threading.Thread(target=self._segment_loop, args=(src, audio, self._session), daemon=True).start()
 
+    def discard(self):
+        """지금 말하는 중인 말과 아직 글로 바뀌지 않은 말을 버린다 (이미 넣은 글은 그대로)."""
+        with self._lock:
+            self._epoch += 1
+            self._discard_req = True
+            busy = self._speaking or self._pending > 0
+        return busy
+
     def pause(self):
         """잠시 멈춤: 마이크는 열어 둔 채 소리를 버린다 (하던 말은 끝까지 글자로 바꾼다)."""
         self._paused = True
@@ -648,7 +658,7 @@ class Dictation:
                         self._pending += 1
                     sid = spec["sid"] if spec["ok"] else 0
                     spec["ok"] = False
-                    self._segments.put(("final", seg, sid))
+                    self._segments.put(("final", seg, sid, self._epoch))
                     cut("live_cut")
                 else:
                     cut("live_drop")
@@ -698,6 +708,16 @@ class Dictation:
             if lost:
                 lost = False
                 self.on_event("mic_back", None)
+            if self._discard_req:
+                self._discard_req = False
+                vad = new_vad(end_wait=self.opts.get("end_wait", 0.6))
+                buf = np.zeros(0, dtype=np.float32)
+                speaking, live, live_len = False, [], 0
+                self._speaking = False
+                spec.update(ok=False, quiet=0, peak=-90.0)
+                cut("live_drop")
+                if self._listening and session == self._session:
+                    self.on_event("state", "listening")
             if self._paused:
                 if not was_paused:
                     was_paused = True
@@ -839,8 +859,9 @@ class Dictation:
                     txt = None
                 self._spec_done = (sid, txt)
                 continue
+            epoch = self._epoch
             if isinstance(seg, tuple) and seg[0] == "final":
-                _k, seg, sid = seg
+                _k, seg, sid, epoch = seg
             if isinstance(seg, tuple):
                 # 무거운 모델만 있을 때 미리보기는 하지 않는다 (본 인식이 늦어진다).
                 rec = quick
@@ -859,6 +880,14 @@ class Dictation:
                     self.on_event("preview", text)
                 continue
             text = ""
+            if epoch != self._epoch:            # Esc로 버린 말: 글로 바꾸지 않는다
+                self.on_event("seg_done", None)
+                with self._lock:
+                    self._pending -= 1
+                    done = self._pending == 0
+                if done and not self._listening:
+                    self.on_event("state", "idle")
+                continue
             done_early = getattr(self, "_spec_done", None)
             if sid and done_early and done_early[0] == sid and done_early[1] is not None:
                 text = done_early[1]                 # 미리 인식해 둔 글을 바로 쓴다

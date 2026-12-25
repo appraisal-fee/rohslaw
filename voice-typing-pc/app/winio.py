@@ -728,21 +728,86 @@ class Hotkeys:
 VK_XBUTTON1, VK_XBUTTON2 = 0x05, 0x06
 
 
+class _MSLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [("pt", wintypes.POINT), ("mouseData", wintypes.DWORD), ("flags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+_HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+
 class SideButton:
-    """마우스 옆 단추를 누를 때마다 한 번 알린다 (상태를 짧게 살펴본다. 단추 본래 동작은 막지 않는다)."""
+    """마우스 옆 단추를 누르고 뗄 때 알린다 ("down"/"up").
+    block이면 저수준 마우스 훅으로 그 단추를 가로채 본래 동작(브라우저 뒤로 가기 등)이 일어나지 않게 한다."""
 
     def __init__(self):
         self.which = ""
+        self.block = False
         self._down = False
+        self._events = []
+        self._thread = None
+        self._tid = None
+        self._proc = None
+
+    def set(self, which, block):
+        self.which = which or ""
+        want = bool(self.which and block)
+        if want and self._thread is None:
+            self._start()
+        elif not want and self._thread is not None:
+            self._stop()
+        self.block = want
+
+    def _start(self):
+        ready = threading.Event()
+
+        def proc(code, wparam, lparam):
+            if code >= 0 and wparam in (0x020B, 0x020C) and self.which:
+                data = ctypes.cast(lparam, ctypes.POINTER(_MSLLHOOKSTRUCT)).contents
+                btn = (data.mouseData >> 16) & 0xFFFF
+                if btn == (1 if self.which == "x1" else 2):
+                    self._events.append("down" if wparam == 0x020B else "up")
+                    return 1                          # 가로챈다: 본래 동작을 막는다
+            return user32.CallNextHookEx(None, code, wparam, lparam)
+
+        def run():
+            self._tid = kernel32.GetCurrentThreadId()
+            self._proc = _HOOKPROC(proc)
+            user32.SetWindowsHookExW.restype = ctypes.c_void_p
+            user32.SetWindowsHookExW.argtypes = [ctypes.c_int, _HOOKPROC, ctypes.c_void_p, wintypes.DWORD]
+            user32.CallNextHookEx.restype = ctypes.c_ssize_t
+            user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+            hook = user32.SetWindowsHookExW(14, self._proc, kernel32.GetModuleHandleW(None), 0)   # WH_MOUSE_LL
+            ready.set()
+            msg = wintypes.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                pass
+            if hook:
+                user32.UnhookWindowsHookEx(ctypes.c_void_p(hook))
+
+        self._thread = threading.Thread(target=run, daemon=True)
+        self._thread.start()
+        ready.wait(2)
+
+    def _stop(self):
+        if self._tid:
+            user32.PostThreadMessageW(self._tid, 0x0012, 0, 0)   # WM_QUIT
+        if self._thread is not None:
+            self._thread.join(1)
+        self._thread, self._tid = None, None
 
     def poll(self):
+        """새로 일어난 일 하나: "down" / "up" / None."""
         if not self.which:
-            return False
+            return None
+        if self._thread is not None:
+            return self._events.pop(0) if self._events else None
         vk = VK_XBUTTON1 if self.which == "x1" else VK_XBUTTON2
         down = bool(user32.GetAsyncKeyState(vk) & 0x8000)
-        fired = down and not self._down
+        if down == self._down:
+            return None
         self._down = down
-        return fired
+        return "down" if down else "up"
 
 
 def hwnd_of(tk_window):

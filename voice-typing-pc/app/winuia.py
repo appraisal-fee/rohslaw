@@ -1,0 +1,101 @@
+"""UI 자동화(UIA)로 웹 방식 프로그램(네이버웍스·웹 그룹웨어·Chrome·Edge·Electron 앱)의 입력 칸에
+창을 바꾸지 않고 글을 넣어 본다. 안전하게 될 때만 쓰고, 안 되면 False를 돌려준다 (그러면 원래 방식으로)."""
+import threading
+
+_lock = threading.Lock()
+_uia = None
+_mod = None
+_failed = False
+
+UIA_ValuePatternId = 10002
+UIA_EditControlTypeId = 50004
+UIA_DocumentControlTypeId = 50030
+MAX_LEN = 4000          # 칸에 이미 글이 이렇게 많으면 손대지 않는다
+
+
+def _get():
+    global _uia, _mod, _failed
+    if _uia is not None or _failed:
+        return _uia
+    try:
+        import comtypes
+        import comtypes.client
+        comtypes.CoInitialize()
+        try:
+            from comtypes.gen import UIAutomationClient as mod      # 빌드할 때 미리 만들어 둔 것
+        except ImportError:
+            mod = comtypes.client.GetModule("UIAutomationCore.dll")
+        _mod = mod
+        _uia = comtypes.client.CreateObject(mod.CUIAutomation, interface=mod.IUIAutomation)
+    except Exception:  # noqa: BLE001
+        _failed = True
+        _uia = None
+    return _uia
+
+
+def focused():
+    """지금 키보드 포커스가 있는 입력 칸 (UIA 요소). 쓸 수 없으면 None."""
+    with _lock:
+        uia = _get()
+        if uia is None:
+            return None
+        try:
+            el = uia.GetFocusedElement()
+            if el is None or el.CurrentControlType not in (UIA_EditControlTypeId, UIA_DocumentControlTypeId):
+                return None
+            return el
+        except Exception:  # noqa: BLE001
+            return None
+
+
+def _value_pattern(el):
+    pat = el.GetCurrentPattern(UIA_ValuePatternId)
+    if not pat:
+        return None
+    return pat.QueryInterface(_mod.IUIAutomationValuePattern)
+
+
+def describe(el):
+    try:
+        vp = _value_pattern(el)
+        return "종류 %s, 값 패턴 %s, 읽기 전용 %s" % (el.CurrentControlType, vp is not None,
+                                               vp.CurrentIsReadOnly if vp is not None else "-")
+    except Exception as e:  # noqa: BLE001
+        return "알 수 없음 (%r)" % e
+
+
+def value(el):
+    with _lock:
+        try:
+            vp = _value_pattern(el)
+            return None if vp is None else vp.CurrentValue
+        except Exception:  # noqa: BLE001
+            return None
+
+
+def append(el, text):
+    """칸 끝에 글을 이어 붙인다 (창을 바꾸지 않음). 붙인 뒤 값이 '전 값 + 글'과 같을 때만 True."""
+    with _lock:
+        if _get() is None or el is None:
+            return False
+        try:
+            vp = _value_pattern(el)
+            if vp is None or vp.CurrentIsReadOnly:
+                return False
+            before = vp.CurrentValue or ""
+            if len(before) > MAX_LEN:
+                return False
+            want = before + text
+            vp.SetValue(want)
+            after = vp.CurrentValue or ""
+            norm = lambda s: s.replace("\r\n", "\n").replace("\u00a0", " ").rstrip("\n")
+            if norm(after) == norm(want):
+                return True
+            if norm(after) != norm(before):
+                try:
+                    vp.SetValue(before)          # 이상하게 들어갔으면 되돌린다
+                except Exception:  # noqa: BLE001
+                    pass
+            return False
+        except Exception:  # noqa: BLE001
+            return False

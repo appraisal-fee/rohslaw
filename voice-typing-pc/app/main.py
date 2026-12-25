@@ -981,6 +981,94 @@ def uishot(out_dir):
         report.append("처음 칸 고정 시험 오류: %r\n%s" % (e, traceback.format_exc()))
         app.headless = True
 
+    # 웹 방식 칸(Edge)에 창을 바꾸지 않고 넣기: textarea / contenteditable, 페이지가 입력을 알아채는지(input 이벤트)
+    try:
+        import ctypes
+        import subprocess
+        import tempfile
+        import winuia
+        u32 = winio.user32
+        page = os.path.join(tempfile.mkdtemp(), "uia.html")
+        with open(page, "w", encoding="utf-8") as f:
+            f.write("""<!doctype html><meta charset=utf-8><title>UIA시험 0</title>
+<body style="font:20px sans-serif"><textarea id=t style="width:90%;height:80px" autofocus>처음 글</textarea>
+<div id=c contenteditable style="border:1px solid #888;width:90%;height:80px">편집 칸</div>
+<script>var n=0;function up(e){n++;document.title='UIA시험 '+n+' '+e.type+' '+(e.target.id)}
+t.addEventListener('input',up);c.addEventListener('input',up);
+if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeContents(c);r.collapse(false);var s=getSelection();s.removeAllRanges();s.addRange(r);}
+</script>""")
+        edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+        pn = subprocess.Popen(["notepad.exe"])
+        app.headless, app._uia_test = False, True
+        app.cfg["busy_mode"], app.cfg["live_type"], app.cfg["input_mode"], app.cfg["uia_insert"] = "lock", False, "type", True
+        real_listen = app.dictation.is_listening
+        app.dictation.is_listening = lambda: True
+        for which in ("t", "c"):
+            prof = tempfile.mkdtemp()
+            pe = subprocess.Popen([edge, "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + prof,
+                                   "--app=file:///" + page.replace("\\", "/") + ("#c" if which == "c" else "")])
+            he = None
+            end = time.time() + 20
+            while time.time() < end and not he:
+                pump(0.5)
+                he = u32.FindWindowW(None, None)
+                found = []
+                proto = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+                def cb(h, _l):
+                    buf = ctypes.create_unicode_buffer(256)
+                    u32.GetWindowTextW(ctypes.c_void_p(h), buf, 256)
+                    if buf.value.startswith("UIA시험") and u32.IsWindowVisible(ctypes.c_void_p(h)):
+                        found.append(h)
+                    return True
+                u32.EnumWindows(proto(cb), 0)
+                he = found[0] if found else None
+            winio.focus_window(he)
+            pump(1.5)
+            app.pin = None
+            app._set_lock()
+            el = app.lock.get("uia") if app.lock else None
+            report.append("웹 칸(%s) 기억: %r, %s" % (which, el is not None, winuia.describe(el) if el is not None else "-"))
+            hn = None
+            for _ in range(20):
+                pump(0.3)
+                hn = u32.FindWindowW("Notepad", None)
+                if hn:
+                    break
+            winio.focus_window(hn)
+            pump(0.6)
+            app.last_out, app.history = "", []
+            app._put("창 안 바꾸고 넣음.")
+            pump(1.0)
+            buf = ctypes.create_unicode_buffer(256)
+            u32.GetWindowTextW(ctypes.c_void_p(he), buf, 256)
+            report.append("웹 칸(%s) 넣기: 방법 %s, 값 %r, 메모장이 그대로 앞 %r, 페이지가 알아챔(제목) %r" % (
+                which, getattr(app, "_away_how", "?"), winuia.value(el) if el is not None else None,
+                u32.GetForegroundWindow() == hn, buf.value))
+            if which == "t":
+                shot("8d-uia-edge")
+            pe.kill()
+            subprocess.call(["taskkill", "/F", "/IM", "msedge.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            pump(1.0)
+        pn.kill()
+        app.dictation.is_listening = real_listen
+        app.headless, app._uia_test = True, False
+        app.lock = None
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("웹 칸 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+        app.headless = True
+
+    # 말하는 중 Esc로 방금 말 버리기 (엔진): 버린 말은 글이 되지 않는다
+    try:
+        d = app.dictation
+        n0 = d._epoch
+        busy = d.discard()
+        report.append("Esc 버리기: 번호 %d → %d, 버릴 말 있었음 %r" % (n0, d._epoch, busy))
+        d._discard_req = False
+    except Exception as e:  # noqa: BLE001
+        report.append("Esc 시험 오류: %r" % e)
+
     # 단축키 시험: Ctrl+Alt+Space 와 Ctrl+Alt+Z 를 눌러 본다.
     report.append("단축키 등록 실패 목록: %r" % (app.hotkeys.failed,))
     K = winio

@@ -510,10 +510,49 @@ class App:
             self._fold_check()
             self._cursor_dot_tick()
             self._pin_tick()
-            self.side.which = self.cfg.get("side_button", "")
-            if self.side.poll():
-                self.toggle_listen()
+            self.side.set(self.cfg.get("side_button", ""), self.cfg.get("side_block", True))
+            ev = self.side.poll()
+            if ev:
+                self._side_event(ev)
+            self._esc_tick()
         self.root.after(30, self._poll)
+
+    def _side_event(self, ev):
+        """마우스 옆 단추: 누르는 동안 말하기(기본) 또는 누를 때마다 켜고 끄기."""
+        if self.cfg.get("side_mode", "hold") == "toggle":
+            if ev == "down":
+                self.toggle_listen()
+            return
+        if ev == "down" and not self.dictation.is_listening():
+            self.start("hold")
+        elif ev == "up" and self.mode == "hold":
+            self.stop()
+
+    def _esc_tick(self):
+        """말하는 중에 Esc: 방금 말(아직 넣지 않은 말)을 버린다. Esc는 원래 프로그램에도 그대로 간다."""
+        down = bool(winio.user32.GetAsyncKeyState(0x1B) & 0x8000)
+        was, self._esc_down = getattr(self, "_esc_down", False), down
+        if not down or was or not self.cfg.get("esc_discard", True) or not self.dictation.is_listening():
+            return
+        if self._pin_pick is not None:
+            return                                  # 칸 지정 취소용 Esc
+        self.discard_speech()
+
+    def discard_speech(self):
+        busy = self.dictation.discard()
+        typed = bool(self.live_typed) or bool(self._live_erase)
+        if typed:
+            try:
+                if self.live_typed and not self.live_frozen and winio.foreground()[0] == self.live_target:
+                    self._live_backspace(self.live_typed)
+            except Exception:  # noqa: BLE001
+                pass
+            self.live_typed = ""
+            self._live_flush()
+        if busy or typed:
+            self._notice("방금 말을 버렸습니다 (이미 넣은 글은 그대로)", 2500)
+            if self.cfg.get("sound_on", True) and not self.headless:
+                winio.beep("off")
 
     # ── 쉬는 동안 막대를 작은 점으로 접기 ──
     def _over_bar(self):
@@ -783,8 +822,23 @@ class App:
             self.lock_lbl.grid_remove()
             return
         self.lock = {"hwnd": hwnd, "ctrl": winio.focus_control(hwnd), "exe": exe, "title": title}
+        self.lock["uia"] = self._uia_of(hwnd, self.lock["ctrl"])
         self.lock_off = False
         self._show_lock()
+
+    def _uia_of(self, hwnd, ctrl):
+        """웹 방식 프로그램의 입력 칸이면 UI 자동화 요소를 기억해 둔다 (창을 바꾸지 않고 넣기 시도용)."""
+        if not self.cfg.get("uia_insert", True) or self.headless and not getattr(self, "_uia_test", False):
+            return None
+        if ctrl and winio.text_length(ctrl) is not None:
+            return None                     # 보통 윈도우 칸은 더 확실한 방법이 있다
+        try:
+            if winio.user32.GetForegroundWindow() != hwnd:
+                return None
+            import winuia
+            return winuia.focused()
+        except Exception:  # noqa: BLE001
+            return None
 
     def _show_lock(self):
         lk = self.lock
@@ -882,7 +936,7 @@ class App:
         spot = (car[0], car[1]) if car else (point or winio.cursor_pos())
         rect = winio.window_rect(hwnd) or (0, 0, 0, 0)
         self.pin = {"hwnd": hwnd, "ctrl": ctrl, "exe": exe, "title": title,
-                    "off": (spot[0] - rect[0], spot[1] - rect[1])}
+                    "off": (spot[0] - rect[0], spot[1] - rect[1]), "uia": self._uia_of(hwnd, ctrl)}
         self.target, self.target_exe, self.target_title = hwnd, exe, title
         self.lock, self.lock_off = self.pin, False
         self._show_lock()
@@ -991,11 +1045,22 @@ class App:
         # 보통 윈도우 입력 칸이면 창을 바꾸지 않고 그 칸의 커서 자리에 바로 넣는다 (가려지거나 내려 둔 창도)
         if ctrl and winio.is_window(ctrl) and winio.text_length(ctrl) is not None:
             if winio.replace_in_control(ctrl, text, len(live_old) if live_old else 0):
+                self._away_how = "보통 칸 직접"
                 return True
+        # 웹 방식 프로그램: UI 자동화로 칸 끝에 이어 붙여 본다 (확인되면 창을 바꾸지 않고 끝)
+        if lk.get("uia") is not None and not live_old and self.cfg.get("uia_insert", True):
+            try:
+                import winuia
+                if winuia.append(lk["uia"], text):
+                    self._away_how = "UI 자동화"
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
         # '붙여넣기 메시지' 방식: 창을 바꾸지 않고 그 칸에 바로 넣는다
         if eff["input_mode"] == "message" and not live_old and ctrl and winio.is_window(ctrl):
             self._clip_put(text)
             if winio.paste_message(ctrl):
+                self._away_how = "붙여넣기 메시지"
                 return True
         if not self._wait_hands_free():
             return False
@@ -1029,6 +1094,7 @@ class App:
             winio.focus_window(prev)
             winio.set_focus_control(prev, prev_ctrl)
         self.root.after(700, lambda: self._restore_clip(old_clip))
+        self._away_how = "잠깐 넘어가 붙여넣기"
         return True
 
     def _hold_away(self, text):
@@ -3910,6 +3976,7 @@ class SettingsWindow(tk.Toplevel):
                ("hotkey_pin", "넣을 칸 고정", "L", "지금 커서가 있는 칸을 말이 들어갈 곳으로 고정 (같은 칸에서 다시 누르면 풀기)"),
                ("hotkey_autolock", "자동 고정 켜고 끄기", "J", "말하기를 켤 때의 칸에 자동으로 고정하는 기능을 켜고 끄기"))
     SIDE_CHOICES = (("", "쓰지 않음"), ("x1", "뒤로 단추 (엄지 아래쪽)"), ("x2", "앞으로 단추 (엄지 위쪽)"))
+    SIDE_MODES = (("hold", "누르는 동안만 말하기"), ("toggle", "누를 때마다 켜고 끄기"))
 
     def _tab_keys(self, book):
         cfg = self.app.cfg
@@ -3937,13 +4004,21 @@ class SettingsWindow(tk.Toplevel):
         self.side_combo = ttk.Combobox(tab, values=[t for _v, t in self.SIDE_CHOICES], state="readonly", width=26)
         self.side_combo.set(dict(self.SIDE_CHOICES).get(cfg.get("side_button", ""), "쓰지 않음"))
         self.side_combo.grid(row=r, column=1, columnspan=3, sticky="w", pady=6)
-        hint = ("· 마우스 옆 단추를 고르면 그 단추로 말하기를 켜고 끕니다. 단추 본래 동작(브라우저 뒤로 가기 등)도 함께 일어날 수 있습니다.\n"
-                "· USB 발판(풋 스위치)은 보통 키보드 키를 보냅니다. 발판을 F13~F24나 Pause로 정해 두고, '일반' 탭의 켜고 끄는 단축키를\n"
-                "  그 키로 고르면 발로 켜고 끌 수 있습니다 (Ctrl·Alt·Shift는 모두 끄세요).\n"
-                "· 켜고 끄기·누르고 말하기 단축키는 '일반' 탭에 있습니다.")
-        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 1, column=0, columnspan=5, sticky="w", pady=(10, 10))
+        self.side_mode_combo = ttk.Combobox(tab, values=[t for _v, t in self.SIDE_MODES], state="readonly", width=20)
+        self.side_mode_combo.set(dict(self.SIDE_MODES).get(cfg.get("side_mode", "hold"), self.SIDE_MODES[0][1]))
+        self.side_mode_combo.grid(row=r, column=4, sticky="w", pady=6)
+        self.v_side_block = tk.BooleanVar(value=bool(cfg.get("side_block", True)))
+        ttk.Checkbutton(tab, text="옆 단추 본래 동작(브라우저 뒤로 가기 등) 막기", variable=self.v_side_block).grid(
+            row=r + 1, column=1, columnspan=4, sticky="w")
+        self.v_esc = tk.BooleanVar(value=bool(cfg.get("esc_discard", True)))
+        ttk.Label(tab, text="Esc", width=20).grid(row=r + 2, column=0, sticky="w", pady=(6, 0))
+        ttk.Checkbutton(tab, text="말하는 중에 Esc를 누르면 방금 말 버리기 (이미 넣은 글은 그대로)", variable=self.v_esc).grid(
+            row=r + 2, column=1, columnspan=4, sticky="w", pady=(6, 0))
+        hint = ("· USB 발판(풋 스위치)은 보통 키보드 키를 보냅니다. 발판을 F13~F24나 Pause로 정해 두고, '일반' 탭의 '누르고 말하기'\n"
+                "  단축키를 그 키로 고르면 밟는 동안만 듣습니다 (켜고 끄는 단축키로 고르면 밟을 때마다 켜고 끔. Ctrl·Alt·Shift는 끄세요).")
+        ttk.Label(tab, text=hint, foreground="#5C6573", justify="left").grid(row=r + 3, column=0, columnspan=5, sticky="w", pady=(10, 10))
         buttons = ttk.Frame(tab)
-        buttons.grid(row=r + 2, column=0, columnspan=5, sticky="e")
+        buttons.grid(row=r + 4, column=0, columnspan=5, sticky="e")
         ttk.Button(buttons, text="저장", width=10, command=self._save_keys).grid(row=0, column=0, padx=4)
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
@@ -3964,6 +4039,9 @@ class SettingsWindow(tk.Toplevel):
             messagebox.showwarning("단축키", "단축키를 서로 다르게 정해 주세요 (켜고 끄기·누르고 말하기 포함).", parent=self)
             return
         new["side_button"] = {t: v for v, t in self.SIDE_CHOICES}.get(self.side_combo.get(), "")
+        new["side_mode"] = {t: v for v, t in self.SIDE_MODES}.get(self.side_mode_combo.get(), "hold")
+        new["side_block"] = bool(self.v_side_block.get())
+        new["esc_discard"] = bool(self.v_esc.get())
         self.app.apply_settings(new)
         messagebox.showinfo("단축키", "저장했습니다.", parent=self)
 
