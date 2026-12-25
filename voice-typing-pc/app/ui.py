@@ -2131,7 +2131,7 @@ class App:
         return winuia.value(snap["el"])
 
     def _learn_snap(self, out):
-        self._learn = None
+        self._learn_s = None
         if not self.cfg.get("learn_edits", True) or self.headless and not getattr(self, "_learn_test", False):
             return
         if self._lock_away() or not out.strip():
@@ -2153,15 +2153,15 @@ class App:
             snap["out"] = out.strip()
             if not snap["v1"] or snap["out"] not in snap["v1"]:
                 return
-            self._learn = snap
+            self._learn_s = snap
             if getattr(self, "_learn_job", None):
                 self.root.after_cancel(self._learn_job)
             self._learn_job = self.root.after(20000, self._learn_check)
         except Exception:  # noqa: BLE001
-            self._learn = None
+            self._learn_s = None
 
     def _learn_check(self):
-        snap, self._learn = getattr(self, "_learn", None), None
+        snap, self._learn_s = getattr(self, "_learn_s", None), None
         if not snap:
             return
         try:
