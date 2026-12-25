@@ -1949,8 +1949,8 @@ class App:
     def _fixed_notice(self, pairs, later=False):
         if not pairs or not self.cfg.get("show_fixes", True):
             return
-        shown = ", ".join(("%s → %s" % (a, b)) if a else "+" + b for a, b in pairs[:3])
-        self._notice(("뒤에서 고침: " if later else "내 단어로 고침: ") + shown, 3500)
+        shown = ", ".join(("%s→%s" % (a, b)) if a else "+" + b for a, b in pairs[:3])
+        self._notice(("뒤에서 고침: " if later else "내 단어 고침: ") + shown, 3500)
 
     # ── 사용자 바꾸기 (공용 PC) ──
     def switch_user(self, name):
@@ -3630,16 +3630,16 @@ class UsersWindow:
         body = ttk.Frame(w, padding=(20, 16))
         body.pack()
         tk.Label(body, text="이 PC를 쓰는 사람", font=("맑은 고딕", 13, "bold"), fg="#1E3A8A").grid(row=0, column=0, columnspan=2, sticky="w")
-        tk.Label(body, text="사람마다 목소리 등록·교정 사전·문구·설정을 따로 둡니다. 고르고 '이 사람으로 쓰기'를 누르세요.",
-                 font=FONT, fg="#5C6573", wraplength=420, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 8))
+        tk.Label(body, text="사람마다 목소리 등록·교정 사전·문구·설정을 따로 둡니다.",
+                 font=FONT, fg="#5C6573", justify="left").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 8))
         self.lst = tk.Listbox(body, height=7, width=30, font=FONT, activestyle="none", exportselection=False)
-        self.lst.grid(row=2, column=0, rowspan=4, sticky="nw")
+        self.lst.grid(row=2, column=0, rowspan=4, sticky="nwe")
         self.lst.bind("<Double-Button-1>", lambda e: self.use())
         ttk.Button(body, text="이 사람으로 쓰기", width=16, command=self.use).grid(row=2, column=1, sticky="nw", padx=(12, 0))
         ttk.Button(body, text="사람 추가", width=16, command=self.add).grid(row=3, column=1, sticky="nw", padx=(12, 0), pady=(6, 0))
         ttk.Button(body, text="지우기", width=16, command=self.remove).grid(row=4, column=1, sticky="nw", padx=(12, 0), pady=(6, 0))
         self.name = ttk.Entry(body, width=32)
-        self.name.grid(row=6, column=0, sticky="w", pady=(10, 0))
+        self.name.grid(row=6, column=0, sticky="we", pady=(10, 0))
         tk.Label(body, text="← 추가할 이름", font=FONT, fg="#5C6573").grid(row=6, column=1, sticky="w", padx=(12, 0), pady=(10, 0))
         self.msg = tk.Label(body, text="", font=FONT, fg="#B91C1C", anchor="w")
         self.msg.grid(row=7, column=0, columnspan=2, sticky="w", pady=(6, 0))
@@ -4253,8 +4253,9 @@ class SettingsWindow(tk.Toplevel):
     DEFAULT_MIC = "기본 마이크"
     TEST_SECONDS = 15
     QUIET_SECONDS = 6
-    TEST_IDLE = ("마이크를 고르고 '테스트'를 누르세요. 6초 동안 주변 소리(옆 사람 말소리 포함)를 잰 뒤,\n"
-                 "15초 동안 보이는 문장을 읽으면 주변 목소리는 거르고 내 목소리만 듣도록 맞춥니다.")
+    TEST_IDLE = ("마이크를 고르고 '테스트'를 누르세요.\n"
+                 "6초 동안 주변 소리(옆 사람 말소리 포함)를 재고, 15초 동안 문장을 읽으면\n"
+                 "주변 목소리는 거르고 내 목소리만 듣도록 맞춥니다.")
     TEST_LINES = ("오늘 오후 두 시에 회의가 있습니다.",
                   "환자분 혈압은 백이십에 팔십입니다.",
                   "확인 후 다시 연락드리겠습니다.",
@@ -4360,7 +4361,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Label(tab, text="마이크 테스트", width=20).grid(row=7, column=0, sticky="nw", pady=6)
         self.meter = ttk.Progressbar(tab, maximum=100, value=0)
         self.meter.grid(row=7, column=1, columnspan=4, sticky="we", pady=(10, 2))
-        self.test_text = ttk.Label(tab, text=self.TEST_IDLE, justify="left", wraplength=470)
+        self.test_text = ttk.Label(tab, text=self.TEST_IDLE, justify="left", wraplength=545)
         self.test_text.grid(row=8, column=1, columnspan=4, sticky="w", pady=(0, 6))
 
         hint = ("· 단축키는 이 프로그램이 켜져 있는 동안 다른 프로그램보다 먼저 받습니다.\n"
@@ -5438,9 +5439,9 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="닫기", width=10, command=self.destroy).grid(row=0, column=1, padx=4)
 
     END_CHOICES = ((0.45, "짧게"), (0.7, "보통 (기본)"), (1.0, "길게"), (1.3, "아주 길게"))
-    ENGINE_CHOICES = (("auto", "자동 — 빠르게 넣고, 성능 좋은 PC면 뒤에서 더 정확하게 고침 (기본)"),
+    ENGINE_CHOICES = (("auto", "자동 — 빠르게 넣고, 좋은 PC면 뒤에서 고침 (기본)"),
                       ("sensevoice", "빠름 — 빠른 엔진만"),
-                      ("tiny", "아주 가벼움 — 메모리·CPU를 가장 적게 씀 (한국어 전용)"),
+                      ("tiny", "아주 가벼움 — 메모리·CPU 가장 적게 (한국어 전용)"),
                       ("light", "가벼움 — 위스퍼 작은 모델 (느림)"),
                       ("accurate", "정확 — 위스퍼 큰 모델 (무거움)"))
     REFINE_CHOICES = (("auto", "자동 (성능 좋은 PC에서만, 기본)"), ("on", "늘 고치기 (정확, 느린 PC는 버벅임)"),

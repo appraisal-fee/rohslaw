@@ -66,6 +66,8 @@ class Stats:
 
 
 def fmt_min(m):
+    if m < 1:
+        return "%d초" % round(m * 60)
     if m >= 60:
         return "%d시간 %d분" % (m // 60, round(m % 60))
     return "%d분" % round(m)
