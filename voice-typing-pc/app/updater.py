@@ -84,7 +84,125 @@ def prepare_update(zip_path):
     return os.path.join(dest, folders[0])
 
 
-def apply_update(zip_path, version=None):
+REL = "https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.%d/"
+
+
+def _get(url, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "MalloKeyboardPC"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def fetch_manifest(build):
+    """그 버전의 조각 목록 (조각 업데이트를 안 쓰던 옛 버전이면 None)."""
+    try:
+        with _get(REL % build + "manifest.json", 20) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _file_hash(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(_long(path), "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def local_packs(app_dir, manifest, say=None):
+    """이 PC에 깔린 조각 상태 {이름: 해시}. packs.json이 없으면(처음) 파일을 직접 살펴 맞춰 본다."""
+    import hashlib
+    import os
+    try:
+        with open(os.path.join(app_dir, "packs.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        pass
+    have = {}
+    packs = manifest["packs"]
+    for i, (key, p) in enumerate(sorted(packs.items())):
+        if say:
+            say("내 PC 프로그램 살펴보는 중… %d/%d (처음 한 번만)" % (i + 1, len(packs)))
+        files = {}
+        for rel in p["files"]:
+            path = os.path.join(app_dir, rel.replace("/", os.sep))
+            if not os.path.exists(_long(path)):
+                files = None
+                break
+            files[rel] = _file_hash(path)
+        if files is None:
+            continue
+        have[key] = hashlib.sha256("\n".join("%s %s" % kv for kv in sorted(files.items())).encode("utf-8")).hexdigest()[:16]
+    return have
+
+
+def plan_packs(build, app_dir, say=None):
+    """(조각 목록, 받을 조각 이름들, 받을 크기). 조각 업데이트를 쓸 수 없으면 None."""
+    man = fetch_manifest(build)
+    if not man:
+        return None
+    have = local_packs(app_dir, man, say)
+    need = [k for k, p in man["packs"].items() if have.get(k) != p["hash"]]
+    return man, need, sum(man["packs"][k]["size"] for k in need)
+
+
+def download_packs(build, man, need, progress=None):
+    """바뀐 조각만 받아 한 폴더에 풀어 둔다 (덮어쓸 프로그램 폴더 모양). 그 폴더 경로를 돌려준다."""
+    import os
+    import tempfile
+    import zipfile
+    work = tempfile.mkdtemp(prefix="malo_up_")
+    stage = os.path.join(work, "x", "app")
+    os.makedirs(stage)
+    total = sum(man["packs"][k]["size"] for k in need) or 1
+    done = 0
+    for key in need:
+        p = man["packs"][key]
+        zpath = os.path.join(work, p["asset"])
+        with _get(REL % build + p["asset"], 60) as r, open(zpath, "wb") as f:
+            while True:
+                chunk = r.read(1 << 16)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(done, total)
+        with zipfile.ZipFile(zpath) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                target = os.path.join(stage, info.filename.replace("/", os.sep))
+                os.makedirs(_long(os.path.dirname(target)), exist_ok=True)
+                with z.open(info) as src, open(_long(target), "wb") as out:
+                    while True:
+                        chunk = src.read(1 << 20)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+        os.remove(zpath)
+    with open(os.path.join(stage, "packs.json"), "w", encoding="utf-8") as f:
+        json.dump({k: p["hash"] for k, p in man["packs"].items()}, f)
+    return stage
+
+
+def fetch_update(build, app_dir, progress=None, say=None):
+    """새 버전을 받아 덮어쓸 폴더를 준비한다: 조각 업데이트(바뀐 부분만)를 먼저 쓰고, 안 되면 예전 업데이트 파일."""
+    import os
+    import tempfile
+    plan = plan_packs(build, app_dir, say)
+    if plan is not None:
+        man, need, size = plan
+        if say:
+            say("바뀐 부분만 받는 중… (%.0f MB)" % (size / 1048576))
+        return download_packs(build, man, need, progress), size
+    path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
+    download_update(build, path, progress)
+    return prepare_update(path), os.path.getsize(path)
+
+
+def apply_update(zip_path, version=None, src=None):
     """받은 업데이트를 풀어 두고, 프로그램이 꺼지면 프로그램 폴더를 덮어쓴 뒤 다시 켜는 PowerShell을 띄운다.
     설정·사전·문구(%APPDATA%)는 건드리지 않는다. 덮어쓰기는 긴 경로도 다루는 robocopy로 한다.
     실패해도 프로그램은 다시 켜고, 무엇이 잘못됐는지 기록 파일에 남겨 켜질 때 알린다."""
@@ -92,7 +210,8 @@ def apply_update(zip_path, version=None):
     import subprocess
     import sys
     import tempfile
-    src = prepare_update(zip_path)
+    if src is None:
+        src = prepare_update(zip_path)
     app_dir = os.path.dirname(sys.executable)
     exe = sys.executable
     work = tempfile.mkdtemp(prefix="malo_update_")

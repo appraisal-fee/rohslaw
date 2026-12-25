@@ -1,7 +1,12 @@
 """윈도우 실행 파일을 만들고 zip으로 묶는다 (GitHub Actions 윈도우 빌드에서 실행)."""
+import hashlib
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -175,6 +180,135 @@ def make_zip():
         print("%s 완료: %.0f MB" % (out_name, os.path.getsize(out) / 1048576), flush=True)
 
 
+PACK_SKIP = ("models/whisper-", "models/fw-")     # 큰 선택 모델은 조각 업데이트에 넣지 않는다 (전체 설치로만)
+
+
+def pack_of(rel):
+    """파일이 들어갈 조각 이름: 프로그램 본체(core) / 라이브러리 폴더마다 / 모델 폴더마다."""
+    parts = rel.split("/")
+    if parts[0] == "_internal" and len(parts) > 2:
+        key = "lib-" + parts[1]
+    elif parts[0] == "models" and len(parts) > 2:
+        key = "model-" + parts[1]
+    else:
+        key = "core"
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", key)
+
+
+def pack_files():
+    """조각 이름 → [(설치 폴더 안 경로, 실제 파일 경로)]. 사용법·지우기 파일은 core에 넣는다."""
+    packs = {}
+    for base, _dirs, files in os.walk(DIST):
+        for name in files:
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, DIST).replace(os.sep, "/")
+            if rel == "VoiceTyping.exe":
+                rel = EXE
+            if rel.startswith(PACK_SKIP) or rel.endswith("whisper-small/0.wav") or "/test_wavs/" in rel:
+                continue
+            packs.setdefault(pack_of(rel), []).append((rel, full))
+    extra = os.path.join(HERE, "pack_extra")
+    os.makedirs(extra, exist_ok=True)
+    for name, body in (("사용법.txt", GUIDE.replace("\n", "\r\n")),
+                       ("지우기.bat", '@echo off\r\nfor %%f in ("%~dp0*.exe") do start "" "%%f" --uninstall\r\n')):
+        path = os.path.join(extra, name)
+        with open(path, "w", encoding="utf-8-sig" if name.endswith(".txt") else "ascii", newline="") as f:
+            f.write(body)
+        packs["core"].append((name, path))
+    return packs
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def make_packs():
+    """조각 업데이트: 프로그램을 조각으로 나누어 올리고, 무엇이 들었는지 manifest.json에 적는다.
+    프로그램 안 '새 버전 설치'는 내 PC와 달라진 조각만 받는다 (보통 본체 조각 하나)."""
+    sys.path.insert(0, os.path.join(HERE, "app"))
+    import _build
+    out = os.path.join(HERE, "packs")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    manifest = {"build": int(getattr(_build, "BUILD", 0)), "packs": {}}
+    for key, items in sorted(pack_files().items()):
+        items.sort()
+        files = {rel: file_hash(full) for rel, full in items}
+        digest = hashlib.sha256("\n".join("%s %s" % kv for kv in sorted(files.items())).encode("utf-8")).hexdigest()[:16]
+        asset = "pk-%s-%s.zip" % (key, digest)
+        with zipfile.ZipFile(os.path.join(out, asset), "w", zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as z:
+            for rel, full in items:
+                z.write(full, rel)
+        manifest["packs"][key] = {"hash": digest, "asset": asset, "size": os.path.getsize(os.path.join(out, asset)),
+                                  "files": files}
+    with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False)
+    # 전체 설치 프로그램에도 조각 상태를 넣어, 다음 업데이트가 달라진 조각만 받게 한다
+    with open(os.path.join(DIST, "packs.json"), "w", encoding="utf-8") as f:
+        json.dump({k: p["hash"] for k, p in manifest["packs"].items()}, f)
+    total = sum(p["size"] for p in manifest["packs"].values())
+    core = manifest["packs"]["core"]["size"]
+    print("조각 %d개 완료: 모두 %.0f MB, 본체 조각 %.1f MB" % (len(manifest["packs"]), total / 1048576, core / 1048576), flush=True)
+    return manifest
+
+
+def make_update_setup(manifest):
+    """작은 업데이트 전용 설치 파일: 최근 배포들과 비교해 바뀐 조각만 담는다 (이미 설치된 PC용).
+    담지 않은 조각이 이 PC에서 옛것이면 설치하면서 알려 주고 멈춘다."""
+    import glob
+    iscc = shutil.which("ISCC") or next(iter(glob.glob(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe")), None)
+    if not iscc:
+        return
+    build = manifest["build"]
+    # 최근 배포(최대 10개)의 manifest를 받아, 그중 어느 하나와라도 다른 조각은 모두 담는다
+    olds = []
+    for b in range(build - 1, max(0, build - 25), -1):
+        url = "https://github.com/appraisal-fee/rohslaw/releases/download/voice-typing-pc-v1.1.%d/manifest.json" % b
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "build"}), timeout=20) as r:
+                olds.append((b, json.loads(r.read().decode("utf-8"))))
+        except Exception:  # noqa: BLE001
+            continue
+        if len(olds) >= 10:
+            break
+    include = {"core"}
+    for _b, old in olds:
+        for key, p in manifest["packs"].items():
+            if old["packs"].get(key, {}).get("hash") != p["hash"]:
+                include.add(key)
+    base = min([b for b, _o in olds] or [build])
+    keep = {k: p["hash"] for k, p in manifest["packs"].items() if k not in include}
+    stage = os.path.join(HERE, "update_stage")
+    shutil.rmtree(stage, ignore_errors=True)
+    allfiles = dict((k, v) for k, v in pack_files().items())
+    for key in include:
+        for rel, full in allfiles.get(key, []):
+            dst = os.path.join(stage, rel.replace("/", os.sep))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(full, dst)
+    # 담지 않은 조각의 기대 해시: 설치하면서 이 PC의 packs.json과 맞춰 본다
+    with open(os.path.join(stage, "need_packs.txt"), "w", encoding="utf-8") as f:
+        for k, h in sorted(keep.items()):
+            f.write("%s=%s\n" % (k, h))
+    with open(os.path.join(stage, "packs.json"), "w", encoding="utf-8") as f:
+        json.dump({k: p["hash"] for k, p in manifest["packs"].items()}, f)
+    out = os.path.join(HERE, "update_out")
+    shutil.rmtree(out, ignore_errors=True)
+    guide = os.path.join(HERE, "사용법.txt")
+    subprocess.check_call([iscc, "/Qp", "/DAppVersion=1.1.%d" % build, "/DSrcDir=" + stage, "/DOutDir=" + out,
+                           "/DGuideFile=" + guide, "/DUpdateOnly=1", "/DBaseBuild=%d" % base,
+                           os.path.join(HERE, "installer.iss")])
+    exe = glob.glob(os.path.join(out, "*.exe"))[0]
+    with zipfile.ZipFile(os.path.join(HERE, "voice-typing-pc-update-setup.zip"), "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+        z.write(exe, os.path.basename(exe))
+    print("업데이트 전용 설치 파일 완료: %.0f MB (담은 조각 %s, 비교한 배포 %d개, 1.1.%d 이상에서)"
+          % (os.path.getsize(exe) / 1048576, ", ".join(sorted(include)), len(olds), base), flush=True)
+
+
 def make_setup():
     """Inno Setup으로 설치 프로그램을 만들고 zip으로 묶는다 (exe는 늘 zip으로 배포)."""
     import glob
@@ -197,11 +331,14 @@ def make_setup():
     with zipfile.ZipFile(os.path.join(HERE, "voice-typing-pc-setup.zip"), "w", zipfile.ZIP_STORED, allowZip64=True) as z:
         z.write(exe, os.path.basename(exe))
     print("설치 프로그램 완료: %.0f MB" % (os.path.getsize(exe) / 1048576), flush=True)
+    # 전체 설치에도 지금 조각 상태를 적어 두어, 다음 업데이트가 달라진 조각만 받게 한다
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--zip-only":
         make_zip()
+        manifest = make_packs()
         make_setup()
+        make_update_setup(manifest)
     else:
         main()

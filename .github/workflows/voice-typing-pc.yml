@@ -157,6 +157,38 @@ jobs:
           "--- 덮어쓰기 스크립트 ---"; Get-ChildItem $env:TEMP -Directory -Filter "malo_update_*" | ForEach-Object { Get-Content (Join-Path $_.FullName "update.ps1") -ErrorAction SilentlyContinue }
           Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not $ok) { throw "업데이트 덮어쓰기 실패" }
+      - name: 업데이트 전용 설치 파일 · 옛 버전 막기 시험
+        if: contains(github.event.head_commit.message, '[updatetest]')
+        timeout-minutes: 30
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\MalloKeyboardPC"
+          $exe = Join-Path $dir "말로쓰는키보드PC.exe"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MalloKeyboardPC_is1"
+          $data = "$env:APPDATA\MalloKeyboardPC"
+          function Run($f, $a) { $p = Start-Process $f -ArgumentList $a -PassThru; if (-not $p.WaitForExit(600000)) { return "시간 넘김" }; return $p.ExitCode }
+          Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (Test-Path voice-typing-pc-update-setup.zip) {
+            Expand-Archive voice-typing-pc-update-setup.zip -DestinationPath upd_s -Force
+            $us = (Get-ChildItem upd_s -Filter *.exe)[0].FullName
+            "업데이트 전용 설치 파일: {0:N0} MB" -f ((Get-Item $us).Length / 1MB)
+            $v0 = (Get-ItemProperty $key).DisplayVersion; $h0 = (Get-FileHash $exe).Hash
+            "packs.json 있음: $(Test-Path (Join-Path $dir 'packs.json'))"
+            $c = Run $us "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+            Start-Sleep 3
+            Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
+            $v1 = (Get-ItemProperty $key).DisplayVersion; $h1 = (Get-FileHash $exe).Hash
+            "업데이트 전용 설치: 종료 코드 $c, 버전 $v0 → $v1, exe 바뀜 $($h0 -ne $h1), 설정 남음 $(Test-Path "$data\keep-me.txt")"
+            $c = Run $us "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+            "같은 버전에 다시 실행: 종료 코드 $c (0이 아니면 막힘), 버전 $((Get-ItemProperty $key).DisplayVersion)"
+          } else { "업데이트 전용 설치 파일이 만들어지지 않음" }
+          # 옛 버전 막기: 더 새 버전이 깔린 것처럼 해 두고 이번 전체 설치 파일을 돌린다
+          $real = (Get-ItemProperty $key).DisplayVersion
+          Set-ItemProperty $key DisplayVersion "1.1.9999"
+          $setup = (Get-ChildItem setup_u -Filter *.exe)[0].FullName
+          $h0 = (Get-FileHash $exe).Hash
+          $c = Run $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+          "더 새 버전이 깔린 PC에 옛 설치 파일: 종료 코드 $c (0이 아니면 막힘), exe 그대로 $($h0 -eq (Get-FileHash $exe).Hash)"
+          Set-ItemProperty $key DisplayVersion $real
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
@@ -164,4 +196,7 @@ jobs:
           $tag = "voice-typing-pc-v1.1.$env:GITHUB_RUN_NUMBER"
           $assets = @("voice-typing-pc.zip", "voice-typing-pc-light.zip", "voice-typing-pc-update.zip")
           if (Test-Path voice-typing-pc-setup.zip) { $assets = @("voice-typing-pc-setup.zip") + $assets }
+          if (Test-Path voice-typing-pc-update-setup.zip) { $assets = @("voice-typing-pc-update-setup.zip") + $assets }
+          # 조각 업데이트: 프로그램 안 '새 버전 설치'가 바뀐 조각만 받는다
+          if (Test-Path packs\manifest.json) { $assets += @(Get-ChildItem packs -File | ForEach-Object { "packs\" + $_.Name }) }
           gh release create $tag @assets --title "말로 쓰는 키보드 PC 1.1.$env:GITHUB_RUN_NUMBER" --notes "설치 프로그램(voice-typing-pc-setup.zip)을 풀어 실행하면 설치됩니다. 이미 설치돼 있으면 고쳐서 설치·지우고 새로 설치를 고를 수 있습니다. 인터넷을 쓰지 않는 오프라인 음성 인식입니다." --target $env:GITHUB_SHA --latest=false

@@ -1273,11 +1273,13 @@ def main():
         import tempfile
         import updater
         latest = updater.latest_build()
-        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
-        updater.download_update(latest, path)
-        updater.apply_update(path, "1.1.%d" % latest)
+        app_dir = os.path.dirname(sys.executable)
+        plan = updater.plan_packs(latest, app_dir)
+        src, size = updater.fetch_update(latest, app_dir)
+        updater.apply_update(None, "1.1.%d" % latest, src=src)
         with open(os.path.join(tempfile.gettempdir(), "malo_update_test.txt"), "w", encoding="utf-8") as f:
-            f.write("%d %d" % (updater.current_build(), latest))
+            f.write("%d %d 조각 %s 받은 크기 %.1fMB" % (updater.current_build(), latest,
+                                                 ",".join(plan[1]) if plan else "없음(예전 방식)", size / 1048576))
         return 0
     if not winio.single_instance(wait=10.0 if "--wait-old" in sys.argv else 0.0):
         root = tk.Tk()

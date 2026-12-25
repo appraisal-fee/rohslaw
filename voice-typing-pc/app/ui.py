@@ -1405,12 +1405,10 @@ class App:
             return False
         if ask and not messagebox.askyesno(
                 "말로 쓰는 키보드 PC", "새 버전 1.1.%d이 나왔습니다. 지금 받아 설치할까요?\n"
-                "받는 데 몇 분 걸리고, 다 받으면 프로그램이 잠깐 꺼졌다가 다시 켜집니다.\n"
+                "바뀐 부분만 받아 보통 1~2분이면 끝나고, 다 받으면 프로그램이 잠깐 꺼졌다가 다시 켜집니다.\n"
                 "(설정·문구·사전은 그대로 남습니다)" % build, parent=self.root):
             self._notice("나중에 설치하려면 알림 영역 메뉴 › 새 버전 설치", 6000)
             return False
-        import tempfile
-        path = os.path.join(tempfile.mkdtemp(prefix="malo_dl_"), "update.zip")
         self._updating = True
         say = status or (lambda t: self.events.put(("upd_status", t)))
 
@@ -1419,9 +1417,9 @@ class App:
 
         def run():
             try:
-                updater.download_update(build, path, progress)
+                src, _size = updater.fetch_update(build, os.path.dirname(sys.executable), progress, say)
                 say("새 버전 설치 준비 중… (잠시 뒤 프로그램이 다시 켜집니다)")
-                updater.apply_update(path, "1.1.%d" % build)      # 미리 풀어 두고, 꺼지면 덮어쓰는 일을 맡긴다
+                updater.apply_update(None, "1.1.%d" % build, src=src)   # 꺼지면 덮어쓰는 일을 맡긴다
             except Exception as e:  # noqa: BLE001
                 self._updating = False
                 say("새 버전을 설치하지 못했습니다: %s" % str(e)[:40])

@@ -16,6 +16,10 @@
 #ifndef GuideFile
   #define GuideFile "사용법.txt"
 #endif
+#ifndef BaseBuild
+  #define BaseBuild "0"
+#endif
+; UpdateOnly: 이미 설치된 PC에 바뀐 조각만 덮어쓰는 작은 업데이트 전용 설치 파일
 
 [Setup]
 AppId=MalloKeyboardPC
@@ -31,7 +35,11 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutDir}
+#ifdef UpdateOnly
+OutputBaseFilename=말로쓰는키보드PC_업데이트
+#else
 OutputBaseFilename=말로쓰는키보드PC_설치
+#endif
 Compression=lzma2/fast
 SolidCompression=no
 LZMANumBlockThreads=4
@@ -49,6 +57,11 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "default"; MessagesFile: "compiler:Default.isl"
 #endif
 
+#ifdef UpdateOnly
+[Files]
+Source: "{#SrcDir}\need_packs.txt"; Flags: dontcopy
+Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "\need_packs.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+#else
 [Tasks]
 Name: "desktopicon"; Description: "바탕 화면에 아이콘 만들기"; GroupDescription: "아이콘:"
 
@@ -60,6 +73,7 @@ Source: "{#GuideFile}"; DestDir: "{app}"; DestName: "사용법.txt"; Flags: igno
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+#endif
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "지금 실행하기"; Flags: nowait postinstall skipifsilent
@@ -100,9 +114,95 @@ begin
   end;
 end;
 
+function BuildOf(const V: String): Integer;
+{ '1.1.94' → 94 (모르면 0) }
+var
+  S: String;
+  P: Integer;
+begin
+  S := V;
+  P := Pos('.', S); if P > 0 then Delete(S, 1, P);
+  P := Pos('.', S); if P > 0 then Delete(S, 1, P);
+  Result := StrToIntDef(S, 0);
+end;
+
+function PacksOk(): Boolean;
+{ 업데이트 전용: 담지 않은 조각이 이 PC에 이미 최신으로 있는지 (packs.json과 need_packs.txt 비교) }
+var
+  Need: TArrayOfString;
+  Have: AnsiString;
+  I, P: Integer;
+  K, H: String;
+begin
+  Result := False;
+  if not LoadStringFromFile(AddBackslash(PrevLoc) + 'packs.json', Have) then
+  begin
+    Result := BuildOf(PrevVer) >= StrToIntDef('{#BaseBuild}', 999999);
+    exit;
+  end;
+  ExtractTemporaryFile('need_packs.txt');
+  if not LoadStringsFromFile(ExpandConstant('{tmp}\need_packs.txt'), Need) then exit;
+  for I := 0 to GetArrayLength(Need) - 1 do
+  begin
+    P := Pos('=', Need[I]);
+    if P = 0 then continue;
+    K := Copy(Need[I], 1, P - 1);
+    H := Copy(Need[I], P + 1, Length(Need[I]));
+    if Pos('"' + K + '": "' + H + '"', String(Have)) = 0 then exit;
+  end;
+  Result := True;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Prev, This: Integer;
+begin
+  Result := True;
+  FindPrevious();
+  Prev := BuildOf(PrevVer);
+  This := BuildOf('{#AppVersion}');
+#ifdef UpdateOnly
+  if PrevKind = 0 then
+  begin
+    SuppressibleMsgBox('설치된 말로 쓰는 키보드 PC가 없습니다.' + #13#10 +
+                       '이 파일은 이미 설치된 PC용 업데이트입니다. 전체 설치 파일(voice-typing-pc-setup)로 먼저 설치하세요.',
+                       mbInformation, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
+  if (Prev >= This) and (Prev > 0) then
+  begin
+    SuppressibleMsgBox('이미 같거나 더 새 버전(' + PrevVer + ')이 설치되어 있습니다. 업데이트할 것이 없습니다.',
+                       mbInformation, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
+  if not PacksOk() then
+  begin
+    SuppressibleMsgBox('설치된 버전(' + PrevVer + ')이 오래되어 이 작은 업데이트 파일로는 바꿀 수 없습니다.' + #13#10#13#10 +
+                       '· 프로그램 알림 영역 메뉴 › ''새 버전 설치''를 쓰면 필요한 부분만 받아 바뀝니다.' + #13#10 +
+                       '· 또는 전체 설치 파일로 ''고쳐서 설치''를 하세요 (설정은 그대로).',
+                       mbInformation, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
+#else
+  if Prev > This then
+  begin
+    SuppressibleMsgBox('이미 더 새 버전(' + PrevVer + ')이 설치되어 있습니다.' + #13#10 +
+                       '이 설치 파일(' + '{#AppVersion}' + ')은 옛 버전이라 설치하지 않습니다.' + #13#10 +
+                       '옛 버전으로 되돌리려면 먼저 프로그램을 지운 뒤 설치하세요.', mbInformation, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
+#endif
+end;
+
 procedure InitializeWizard();
 begin
-  FindPrevious();
+#ifdef UpdateOnly
+  exit;
+#endif
   if PrevKind = 0 then exit;
   ModePage := CreateInputOptionPage(wpWelcome,
     '이미 설치된 프로그램이 있습니다',
@@ -118,12 +218,19 @@ end;
 
 function Mode(): Integer;
 begin
+#ifdef UpdateOnly
+  Result := -1;
+  exit;
+#endif
   if PrevKind = 0 then Result := -1 else Result := ModePage.SelectedValueIndex;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+#ifdef UpdateOnly
+  exit;
+#endif
   if (PrevKind <> 0) and (CurPageID = ModePage.ID) then
   begin
     if (Mode() = 0) and (PrevLoc <> '') then
@@ -141,6 +248,15 @@ function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   { 이미 깔린 것이 있으면 설치 위치는 위에서 고른 방식대로 정한다 }
   Result := (PageID = wpSelectDir) and (PrevKind <> 0);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+#ifdef UpdateOnly
+  { 업데이트 전용: 늘 지금 설치된 자리에 덮어쓴다 }
+  if (CurPageID = wpReady) and (PrevLoc <> '') then
+    WizardForm.DirEdit.Text := RemoveBackslashUnlessRoot(PrevLoc);
+#endif
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
