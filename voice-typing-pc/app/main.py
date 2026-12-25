@@ -1062,6 +1062,26 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
         report.append("웹 칸 시험 오류: %r\n%s" % (e, traceback.format_exc()))
         app.headless = True
 
+    # 마우스 옆 단추: 가로채서(뒤로 가기 막기) 누름·뗌을 알리는가
+    try:
+        sb = winio.SideButton()
+        sb.set("x1", True)
+        pump(0.5)
+        winio.user32.mouse_event(0x0080, 0, 0, 1, 0)    # XBUTTON1 누름
+        pump(0.3)
+        winio.user32.mouse_event(0x0100, 0, 0, 1, 0)    # 뗌
+        pump(0.3)
+        evs = []
+        while True:
+            e = sb.poll()
+            if not e:
+                break
+            evs.append(e)
+        report.append("마우스 옆 단추(가로채기): 훅 %r, 받은 일 %r" % (sb._thread is not None, evs))
+        sb.set("", False)
+    except Exception as e:  # noqa: BLE001
+        report.append("옆 단추 시험 오류: %r" % e)
+
     # 말하는 중 Esc로 방금 말 버리기 (엔진): 버린 말은 글이 되지 않는다
     try:
         d = app.dictation

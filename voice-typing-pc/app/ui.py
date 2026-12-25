@@ -4004,7 +4004,7 @@ class SettingsWindow(tk.Toplevel):
             for c, (mod, name) in enumerate((("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))):
                 mods[mod] = tk.BooleanVar(value=mod in hk["mods"])
                 ttk.Checkbutton(tab, text=name, variable=mods[mod]).grid(row=r, column=c + 1, sticky="w", pady=(6, 0))
-            combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=14)
+            combo = ttk.Combobox(tab, values=winio.KEY_NAMES, state="readonly", width=20)
             combo.set(hk["key"])
             combo.grid(row=r, column=4, sticky="w", pady=(6, 0))
             ttk.Label(tab, text=desc, foreground="#5C6573").grid(row=r + 1, column=1, columnspan=4, sticky="w", pady=(0, 6))
