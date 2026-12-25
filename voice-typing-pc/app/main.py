@@ -1077,7 +1077,8 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
             if not e:
                 break
             evs.append(e)
-        report.append("마우스 옆 단추(가로채기): 훅 %r, 받은 일 %r" % (sb._thread is not None, evs))
+        report.append("마우스 옆 단추(가로채기): 훅 %r (오류 %r), 받은 일 %r" % (
+            getattr(sb, "hook_ok", None), getattr(sb, "hook_err", None), evs))
         sb.set("", False)
     except Exception as e:  # noqa: BLE001
         report.append("옆 단추 시험 오류: %r" % e)

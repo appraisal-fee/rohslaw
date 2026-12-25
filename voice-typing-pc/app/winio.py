@@ -777,8 +777,12 @@ class SideButton:
             user32.SetWindowsHookExW.argtypes = [ctypes.c_int, _HOOKPROC, ctypes.c_void_p, wintypes.DWORD]
             user32.CallNextHookEx.restype = ctypes.c_ssize_t
             user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
-            hook = user32.SetWindowsHookExW(14, self._proc, kernel32.GetModuleHandleW(None), 0)   # WH_MOUSE_LL
+            hook = user32.SetWindowsHookExW(14, self._proc, None, 0)   # WH_MOUSE_LL
+            self.hook_ok = bool(hook)
+            self.hook_err = 0 if hook else ctypes.get_last_error()
             ready.set()
+            if not hook:
+                return
             msg = wintypes.MSG()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
                 pass
@@ -788,6 +792,8 @@ class SideButton:
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
         ready.wait(2)
+        if not getattr(self, "hook_ok", False):
+            self._thread, self._tid = None, None      # 가로채지 못하면 살펴보기 방식으로 (본래 동작은 막지 못함)
 
     def _stop(self):
         if self._tid:
