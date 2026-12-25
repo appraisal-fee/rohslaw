@@ -1159,11 +1159,13 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
         pump(0.6)
         report.append("방2를 쓰는 중 넣기: 방1 %r, 방2 %r" % (np_text(g1), np_text(g2)))
         winio.focus_window(g1)
+        winio.set_focus_control(g1, u32.FindWindowExW(ctypes.c_void_p(g1), None, "Edit", None))
         pump(0.6)
         app.last_out = ""
         app._put("방1에서 바로.")
         pump(0.6)
-        report.append("방1을 쓰는 중 넣기: 방1 %r" % np_text(g1))
+        report.append("방1을 쓰는 중 넣기: 방1 %r (앞 창 방1 %r, 떨어져 있음 %r, 마지막 넣은 글 %r)" % (
+            np_text(g1), u32.GetForegroundWindow() == g1, app._lock_away(), app.last_out))
         r1.kill()
         pump(0.8)
         winio.focus_window(g2)
