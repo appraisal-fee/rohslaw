@@ -125,6 +125,16 @@ public class MainActivity extends Activity {
         hint("①에서 '말로 쓰는 키보드'를 켜고, ②에서 이 키보드를 고르면 어느 앱에서나 이 키보드가 뜹니다. "
                 + "삼성 키보드로 돌아가려면 키보드의 ☰를 길게 누르세요.");
 
+        section("PC에 말하기");
+        row("휴대폰 음성 인식으로 PC에 입력", "열기", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, PcLinkActivity.class));
+            }
+        }).state.setText("블루투스로 '말로 쓰는 키보드 PC'에 보냅니다");
+        hint("PC 프로그램 알림 영역 메뉴에서 '휴대폰에서 받기'를 켜고, 휴대폰과 PC를 블루투스로 한 번 짝 맺어 두면 됩니다. "
+                + "인터넷·와이파이 없이 휴대폰의 음성 인식(삼성·구글)을 그대로 씁니다.");
+
         section("새 버전");
         rowUpdate = row("새 버전 확인", "확인", new View.OnClickListener() {
             @Override
