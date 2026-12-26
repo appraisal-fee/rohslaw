@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리나라 한 바퀴</title>
+<meta name="claude:search" content="주사위를 굴려 우리나라 여행지를 돌며 땅을 사고 건물을 올리는 가족용 보드게임. 한 화면에서 2~4명이 번갈아 하거나 컴퓨터 상대와 겨룬다. 돈은 모두 놀이 속 여행 카드로 결제되고, 행운 카드 뒤집기·홀짝·보물 상자 같은 작은 놀이, 고향사랑 기부·포인트 캐시백·재산세 같은 돈의 흐름, 바퀴마다 바뀌는 여행 소식, 시상식이 있다. 칸 이름·그림·땅값·규칙을 직접 바꿀 수 있다. 땅따먹기, 부동산 보드게임, 주사위 게임.">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#23211d;--sub:#6f6a60;--line:#d9d3c5;--acc:#1f6f5c;--accink:#fff;--cell:#fffdf8}
+@media (prefers-color-scheme:dark){:root{--bg:#191a1c;--card:#232528;--ink:#ecebe7;--sub:#a3a199;--line:#3a3d42;--acc:#3fa58c;--accink:#0c1513;--cell:#2a2d31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:10px 8px 28px}
+h1{font-size:22px;margin:6px 0 2px;text-align:center}
+h2{font-size:15px;margin:18px 0 8px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:42px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}
+button:disabled{opacity:.45}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px;width:100%;min-width:0}
+.hide{display:none!important}
+.tag{color:var(--sub);font-size:12.5px;text-align:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.foot{margin-top:22px;text-align:center;color:var(--sub);font-size:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ───────── 첫 화면 ───────── -->
+<style>
+.prow{display:grid;grid-template-columns:18px 48px 1fr 100px;gap:8px;align-items:center;margin-bottom:8px}
+.prow .em{padding:0;font-size:22px;min-height:40px}
+.dot{width:16px;height:16px;border-radius:50%}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btns .wide{grid-column:1/3}
+.rules{margin:0;padding-left:18px;color:var(--sub);font-size:13.5px}
+.rules li{margin:3px 0}
+</style>
+<section id="home">
+  <h1 id="hTitle">우리나라 한 바퀴</h1>
+  <p class="tag">주사위를 굴려 전국 여행지를 사고, 건물을 올리고, 통행료를 받는 놀이</p>
+  <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀝니다)</span></h2>
+  <div class="box" id="setup"></div>
+  <div class="btns">
+    <button class="pri wide" id="bStart">새 게임 시작</button>
+    <button id="bResume" disabled>이어서 하기</button>
+    <button id="bEdit">판 꾸미기</button>
+  </div>
+  <p class="tag" style="margin-top:12px"><a href="manual.html" style="color:var(--acc);font-weight:700">📖 설명서 보기</a></p>
+  <h2>놀이 방법</h2>
+  <div class="box"><ul class="rules" id="ruleList"></ul></div>
+</section>
+
+<!-- ───────── 판 꾸미기 ───────── -->
+<style>
+.rgrid{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center}
+.rgrid label{font-size:14px}
+.srow{display:grid;grid-template-columns:22px 34px 46px 1fr 70px;gap:6px;align-items:center;margin-bottom:6px}
+.srow .no{color:var(--sub);font-size:12.5px;text-align:right}
+.srow .kd{font-size:12.5px;color:var(--sub)}
+.srow input{padding:8px 6px}
+.srow .se{text-align:center}
+.msg{min-height:20px;font-size:13.5px;color:var(--acc);text-align:center;margin-top:8px}
+</style>
+<section id="edit" class="hide">
+  <h1>판 꾸미기</h1>
+  <p class="tag">그림·이름·땅값·규칙을 마음대로 바꾸세요 (금액 단위: 만 원)</p>
+  <h2>놀이 이름과 규칙</h2>
+  <div class="box rgrid">
+    <label for="eTitle">놀이 이름</label><input id="eTitle" maxlength="14">
+    <label for="eStart">시작할 때 카드 잔액</label><input id="eStart" inputmode="numeric">
+    <label for="eSalary">출발 칸 지날 때 월급</label><input id="eSalary" inputmode="numeric">
+    <label for="eTime">놀이 시간 (분, 0은 제한 없음)</label><input id="eTime" inputmode="numeric">
+    <label for="eRounds">끝나는 바퀴 수 (0은 제한 없음)</label><input id="eRounds" inputmode="numeric">
+    <label for="eRest">쉼터 섬에서 쉬는 횟수</label><input id="eRest" inputmode="numeric">
+    <label for="eTax">여행세</label><input id="eTax" inputmode="numeric">
+  </div>
+  <h2>칸 그림·이름·땅값</h2>
+  <div class="box" id="eSpaces"></div>
+  <div class="msg" id="eMsg"></div>
+  <div class="btns">
+    <button class="pri wide" id="eSave">저장</button>
+    <button id="eReset">처음 값 불러오기</button>
+    <button id="eBack">돌아가기</button>
+  </div>
+</section>
+
+<!-- ───────── 놀이판 ───────── -->
+<style>
+.top{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.top b{font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.top button{min-height:34px;padding:5px 8px;font-size:12.5px;min-width:68px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:2px;aspect-ratio:1;width:100%}
+.c{position:relative;background:var(--cell);border:1px solid var(--line);border-radius:5px;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0;font-size:min(2.45vw,13px);line-height:1.15;text-align:center;cursor:pointer;min-width:0}
+.c .band{width:100%;height:36%;flex:none;display:flex;align-items:center;justify-content:center;font-size:1.1em;line-height:1;position:relative}
+.c .band u{position:absolute;right:1px;top:0;text-decoration:none;font-size:.85em}
+.c .band s{position:absolute;left:1px;top:0;text-decoration:none;font-size:.75em;border-bottom:2px solid}
+.c .nm{font-weight:700;margin-top:1px;word-break:keep-all;overflow:hidden;max-height:1.2em;padding:0 1px;white-space:nowrap}
+.c .sb{color:var(--sub);font-size:.84em;white-space:nowrap}
+.c .tk{position:absolute;left:0;right:0;bottom:1px;display:flex;justify-content:center}
+.c .tk i{font-style:normal;font-size:1.15em;line-height:1.35;width:1.5em;height:1.5em;border-radius:50%;background:#fff;border:2px solid;margin:0 -2px;text-align:center}
+.c .tk i.me{animation:hop .7s ease-in-out infinite;z-index:1}
+@keyframes hop{50%{transform:translateY(-22%)}}
+.c.sp{background:color-mix(in srgb,var(--acc) 12%,var(--cell))}
+.c.hot{animation:glow 1s ease-in-out infinite}
+@keyframes glow{50%{background:color-mix(in srgb,#ffb300 35%,var(--cell))}}
+.c.pick{outline:2px dashed var(--acc);outline-offset:-2px}
+#mid{grid-area:2/2/8/8;background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;text-align:center;min-width:0}
+#mInfo{font-size:12.5px;color:var(--sub)}
+#mNews{font-size:12.5px;font-weight:700;color:#b26a00;min-height:18px}
+@media (prefers-color-scheme:dark){#mNews{color:#ffc35a}}
+#dice{display:flex;gap:20px;height:52px;align-items:center;perspective:420px}
+.die{width:44px;height:44px;position:relative;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.2,.8,.3,1)}
+.die b{position:absolute;inset:0;background:#fff;border:1px solid #b9b4a8;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:5px;backface-visibility:hidden}
+.die b i{width:7px;height:7px;border-radius:50%;place-self:center}
+.die b i.on{background:#222}
+.die b:nth-child(1) i.on{background:#e5484d;width:10px;height:10px}
+.die b:nth-child(1){transform:translateZ(22px)}.die b:nth-child(6){transform:rotateY(180deg) translateZ(22px)}
+.die b:nth-child(2){transform:rotateY(90deg) translateZ(22px)}.die b:nth-child(5){transform:rotateY(-90deg) translateZ(22px)}
+.die b:nth-child(3){transform:rotateX(90deg) translateZ(22px)}.die b:nth-child(4){transform:rotateX(-90deg) translateZ(22px)}
+#mMsg{font-size:14px;font-weight:600;min-height:40px;display:flex;align-items:center;word-break:keep-all}
+#mTalk{font-size:12.5px;color:var(--sub);min-height:18px}
+#mBtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:42px}
+#mBtn button{min-width:84px}
+.pl{display:grid;grid-template-columns:26px 1fr 84px 84px;gap:6px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.pl:last-child{border-bottom:0}
+.pl .n{text-align:right;font-variant-numeric:tabular-nums}
+.pl.now{background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:8px}
+.pl.out{opacity:.45;text-decoration:line-through}
+.plh{color:var(--sub);font-size:12px;cursor:default}
+.pe{width:26px;height:26px;border-radius:50%;border:2px solid;background:#fff;text-align:center;line-height:22px;font-size:15px}
+#log{font-size:13px;color:var(--sub);margin:0;padding-left:18px;min-height:96px}
+#log li{margin:2px 0}
+.aw{display:grid;grid-template-columns:1fr auto;gap:6px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.aw span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#chart{width:100%;height:auto;margin-top:10px}
+</style>
+<section id="play" class="hide">
+  <div class="top"><b id="pTitle"></b><button id="bSnd"></button><button id="bTts"></button><button id="bHome">처음으로</button></div>
+  <div id="board"></div>
+  <div id="result" class="hide"><h2>시상식</h2><div class="box" id="resBox"></div></div>
+  <h2>여행 카드 잔액 <span class="tag">(이름을 누르면 결제 내역)</span></h2>
+  <div class="box" id="players"></div>
+  <h2>지나온 일</h2>
+  <div class="box"><ul id="log"></ul></div>
+</section>
+
+<!-- ───────── 겹쳐 뜨는 창 ───────── -->
+<style>
+.ov{position:fixed;inset:0;background:#0008;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;z-index:5}
+#info .box{width:100%;max-width:320px}
+#info table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+#info td{padding:5px 2px;border-bottom:1px solid var(--line)}
+#info td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.tcard{width:100%;aspect-ratio:1.6;border-radius:14px;padding:14px;color:#fff;background:linear-gradient(135deg,var(--pc),color-mix(in srgb,var(--pc) 55%,#000));display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 18px #0005;text-align:left}
+.tcard .r1{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+.tcard .chip{width:34px;height:26px;border-radius:5px;background:linear-gradient(135deg,#f6d776,#c79a2b)}
+.tcard .no{letter-spacing:2px;font-size:14px;font-variant-numeric:tabular-nums}
+.tcard .r3{display:flex;justify-content:space-between;align-items:flex-end}
+.tcard .r3 b{font-size:20px}
+#payov{background:#0006;pointer-events:none}
+#payov .tcard{width:210px;animation:tap 1.1s ease both}
+@keyframes tap{0%{transform:translateY(-70px) rotate(-8deg);opacity:0}35%{transform:translateY(0) rotate(0);opacity:1}55%{transform:translateY(8px) scale(.97)}100%{transform:none}}
+.slip{background:var(--card);color:var(--ink);border-radius:12px;padding:10px 18px;text-align:center;min-width:210px;animation:pop .35s .45s ease both}
+.slip b{display:block;color:var(--acc);font-size:15px}.slip strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}.slip span{display:block;font-size:13px;color:var(--sub)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.lc{width:190px;height:250px;perspective:800px}
+.lcin{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .6s}
+.lc.flip .lcin{transform:rotateY(180deg)}
+.lf{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;box-shadow:0 8px 22px #0006}
+.lf.back{background:repeating-linear-gradient(45deg,#1f6f5c,#1f6f5c 10px,#27806a 10px,#27806a 20px);color:#fff;font-size:64px;border:5px solid #fff}
+.lf.back small{font-size:15px;font-weight:700}
+.lf.front{background:#fffdf8;color:#23211d;transform:rotateY(180deg);border:5px solid #f0c24b}
+.lf.front span{font-size:64px;line-height:1}.lf.front p{margin:0;font-size:15px;font-weight:600;word-break:keep-all}
+#lcBtn{min-height:44px}#lcBtn button{min-width:130px}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+#fx i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall 1.7s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+</style>
+<div id="info" class="ov hide"><div class="box" id="infoBox"></div></div>
+<div id="payov" class="ov hide"></div>
+<div id="cardov" class="ov hide"><div class="lc" id="lc"><div class="lcin"><div class="lf back">🍀<small>행운 카드</small></div><div class="lf front"><span id="lcE"></span><p id="lcT"></p></div></div></div><div id="lcBtn"></div></div>
+<div id="fx"></div>
+
+<p class="foot">개발자: 노상엽</p>
+</main>
+
+<script>
+'use strict';
+const N=28, COLORS=['#e5484d','#2f6fed','#12a150','#e8a100'], GROUP=['#7bc47f','#f2a65a','#6aa9e9','#b58be0'], GNAME=['강원','경상','전라','수도·제주'];
+const ANIMALS=['🐶','🐱','🐰','🐼','🦊','🐯','🐸','🐧','🦄','🐲','🤖','👑'];
+const KIND={start:'출발',city:'도시',trans:'탈것',card:'행운',gift:'기부',island:'쉼터',fund:'기금',warp:'이동',tax:'세금'};
+const RENT=[0.2,0.6,1.2,2], LVNAME=['땅만','집','빌딩','호텔'], LVE=['','🏠','🏢','🏨'];
+const DEF={v:3,title:'우리나라 한 바퀴',startMoney:300,salary:20,maxRounds:0,timeLimit:60,restTurns:2,tax:15,spaces:[
+ ['start','출발',0,'🚩'],['city','평창',10,'⛷️'],['city','춘천',12,'🐔'],['card','행운 카드',0,'🍀'],['city','강릉',16,'☕'],['trans','여객선',20,'🚢'],['city','속초',18,'🦑'],
+ ['island','쉼터 섬',0,'🏝️'],['city','안동',20,'🎭'],['city','경주',22,'👑'],['card','행운 카드',0,'🍀'],['city','대구',24,'🍎'],['trans','고속열차',20,'🚄'],['city','부산',28,'🌉'],
+ ['fund','여행 기금',0,'💰'],['city','전주',32,'🍲'],['city','여수',34,'🌃'],['gift','고향 기부',0,'💝'],['city','광주',30,'🎨'],['trans','비행기',20,'✈️'],['city','목포',30,'🐙'],
+ ['warp','순간 이동',0,'🌀'],['city','제주',40,'🍊'],['tax','여행세',0,'🧾'],['city','수원',38,'🏯'],['city','인천',36,'🎡'],['trans','케이블카',20,'🚠'],['city','서울',45,'🗼']
+].map(a=>({t:a[0],name:a[1],price:a[2],e:a[3]}))};
+const CARDS=[
+ ['📸','여행 사진 공모전에 뽑혔습니다. 20만이 입금됩니다.'],['🎫','기차표를 다시 끊습니다. 10만이 결제됩니다.'],['🚩','출발 칸으로 갑니다. 월급을 받습니다.'],
+ ['🌊','풍랑을 만나 쉼터 섬으로 갑니다.'],['💨','순풍이 붑니다. 앞으로 3칸 갑니다.'],['🧭','길을 잘못 들었습니다. 뒤로 2칸 갑니다.'],
+ ['🎂','생일입니다. 모두에게 5만씩 받습니다.'],['🔧','건물을 손봅니다. 건물 한 단계마다 5만이 결제됩니다.'],['🤝','여행 기금에 10만을 보탭니다.'],
+ ['🎰','복권에 당첨되었습니다. 30만이 입금됩니다.'],['🎁','기념품을 돌립니다. 모두에게 5만씩 줍니다.'],
+ ['🎲','홀짝 맞히기! 주사위 하나를 굴려 맞히면 20만을 받습니다.'],['🧰','보물 상자 고르기! 상자 셋 가운데 하나를 고릅니다.'],
+ ['🧧','세뱃돈을 받았습니다. 10만이 입금됩니다.',10,'세뱃돈'],['🎓','장학금을 받았습니다. 15만이 입금됩니다.',15,'장학금'],['💳','지역화폐 캐시백! 8만이 입금됩니다.',8,'지역화폐 캐시백'],
+ ['🧾','연말정산 환급금 12만이 입금됩니다.',12,'연말정산 환급'],['⛽','자동차에 기름을 넣습니다. 7만이 결제됩니다.',-7,'주유'],['🚓','과속 과태료 6만이 결제됩니다.',-6,'과속 과태료'],
+ ['💐','친구 결혼식 축의금 10만이 결제됩니다.',-10,'축의금'],['🩺','건강검진을 받습니다. 8만이 결제됩니다.',-8,'건강검진'],['🍱','휴게소에서 간식을 삽니다. 3만이 결제됩니다.',-3,'휴게소 간식']];
+const QUIP={buy:['여긴 이제 내 땅!','좋은 곳을 잡았군.','투자는 타이밍이지.'],pay:['아이고, 내 잔액…','다음엔 안 밟는다.','너무 비싸잖아!'],get:['감사합니다, 손님.','또 오세요~','통행료는 달콤해.'],up:['쑥쑥 올라간다!','더 높이, 더 높이!'],rest:['잠깐 쉬어 가지 뭐.','섬 바람 좋네.']};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const won=n=>n.toLocaleString('ko-KR')+'만';
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+
+let cfg=clone(DEF), G=null, run=0, pick=null, lastSave=null, SPEED=1;
+let opt=Object.assign({snd:true,tts:false},store.get('hanbakwi.opt')||{});
+let setup=[{name:'나',kind:'h',e:'🐶'},{name:'컴퓨터',kind:'a',e:'🤖'},{name:'',kind:'x',e:'🐰'},{name:'',kind:'x',e:'🐼'}];
+
+function okCfg(c){return c&&c.v===3&&Array.isArray(c.spaces)&&c.spaces.length===N&&c.spaces.every((s,i)=>s&&s.t===DEF.spaces[i].t)}
+function fixCfg(c){c.spaces.forEach((s,i)=>{if(!s.e)s.e=DEF.spaces[i].e});return c}
+function show(id){for(const s of['home','edit','play'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
+
+/* ───── 소리·읽어 주기·색종이 ───── */
+let AC=null;
+document.addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}},true);
+function tone(f,d,type,when,v){if(!opt.snd||!AC||!SPEED)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(when||0);o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.07,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const SND={step:()=>tone(520,.05,'triangle'),dice:()=>{for(let k=0;k<6;k++)tone(180+Math.random()*320,.04,'square',k*.08,.035)},
+ pay:()=>{tone(1800,.08,'square',.35,.04);tone(2400,.12,'square',.45,.04)},coin:()=>{tone(988,.08);tone(1319,.22,'sine',.08)},
+ buy:()=>[523,659,784].forEach((f,k)=>tone(f,.13,'triangle',k*.09)),bad:()=>{tone(220,.2,'sawtooth',0,.04);tone(165,.3,'sawtooth',.15,.04)},
+ flip:()=>tone(700,.07,'triangle'),news:()=>[659,880].forEach((f,k)=>tone(f,.15,'sine',k*.12)),win:()=>[523,659,784,1047,784,1047].forEach((f,k)=>tone(f,.2,'triangle',k*.14))};
+function speak(t){if(!opt.tts||!SPEED)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+function confetti(n){if(!SPEED)return;const cs=['#e5484d','#2f6fed','#12a150','#e8a100','#b58be0','#ff8fab'];let h='';for(let k=0;k<n;k++)h+=`<i style="left:${Math.random()*100}%;background:${pickOne(cs)};animation-delay:${Math.random()*.5}s;animation-duration:${1.2+Math.random()}s"></i>`;const d=document.createElement('div');d.innerHTML=h;$('fx').appendChild(d);setTimeout(()=>d.remove(),2800)}
+function drawOpt(){$('bSnd').textContent=opt.snd?'소리 켬':'소리 끔';$('bTts').textContent=opt.tts?'읽기 켬':'읽기 끔'}
+$('bSnd').onclick=()=>{opt.snd=!opt.snd;store.set('hanbakwi.opt',opt);drawOpt();SND.coin()};
+$('bTts').onclick=()=>{opt.tts=!opt.tts;store.set('hanbakwi.opt',opt);drawOpt();if(opt.tts)speak('이제부터 읽어 드립니다.');else try{speechSynthesis.cancel()}catch(e){}};
+
+/* ───── 첫 화면 ───── */
+function drawHome(){
+  $('hTitle').textContent=cfg.title;document.title=cfg.title;
+  $('setup').innerHTML=setup.map((p,i)=>`<div class="prow"><span class="dot" style="background:${COLORS[i]}"></span>
+   <button class="em" id="pe${i}" aria-label="${i+1}번 말 바꾸기">${p.e}</button>
+   <input id="pn${i}" maxlength="6" placeholder="이름" value="${esc(p.name)}" aria-label="${i+1}번 이름">
+   <select id="pk${i}" aria-label="${i+1}번 종류"><option value="h">사람</option><option value="a">컴퓨터</option><option value="x">없음</option></select></div>`).join('');
+  setup.forEach((p,i)=>{$('pk'+i).value=p.kind;$('pn'+i).oninput=e=>p.name=e.target.value;
+    $('pe'+i).onclick=()=>{p.e=ANIMALS[(ANIMALS.indexOf(p.e)+1)%ANIMALS.length];$('pe'+i).textContent=p.e;SND.step()};
+    $('pk'+i).onchange=e=>{p.kind=e.target.value;if(p.kind!=='x'&&!p.name){p.name=p.kind==='a'?'컴퓨터'+(i+1):(i+1)+'번';$('pn'+i).value=p.name}}});
+  $('bResume').disabled=!(lastSave||store.get('hanbakwi.game'));
+  $('ruleList').innerHTML=[
+   `모든 돈은 각자의 <b>여행 카드</b>로 결제됩니다. 처음 잔액은 ${won(cfg.startMoney)}입니다.`,
+   '주인 없는 여행지·탈것에 서면 살 수 있고, 내 여행지에 다시 서면 🏠 집 → 🏢 빌딩 → 🏨 호텔로 올릴 수 있습니다.',
+   '<b>버는 길</b> — 통행료, 내 땅에 설 때 특산물 수입, 결제액의 5% 포인트 캐시백, 쉼터 섬 아르바이트, 여행 기금, 행운 카드.',
+   '<b>내는 길</b> — 통행료, 여행세, 건물 한 단계마다 재산세 2만(월급날), 행운 카드의 생활비.',
+   `<b>월급날</b> — 출발 칸을 지나면 월급 ${won(cfg.salary)}과 캐시백·기부 환급이 들어오고 재산세가 나갑니다.`,
+   '<b>💝 고향사랑 기부</b> — 기부 칸에서 10만을 기부하면 답례품 3만을 바로 받고, 다음 월급날 10만을 돌려받습니다.',
+   '<b>🏡 고향</b> — 시작할 때 각자 고향이 정해집니다. 고향에서는 통행료를 내지 않습니다.',
+   '한 지역의 여행지 4곳을 모두 가지면 통행료가 2배입니다. 호텔이 없는 남의 여행지는 값의 2배를 내고 인수할 수 있습니다.',
+   '두 주사위 눈이 같으면 한 번 더, 세 번 연달아 같으면 쉼터 섬으로 갑니다. 새 바퀴마다 📰 여행 소식이 바뀝니다.',
+   '잔액이 모자라면 싼 땅부터 반값에 처분하고, 그래도 모자라면 탈락합니다.',
+   (cfg.timeLimit?`놀이 시간 ${cfg.timeLimit}분이 지나면 그 바퀴까지 하고 끝납니다. `:'')+(cfg.maxRounds?`${cfg.maxRounds}바퀴가 끝나도 끝납니다. `:'')+'재산이 가장 많은 사람이 이기고 시상식이 열립니다.'
+  ].map(t=>`<li>${t}</li>`).join('');
+}
+const newPlayer=p=>({name:(p.name||'').trim()||(p.i+1)+'번',ai:p.kind==='a',e:p.e,color:COLORS[p.i],money:cfg.startMoney,pos:0,rest:0,out:false,h:[['처음 잔액',cfg.startMoney]],pt:0,ref:0,home:null,st:{in:0,dbl:0,buy:0,card:0,don:0}});
+$('bStart').onclick=()=>{
+  const ps=setup.map((p,i)=>({...p,i})).filter(p=>p.kind!=='x');
+  if(ps.length<2){$('bStart').textContent='참가자를 2명 이상 정해 주세요';setTimeout(()=>$('bStart').textContent='새 게임 시작',1500);return}
+  G={players:ps.map(newPlayer),own:{},turn:0,round:1,fund:0,log:[],over:null,dice:[0,0],ev:null,evNew:false,hist:[],sec:0};
+  const cs=cfg.spaces.map((x,i)=>x.t==='city'?i:-1).filter(i=>i>=0).sort(()=>Math.random()-.5);
+  G.players.forEach((p,k)=>{p.home=cs[k];G.log.push(`${p.name} 님의 고향은 ${cfg.spaces[cs[k]].name}입니다.`)});
+  begin();
+};
+$('bResume').onclick=()=>{const s=lastSave||store.get('hanbakwi.game');if(s&&s.players){G=clone(s);begin()}};
+$('bEdit').onclick=()=>{drawEdit(cfg);show('edit')};
+$('bHome').onclick=()=>{run++;pick=null;for(const o of['payov','cardov','info'])$(o).classList.add('hide');try{speechSynthesis.cancel()}catch(e){}drawHome();show('home')};
+
+/* ───── 판 꾸미기 ───── */
+function drawEdit(c){
+  $('eTitle').value=c.title;$('eStart').value=c.startMoney;$('eSalary').value=c.salary;$('eRounds').value=c.maxRounds;$('eTime').value=c.timeLimit;$('eRest').value=c.restTurns;$('eTax').value=c.tax;
+  $('eSpaces').innerHTML=c.spaces.map((s,i)=>`<div class="srow"><span class="no">${i+1}</span><span class="kd">${KIND[s.t]}</span>
+   <input class="se" id="se${i}" maxlength="4" value="${esc(s.e)}" aria-label="${i+1}번 칸 그림">
+   <input id="sn${i}" maxlength="7" value="${esc(s.name)}" aria-label="${i+1}번 칸 이름">
+   ${s.t==='city'||s.t==='trans'?`<input id="sp${i}" inputmode="numeric" value="${s.price}" aria-label="${i+1}번 칸 땅값">`:'<span></span>'}</div>`).join('');
+  $('eMsg').textContent='';
+}
+const num=(id,lo,hi,d)=>{const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(lo,Math.min(hi,v))};
+$('eSave').onclick=()=>{
+  const c=clone(cfg);
+  c.title=$('eTitle').value.trim()||DEF.title;c.startMoney=num('eStart',50,9999,300);c.salary=num('eSalary',0,999,20);c.maxRounds=num('eRounds',0,999,0);c.timeLimit=num('eTime',0,600,60);c.restTurns=num('eRest',0,9,2);c.tax=num('eTax',0,999,15);
+  c.spaces.forEach((s,i)=>{s.name=$('sn'+i).value.trim()||DEF.spaces[i].name;s.e=$('se'+i).value.trim()||DEF.spaces[i].e;if($('sp'+i))s.price=num('sp'+i,1,999,DEF.spaces[i].price)});
+  cfg=c;store.set('hanbakwi.cfg',cfg);drawEdit(cfg);$('eMsg').textContent='저장했습니다. 새 게임부터 반영됩니다.';
+};
+$('eReset').onclick=()=>{drawEdit(DEF);$('eMsg').textContent='처음 값을 불러왔습니다. 저장을 눌러야 반영됩니다.'};
+$('eBack').onclick=()=>{drawHome();show('home')};
+
+/* ───── 계산 ───── */
+function rc(i){if(i<=7)return[8,8-i];if(i<=14)return[8-(i-7),1];if(i<=21)return[1,1+(i-14)];return[1+(i-21),8]}
+const S=i=>G.cfg.spaces[i];
+const grp=i=>Math.floor(i/7);
+const cost=i=>Math.max(1,Math.round(S(i).price*0.5));
+const bcost=i=>G.ev&&G.ev.k==='sale'?Math.max(1,Math.ceil(cost(i)/2)):cost(i);
+function rent(i){const o=G.own[i],s=S(i);if(!o)return 0;
+  if(s.t==='trans'){if(G.ev&&G.ev.k==='free')return 0;const k=Object.keys(G.own).filter(j=>G.own[j].p===o.p&&S(j).t==='trans').length;return Math.max(1,Math.round(s.price*0.25*k))}
+  return Math.max(1,Math.round(s.price*RENT[o.lv]))*(G.ev&&G.ev.k==='fest'&&G.ev.g===grp(i)?2:1)*(mono(o.p,grp(i))?2:1)}
+function mono(pl,g){for(let j=g*7;j<g*7+7;j++)if(S(j).t==='city'&&!(G.own[j]&&G.own[j].p===pl))return false;return true}
+function homeOf(i){const p=G.players.find(q=>q.home===i&&!q.out);return p?`<s style="border-color:${p.color}">🏡</s>`:''}
+function infoText(){const c=G.cfg,a=[c.maxRounds?`${Math.min(G.round,c.maxRounds)} / ${c.maxRounds}바퀴`:`${G.round}바퀴`];if(c.timeLimit){const left=c.timeLimit*60-(G.sec||0);a.push(left>0?`남은 시간 ${Math.ceil(left/60)}분`:'마지막 바퀴')}a.push(`기금 ${won(G.fund)}`);return a.join(' · ')}
+setInterval(()=>{if(G&&!G.over&&!$('play').classList.contains('hide')&&document.visibilityState==='visible'){G.sec=(G.sec||0)+1;const m=$('mInfo');if(m)m.textContent=infoText()}},1000);
+const val=i=>S(i).price+(G.own[i]?G.own[i].lv*cost(i):0);
+const assets=pi=>G.players[pi].money+Object.keys(G.own).filter(i=>G.own[i].p===pi).reduce((a,i)=>a+val(i),0);
+const pay1=()=>G.cfg.salary*(G.ev&&G.ev.k==='bonus'?2:1);
+function evText(){const e=G.ev;if(!e)return'';return{fest:`🎉 ${GNAME[e.g]} 구역 축제 — 통행료 2배`,sale:'🏗️ 건축 할인 — 건물값 반값',bonus:'💵 보너스 — 월급 2배',free:'🎫 탈것 무료의 날'}[e.k]}
+
+/* ───── 놀이판 그리기 ───── */
+const PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]], ROT=[[0,0],[0,0],[0,-90],[-90,0],[90,0],[0,90],[0,180]];
+let spin=0;
+function buildBoard(){
+  $('pTitle').textContent=G.cfg.title;drawOpt();
+  let h='';for(let i=0;i<N;i++){const[r,c]=rc(i);h+=`<div class="c" id="c${i}" style="grid-area:${r}/${c}" data-i="${i}"></div>`}
+  const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
+  h+=`<div id="mid"><div id="mInfo"></div><div id="mNews"></div><div id="dice">${die('d1')}${die('d2')}</div><div id="mMsg" aria-live="polite"></div><div id="mTalk"></div><div id="mBtn"></div></div>`;
+  $('board').innerHTML=h;spin=0;setDice(G.dice[0]||1,G.dice[1]||1,false);$('result').classList.add('hide');
+}
+function setDice(a,b,roll){if(roll)spin++;[['d1',a],['d2',b]].forEach(([id,n],k)=>{const el=$(id);el.style.visibility=n?'visible':'hidden';if(n)el.style.transform=`rotateX(${ROT[n][0]+spin*360*(k?1:2)}deg) rotateY(${ROT[n][1]+spin*360*(k?2:1)}deg)`})}
+$('board').onclick=e=>{const c=e.target.closest('.c');if(!c)return;const i=+c.dataset.i;if(pick){if(pick.ok(i)){const r=pick.res;pick=null;r(i)}return}info(i)};
+function render(){
+  if(!G)return;
+  for(let i=0;i<N;i++){
+    const s=S(i),o=G.own[i],el=$('c'+i),buy=s.t==='city'||s.t==='trans';
+    const band=s.t==='city'?GROUP[grp(i)]:s.t==='trans'?'#8a8f98':'transparent';
+    const tk=G.players.map((p,pi)=>!p.out&&p.pos===i?`<i class="${pi===G.turn&&!G.over?'me':''}" style="border-color:${p.color}">${p.e}</i>`:'').join('');
+    const hot=G.ev&&G.ev.k==='fest'&&s.t==='city'&&G.ev.g===grp(i);
+    el.className='c'+(buy?'':' sp')+(hot?' hot':'')+(pick&&pick.ok(i)?' pick':'');
+    el.style.boxShadow=o?`inset 0 0 0 3px ${G.players[o.p].color}`:'';
+    el.innerHTML=`<span class="band" style="background:${band}">${homeOf(i)}${esc(s.e)}${o&&o.lv?`<u>${LVE[o.lv]}</u>`:''}</span><span class="nm">${esc(s.name)}</span>`+
+      (buy?`<span class="sb">${o?'통행 '+won(rent(i)):won(s.price)}</span>`:(s.t==='fund'?`<span class="sb">${won(G.fund)}</span>`:''))+`<span class="tk">${tk}</span>`;
+  }
+  $('mInfo').textContent=infoText();
+  $('mNews').textContent=evText();
+  $('players').innerHTML=`<div class="pl plh"><span></span><span>이름</span><span class="n">카드 잔액</span><span class="n">총재산</span></div>`+
+    G.players.map((p,pi)=>`<div class="pl${pi===G.turn&&!G.over?' now':''}${p.out?' out':''}" data-p="${pi}"><span class="pe" style="border-color:${p.color}">${p.e}</span><span>${esc(p.name)}${p.ai?' (컴)':''}${p.rest?' · 쉬는 중':''}</span><span class="n">${won(p.money)}</span><span class="n">${won(assets(pi))}</span></div>`).join('');
+  $('log').innerHTML=G.log.slice(-6).reverse().map(t=>`<li>${esc(t)}</li>`).join('');
+}
+function log(t){G.log.push(t);if(G.log.length>40)G.log.shift()}
+function say(t){$('mMsg').textContent=t;speak(t)}
+function talk(p,k){$('mTalk').textContent=p&&p.ai?`${p.e} “${pickOne(QUIP[k])}”`:''}
+const cardHtml=(p,pi)=>`<div class="tcard" style="--pc:${p.color}"><div class="r1"><span>여행 카드</span><span>${p.e}</span></div><div class="chip"></div><div class="no">7${pi+1}00 •••• •••• ${1000+pi*1111}</div><div class="r3"><span>${esc(p.name)}</span><b>${won(p.money)}</b></div></div>`;
+function info(i){
+  const s=S(i),o=G.own[i];let h=`<b>${esc(s.e)} ${esc(s.name)}</b> <span class="tag">${KIND[s.t]}</span><table>`;
+  if(s.t==='city'){h+=`<tr><td>땅값</td><td>${won(s.price)}</td></tr><tr><td>건물 한 단계 올리기</td><td>${won(bcost(i))}</td></tr><tr><td>내 땅에 설 때 특산물 수입</td><td>땅값의 10%×단계</td></tr>`+LVNAME.map((n,l)=>`<tr><td>통행료 · ${LVE[l]} ${n}</td><td>${won(Math.max(1,Math.round(s.price*RENT[l])))}</td></tr>`).join('')}
+  else if(s.t==='trans'){h+=`<tr><td>값</td><td>${won(s.price)}</td></tr>`+[1,2,3,4].map(k=>`<tr><td>통행료 · ${k}개 보유</td><td>${won(Math.max(1,Math.round(s.price*0.25*k)))}</td></tr>`).join('')}
+  else h+=`<tr><td colspan="2">${{start:`지날 때마다 월급 ${won(G.cfg.salary)}`,card:'행운 카드를 한 장 뒤집습니다',gift:'10만을 기부하면 답례품 3만을 바로 받고, 다음 월급날 10만을 돌려받습니다',island:`${G.cfg.restTurns}번 쉽니다`,fund:`쌓인 기금 ${won(G.fund)}을 받습니다`,warp:'원하는 칸으로 바로 갑니다',tax:`${won(G.cfg.tax)}을 기금에 냅니다`}[s.t]}</td></tr>`;
+  if(s.t==='city'||s.t==='trans'){h+=`<tr><td>주인</td><td>${o?esc(G.players[o.p].name):'없음'}</td></tr>`;const hp=G.players.find(q=>q.home===i);if(hp)h+=`<tr><td>고향인 사람 (통행료 면제)</td><td>${esc(hp.name)}</td></tr>`}
+  openInfo(h+'</table>');
+}
+function openInfo(h){$('infoBox').innerHTML=h+`<div class="btns"><button class="wide" id="iClose">닫기</button></div>`;$('info').classList.remove('hide');$('iClose').focus()}
+$('info').onclick=e=>{if(e.target.id==='info'||e.target.id==='iClose')$('info').classList.add('hide')};
+$('players').onclick=e=>{const r=e.target.closest('.pl[data-p]');if(!r)return;const pi=+r.dataset.p,p=G.players[pi];
+  openInfo(cardHtml(p,pi)+`<div class="tag" style="margin-top:8px">고향 ${p.home!=null?esc(S(p.home).name):'없음'} · 포인트 ${won(Math.floor(p.pt))} · 환급 예정 ${won(p.ref)}</div><table>${p.h.slice().reverse().map(x=>`<tr><td>${esc(x[0])}</td><td style="color:${x[1]<0?'#d2453f':'#12a150'}">${x[1]>0?'+':'−'}${won(Math.abs(x[1]))}</td></tr>`).join('')}</table>`)};
+
+/* ───── 기다리기·묻기 ───── */
+const STOP={};
+function sleep(ms){const id=run;return new Promise((res,rej)=>setTimeout(()=>id===run?res():rej(STOP),ms*SPEED))}
+function choose(box,opts){const id=run;return new Promise((res,rej)=>{
+  box.innerHTML=opts.map((o,k)=>`<button class="${k===0?'pri':''}" data-k="${k}">${o[0]}</button>`).join('');
+  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;box.innerHTML='';box.onclick=null;id===run?res(opts[+b.dataset.k][1]):rej(STOP)};
+  const f=box.querySelector('button');if(f)f.focus({preventScroll:true});
+})}
+function ask(msg,opts){say(msg);return choose($('mBtn'),opts)}
+function save(){lastSave=clone(G);store.set('hanbakwi.game',lastSave)}
+function begin(){
+  if(!G.cfg)G.cfg=clone(cfg);fixCfg(G.cfg);
+  G.players.forEach((p,i)=>{p.e=p.e||ANIMALS[i];p.h=p.h||[];p.st=p.st||{in:0,dbl:0,buy:0,card:0};p.st.don=p.st.don||0;p.pt=p.pt||0;p.ref=p.ref||0;if(p.home===undefined)p.home=null});G.sec=G.sec||0;G.hist=G.hist||[];if(G.ev===undefined)G.ev=null;
+  if(!G.hist.length)G.hist.push(G.players.map((p,i)=>assets(i)));
+  run++;pick=null;show('play');buildBoard();render();
+  if(G.over){finish();return}
+  loop().catch(e=>{if(e!==STOP)throw e});
+}
+const rnd=()=>1+Math.floor(Math.random()*6);
+const alive=()=>G.players.filter(p=>!p.out);
+const ISLAND=()=>G.cfg.spaces.findIndex(s=>s.t==='island');
+
+/* ───── 전자결제 ───── */
+function note(p,a,m){p.h.push([m,a]);if(p.h.length>14)p.h.shift()}
+function credit(p,amt,memo){if(amt<=0)return;p.money+=amt;note(p,amt,memo)}
+function pay(p,amt,to,memo){
+  const pi=G.players.indexOf(p);
+  if(p.money<amt){
+    const mine=Object.keys(G.own).filter(i=>G.own[i].p===pi).sort((a,b)=>val(a)-val(b));
+    for(const i of mine){if(p.money>=amt)break;const v=Math.round(val(i)/2);credit(p,v,S(i).name+' 처분');delete G.own[i];log(`${p.name}: ${S(i).name}을(를) 처분했습니다. (+${won(v)})`)}
+  }
+  const paid=Math.min(p.money,amt);p.money-=paid;if(paid){note(p,-paid,memo);p.pt=(p.pt||0)+paid*0.05}
+  if(to==='fund')G.fund+=paid;else if(to)credit(to,paid,memo);
+  if(paid<amt){p.out=true;for(const i of Object.keys(G.own))if(G.own[i].p===pi)delete G.own[i];log(`${p.name}: 잔액이 모자라 탈락했습니다.`)}
+  return paid;
+}
+async function showPay(p,amt,toName,memo){
+  if(!amt)return;const pi=G.players.indexOf(p);
+  $('payov').innerHTML=cardHtml(p,pi)+`<div class="slip"><b>📶 삑! 결제 완료</b><span>${esc(memo)}</span><strong>−${won(amt)}</strong><span>${toName?'받는 곳: '+esc(toName):'&nbsp;'}</span></div>`;
+  $('payov').classList.remove('hide');SND.pay();render();
+  try{await sleep(1500)}finally{$('payov').classList.add('hide')}
+}
+
+/* ───── 진행 ───── */
+async function loop(){
+  while(!G.over){
+    const p=G.players[G.turn];
+    if(p.out){advance();continue}
+    save();render();talk();
+    if(G.evNew){G.evNew=false;if(G.ev){SND.news();say('📰 여행 소식: '+evText().replace(/^\S+ /,''));log('여행 소식: '+evText());await sleep(1900)}}
+    if(p.rest>0){p.rest--;credit(p,5,'섬 아르바이트');log(`${p.name}: 쉼터 섬에서 쉬며 아르바이트로 5만을 벌었습니다.`);say(`${p.name} 님은 쉼터 섬에서 쉬며 5만을 벌었습니다.`);talk(p,'rest');render();await sleep(1200);advance();continue}
+    let dbl=0,again=true;
+    while(again&&!G.over){
+      again=false;
+      if(p.ai){say(`${p.name} 차례입니다.`);await sleep(800)}else await ask(`${p.e} ${p.name} 님 차례입니다.`,[['🎲 주사위 굴리기',1]]);
+      const a=rnd(),b=rnd();talk();
+      SND.dice();setDice(a,b,true);await sleep(950);G.dice=[a,b];
+      if(a===b){p.st.dbl++;if(++dbl===3){log(`${p.name}: 같은 눈이 세 번 나와 쉼터 섬으로 갑니다.`);say('같은 눈이 세 번! 쉼터 섬으로 갑니다.');SND.bad();toIsland(p);render();await sleep(1200);break}}
+      await move(p,a+b);
+      await land(p,0);
+      render();
+      if(alive().length<2)break;
+      if(a===b&&!p.out&&!p.rest){again=true;log(`${p.name}: 같은 눈이 나와 한 번 더 굴립니다.`)}
+      else await sleep(500);
+    }
+    if(alive().length<2){G.over=true;break}
+    advance();
+  }
+  save();finish();
+}
+function advance(){
+  const n=G.players.length;let k=0;
+  do{G.turn=(G.turn+1)%n;if(G.turn===0)newRound();k++}while(G.players[G.turn].out&&k<=n);
+  if(G.cfg.maxRounds&&G.round>G.cfg.maxRounds)G.over=true;
+}
+function newRound(){
+  G.round++;G.hist.push(G.players.map((p,i)=>p.out?0:assets(i)));if(G.hist.length>200)G.hist.shift();
+  const r=Math.random();G.ev=r<.2?{k:'fest',g:Math.floor(Math.random()*4)}:r<.33?{k:'sale'}:r<.46?{k:'bonus'}:r<.56?{k:'free'}:null;G.evNew=true;
+  if(G.cfg.timeLimit&&G.sec>=G.cfg.timeLimit*60)G.over=true;
+}
+function toIsland(p){p.pos=ISLAND();p.rest=G.cfg.restTurns}
+function salary(p){
+  const s=pay1(),a=[],pi=G.players.indexOf(p);
+  if(s){credit(p,s,'월급');a.push('월급 +'+won(s))}
+  const pt=Math.floor(p.pt);if(pt>0){p.pt-=pt;credit(p,pt,'포인트 캐시백');a.push('캐시백 +'+won(pt))}
+  if(p.ref){credit(p,p.ref,'기부 세액공제 환급');a.push('기부 환급 +'+won(p.ref));p.ref=0}
+  const lv=Object.keys(G.own).filter(j=>G.own[j].p===pi).reduce((x,j)=>x+G.own[j].lv,0);
+  if(lv){const v=pay(p,lv*2,'fund','재산세');a.push('재산세 −'+won(v))}
+  if(a.length){SND.coin();log(`${p.name} 월급날: ${a.join(', ')}`);$('mTalk').textContent='💳 월급날: '+a.join(', ')}
+}
+async function move(p,n){
+  const d=n>0?1:-1;
+  for(let k=0;k<Math.abs(n);k++){p.pos=(p.pos+d+N)%N;SND.step();if(d>0&&p.pos===0)salary(p);render();await sleep(190)}
+}
+async function land(p,depth){
+  const i=p.pos,s=S(i),pi=G.players.indexOf(p),o=G.own[i];render();
+  if(s.t==='city'||s.t==='trans'){
+    if(!o){
+      if(p.money<s.price){say(`${s.name} — 잔액이 모자라 살 수 없습니다.`);await sleep(1000);return}
+      const yes=p.ai?p.money-s.price>=20:await ask(`${s.e} ${s.name}을(를) ${won(s.price)}에 살까요?`,[['카드로 산다',true],['넘어간다',false]]);
+      if(yes){pay(p,s.price,null,s.name+' 구입');p.st.buy+=s.price;G.own[i]={p:pi,lv:0};log(`${p.name}: ${s.name}을(를) 샀습니다. (−${won(s.price)})`);await showPay(p,s.price,'',s.name+' 구입');SND.buy();confetti(18);say(`${p.name} 님이 ${s.name}의 주인이 되었습니다!`);talk(p,'buy');await sleep(700)}
+      else{say(`${s.name}을(를) 지나칩니다.`);if(p.ai)await sleep(700)}
+    }else if(o.p===pi){
+      const c=bcost(i),sp=s.t==='city'?Math.max(1,Math.round(s.price*0.1*(o.lv+1))):0;
+      if(sp){credit(p,sp,s.name+' 특산물');SND.coin();log(`${p.name}: ${s.name} 특산물을 팔아 ${won(sp)}을 벌었습니다.`);say(`${s.e} ${s.name} 특산물 수입 ${won(sp)} 입금!`);await sleep(1000)}
+      if(s.t==='city'&&o.lv<3&&p.money>=c){
+        const yes=p.ai?p.money-c>=40:await ask(`${s.name}에 ${LVE[o.lv+1]} ${LVNAME[o.lv+1]}을(를) 올릴까요? (${won(c)})`,[['카드로 올린다',true],['넘어간다',false]]);
+        if(yes){pay(p,c,null,s.name+' '+LVNAME[o.lv+1]);p.st.buy+=c;o.lv++;log(`${p.name}: ${s.name}에 ${LVNAME[o.lv]}을(를) 올렸습니다. (−${won(c)})`);await showPay(p,c,'',s.name+' '+LVNAME[o.lv]);SND.buy();confetti(o.lv===3?60:18);say(`${s.name}에 ${LVE[o.lv]} ${LVNAME[o.lv]}이(가) 섰습니다!`);talk(p,'up');await sleep(700)}
+        else if(p.ai)await sleep(600);
+      }else if(!sp){say(`${s.name} — 내 땅입니다.`);await sleep(700)}
+    }else{
+      const r=p.home===i?0:rent(i),q=G.players[o.p];
+      if(!r){say(p.home===i?`🏡 ${s.name} — 고향 인심! 통행료 면제입니다.`:`${s.name} — 오늘은 무료입니다!`);await sleep(1100)}
+      else{const paid=pay(p,r,q,s.name+' 통행료');q.st.in+=paid;log(`${p.name}: ${q.name}에게 ${s.name} 통행료 ${won(paid)}을 결제했습니다.`);say(`${s.name} 통행료 ${won(r)}이 결제됩니다.`);await showPay(p,paid,q.name,s.name+' 통행료');talk(p.ai?p:q,p.ai?'pay':'get');if(p.out)SND.bad();await sleep(600)}
+      if(!p.out&&s.t==='city'&&o.lv<3&&G.own[i]){const tp=val(i)*2;if(p.money>=tp){
+        const yes=p.ai?p.money-tp>=100:await ask(`${s.name}을(를) ${won(tp)}에 인수할까요?`,[['카드로 인수',true],['넘어간다',false]]);
+        if(yes){pay(p,tp,q,s.name+' 인수');p.st.buy+=tp;G.own[i].p=pi;log(`${p.name}: ${q.name}에게서 ${s.name}을(를) 인수했습니다. (−${won(tp)})`);await showPay(p,tp,q.name,s.name+' 인수');SND.buy();confetti(25);say(`${s.name}의 주인이 ${p.name} 님으로 바뀌었습니다!`);await sleep(800)}}}
+    }
+  }else if(s.t==='island'){p.rest=G.cfg.restTurns;log(`${p.name}: 쉼터 섬에 닿았습니다.`);say(`🏝️ 쉼터 섬 — ${G.cfg.restTurns}번 쉽니다.`);talk(p,'rest');await sleep(1100)}
+  else if(s.t==='fund'){const f=G.fund;G.fund=0;credit(p,f,'여행 기금');log(`${p.name}: 여행 기금 ${won(f)}을 받았습니다.`);if(f){SND.coin();confetti(40)}say(f?`💰 여행 기금 ${won(f)}이 입금되었습니다!`:'여행 기금이 비어 있습니다.');await sleep(1200)}
+  else if(s.t==='tax'){const paid=pay(p,G.cfg.tax,'fund',s.name);log(`${p.name}: ${s.name} ${won(paid)}을 결제했습니다.`);say(`${s.name} ${won(G.cfg.tax)}이 결제됩니다.`);await showPay(p,paid,'여행 기금',s.name)}
+  else if(s.t==='gift'){
+    const hn=p.home!=null?S(p.home).name:'고향';
+    if(p.money<10){say('잔액이 모자라 기부할 수 없습니다.');await sleep(900)}
+    else{
+      const yes=p.ai?p.money>=40:await ask(`💝 고향 ${hn}에 10만을 기부할까요? 답례품 3만을 바로 받고, 다음 월급날 10만을 돌려받습니다.`,[['카드로 기부',true],['넘어간다',false]]);
+      if(yes){const v=pay(p,10,'fund','고향사랑 기부');await showPay(p,v,hn+' (여행 기금)','고향사랑 기부');credit(p,3,'기부 답례품');p.ref+=10;p.st.don++;SND.coin();confetti(30);log(`${p.name}: 고향 ${hn}에 기부했습니다. 답례품 +3만, 환급 예정 10만`);say(`🎁 ${hn} 답례품 3만 도착! 다음 월급날 10만이 환급됩니다.`);await sleep(1500)}
+      else if(p.ai)await sleep(500);
+    }
+  }
+  else if(s.t==='warp'&&depth<2){
+    let d;const ok=j=>j!==i;
+    if(p.ai){
+      const free=[...Array(N).keys()].filter(j=>S(j).t==='city'&&!G.own[j]&&p.money-S(j).price>=20).sort((a,b)=>S(b).price-S(a).price);
+      const up=Object.keys(G.own).map(Number).filter(j=>G.own[j].p===pi&&S(j).t==='city'&&G.own[j].lv<3&&p.money-bcost(j)>=40).sort((a,b)=>S(b).price-S(a).price);
+      d=free.length?free[0]:up.length?up[0]:0;say(`${p.name} 님이 갈 곳을 고릅니다.`);await sleep(900);
+    }else{say('🌀 가고 싶은 칸을 누르세요.');$('mBtn').innerHTML='';const id=run;d=await new Promise((res,rej)=>{pick={ok,res:v=>id===run?res(v):rej(STOP)};render()})}
+    if(d<i)salary(p);p.pos=d;log(`${p.name}: ${S(d).name}(으)로 바로 갔습니다.`);SND.news();render();await sleep(500);
+    await land(p,depth+1);
+  }
+  else if(s.t==='card'&&depth<2)await luck(p,depth);
+  render();
+}
+async function luck(p,depth){
+  const k=Math.floor(Math.random()*CARDS.length),pi=G.players.indexOf(p),others=G.players.filter(q=>q!==p&&!q.out),[em,tx]=CARDS[k];
+  p.st.card++;say('🍀 행운 카드를 뽑습니다.');
+  $('lc').classList.remove('flip');$('lcE').textContent=em;$('lcT').textContent=tx;$('lcBtn').innerHTML='';$('cardov').classList.remove('hide');
+  try{
+    if(p.ai)await sleep(800);else await choose($('lcBtn'),[['카드 뒤집기',1]]);
+    $('lc').classList.add('flip');SND.flip();speak(tx);await sleep(650);
+    if(p.ai)await sleep(1700);else await choose($('lcBtn'),[['확인',1]]);
+  }finally{$('cardov').classList.add('hide')}
+  log(`${p.name}: 행운 카드 — ${tx}`);
+  if(k===0){credit(p,20,'사진 공모전');SND.coin()}
+  else if(k===1){const v=pay(p,10,null,'기차표 재발급');await showPay(p,v,'','기차표 재발급')}
+  else if(k===2){p.pos=0;salary(p)}
+  else if(k===3){toIsland(p);SND.bad()}
+  else if(k===4){await move(p,3);await land(p,depth+1)}
+  else if(k===5){await move(p,-2);await land(p,depth+1)}
+  else if(k===6){for(const q of others)pay(q,5,p,'생일 선물');SND.coin();confetti(30)}
+  else if(k===7){const lv=Object.keys(G.own).filter(j=>G.own[j].p===pi).reduce((a,j)=>a+G.own[j].lv,0);if(lv){const v=pay(p,lv*5,null,'건물 수리');await showPay(p,v,'','건물 수리')}else{say('손볼 건물이 없습니다.');await sleep(900)}}
+  else if(k===8){const v=pay(p,10,'fund','기금 기부');await showPay(p,v,'여행 기금','기금 기부')}
+  else if(k===9){credit(p,30,'복권 당첨');SND.coin();confetti(40)}
+  else if(k===10){let t=0;for(const q of others){if(p.out)break;t+=pay(p,5,q,'기념품')}await showPay(p,t,'모두에게','기념품')}
+  else if(k===11){
+    const g=p.ai?Math.floor(Math.random()*2):await ask('홀일까요, 짝일까요?',[['홀',1],['짝',0]]);
+    const v=rnd();SND.dice();setDice(v,0,true);await sleep(950);
+    if(v%2===g){credit(p,20,'홀짝 맞히기');SND.coin();confetti(40);say(`${v}! ${g?'홀':'짝'} — 맞혔습니다. 20만 입금!`)}else{SND.bad();say(`${v}! ${v%2?'홀':'짝'} — 아쉽습니다.`)}
+    log(`${p.name}: 홀짝 맞히기 ${v%2===g?'성공 (+20만)':'실패'}`);await sleep(1400);setDice(G.dice[0],G.dice[1],false);
+  }
+  else if(k===12){
+    const prize=[5,15,30].sort(()=>Math.random()-.5);
+    const c=p.ai?Math.floor(Math.random()*3):await ask('보물 상자를 고르세요!',[['🎁 1번',0],['🎁 2번',1],['🎁 3번',2]]);
+    credit(p,prize[c],'보물 상자');SND.coin();if(prize[c]===30)confetti(50);
+    say(`${c+1}번 상자에는 ${won(prize[c])}! (다른 상자: ${prize.filter((x,j)=>j!==c).map(won).join(', ')})`);log(`${p.name}: 보물 상자에서 ${won(prize[c])}을 받았습니다.`);await sleep(1900);
+  }
+  else if(k>=13){const d=CARDS[k][2],m=CARDS[k][3];if(d>0){credit(p,d,m);SND.coin()}else{const v=pay(p,-d,null,m);await showPay(p,v,'',m)}}
+}
+function finish(){
+  G.over=true;render();
+  const rank=G.players.map((p,pi)=>({p,pi,a:p.out?-1:assets(pi)})).sort((x,y)=>y.a-x.a),w=rank[0];
+  say(`🏆 ${w.p.e} ${w.p.name} 님 우승! 총재산 ${won(w.a)}`);talk();SND.win();confetti(120);
+  $('mBtn').innerHTML='<button class="pri" id="bAgain">처음으로</button>';$('mBtn').onclick=null;
+  $('bAgain').onclick=()=>{lastSave=null;store.del('hanbakwi.game');G=null;run++;drawHome();show('home')};
+  const best=(k,nm,unit)=>{const m=Math.max(...G.players.map(p=>p.st[k]));if(m<=0)return'';const p=G.players.find(q=>q.st[k]===m);return`<div class="aw"><span>${nm} — ${p.e} ${esc(p.name)}</span><span>${unit?won(m):m+'번'}</span></div>`};
+  const hs=G.hist.concat([G.players.map((p,i)=>p.out?0:assets(i))]),mx=Math.max(1,...hs.flat()),W=300,H=110;
+  const lines=G.players.map((p,pi)=>`<polyline fill="none" stroke="${p.color}" stroke-width="2.5" stroke-linejoin="round" points="${hs.map((r,x)=>`${(hs.length>1?x/(hs.length-1):0)*W},${H-4-(r[pi]||0)/mx*(H-10)}`).join(' ')}"/>`).join('');
+  $('resBox').innerHTML=rank.map((r,k)=>`<div class="aw"><span>${['🥇','🥈','🥉','4위'][k]} ${r.p.e} ${esc(r.p.name)}</span><span>${r.a<0?'탈락':won(r.a)}</span></div>`).join('')+
+    best('in','💰 통행료 왕',1)+best('buy','🛍️ 큰손',1)+best('dbl','🎲 같은 눈 왕',0)+best('card','🍀 행운 왕',0)+best('don','💝 기부 천사',0)+
+    `<svg id="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="바퀴별 총재산 그래프"><line x1="0" y1="${H-4}" x2="${W}" y2="${H-4}" stroke="currentColor" stroke-opacity=".25"/>${lines}</svg><div class="tag">바퀴별 총재산 (선 색은 참가자 색)</div>`;
+  $('result').classList.remove('hide');
+}
+
+/* ───── 시작 ───── */
+function start(d){
+  const c=(d&&d.cfg)||store.get('hanbakwi.cfg');if(okCfg(c))cfg=fixCfg(Object.assign(clone(DEF),c));
+  if(d&&d.game&&d.game.players)lastSave=d.game;
+  drawHome();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({cfg,game:lastSave}));
+if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+</script>
+</body>
+</html>
