@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>우리나라 한 바퀴</title>
+<title>출발 팔도 여행</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1f6f5c">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -45,7 +45,7 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 .rules li{margin:3px 0}
 </style>
 <section id="home">
-  <h1 id="hTitle">우리나라 한 바퀴</h1>
+  <h1 id="hTitle">출발 팔도 여행</h1>
   <p class="tag">주사위를 굴려 전국 여행지를 사고, 숙소을 올리고, 통행료를 받는 놀이</p>
   <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀌고, 📷을 누르면 사진을 넣습니다)</span></h2>
   <div class="box" id="setup"></div>
@@ -281,7 +281,7 @@ const N=80, COLORS=['#e5484d','#2f6fed','#12a150','#e8a100'], GROUP=['#8fb6e8','
 const ANIMALS=['🐶','🐱','🐰','🐼','🦊','🐯','🐸','🐧','🦄','🐲','🤖','👑'];
 const KIND={start:'출발',city:'도시',trans:'탈것',card:'행운',gift:'기부',island:'무인도',fund:'기금',warp:'이동',tax:'세금',invest:'투자'};
 const RENT=[0.2,0.5,1,1.6], LVNAME=['땅만','캠핑장','펜션','리조트'], LVE=['','⛺','🛖','🏰'];
-const DEF={v:6,title:'우리나라 한 바퀴',startMoney:500,salary:50,maxRounds:0,timeLimit:30,restTurns:3,tax:10,spaces:[
+const DEF={v:6,title:'출발 팔도 여행',startMoney:500,salary:50,maxRounds:0,timeLimit:30,restTurns:3,tax:10,spaces:[
  ['start','출발',0,'🚩'],['city','괴산',8,'🌽'],['city','옥천',9,'🍇'],['city','보은',10,'🌲'],['card','행운',0,'🍀'],['city','제천',10,'🌿'],['city','단양',11,'🪂'],['trans','고속열차',20,'🚄'],['city','충주',12,'🍎'],['city','청주',12,'📜'],
  ['gift','고향 기부',0,'💝'],['city','서산',13,'🧄'],['city','부여',14,'🏺'],['city','논산',15,'🍓'],['card','행운',0,'🍀'],['city','아산',16,'♨️'],['city','태안',16,'🌷'],['trans','여객선',20,'🚢'],['city','보령',17,'🏖️'],['city','공주',18,'👑'],
  ['island','사승봉도',0,'🏝️'],['city','고창',18,'🍉'],['city','무주',19,'🌌'],['city','부안',20,'🪨'],['card','행운',0,'🍀'],['city','정읍',21,'🍁'],['city','남원',22,'🌸'],['trans','관광버스',20,'🚌'],['city','군산',22,'🚂'],['city','전주',23,'🍲'],
@@ -333,7 +333,7 @@ let opt=Object.assign({snd:true,tts:false},store.get('hanbakwi.opt')||{});
 let setup=[{name:'나',kind:'h',e:'🐶'},{name:'컴퓨터',kind:'a',e:'🤖'},{name:'',kind:'x',e:'🐰'},{name:'',kind:'x',e:'🐼'}];
 
 function okCfg(c){return c&&c.v===6&&Array.isArray(c.spaces)&&c.spaces.length===N&&c.spaces.every((s,i)=>s&&s.t===DEF.spaces[i].t)}
-function fixCfg(c){c.spaces.forEach((s,i)=>{if(!s.e)s.e=DEF.spaces[i].e;if(s.lot===undefined)s.lot=DEF.spaces[i].lot});return c}
+function fixCfg(c){if(c.title==='우리나라 한 바퀴')c.title=DEF.title;c.spaces.forEach((s,i)=>{if(!s.e)s.e=DEF.spaces[i].e;if(s.lot===undefined)s.lot=DEF.spaces[i].lot});return c}
 function show(id){for(const s of['home','edit','play'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
 
 /* ───── 소리·읽어 주기·색종이 ───── */
@@ -440,7 +440,7 @@ $('eReset').onclick=()=>{drawEdit(DEF);$('eMsg').textContent='처음 값을 불�
 $('eBack').onclick=()=>{drawHome();show('home')};
 $('eExp').onclick=()=>{
   const tx=JSON.stringify(cfg),ta=$('eText');ta.value=tx;ta.classList.remove('hide');ta.select();
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.download='우리나라 한 바퀴 판.json';a.click()}catch(e){}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'application/json'}));a.download='출발 팔도 여행 판.json';a.click()}catch(e){}
   $('eMsg').textContent='저장된 판을 내보냈습니다. 파일이 내려받아지지 않으면 아래 글을 모두 복사해 두세요.';
 };
 $('eImp').onclick=()=>{$('eText').classList.remove('hide');$('eText').value='';$('eImpBox').classList.remove('hide');$('eMsg').textContent='파일을 고르거나, 내보낸 글을 아래 칸에 붙여 넣은 뒤 단추를 누르세요.'};

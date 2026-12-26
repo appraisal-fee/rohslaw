@@ -1,6 +1,6 @@
 {
- "name": "우리나라 한 바퀴",
- "short_name": "한 바퀴",
+ "name": "출발 팔도 여행",
+ "short_name": "팔도 여행",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
