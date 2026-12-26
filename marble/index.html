@@ -31,8 +31,10 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 
 <!-- ───────── 첫 화면 ───────── -->
 <style>
-.prow{display:grid;grid-template-columns:18px 48px 1fr 100px;gap:8px;align-items:center;margin-bottom:8px}
-.prow .em{padding:0;font-size:22px;min-height:40px}
+.prow{display:grid;grid-template-columns:18px 48px 44px 1fr 92px;gap:6px;align-items:center;margin-bottom:8px}
+.prow .em{padding:0;font-size:22px;min-height:40px;overflow:hidden}
+.prow .em img{width:38px;height:38px;border-radius:50%;object-fit:cover;display:block;margin:0 auto}
+.av{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .dot{width:16px;height:16px;border-radius:50%}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .btns .wide{grid-column:1/3}
@@ -42,8 +44,9 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 <section id="home">
   <h1 id="hTitle">우리나라 한 바퀴</h1>
   <p class="tag">주사위를 굴려 전국 여행지를 사고, 숙소을 올리고, 통행료를 받는 놀이</p>
-  <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀝니다)</span></h2>
+  <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀌고, 📷을 누르면 사진을 넣습니다)</span></h2>
   <div class="box" id="setup"></div>
+  <input type="file" id="hFile" accept="image/*" class="hide" aria-label="사진 고르기">
   <div class="box" style="margin-top:8px;display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center"><label for="hShape">판 모양</label><select id="hShape"><option value="4">사각형</option><option value="5">오각형</option><option value="6">육각형</option><option value="8">팔각형</option></select><label for="hPay">돈 내는 모습</label><select id="hPay"><option value="card">카드 결제</option><option value="cash">현금</option></select><label for="hTime">놀이 시간</label><select id="hTime"><option value="20">20분</option><option value="30">30분</option><option value="60">60분</option><option value="0">제한 없음</option></select></div>
   <div class="btns">
     <button class="pri wide" id="bStart">새 게임 시작</button>
@@ -132,6 +135,8 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 .c .in.v{writing-mode:vertical-rl;text-orientation:upright}
 .c.cn .in{top:50%;flex-direction:column;gap:0}
 .c .em{line-height:1.1}
+.c .ow{position:absolute;left:50%;top:0;width:max(15px,2.6cqw);height:max(15px,2.6cqw);transform:translate(-50%,-64%) rotate(calc(var(--a)*-1));border:2px solid;border-radius:50%;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:400;font-size:clamp(8px,1.6cqw,13px);line-height:1;z-index:1;box-shadow:0 1px 3px #0005}
+.tok i,.dice u,.pe{overflow:hidden}
 
 
 
@@ -325,11 +330,13 @@ $('bTts').onclick=()=>{opt.tts=!opt.tts;store.set('hanbakwi.opt',opt);drawOpt();
 function drawHome(){
   $('hTitle').textContent=cfg.title;document.title=cfg.title;
   $('setup').innerHTML=setup.map((p,i)=>`<div class="prow"><span class="dot" style="background:${COLORS[i]}"></span>
-   <button class="em" id="pe${i}" aria-label="${i+1}번 말 바꾸기">${p.e}</button>
+   <button class="em" id="pe${i}" aria-label="${i+1}번 말 바꾸기">${p.img?`<img src="${p.img}" alt="">`:p.e}</button>
+   <button class="em" id="pc${i}" aria-label="${i+1}번 ${p.img?'사진 지우기':'사진 넣기'}">${p.img?'✖':'📷'}</button>
    <input id="pn${i}" maxlength="6" placeholder="이름" value="${esc(p.name)}" aria-label="${i+1}번 이름">
    <select id="pk${i}" aria-label="${i+1}번 종류"><option value="h">사람</option><option value="a">컴퓨터</option><option value="x">없음</option></select></div>`).join('');
   setup.forEach((p,i)=>{$('pk'+i).value=p.kind;$('pn'+i).oninput=e=>p.name=e.target.value;
-    $('pe'+i).onclick=()=>{p.e=ANIMALS[(ANIMALS.indexOf(p.e)+1)%ANIMALS.length];$('pe'+i).textContent=p.e;SND.step()};
+    $('pe'+i).onclick=()=>{p.e=ANIMALS[(ANIMALS.indexOf(p.e)+1)%ANIMALS.length];if(!p.img)$('pe'+i).textContent=p.e;SND.step()};
+    $('pc'+i).onclick=()=>{if(p.img){p.img='';savePhotos();drawHome()}else{photoFor=i;$('hFile').value='';$('hFile').click()}};
     $('pk'+i).onchange=e=>{p.kind=e.target.value;if(p.kind!=='x'&&!p.name){p.name=p.kind==='a'?'컴퓨터'+(i+1):(i+1)+'번';$('pn'+i).value=p.name}}});
   $('hShape').value=opt.shape||8;$('hShape').onchange=e=>{opt.shape=+e.target.value;store.set('hanbakwi.opt',opt)};
   $('hPay').value=opt.pay||'card';$('hPay').onchange=e=>{opt.pay=e.target.value;store.set('hanbakwi.opt',opt)};
@@ -357,7 +364,10 @@ function drawHome(){
    (cfg.timeLimit?`놀이 시간 ${cfg.timeLimit}분이 지나면 그 바퀴까지 하고 끝납니다. `:'')+(cfg.maxRounds?`${cfg.maxRounds}바퀴가 끝나도 끝납니다. `:'')+'순자산(잔액 + 땅과 숙소 값 − 대출)이 가장 많은 사람이 이기고 시상식이 열립니다.'
   ].map(t=>`<li>${t}</li>`).join('');
 }
-const newPlayer=p=>({name:(p.name||'').trim()||(p.i+1)+'번',ai:p.kind==='a',e:p.e,color:COLORS[p.i],money:cfg.startMoney,pos:0,rest:0,out:false,h:[['처음 잔액',cfg.startMoney]],pt:0,ref:0,home:null,pass:0,esc:0,loan:0,cr:0,lt:0,st:{in:0,dbl:0,buy:0,card:0,don:0}});
+let photoFor=0;
+function savePhotos(){store.set('hanbakwi.photos',setup.map(p=>p.img||''))}
+const av=p=>p.img?`<img class="av" src="${p.img}" alt="">`:p.e;
+const newPlayer=p=>({img:p.img||'',name:(p.name||'').trim()||(p.i+1)+'번',ai:p.kind==='a',e:p.e,color:COLORS[p.i],money:cfg.startMoney,pos:0,rest:0,out:false,h:[['처음 잔액',cfg.startMoney]],pt:0,ref:0,home:null,pass:0,esc:0,loan:0,cr:0,lt:0,st:{in:0,dbl:0,buy:0,card:0,don:0}});
 $('bStart').onclick=()=>{
   const ps=setup.map((p,i)=>({...p,i})).filter(p=>p.kind!=='x');
   if(ps.length<2){$('bStart').textContent='참가자를 2명 이상 정해 주세요';setTimeout(()=>$('bStart').textContent='새 게임 시작',1500);return}
@@ -443,14 +453,14 @@ let DP=0,dpLock=false,spins=[];
 const SEAT={2:['b','t'],3:['b','r','t'],4:['b','r','t','l']},SEATXY={b:[0,1],t:[0,-1],r:[1,0],l:[-1,0]};
 function buildBoard(){
   $('pTitle').textContent=G.cfg.title;drawOpt();
-  let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`;for(let i=0;i<N;i++){const g=GEO[i];h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${g.x.toFixed(2)}%;top:${g.y.toFixed(2)}%;${g.corner?'':'width:'+(g.w*.96).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div></div>`}
+  let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`;for(let i=0;i<N;i++){const g=GEO[i];h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${g.x.toFixed(2)}%;top:${g.y.toFixed(2)}%;${g.corner?'':'width:'+(g.w*.96).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div><b class="ow"></b></div>`}
   const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
-  const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],x=GEO.cx+SEATXY[st][0]*GEO.ia*.72,y=GEO.cy+SEATXY[st][1]*GEO.ia*.72;return`<div class="dice${st==='r'||st==='l'?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${p.e}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
+  const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],x=GEO.cx+SEATXY[st][0]*GEO.ia*.72,y=GEO.cy+SEATXY[st][1]*GEO.ia*.72;return`<div class="dice${st==='r'||st==='l'?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
   $('board').innerHTML=h+'<div id="tokens"></div>';buildTokens();spins=[];G.players.forEach((p,pi)=>{DP=pi;const d=p.d||[1,1];setDice(d[0],d[1],false)});DP=G.turn;dpLock=false;$('result').classList.add('hide');$('mMsg').textContent='';$('mBtn').innerHTML='';
 }
 function setDice(a,b,roll){const z=$('dz'+DP);if(!z)return;if(roll){spins[DP]=(spins[DP]||0)+1;z.classList.remove('toss');void z.offsetWidth;z.classList.add('toss');const dp=DP;setTimeout(()=>{vib(40);diceFx(dp,a,b)},760)}const sp=spins[DP]||0;[['d1_'+DP,a],['d2_'+DP,b]].forEach(([id,n],k)=>{const el=$(id);el.style.visibility=n?'visible':'hidden';if(n)el.style.transform=`rotateX(${ROT[n][0]+sp*360*(k?2:3)}deg) rotateY(${ROT[n][1]+sp*360*(k?3:2)}deg)`})}
 let shown=[];
-function buildTokens(){$('tokens').innerHTML=G.players.map((p,i)=>`<div class="tok" id="t${i}" style="--pc:${p.color}"><i>${p.e}</i><em></em></div>`).join('');shown=G.players.map(p=>p.money)}
+function buildTokens(){$('tokens').innerHTML=G.players.map((p,i)=>`<div class="tok" id="t${i}" style="--pc:${p.color}"><i>${av(p)}</i><em></em></div>`).join('');shown=G.players.map(p=>p.money)}
 function tpos(pi){const p=G.players[pi],same=G.players.map((q,k)=>k).filter(k=>!G.players[k].out&&G.players[k].pos===p.pos),k=same.indexOf(pi),g=GEO[p.pos],dx=GEO.cx-g.x,dy=GEO.cy-g.y,dl=Math.hypot(dx,dy);if(g.corner){const o=(k-(same.length-1)/2)*2.6;return[g.x+o,g.y+1]}const sh=4.6-k*2.7;return[g.x+dx/dl*sh,g.y+dy/dl*sh]}
 function placeTokens(){G.players.forEach((p,pi)=>{const el=$('t'+pi);if(!el)return;el.classList.toggle('hide',p.out);el.classList.toggle('me',pi===G.turn&&!G.over);const[x,y]=tpos(pi);el.style.left=x+'%';el.style.top=y+'%';
   const d=p.money-shown[pi];if(d&&SPEED){const f=document.createElement('b');f.className='fl '+(d>0?'g':'r');f.textContent=(d>0?'+':'−')+won(Math.abs(d));el.appendChild(f);setTimeout(()=>f.remove(),1350)}shown[pi]=p.money})}
@@ -485,6 +495,7 @@ function render(){
     el.style.setProperty('--g',s.t==='city'?GROUP[grp(i)]:'transparent');
     el.style.boxShadow=o?`inset 0 0 0 2px ${G.players[o.p].color}`:'';
     el.style.background=o?`color-mix(in srgb,${G.players[o.p].color} 22%,var(--cell))`:'';
+    const ow=el.lastChild;ow.style.display=o?'':'none';if(o){const q=G.players[o.p];ow.style.borderColor=q.color;const k=o.p+(q.img?'i':q.e);if(ow.dataset.k!==k){ow.dataset.k=k;ow.innerHTML=av(q)}}
     el.firstChild.innerHTML=`<span class="em">${esc(s.e)}</span><span class="nm">${esc(s.name)}</span>`+(o&&o.lv?`<span class="em">${LVE[o.lv]}${o.re?'✨':''}</span>`:'')+(o&&o.gx?'<span class="em">🚄</span>':'')+(s.lot&&!o?'<span class="em">🎟️</span>':'')+homeOf(i)+(s.t==='fund'&&GEO[i].corner?`<span class="sb">${won(G.fund)}</span>`:'');
   }
   if(!dpLock)DP=G.turn;G.players.forEach((p,pi)=>{const d=$('dice'+pi);if(d){d.classList.toggle('on',pi===DP&&!G.over);d.classList.toggle('hide',p.out)}});
@@ -492,7 +503,7 @@ function render(){
   $('mInfo').textContent=infoText();
   $('mNews').textContent=(fin()&&!G.over?'🔥 막판 뒤집기 — 통행료·월급 2배 ':'')+evText();
   $('players').innerHTML=`<div class="pl plh"><span></span><span>이름</span><span class="n">카드 잔액</span><span class="n">대출</span><span class="n">순자산</span></div>`+
-    G.players.map((p,pi)=>`<div class="pl${pi===G.turn&&!G.over?' now':''}${p.out?' out':''}" data-p="${pi}"><span class="pe" style="border-color:${p.color}">${p.e}</span><span>${esc(p.name)}${p.ai?' (컴)':''}${p.pass?' 🛡️':''}${p.esc?' 🛟':''}${p.x2?' ⚡':''}${p.rest?' · 쉬는 중':''}</span><span class="n">${won(p.money)}</span><span class="n">${debt(p)?won(debt(p)):'-'}</span><span class="n">${won(assets(pi))}</span></div>`).join('');
+    G.players.map((p,pi)=>`<div class="pl${pi===G.turn&&!G.over?' now':''}${p.out?' out':''}" data-p="${pi}"><span class="pe" style="border-color:${p.color}">${av(p)}</span><span>${esc(p.name)}${p.ai?' (컴)':''}${p.pass?' 🛡️':''}${p.esc?' 🛟':''}${p.x2?' ⚡':''}${p.rest?' · 쉬는 중':''}</span><span class="n">${won(p.money)}</span><span class="n">${debt(p)?won(debt(p)):'-'}</span><span class="n">${won(assets(pi))}</span></div>`).join('');
   $('log').innerHTML=G.log.slice(-6).reverse().map(t=>`<li>${esc(t)}</li>`).join('');
 }
 function log(t){G.log.push(t);if(G.log.length>40)G.log.shift()}
@@ -853,7 +864,13 @@ function finish(){
 }
 
 /* ───── 시작 ───── */
+$('hFile').onchange=e=>{
+  const fl=e.target.files&&e.target.files[0];if(!fl)return;const rd=new FileReader();
+  rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),z=Math.min(im.width,im.height);c.width=c.height=120;c.getContext('2d').drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,120,120);setup[photoFor].img=c.toDataURL('image/jpeg',.8);savePhotos();drawHome()};im.src=rd.result};
+  rd.readAsDataURL(fl);
+};
 function start(d){
+  const ph=store.get('hanbakwi.photos');if(Array.isArray(ph))ph.forEach((x,i)=>{if(setup[i]&&typeof x==='string'&&x.startsWith('data:image/'))setup[i].img=x});
   const c=(d&&d.cfg)||store.get('hanbakwi.cfg');if(okCfg(c))cfg=fixCfg(Object.assign(clone(DEF),c));
   if(d&&d.game&&d.game.players)lastSave=d.game;
   drawHome();
