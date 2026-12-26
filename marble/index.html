@@ -44,6 +44,7 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
   <p class="tag">주사위를 굴려 전국 여행지를 사고, 숙소을 올리고, 통행료를 받는 놀이</p>
   <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀝니다)</span></h2>
   <div class="box" id="setup"></div>
+  <div class="box" style="margin-top:8px;display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center"><label for="hTime">놀이 시간</label><select id="hTime"><option value="20">20분</option><option value="30">30분</option><option value="60">60분</option><option value="0">제한 없음</option></select></div>
   <div class="btns">
     <button class="pri wide" id="bStart">새 게임 시작</button>
     <button id="bResume" disabled>이어서 하기</button>
@@ -234,7 +235,7 @@ const N=80, COLORS=['#e5484d','#2f6fed','#12a150','#e8a100'], GROUP=['#8fb6e8','
 const ANIMALS=['🐶','🐱','🐰','🐼','🦊','🐯','🐸','🐧','🦄','🐲','🤖','👑'];
 const KIND={start:'출발',city:'도시',trans:'탈것',card:'행운',gift:'기부',island:'무인도',fund:'기금',warp:'이동',tax:'세금',invest:'투자'};
 const RENT=[0.2,0.5,1,1.6], LVNAME=['땅만','캠핑장','펜션','리조트'], LVE=['','⛺','🛖','🏰'];
-const DEF={v:6,title:'우리나라 한 바퀴',startMoney:500,salary:50,maxRounds:0,timeLimit:60,restTurns:3,tax:10,spaces:[
+const DEF={v:6,title:'우리나라 한 바퀴',startMoney:500,salary:50,maxRounds:0,timeLimit:30,restTurns:3,tax:10,spaces:[
  ['start','출발',0,'🚩'],['city','괴산',8,'🌽'],['city','옥천',9,'🍇'],['city','보은',10,'🌲'],['card','행운',0,'🍀'],['city','제천',10,'🌿'],['city','단양',11,'🪂'],['trans','고속열차',20,'🚄'],['city','충주',12,'🍎'],['city','청주',12,'📜'],
  ['gift','고향 기부',0,'💝'],['city','서산',13,'🧄'],['city','부여',14,'🏺'],['city','논산',15,'🍓'],['card','행운',0,'🍀'],['city','아산',16,'♨️'],['city','태안',16,'🌷'],['trans','여객선',20,'🚢'],['city','보령',17,'🏖️'],['city','공주',18,'👑'],
  ['island','사승봉도',0,'🏝️'],['city','고창',18,'🍉'],['city','무주',19,'🌌'],['city','부안',20,'🪨'],['card','행운',0,'🍀'],['city','정읍',21,'🍁'],['city','남원',22,'🌸'],['trans','관광버스',20,'🚌'],['city','군산',22,'🚂'],['city','전주',23,'🍲'],
@@ -308,6 +309,8 @@ function drawHome(){
   setup.forEach((p,i)=>{$('pk'+i).value=p.kind;$('pn'+i).oninput=e=>p.name=e.target.value;
     $('pe'+i).onclick=()=>{p.e=ANIMALS[(ANIMALS.indexOf(p.e)+1)%ANIMALS.length];$('pe'+i).textContent=p.e;SND.step()};
     $('pk'+i).onchange=e=>{p.kind=e.target.value;if(p.kind!=='x'&&!p.name){p.name=p.kind==='a'?'컴퓨터'+(i+1):(i+1)+'번';$('pn'+i).value=p.name}}});
+  const ht=$('hTime');if(![...ht.options].some(o=>+o.value===cfg.timeLimit)){const o=document.createElement('option');o.value=cfg.timeLimit;o.textContent=cfg.timeLimit+'분';ht.appendChild(o)}ht.value=cfg.timeLimit;
+  ht.onchange=()=>{cfg.timeLimit=+ht.value;store.set('hanbakwi.cfg',cfg);drawHome()};
   $('bResume').disabled=!savedGame();
   $('ruleList').innerHTML=[
    `모든 돈은 각자의 <b>여행 카드</b>로 결제됩니다. 처음 잔액은 ${won(cfg.startMoney)}입니다.`,
@@ -355,7 +358,7 @@ function drawEdit(c){
 const num=(id,lo,hi,d)=>{const v=parseInt($(id).value,10);return isNaN(v)?d:Math.max(lo,Math.min(hi,v))};
 $('eSave').onclick=()=>{
   const c=clone(cfg);
-  c.title=$('eTitle').value.trim()||DEF.title;c.startMoney=num('eStart',50,9999,300);c.salary=num('eSalary',0,999,20);c.maxRounds=num('eRounds',0,999,0);c.timeLimit=num('eTime',0,600,60);c.restTurns=num('eRest',0,9,2);c.tax=num('eTax',0,999,15);
+  c.title=$('eTitle').value.trim()||DEF.title;c.startMoney=num('eStart',50,9999,300);c.salary=num('eSalary',0,999,20);c.maxRounds=num('eRounds',0,999,0);c.timeLimit=num('eTime',0,600,30);c.restTurns=num('eRest',0,9,2);c.tax=num('eTax',0,999,15);
   c.spaces.forEach((s,i)=>{s.name=$('sn'+i).value.trim()||DEF.spaces[i].name;s.e=$('se'+i).value.trim()||DEF.spaces[i].e;if($('sp'+i))s.price=num('sp'+i,1,999,DEF.spaces[i].price)});
   cfg=c;store.set('hanbakwi.cfg',cfg);drawEdit(cfg);$('eMsg').textContent='저장했습니다. 새 게임부터 반영됩니다.';
 };
