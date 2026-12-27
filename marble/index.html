@@ -206,14 +206,23 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 .mny.now{box-shadow:0 0 0 3px #ffb300}
 .mny.fx{animation:mfx .7s ease}
 @keyframes mfx{30%{transform:translate(-50%,-50%) scale(1.25);background:#fff3c4}}
-body.fill main{max-width:none;padding:0}
-body.fill .pcol1{width:min(100vw,100vh);min-width:0;margin:0 auto}
-body.fill .pgrid{display:block}
-body.fill .pcol2{padding:0 8px 20px}
+html.play,html.play body{overscroll-behavior:none}
+html.play body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.fill{position:fixed;inset:0;overflow:hidden}
+body.fill #board{touch-action:none}
+body.fill main{max-width:none;padding:0;height:100vh;height:100dvh}
+body.fill .pcol1{width:min(100vw,calc(100vh - 150px));width:min(100vw,calc(100dvh - 150px));min-width:0;margin:0 auto;flex:none}
+body.fill #play,body.fill .pgrid{height:100%}
+body.fill .pgrid{display:flex;flex-direction:column}
+body.fill .pcol2 h2{margin:6px 0 3px;font-size:13px}
+body.fill .pcol2 .box{padding:5px 8px}
+body.fill .pl{padding:4px 2px;font-size:13px}
+body.fill #log{min-height:0;font-size:12px}
+body.fill .pcol2{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px 6px}
 body.fill .top{position:fixed;right:4px;top:4px;z-index:6;margin:0;opacity:.9;gap:4px}
 body.fill .top b{display:none}
 body.fill .top button{min-width:0;min-height:30px;padding:3px 7px;font-size:11.5px}
-@media (orientation:landscape){body.fill .pgrid{display:grid;grid-template-columns:min(100vw,100vh) minmax(0,1fr);gap:8px;align-items:start}body.fill .pcol1{margin:0}body.fill .pcol2{padding:44px 8px 8px 0;max-height:100vh;overflow:auto}body.fill .pl{grid-template-columns:22px 1fr 64px 64px;font-size:12.5px}body.fill .pl>:nth-child(4){display:none}}
+@media (orientation:landscape){body.fill .pgrid{display:grid;grid-template-columns:min(100vh,calc(100vw - 230px)) minmax(0,1fr);gap:8px;align-items:start}body.fill .pcol1{width:100%;margin:0}body.fill .pcol2{padding:40px 8px 8px 0;height:100vh;height:100dvh}body.fill .pl{grid-template-columns:22px 1fr 64px 64px;font-size:12.5px}body.fill .pl>:nth-child(4){display:none}}
 #act.tb{position:absolute;left:50%;top:50%;width:44%;transform:translate(-50%,-50%);margin:0;min-height:0;background:color-mix(in srgb,var(--card) 90%,transparent);border-radius:14px;padding:8px;z-index:4;box-shadow:0 2px 10px #0003}
 #act.tb #mMsg{font-size:clamp(12px,3.1cqw,19px);min-height:2.4em}
 #act.tb #mTop,#act.tb #mTalk{font-size:clamp(10px,2.3cqw,14px)}
@@ -347,7 +356,8 @@ let setup=[{name:'나',kind:'h',e:'🐶'},{name:'컴퓨터',kind:'a',e:'🤖'},{
 
 function okCfg(c){return c&&c.v===6&&Array.isArray(c.spaces)&&c.spaces.length===N&&c.spaces.every((s,i)=>s&&s.t===DEF.spaces[i].t)}
 function fixCfg(c){if(c.title==='우리나라 한 바퀴'||c.title==='출발 팔도 여행')c.title=DEF.title;c.spaces.forEach((s,i)=>{if(!s.e)s.e=DEF.spaces[i].e;if(s.lot===undefined)s.lot=DEF.spaces[i].lot});return c}
-function show(id){for(const s of['home','edit','play'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
+document.addEventListener('gesturestart',e=>{if(document.documentElement.classList.contains('play'))e.preventDefault()});
+function show(id){document.documentElement.classList.toggle('play',id==='play');for(const s of['home','edit','play'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
 
 /* ───── 소리·읽어 주기·색종이 ───── */
 let AC=null;
@@ -404,7 +414,7 @@ function drawHome(){
    '<b>🍀 행운 카드</b> — 고속열차 타기, 거꾸로 주사위, 자리 바꾸기, 자석, 회오리, 가위바위보, 돌림판, 면제권 등 서른 가지 넘게 숨어 있습니다.',
    `두 주사위 눈이 같으면 행운 카드를 한 장 받고 한 번 더, 세 번 연달아 같으면 무인도으로 갑니다. 섬에서는 ${cfg.restTurns}번 쉬지만 같은 눈이 나오면 바로 탈출합니다. 새 바퀴마다 📰 여행 소식이 바뀝니다.`,
    '잔액이 모자라면 싼 땅부터 값의 70%에 처분하고, 그래도 모자라면 탈락합니다.',
-   '<b>화면 설정</b> — 시작 화면에서 「화면 가득 채우기」를 켜면 판이 화면 크기에 맞춰 커지고, 「잔액 자리 표시」를 켜면 각자 자리 앞에 잔액·대출·순자산이 나옵니다.',
+   '<b>화면 설정</b> — 시작 화면에서 「화면 가득 채우기」를 켜면 판이 화면 크기에 맞춰 커지고 모든 내용이 한 화면에 들어와 화면이 밀리지 않으며, 「잔액 자리 표시」를 켜면 각자 자리 앞에 잔액·대출·순자산이 나옵니다.',
    `<b>규칙 수준</b> — 쉬운 판은 사기·짓기·통행료에 퀴즈·도장·꼴찌 응원·막판 뒤집기만, 보통은 여기에 미션·이웃 할인·깎기·재건축·인수·투자·여행 소식을 더하고, 모든 규칙은 대출·금리·청약·경매까지 넣습니다. (지금: ${{easy:'쉬운 판',std:'보통',all:'모든 규칙'}[opt.level||'std']})`,
    `<b>📰 상식 퀴즈</b> — 주인 없는 여행지에 서면 가끔 경제·법·정치 퀴즈가 나옵니다(모두 ${QUIZ.length+QUIZ2.length}문제, 둘 중 고르기). 맞히면 상금 10만.`,
    '<b>재미 규칙</b> — 🔨 안 산 땅은 경매 · 🎯 각자 미션 달성 시 60만 · 🗺️ 8도를 모두 밟으면 50만 · 🏘️ 내 땅 옆 칸은 10% 할인 · 🎲 통행료 낼 때 6이 나오면 반값 · 🚩 출발 칸에 딱 서면 월급 한 번 더 · 📣 두 바퀴마다 꼴찌에게 행운 카드 · 🔥 끝나기 5분 전부터 통행료·월급 2배.',
@@ -551,7 +561,7 @@ async function buildFx(i,lv,big){
   try{await sleep(1050);if(top){shake();confetti(45)}await sleep(750)}finally{el.remove()}
 }
 function vib(ms){try{if(opt.snd&&SPEED&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
-function shake(){if(!SPEED)return;const b=$('board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');vib(120)}
+function shake(){vib(120)}
 $('board').onclick=e=>{const dc=e.target.closest('.dice');if(dc){if(+dc.dataset.p===DP){const b=[...$('mBtn').querySelectorAll('button')].find(x=>x.textContent.includes('🎲'));if(b)b.click()}return}const c=e.target.closest('.c');if(!c)return;const i=+c.dataset.i;if(pick){if(pick.ok(i)){const r=pick.res;pick=null;r(i)}return}info(i)};
 function render(){
   if(!G)return;
