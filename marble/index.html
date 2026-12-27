@@ -325,7 +325,7 @@ const RATES=[5,10,20],LTV=.6,CREDIT=50;
 const LEVELS={easy:{stamp:1,cheer:1,fin:1,quiz:1,cityq:1},std:{stamp:1,cheer:1,fin:1,quiz:1,cityq:1,mission:1,nb:1,haggle:1,news:1,invest:1,takeover:1,redev:1,tax4:1},all:null};
 const F=k=>!G||!G.F||!!G.F[k];
 const F2=k=>!!(G&&G.F&&G.F[k]);
-const FLAGS=[['quiz','상식 퀴즈'],['cityq','도시 퀴즈'],['stamp','여행 도장'],['cheer','꼴찌 응원'],['fin','막판 뒤집기'],['mission','미션'],['nb','이웃 할인'],['haggle','통행료 깎기'],['news','여행 소식'],['invest','투자 거래소'],['takeover','인수'],['redev','재건축'],['tax4','부동산세 추가분'],['loan','대출과 금리'],['lot','청약 지구'],['auction','경매'],['mods','이번 판 규칙 뽑기'],['jobs','직업 카드'],['prov','도마다 다른 특성'],['phase','초반·중반·막판'],['pace','판 길이 맞춤'],['body','몸으로 하는 미션'],['party','다 같이 놀이'],['steal','퀴즈 가로채기'],['box','복불복 상자'],['ally','동맹과 배신'],['bounty','현상금'],['info','도시 소개'],['drama','역전·명장면'],['book','여행 수첩'],['titles','칭호']];
+const FLAGS=[['quiz','상식 퀴즈'],['cityq','도시 퀴즈'],['stamp','여행 도장'],['cheer','꼴찌 응원'],['fin','막판 뒤집기'],['mission','미션'],['nb','이웃 할인'],['haggle','통행료 깎기'],['news','여행 소식'],['invest','투자 거래소'],['takeover','인수'],['redev','재건축'],['tax4','부동산세 추가분'],['loan','대출과 금리'],['lot','청약 지구'],['auction','경매'],['mods','이번 판 규칙 뽑기'],['jobs','직업 카드'],['prov','도마다 다른 특성'],['phase','초반·중반·막판'],['pace','판 길이 맞춤'],['duel','통행료 주사위 승부'],['shock','깜짝 사건'],['help','도우미 찬스'],['kidbonus','어린 참가자 덤'],['deco','내 도시 꾸미기'],['body','몸으로 하는 미션'],['party','다 같이 놀이'],['steal','퀴즈 가로채기'],['box','복불복 상자'],['ally','동맹과 배신'],['bounty','현상금'],['info','도시 소개'],['drama','역전·명장면'],['book','여행 수첩'],['titles','칭호']];
 function effF(){const lv=opt.level||'std',c=opt.custom||{},o={};FLAGS.forEach(([k])=>{o[k]=c[k]!==undefined?!!c[k]:lv==='all'?true:!!LEVELS[lv][k]});return o}
 const MODS={halfRent:['🎈','통행료 반값의 해','모든 통행료가 반값'],dice3:['🎲','주사위 셋 중 둘','주사위 3개를 굴려 2개를 고름'],landSale:['🏷️','땅값 할인','모든 땅값 20% 할인'],dblPay:['👯','쌍둥이 보너스','같은 눈이 나오면 월급을 받음'],card2:['🃏','카드 골라잡기','행운 카드 2장 중 1장을 고름'],noResort:['⛔','리조트 금지','숙소는 펜션까지만'],zeroRate:['🏦','무이자의 해','대출 이자를 내지 않음'],startX2:['💵','월급 2배','월급이 2배'],cheerAll:['📣','응원 대잔치','바퀴마다 꼴찌가 행운 카드를 받음'],quiz3:['🧠','퀴즈왕','퀴즈 상금 3배'],taxFree:['🕊️','세금 없는 해','부동산세와 재산세를 내지 않음'],halfBuild:['🏗️','건축 붐','숙소값 반값'],bigFund:['💰','기금 2배','여행 기금을 2배로 받음'],haggle5:['🎯','깎기 달인','깎기 주사위 5·6이면 반값'],quizOften:['📚','퀴즈 풍년','퀴즈가 두 배 자주 나옴'],rentUp:['🔥','성수기','모든 통행료 1.5배'],point10:['💳','캐시백 2배','결제액의 10%가 포인트로 쌓임'],islandJob:['🏝️','섬 일자리','무인도 아르바이트 15만'],homeHalf:['🏡','고향 사랑','내 고향 땅은 반값']};
 const MODREQ={zeroRate:'loan',haggle5:'haggle',quiz3:'quiz',quizOften:'quiz',cheerAll:'cheer'};
@@ -486,6 +486,7 @@ function drawHome(){
    '<b>재미 더하기</b> — 「모든 규칙」 또는 「규칙 직접 고르기」에서 켭니다: 몸으로 하는 미션, 다 같이 놀이(3바퀴마다), 퀴즈 가로채기, 복불복 상자, 동맹과 배신, 현상금, 도시 소개, 역전·명장면, 여행 수첩, 칭호.',
    '<b>움직이는 효과 줄이기</b> — 시작 화면에서 「줄이기」로 바꾸면 색종이, 주사위·숙소 불꽃, 결제 화면, 날아다니는 돈을 생략해 진행이 빨라집니다.',
    '<b>편의 기능</b> — 시작 화면의 「가족 구성 저장」으로 이름·말·설정을 묶어 두고 불러옵니다. 🎓·🧒 단추로 사람마다 퀴즈 난이도를 고릅니다. 판 위쪽 「⏩ 컴퓨터 빨리」를 누르면 컴퓨터 차례가 빨리 지나갑니다. 판이 끝나면 틀린 문제를 다시 보여 줍니다.',
+   '<b>재미 더하기 2</b> — 통행료 주사위 승부(이기면 무료, 지면 2배), 깜짝 사건(4바퀴마다 태풍·관광 붐 등), 도우미 찬스(퀴즈에서 가족에게 묻기, 한 판에 한 번), 어린 참가자 덤(🧒는 월급날 10만 더, 첫 통행료 면제), 내 도시 꾸미기(리조트에 장식 달기).',
    '<b>주사위 설정</b> — 「주사위」를 「하나를 같이 쓰기」로 바꾸면 주사위 한 벌을 모두가 함께 쓰고, 「말로 하기」를 켜면 “던져”라고 말해 굴리고, 퀴즈 답과 여러 선택도 “1번”, “2번”이나 보기 이름을 말해 고를 수 있습니다(마이크 허용 필요).',
    '<b>화면 설정</b> — 시작 화면에서 「화면 가득 채우기」를 켜면 판이 화면 크기에 맞춰 커지고 모든 내용이 한 화면에 들어와 화면이 밀리지 않으며, 「잔액 자리 표시」를 켜면 각자 자리 앞에 잔액·대출·순자산이 나옵니다.',
    `<b>규칙 수준</b> — 쉬운 판은 사기·짓기·통행료에 퀴즈·도장·꼴찌 응원·막판 뒤집기만, 보통은 여기에 미션·이웃 할인·깎기·재건축·인수·투자·여행 소식을 더하고, 모든 규칙은 대출·금리·청약·경매까지 넣습니다. (지금: ${{easy:'쉬운 판',std:'보통',all:'모든 규칙'}[opt.level||'std']})`,
@@ -498,6 +499,7 @@ let photoFor=0;
 function savePhotos(){store.set('hanbakwi.photos',setup.map(p=>p.img||''))}
 const av=p=>p.img?`<img class="av" src="${p.img}" alt="">`:p.e;
 const newPlayer=p=>({q:p.q==='kid'?'kid':'',img:p.img||'',name:(p.name||'').trim()||(p.i+1)+'번',ai:p.kind==='a',e:p.e,color:COLORS[p.i],money:cfg.startMoney,pos:0,rest:0,out:false,h:[['처음 잔액',cfg.startMoney]],pt:0,ref:0,home:null,pass:0,esc:0,loan:0,cr:0,lt:0,st:{in:0,dbl:0,buy:0,card:0,don:0}});
+const kidOn=p=>F2('kidbonus')&&p.q==='kid'&&!p.ai;
 $('bStart').onclick=()=>{
   const ps=setup.map((p,i)=>({...p,i})).filter(p=>p.kind!=='x');
   if(ps.length<2){$('bStart').textContent='참가자를 2명 이상 정해 주세요';setTimeout(()=>$('bStart').textContent='새 게임 시작',1500);return}
@@ -508,6 +510,7 @@ $('bStart').onclick=()=>{
   const ms=[{k:'do',g:Math.floor(Math.random()*8)},{k:'do',g:Math.floor(Math.random()*8)},{k:'trans'},{k:'resort'},{k:'don'},{k:'city'}].sort(()=>Math.random()-.5);
   if(F2('mods')){const pool=Object.keys(MODS).filter(k=>!MODREQ[k]||F(MODREQ[k])).sort(()=>Math.random()-.5),n=3+Math.floor(Math.random()*3);for(const k of pool){if(G.mods.length>=n)break;if((k==='halfRent'&&G.mods.includes('rentUp'))||(k==='rentUp'&&G.mods.includes('halfRent')))continue;G.mods.push(k)}G.mods.forEach(k=>G.log.push(`이번 판 규칙: ${MODS[k][1]} — ${MODS[k][2]}`))}
   if(F2('jobs')){const js=Object.keys(JOBS).sort(()=>Math.random()-.5);G.players.forEach((p,k)=>{p.job=js[k];G.log.push(`${p.name} 님의 직업: ${JOBS[p.job][1]} (${JOBS[p.job][2]})`)})}
+  G.players.forEach(p=>{if(kidOn(p))p.kf=1});
   if(F('mission'))G.players.forEach((p,k)=>{p.ms=ms[k];G.log.push(`${p.name} 님의 미션: ${msText(p.ms)}`)});
   begin();
 };
@@ -609,7 +612,7 @@ const bcost=i=>Math.max(1,Math.ceil(cost(i)*(G.ev&&G.ev.k==='sale'?.5:1)*(M('hal
 const bc=(i,p)=>Math.max(1,Math.ceil(bcost(i)*(J(p,'arch')?.5:1)));
 const pace=()=>!F2('pace')?1:1+Math.max(0,Math.min(1,(prog()-.4)/.6))*.6;
 const mxl=i=>M('noResort')||PV(i,4)?2:3;
-function rent(i){const r=rent0(i);if(!r)return 0;const o=G.own[i],s=S(i);return Math.max(1,Math.round(r*pace()*(M('halfRent')?.5:1)*(M('rentUp')?1.5:1)*(stage()===0?.7:1)*(PV(i,3)?.8:1)*(PV(i,4)||PV(i,6)?1.3:1)*(s.t==='trans'&&J(G.players[o.p],'driver')?2:1)))}
+function rent(i){const r=rent0(i);if(!r)return 0;const o=G.own[i],s=S(i);return Math.max(1,Math.round(r*pace()*(G.boom&&G.boom.until>=G.round&&s.t==='city'&&grp(i)===G.boom.g?2:1)*(M('halfRent')?.5:1)*(M('rentUp')?1.5:1)*(stage()===0?.7:1)*(PV(i,3)?.8:1)*(PV(i,4)||PV(i,6)?1.3:1)*(s.t==='trans'&&J(G.players[o.p],'driver')?2:1)))}
 function rent0(i){const o=G.own[i],s=S(i);if(!o)return 0;
   if(s.t==='trans'){if(G.ev&&G.ev.k==='free')return 0;const k=Object.keys(G.own).filter(j=>G.own[j].p===o.p&&S(j).t==='trans').length;return Math.max(1,Math.round(s.price*0.15*k))}
   return Math.max(1,Math.round(s.price*RENT[o.lv]))*(G.ev&&G.ev.k==='fest'&&G.ev.g===grp(i)?2:1)*(mono(o.p,grp(i))?1.5:1)*(o.re?2:1)*(o.gx?1.5:1)*(fin()?2:1)|0}
@@ -686,12 +689,12 @@ function render(){
     el.style.boxShadow=o?`inset 0 0 0 2px ${G.players[o.p].color}`:'';
     el.style.background=o?`color-mix(in srgb,${G.players[o.p].color} 22%,var(--cell))`:'';
     const ow=el.lastChild;ow.style.display=o?'':'none';if(o){const q=G.players[o.p];ow.style.borderColor=q.color;const k=o.p+(q.img?'i':q.e);if(ow.dataset.k!==k){ow.dataset.k=k;ow.innerHTML=av(q)}}
-    el.firstChild.innerHTML=`<span class="em">${s.img?`<img class="ci" src="${s.img}" alt="">`:esc(s.e)}</span><span class="nm">${esc(s.name)}</span>`+(o&&o.lv?`<span class="em">${LVE[o.lv]}${o.re?'✨':''}</span>`:'')+(o&&o.gx?'<span class="em">🚄</span>':'')+(s.lot&&!o&&F('lot')?'<span class="em">🎟️</span>':'')+homeOf(i)+(s.t==='fund'&&GEO[i].corner?`<span class="sb">${won(G.fund)}</span>`:'');
+    el.firstChild.innerHTML=`<span class="em">${s.img?`<img class="ci" src="${s.img}" alt="">`:esc(s.e)}</span><span class="nm">${esc(s.name)}</span>`+(o&&o.lv?`<span class="em">${LVE[o.lv]}${o.re?'✨':''}${o.fg&&o.lv===3?o.fg:''}</span>`:'')+(o&&o.gx?'<span class="em">🚄</span>':'')+(s.lot&&!o&&F('lot')?'<span class="em">🎟️</span>':'')+homeOf(i)+(s.t==='fund'&&GEO[i].corner?`<span class="sb">${won(G.fund)}</span>`:'');
   }
   if(!dpLock)DP=G.turn;{const hp=G.players[DP],dg=!G.table||G.over?0:hp&&!hp.ai?{b:0,r:-90,t:180,l:90}[SEAT[G.players.length][DP]]:null;if(dg!==null){$('board').style.transform=dg?`rotate(${dg}deg)`:'';document.body.style.setProperty('--rot',dg+'deg')}}if(G.one){const d=$('dice0'),q=G.players[DP];if(d&&q){d.classList.add('on');d.style.setProperty('--pc',q.color);const u=d.querySelector('u'),k=DP+(q.img?'i':q.e);if(u.dataset.k!==k){u.dataset.k=k;u.innerHTML=av(q)}}}else G.players.forEach((p,pi)=>{const d=$('dice'+pi);if(d){d.classList.toggle('on',pi===DP&&!G.over);d.classList.toggle('hide',p.out)}});
   if(G.seat)G.players.forEach((p,pi)=>{const m=$('mny'+pi);if(!m)return;m.classList.toggle('hide',p.out);m.classList.toggle('now',pi===G.turn&&!G.over);const t=`<b>${av(p).startsWith('<')?'':p.e+' '}${esc(p.name)} 💳 ${won(p.money)}</b><small>${debt(p)?'대출 '+won(debt(p))+' · ':''}순자산 ${won(assets(pi))}</small>`;if(m.dataset.t!==t){if(m.dataset.t&&SPEED){m.classList.remove('fx');void m.offsetWidth;m.classList.add('fx')}m.dataset.t=t;m.innerHTML=t}});
-  {const al=G.ally&&G.ally.until>=G.round?G.ally:null,on=G.mods&&G.mods.length||F2('jobs')||F2('prov')||F2('phase')||F2('pace')||al||G.lead!=null;$('ruleWrap').classList.toggle('hide',!on);if(on){
-    const h=(G.lead!=null&&G.players[G.lead]?`<div class="aw"><span>🎯 현상금 — ${G.players[G.lead].e} ${esc(G.players[G.lead].name)}</span><span>이 사람에게 통행료를 받으면 +10만</span></div>`:'')+(al?`<div class="aw"><span>🤝 동맹 — ${esc(G.players[al.a].name)} · ${esc(G.players[al.b].name)}</span><span>${al.until}바퀴까지 통행료 면제</span></div>`:'')+(F2('pace')?`<div class="aw"><span>⏱️ 판 길이 맞춤</span><span>통행료 ×${pace().toFixed(1)} (뒤로 갈수록 오름)</span></div>`:'')+(F2('phase')?`<div class="aw"><span>${STG[stage()]}</span><span></span></div>`:'')+(G.mods||[]).map(k=>`<div class="aw"><span>${MODS[k][0]} ${MODS[k][1]}</span><span>${MODS[k][2]}</span></div>`).join('')+
+  {const bm=G.boom&&G.boom.until>=G.round?G.boom:null,al=G.ally&&G.ally.until>=G.round?G.ally:null,on=bm||G.mods&&G.mods.length||F2('jobs')||F2('prov')||F2('phase')||F2('pace')||al||G.lead!=null;$('ruleWrap').classList.toggle('hide',!on);if(on){
+    const h=(bm?`<div class="aw"><span>🎆 관광 붐 — ${GNAME[bm.g]}</span><span>${bm.until}바퀴까지 통행료 2배</span></div>`:'')+(G.lead!=null&&G.players[G.lead]?`<div class="aw"><span>🎯 현상금 — ${G.players[G.lead].e} ${esc(G.players[G.lead].name)}</span><span>이 사람에게 통행료를 받으면 +10만</span></div>`:'')+(al?`<div class="aw"><span>🤝 동맹 — ${esc(G.players[al.a].name)} · ${esc(G.players[al.b].name)}</span><span>${al.until}바퀴까지 통행료 면제</span></div>`:'')+(F2('pace')?`<div class="aw"><span>⏱️ 판 길이 맞춤</span><span>통행료 ×${pace().toFixed(1)} (뒤로 갈수록 오름)</span></div>`:'')+(F2('phase')?`<div class="aw"><span>${STG[stage()]}</span><span></span></div>`:'')+(G.mods||[]).map(k=>`<div class="aw"><span>${MODS[k][0]} ${MODS[k][1]}</span><span>${MODS[k][2]}</span></div>`).join('')+
       (F2('jobs')?G.players.filter(p=>p.job).map(p=>`<div class="aw"><span>${p.e} ${esc(p.name)} · ${JOBS[p.job][0]} ${JOBS[p.job][1]}</span><span>${JOBS[p.job][2]}</span></div>`).join(''):'')+
       (F2('prov')?PROV.map((v,g)=>`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
     if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}}}
@@ -795,6 +798,7 @@ async function loop(){
       $('info').classList.remove('hide');try{await choose($('tipBtn'),[['시작!',1]])}finally{$('info').classList.add('hide')}}}
     if(G.flip!=null){const L=G.players[G.flip];G.flip=null;if(L&&!L.out){SND.win();confetti(60);shake();react(L,'👑');hl(`${L.name} 님이 1등으로 올라섰습니다`,50);log(`역전: ${L.name} 1등`);say(`🔥 역전! ${L.e} ${L.name} 님이 1등으로 올라섰습니다!`);render();await sleep(2000)}}
     if(G.party){G.party=0;await party();render()}
+    if(G.shock){G.shock=0;await shock();render()}
     if(F2('phase')&&G.stg!==stage()){G.stg=stage();SND.news();say(STG[G.stg]);log('단계: '+STG[G.stg]);render();await sleep(2000)}
     if(G.rateNew){G.rateNew=0;SND.news();say(`📰 경제 뉴스: 한국은행이 금리를 ${rate()}%로 바꿨습니다.`);log(`경제 뉴스: 금리 ${rate()}%`);render();await sleep(1900)}
     if(G.evNew){G.evNew=false;if(G.ev){SND.news();say('📰 여행 소식: '+evText().replace(/^\S+ /,''));log('여행 소식: '+evText());await sleep(1900)}}
@@ -829,6 +833,7 @@ async function loop(){
       let st=a+b;if(p.x2){p.x2=false;st*=2;say(`⚡ 2배 주사위! ${st}칸 갑니다.`);await sleep(800)}
       await move(p,st);
       await land(p,0);
+      if(F2('deco')&&!p.ai&&!p.out){const pi=G.turn;for(const j of Object.keys(G.own)){const w=G.own[j];if(w.p===pi&&w.lv===3&&!w.fg){render();w.fg=await ask(`🎨 ${S(j).name} 리조트를 꾸며 보세요! 어떤 장식을 달까요?`,['🚩','🎏','🎡','🌈','🎪','⭐'].map(e=>[e,e]));SND.buy();log(`${p.name}: ${S(j).name} 리조트에 ${w.fg} 장식을 달았습니다.`);render()}}}
       for(const q of G.players)if(!q.out&&!q.msOk&&msDone(q)){q.msOk=true;credit(q,60,'미션 달성');SND.win();confetti(70);react(q,'🥳');log(`${q.name}: 미션 「${msText(q.ms)}」 달성! 보너스 60만`);hl(`${q.name} 님이 미션을 달성했습니다`,55);say(`🎯 ${q.name} 님 미션 달성! 「${msText(q.ms)}」 보너스 60만 입금!`);render();await sleep(1900)}
       render();
       if(a===b&&dbl<3&&!p.out&&!p.rest&&alive().length>1){say('🎲 같은 눈! 행운 카드를 한 장 받습니다.');await sleep(900);await luck(p,1);render()}
@@ -853,7 +858,16 @@ function newRound(){
   if(G.cfg.timeLimit&&G.sec>=G.cfg.timeLimit*60)G.over=true;
   if(F2('bounty')&&G.round>=4){const as=G.players.map((p,i)=>p.out?-1e9:assets(i));G.lead=as.indexOf(Math.max(...as))}
   if(F2('party')&&G.round%3===0&&alive().length>1)G.party=1;
+  if(F2('shock')&&G.round%4===0&&alive().length>1)G.shock=1;
 }
+async function shock(){
+  const k=pickOne(['typhoon','boom','boom','harvest','road','aid']),g=Math.floor(Math.random()*8),ps=alive();SND.news();let t;
+  if(k==='typhoon'){const hit=Object.keys(G.own).filter(j=>S(j).t==='city'&&grp(+j)===g&&G.own[j].lv>=1);if(!hit.length){t=`🌀 깜짝 사건: 태풍이 ${GNAME[g]}${g===7?'를':'을'} 지나갔지만 피해는 없었습니다.`}else{hit.forEach(j=>{G.own[j].lv--});shake();t=`🌀 깜짝 사건: 태풍! ${GNAME[g]}의 숙소 ${hit.length}곳이 한 단계씩 내려갑니다.`;hl(`태풍이 ${GNAME[g]}${g===7?'를':'을'} 덮쳤습니다`,45)}}
+  else if(k==='boom'){G.boom={g,until:G.round+1};t=`🎆 깜짝 사건: 관광 붐! 2바퀴 동안 ${GNAME[g]} 여행지 통행료가 2배입니다.`}
+  else if(k==='harvest'){ps.forEach(p=>credit(p,15,'풍년 잔치'));confetti(40);t='🌾 깜짝 사건: 풍년! 모두 15만씩 받습니다.'}
+  else if(k==='road'){ps.forEach(p=>pay(p,Math.min(10,p.money),'fund','도로 공사'));t='🚧 깜짝 사건: 도로 공사! 모두 10만씩 여행 기금에 냅니다.'}
+  else{const as=G.players.map((p,i)=>p.out?1e9:assets(i)),w=G.players[as.indexOf(Math.min(...as))];credit(w,30,'여행 지원금');react(w,'🥹');t=`🎁 깜짝 사건: 여행 지원금! 순자산이 가장 적은 ${w.name} 님이 30만을 받습니다.`}
+  log(t);say(t);render();await sleep(2600)}
 async function reflex(ps){
   const hs=ps.filter(p=>!p.ai),ais=ps.filter(p=>p.ai);if(!SPEED||!hs.length)return pickOne(ps);
   const box=$('infoBox');let go=0,win=null;const outs=new Set();
@@ -893,6 +907,7 @@ function toIsland(p){p.pos=ISLAND();p.rest=G.cfg.restTurns;p.st.isl=(p.st.isl||0
 function salary(p){
   const s=pay1(),a=[],pi=G.players.indexOf(p);
   if(s){credit(p,s,'월급');a.push('월급 +'+won(s))}
+  if(kidOn(p)){credit(p,10,'어린 참가자 덤');a.push('덤 +10만')}
   if(J(p,'banker')){credit(p,10,'은행원 수당');a.push('은행원 +10만')}
   if(F2('prov')){const n=Object.keys(G.own).filter(j=>G.own[j].p===pi&&S(j).t==='city'&&grp(+j)===5).length;if(n){credit(p,n*2,'항구 수입');a.push('항구 +'+won(n*2))}}
   const pt=Math.floor(p.pt);if(pt>0){p.pt-=pt;credit(p,pt,'포인트 캐시백');a.push('캐시백 +'+won(pt))}
@@ -923,7 +938,8 @@ async function land(p,depth){
       if(F('quiz')&&s.t==='city'&&depth===0&&Math.random()<(M('quizOften')?.6:.3)){const qw=10*(M('quiz3')?3:1)*(J(p,'reporter')?2:1);
         const z=cqpick(i)||qfor(p),op=Math.random()<.5?[[z[1],0],[z[2],1]]:[[z[2],1],[z[1],0]];let ok;
         if(p.ai){say(`${z[3]}: ${z[0]}`);await sleep(1600);ok=Math.random()<(G.ai==='easy'?.35:G.ai==='hard'?.8:.55)}
-        else{await tip('quiz','상식 퀴즈','주인 없는 여행지에 서면 가끔 경제·법·정치 퀴즈가 나옵니다. 둘 중 하나를 고르고, 맞히면 상금 10만을 받습니다.');ok=(await ask(`${z[3]} — ${z[0]}`,op))===0}
+        else{await tip('quiz','상식 퀴즈','주인 없는 여행지에 서면 가끔 경제·법·정치 퀴즈가 나옵니다. 둘 중 하나를 고르고, 맞히면 상금 10만을 받습니다.');let an=await ask(`${z[3]} — ${z[0]}`,F2('help')&&!p.hp?op.concat([['🙋 가족에게 물어보기 (한 판에 한 번)',9]]):op);
+          if(an===9){p.hp=1;log(`${p.name}: 도우미 찬스를 썼습니다.`);an=await ask(`🙋 도우미 찬스! 가족과 상의해서 고르세요. ${z[0]}`,op)}ok=an===0}
         if(ok){p.st.qz=(p.st.qz||0)+1;if(!p.ai&&F2('book')){book().q++;bookSave()}credit(p,qw,'퀴즈 상금');SND.coin();confetti(30);react(p,'🤓');log(`${p.name}: 퀴즈 정답! 상금 ${won(qw)}`);say(`⭕ 정답! 「${z[1]}」 — 상금 ${won(qw)} 입금!`)}
         else{if(!p.ai){G.wrong=G.wrong||[];G.wrong.push([p.name,z[0],z[1]])}SND.bad();log(`${p.name}: 퀴즈 오답 (정답: ${z[1]})`);say(`❌ 아쉬워요. 정답은 「${z[1]}」입니다.`)}
         await sleep(1700);
@@ -978,8 +994,15 @@ async function land(p,depth){
           if(y2){G.ally={a:pi,b:o.p,until:G.round+3};SND.coin();react(p,'🤝');react(q,'🤝');log(`동맹: ${p.name} · ${q.name} (${G.round+3}바퀴까지)`);say(`🤝 ${p.name} 님과 ${q.name} 님이 동맹을 맺었습니다!`);render();await sleep(1500)}
           else if(y1){say('동맹 제안이 거절되었습니다.');await sleep(1000)}}}
       if(!r){say(af?`🤝 ${s.name} — 동맹이라 통행료를 받지 않습니다.`:tk?`🛡️ ${s.name} — 통행료 면제권 사용!`:p.home===i?`🏡 ${s.name} — 고향 인심! 통행료 면제입니다.`:`${s.name} — 오늘은 무료입니다!`);await sleep(1100)}
-      else{let dv=0;if(F('haggle')){say(`${s.name} 통행료 ${won(r)} — 깎기 주사위! ${M('haggle5')?'5나 6':'6'}이 나오면 반값입니다.`);dv=await oneDie();dieBack()}if(dv===6||(dv===5&&M('haggle5'))){r=Math.ceil(r/2);SND.coin();confetti(25);react(p,'😆');log(`${p.name}: 깎기 주사위 6! 통행료가 반값이 되었습니다.`);say(`🎲 6! 통행료가 반값 ${won(r)}이 되었습니다.`);await sleep(1100)}
-        const paid=pay(p,r,q,s.name+' 통행료');q.st.in+=paid;log(`${p.name}: ${q.name}에게 ${s.name} 통행료 ${won(paid)}을 결제했습니다.`);say(`${s.name} 통행료 ${won(r)}이 결제됩니다.`);await showPay(p,paid,q.name,s.name+' 통행료');coins(p,q);react(p,p.out?'😵':paid>=30?'😭':'😅');react(q,'😎');if(paid>=30){shake();hl(`${p.name} 님이 ${s.name}에서 ${q.name} 님에게 통행료 ${won(paid)}을 냈습니다`,paid)}if(F2('bounty')&&G.lead===pi&&paid>0){credit(q,10,'현상금');log(`${q.name}: 1등에게 통행료를 받아 현상금 10만`);say(`🎯 현상금! ${q.name} 님이 1등에게 통행료를 받아 10만을 더 받습니다.`);await sleep(1300)}talk(p.ai?p:q,p.ai?'pay':'get');if(p.out)SND.bad();await sleep(600)}
+      else{let dv=0,du=false;
+        if(r&&p.kf){p.kf=0;r=0;SND.coin();react(p,'😊');log(`${p.name}: 어린 참가자 덤으로 첫 통행료를 내지 않았습니다.`);say(`🧒 ${p.name} 님은 첫 통행료를 내지 않습니다!`);await sleep(1200)}
+        if(F2('duel')&&r>=5){const go=p.ai?(r>=25&&p.money<r*3&&Math.random()<.5):await ask(`${s.name} 통행료 ${won(r)} — 주사위 승부를 할까요? 이기면 무료, 지면 2배(${won(r*2)}), 비기면 그대로 냅니다.`,[['그냥 낸다',false],['🎲 주사위 승부',true]]);
+          if(go){du=true;const a1=rnd(),b1=rnd();SND.dice();say(`🎲 주사위 승부! ${p.name} ${a1} 대 ${q.name} ${b1}`);await sleep(1800);
+            if(a1>b1){r=0;SND.win();confetti(40);react(p,'😆');react(q,'😮');log(`${p.name}: 주사위 승부에서 이겨 ${s.name} 통행료를 내지 않았습니다.`);hl(`${p.name} 님이 ${s.name}에서 주사위 승부를 이겼습니다`,40);say(`🎉 ${p.name} 님 승리! 통행료를 내지 않습니다.`);await sleep(1300)}
+            else if(a1<b1){r*=2;SND.bad();react(p,'😱');react(q,'😎');log(`${p.name}: 주사위 승부에서 져 통행료가 2배가 되었습니다.`);say(`😱 ${q.name} 님 승리! 통행료가 2배 ${won(r)}이 됩니다.`);await sleep(1300)}
+            else{say('비겼습니다. 통행료를 그대로 냅니다.');await sleep(1100)}}}
+        if(r){if(!du&&F('haggle')){say(`${s.name} 통행료 ${won(r)} — 깎기 주사위! ${M('haggle5')?'5나 6':'6'}이 나오면 반값입니다.`);dv=await oneDie();dieBack()}if(dv===6||(dv===5&&M('haggle5'))){r=Math.ceil(r/2);SND.coin();confetti(25);react(p,'😆');log(`${p.name}: 깎기 주사위 6! 통행료가 반값이 되었습니다.`);say(`🎲 6! 통행료가 반값 ${won(r)}이 되었습니다.`);await sleep(1100)}
+        const paid=pay(p,r,q,s.name+' 통행료');q.st.in+=paid;log(`${p.name}: ${q.name}에게 ${s.name} 통행료 ${won(paid)}을 결제했습니다.`);say(`${s.name} 통행료 ${won(r)}이 결제됩니다.`);await showPay(p,paid,q.name,s.name+' 통행료');coins(p,q);react(p,p.out?'😵':paid>=30?'😭':'😅');react(q,'😎');if(paid>=30){shake();hl(`${p.name} 님이 ${s.name}에서 ${q.name} 님에게 통행료 ${won(paid)}을 냈습니다`,paid)}if(F2('bounty')&&G.lead===pi&&paid>0){credit(q,10,'현상금');log(`${q.name}: 1등에게 통행료를 받아 현상금 10만`);say(`🎯 현상금! ${q.name} 님이 1등에게 통행료를 받아 10만을 더 받습니다.`);await sleep(1300)}talk(p.ai?p:q,p.ai?'pay':'get');if(p.out)SND.bad();await sleep(600)}}
       if(F('takeover')&&stage()>=1&&!p.out&&s.t==='city'&&o.lv<3&&G.own[i]){const tp=val(i)*2;if(p.money>=tp){
         const yes=p.ai?(G.ai==='easy'?false:p.money-tp>=(G.ai==='hard'&&msWant(p,i)?40:100)):await ask(`${s.name}을(를) ${won(tp)}에 인수할까요?`,[['카드로 인수',true],['넘어간다',false]]);
         if(yes){pay(p,tp,q,s.name+' 인수');p.st.buy+=tp;G.own[i].p=pi;log(`${p.name}: ${q.name}에게서 ${s.name}을(를) 인수했습니다. (−${won(tp)})`);await showPay(p,tp,q.name,s.name+' 인수');coins(p,q);react(p,'😏');react(q,'😮');SND.buy();confetti(25);say(`${s.name}의 주인이 ${p.name} 님으로 바뀌었습니다!`);await sleep(800)}}}
