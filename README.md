@@ -29,4 +29,6 @@
 - 보호대 살피기(간병인용, 한국어·중국어): https://appraisal-fee.github.io/rohslaw/restraint-cg/ (`restraint-cg/` 폴더, 홈 화면 설치 가능) — 적용·해제 기능 없음, 살펴보고 간호사에게 알리는 일만 도움. 기록은 기기 브라우저에만 저장. 앱이 바뀌면 `restraint-cg/sw.js`의 버전 번호를 올림
 - (카페)바른아파트 공식 추첨기(웹앱, 비밀번호 필요): https://appraisal-fee.github.io/rohslaw/raffle/ (`raffle/` 폴더, 이름을 한 줄에 한 명씩 넣고 등수를 정해 공 추첨·사다리·돌림판·제비뽑기·이름 슬롯·달리기로 추첨, 내용은 비밀번호로 암호화)
 - 출발! 팔도 여행(가족용 주사위 보드게임, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/marble/ (`marble/` 폴더, 설명서 `marble/manual.html`) — 80칸 판(사각형·오각형·육각형·팔각형 선택)에 8도 여행지 56곳, 놀이용 여행 카드 결제·고향 기부·행운 카드, 판 꾸미기와 진행 상황은 기기 브라우저에만 저장
+- 출발! 세계 여행(가족용 주사위 보드게임, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/marble-world/ (`marble-world/` 폴더, 설명서 `marble-world/manual.html`) — 세계 여행지 56곳, 지구과학·세계 여행·세계사 퀴즈
+- 출발! 우주 여행(가족용 주사위 보드게임, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/marble-space/ (`marble-space/` 폴더, 설명서 `marble-space/manual.html`) — 우주 탐사지 56곳, 태양계·우주 탐사·별과 은하 퀴즈
 - 개발자: 노상엽
