@@ -208,6 +208,11 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 .die b:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--d)/2))}.die b:nth-child(5){transform:rotateY(-90deg) translateZ(calc(var(--d)/2))}
 .die b:nth-child(3){transform:rotateX(90deg) translateZ(calc(var(--d)/2))}.die b:nth-child(4){transform:rotateX(-90deg) translateZ(calc(var(--d)/2))}
 #board{transition:transform .7s ease}
+#route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#route .rs{stroke:var(--acc);fill:var(--acc);stroke-width:.34;stroke-linecap:round;opacity:.62}
+#route .rb{stroke:var(--acc);fill:var(--acc);stroke-width:.8;stroke-linecap:round;opacity:.7}
+.c.nx{box-shadow:0 0 0 2px #ffb300,0 0 10px 2px #ffb30099;z-index:1;animation:nxp 1.6s ease-in-out infinite;animation-delay:calc(var(--k)*.09s)}
+@keyframes nxp{0%,100%{filter:none}50%{filter:brightness(1.12) saturate(1.2)}}
 #board.stg .c:not(.cn){height:8.9%;border-radius:5px;font-size:clamp(7px,2.02cqw,17px);line-height:1.08}
 #board.stg .c:not(.cn) .in{top:50%;flex-wrap:wrap;justify-content:center;align-content:center;gap:0 .08em;width:8.5cqw}
 #board.stg .c:not(.cn) .in.v{width:auto;height:8.5cqw}
@@ -674,8 +679,15 @@ function buildBoard(){
   const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.68:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+SEATXY[st][0]*GEO.ia*df,y=GEO.zz?(tb?52.5:51.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${!GEO.zz&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
   if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4;return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${GEO.cx+SEATXY[st][0]*r}%;top:${GEO.cy+SEATXY[st][1]*r}%;--pc:${p.color};rotate:${{b:0,r:-90,t:180,l:90}[st]}deg"></div>`}).join('')+'</div>');
   $('board').classList.toggle('zz',!!GEO.zz);$('board').classList.toggle('stg',!!GEO.stg);$('board').classList.toggle('tbz',!!(GEO.zz&&(G.table||G.fill)));
-  $('board').innerHTML=h+'<div id="tokens"></div>';if(GEO.zz&&G.fill){const tp=document.querySelector('.top');tp.classList.add('inb');$('board').appendChild(tp)}buildTokens();if(G.table||G.fill)$('board').appendChild($('act'));else $('board').after($('act'));$('act').classList.toggle('tb',!!(G.table||G.fill));spins=[];if(G.one){DP=0;setDice(G.dice[0]||1,G.dice[1]||1,false)}else G.players.forEach((p,pi)=>{DP=pi;const d=p.d||[1,1];setDice(d[0],d[1],false)});DP=G.turn;dpLock=false;$('result').classList.add('hide');$('mMsg').textContent='';$('mBtn').innerHTML='';
+  $('board').innerHTML=h+routeSvg()+'<div id="tokens"></div>';if(GEO.zz&&G.fill){const tp=document.querySelector('.top');tp.classList.add('inb');$('board').appendChild(tp)}buildTokens();if(G.table||G.fill)$('board').appendChild($('act'));else $('board').after($('act'));$('act').classList.toggle('tb',!!(G.table||G.fill));spins=[];if(G.one){DP=0;setDice(G.dice[0]||1,G.dice[1]||1,false)}else G.players.forEach((p,pi)=>{DP=pi;const d=p.d||[1,1];setDice(d[0],d[1],false)});DP=G.turn;dpLock=false;$('result').classList.add('hide');$('mMsg').textContent='';$('mBtn').innerHTML='';
 }
+function routeSvg(){
+  if(!GEO.stg)return'';let h='';const hd=(x,y,a,z)=>{const c=Math.cos(a),n=Math.sin(a),P=(u,v)=>(x+u*c-v*n).toFixed(2)+','+(y+u*n+v*c).toFixed(2);return`<polygon points="${P(0,0)} ${P(-z,z*.62)} ${P(-z,-z*.62)}"/>`};
+  for(let i=0;i<N;i++){const a=GEO[i],b=GEO[(i+1)%N],f0=a.corner?.56:.38,f1=b.corner?.44:.62,x0=a.x+(b.x-a.x)*f0,y0=a.y+(b.y-a.y)*f0,x1=a.x+(b.x-a.x)*f1,y1=a.y+(b.y-a.y)*f1;
+    h+=`<line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}"/>`+hd(x1,y1,Math.atan2(y1-y0,x1-x0),1.05)}
+  let big='';for(let i=0;i<N;i++){const g=GEO[i];if(!g.corner)continue;const dx=GEO.cx-g.x,dy=GEO.cy-g.y,dl=Math.hypot(dx,dy),x=g.x+dx/dl*13.2+g.ux*3.2,y=g.y+dy/dl*13.2+g.uy*3.2,a=Math.atan2(g.uy,g.ux),c=Math.cos(a),n=Math.sin(a);
+    big+=`<line x1="${(x-c*2).toFixed(2)}" y1="${(y-n*2).toFixed(2)}" x2="${(x+c*.9).toFixed(2)}" y2="${(y+n*.9).toFixed(2)}"/>`+hd(x+c*2.1,y+n*2.1,a,1.7)}
+  return`<svg id="route" viewBox="0 0 100 100" aria-hidden="true"><g class="rs">${h}</g><g class="rb">${big}</g></svg>`}
 function setDice(a,b,roll){const DI=G&&G.one?0:DP,z=$('dz'+DI);if(!z)return;if(roll){spins[DI]=(spins[DI]||0)+1;z.classList.remove('toss');void z.offsetWidth;z.classList.add('toss');const dp=DP;setTimeout(()=>{vib(40);diceFx(dp,a,b)},760)}const sp=spins[DI]||0;[['d1_'+DI,a],['d2_'+DI,b]].forEach(([id,n],k)=>{const el=$(id);el.style.visibility=n?'visible':'hidden';if(n)el.style.transform=`rotateX(${ROT[n][0]+sp*360*(k?2:3)}deg) rotateY(${ROT[n][1]+sp*360*(k?3:2)}deg)`})}
 let shown=[];
 function buildTokens(){$('tokens').innerHTML=G.players.map((p,i)=>`<div class="tok" id="t${i}" style="--pc:${p.color}"><i>${av(p)}</i><em></em></div>`).join('');shown=G.players.map(p=>p.money)}
@@ -723,6 +735,7 @@ function render(){
       (F2('jobs')?G.players.filter(p=>p.job).map(p=>`<div class="aw"><span>${p.e} ${esc(p.name)} · ${JOBS[p.job][0]} ${JOBS[p.job][1]}</span><span>${JOBS[p.job][2]}</span></div>`).join(''):'')+
       (F2('prov')?PROV.map((v,g)=>`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
     if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}}}
+  {const p=G.players[G.turn],on=G.hint&&(GEO.stg||GEO.zz)&&p&&!p.ai&&!G.over;for(let i=0;i<N;i++){const el=$('c'+i);if(!el)continue;const k=on?(i-p.pos+N)%N:0,hit=on&&k>=1&&k<=12;el.classList.toggle('nx',!!hit);if(hit)el.style.setProperty('--k',k)}}
   placeTokens();drawMap();
   $('mInfo').textContent=infoText();
   $('mNews').textContent=(fin()&&!G.over?'🔥 막판 뒤집기 — 통행료·월급 2배 ':'')+evText();
@@ -845,8 +858,8 @@ async function loop(){
       again=false;
       if(p.ai){const r=Math.min(debt(p),p.money-100);if(r>0)repay(p,r);say(`${p.name} 차례입니다.`);await sleep(800)}
       else for(;;){
-        const a=await ask(`${p.e} ${p.name} 님 차례입니다.`,debt(p)&&p.money>0?[['🎲 주사위 굴리기',1],[`🏦 대출 갚기 (${won(debt(p))})`,2]]:[['🎲 주사위 굴리기',1]]);
-        if(a===1)break;
+        G.hint=1;render();let a;try{a=await ask(`${p.e} ${p.name} 님 차례입니다.`,debt(p)&&p.money>0?[['🎲 주사위 굴리기',1],[`🏦 대출 갚기 (${won(debt(p))})`,2]]:[['🎲 주사위 굴리기',1]])}finally{G.hint=0}
+        render();if(a===1)break;
         const d=debt(p),full=Math.min(d,p.money),half=Math.min(Math.ceil(d/2),p.money);
         const r=await ask(`🏦 대출 ${won(d)} (금리 ${rate()}%) — 얼마를 갚을까요?`,[[`모두 ${won(full)}`,full]].concat(half<full?[[`절반 ${won(half)}`,half]]:[]).concat([['돌아가기',0]]));
         if(r){repay(p,r);SND.coin();render()}
