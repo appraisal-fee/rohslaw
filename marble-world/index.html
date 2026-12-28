@@ -208,18 +208,24 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 .die b:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--d)/2))}.die b:nth-child(5){transform:rotateY(-90deg) translateZ(calc(var(--d)/2))}
 .die b:nth-child(3){transform:rotateX(90deg) translateZ(calc(var(--d)/2))}.die b:nth-child(4){transform:rotateX(-90deg) translateZ(calc(var(--d)/2))}
 #board{transition:transform .7s ease}
+#board.stg .c:not(.cn),#board.zz .c{border:1px solid rgba(0,0,0,.05);border-top:max(2px,.5cqw) solid color-mix(in srgb,var(--g,transparent) 62%,var(--cell));border-radius:1.4cqw;background:color-mix(in srgb,var(--g,transparent) 11%,var(--cell));box-shadow:0 .12cqw .55cqw rgba(70,60,40,.14)}
+#board.stg .c.sp:not(.cn),#board.zz .c.sp{background:color-mix(in srgb,var(--acc) 9%,var(--cell));border-top-color:transparent}
+#board.stg .c .nm,#board.zz .c .nm{font-weight:600;letter-spacing:-.01em}
+#board.stg .c.cn{border:max(1.5px,.3cqw) solid color-mix(in srgb,var(--acc) 55%,var(--cell));box-shadow:0 .15cqw .7cqw rgba(70,60,40,.18)}
+#board.stg.tbs #mid{--d:clamp(26px,7cqw,58px)}
+#board.stg #act.tb{top:54%}
 #route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-#route .rs{stroke:var(--acc);fill:var(--acc);stroke-width:.34;stroke-linecap:round;opacity:.62}
-#route .rb{stroke:var(--acc);fill:var(--acc);stroke-width:.8;stroke-linecap:round;opacity:.7}
-.c.nx{box-shadow:0 0 0 2px #ffb300,0 0 10px 2px #ffb30099;z-index:1;animation:nxp 1.6s ease-in-out infinite;animation-delay:calc(var(--k)*.09s)}
+#route .rs{stroke:var(--acc);fill:var(--acc);stroke-width:.24;stroke-linecap:round;stroke-linejoin:round;opacity:.4}
+#route .rb{stroke:var(--acc);fill:var(--acc);stroke-width:.6;stroke-linecap:round;stroke-linejoin:round;opacity:.42}
+.c.nx{box-shadow:0 0 0 max(1.5px,.3cqw) #ffc94d,0 0 1.6cqw .2cqw #ffc94d88!important;z-index:1;animation:nxp 1.6s ease-in-out infinite;animation-delay:calc(var(--k)*.09s)}
 @keyframes nxp{0%,100%{filter:none}50%{filter:brightness(1.12) saturate(1.2)}}
 #board.stg .c:not(.cn){height:8.9%;border-radius:5px;font-size:clamp(7px,2.02cqw,17px);line-height:1.08}
 #board.stg .c:not(.cn) .in{top:50%;flex-wrap:wrap;justify-content:center;align-content:center;gap:0 .08em;width:8.5cqw}
 #board.stg .c:not(.cn) .in.v{width:auto;height:8.5cqw}
 #board.stg .c:not(.cn) .nm{order:2;flex-basis:100%;text-align:center}
 #board.stg .c:not(.cn) .em{font-size:1.08em}
-#board.stg .c:not(.cn) .in.v .nm.l4{font-size:.92em;line-height:1}
-#board.stg .c:not(.cn) .in.v .nm.l5{font-size:.76em;line-height:1}
+#board.stg .c:not(.cn) .in.v .nm.l4{font-size:.84em;line-height:1}
+#board.stg .c:not(.cn) .in.v .nm.l5{font-size:.7em;line-height:1}
 #board.stg .c:not(.cn) .nm.l5{font-size:.84em}
 #board.stg .c:not(.cn) .ow{left:16%;top:13%;transform:translate(-50%,-50%) rotate(calc(var(--a)*-1));width:max(13px,2.2cqw);height:max(13px,2.2cqw)}
 #board.zz .c{height:9.1%;border-radius:6px;font-size:clamp(7px,2.05cqw,17px);line-height:1.12}
@@ -525,7 +531,7 @@ const kidOn=p=>F2('kidbonus')&&p.q==='kid'&&!p.ai;
 $('bStart').onclick=()=>{
   const ps=setup.map((p,i)=>({...p,i})).filter(p=>p.kind!=='x');
   if(ps.length<2){$('bStart').textContent='참가자를 2명 이상 정해 주세요';setTimeout(()=>$('bStart').textContent='새 게임 시작',1500);return}
-  G={players:ps.map(newPlayer),own:{},turn:0,round:1,fund:0,log:[],over:null,dice:[0,0],ev:null,evNew:false,hist:[],sec:0,rate:1,shape:+opt.shape||8,F:effF(),mods:[],ai:opt.ai||'normal',table:!!opt.table,fill:!!opt.fill,lite:!!opt.lite,stag:!!opt.stag,qf:opt.qf||'std',seat:!!opt.seat,one:!!opt.one};if(G.shape===1&&(G.table||G.fill))G.one=true;
+  G={players:ps.map(newPlayer),own:{},turn:0,round:1,fund:0,log:[],over:null,dice:[0,0],ev:null,evNew:false,hist:[],sec:0,rate:1,shape:+opt.shape||8,F:effF(),mods:[],ai:opt.ai||'normal',table:!!opt.table,fill:!!opt.fill,lite:!!opt.lite,stag:!!opt.stag,qf:opt.qf||'std',seat:!!opt.seat,one:!!opt.one};if((G.shape===1||G.stag)&&(G.table||G.fill))G.one=true;
   G.cfg=clone(cfg);fixCfg(G.cfg);
   if(F2('corner')&&G.shape!==8){G.sw={};for(let k=1;k<G.shape;k++){const v=Math.round(N*k/G.shape),c=Math.floor(v/10)*10,sp=G.cfg.spaces,buyv=sp[v].t==='city'||sp[v].t==='trans',buyc=sp[c].t==='city'||sp[c].t==='trans';if(v!==c&&!buyc&&(buyv||sp[v].t==='card')){[sp[v],sp[c]]=[sp[c],sp[v]];G.sw[v]=c}}}
   goFull(G.fill);voice(opt.voice);
@@ -676,15 +682,15 @@ function buildBoard(){
   $('pTitle').textContent=G.cfg.title;drawOpt();
   let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`;for(let i=0;i<N;i++){const g=GEO[i];h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${g.x.toFixed(2)}%;top:${g.y.toFixed(2)}%;${g.corner?'':'width:'+(g.w*.96).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div>${GEO.zz?`<s>${i===79?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
   const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
-  const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.68:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+SEATXY[st][0]*GEO.ia*df,y=GEO.zz?(tb?52.5:51.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${!GEO.zz&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
+  const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.8:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+SEATXY[st][0]*GEO.ia*df,y=GEO.zz?(tb?52.5:51.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${!GEO.zz&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
   if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4;return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${GEO.cx+SEATXY[st][0]*r}%;top:${GEO.cy+SEATXY[st][1]*r}%;--pc:${p.color};rotate:${{b:0,r:-90,t:180,l:90}[st]}deg"></div>`}).join('')+'</div>');
-  $('board').classList.toggle('zz',!!GEO.zz);$('board').classList.toggle('stg',!!GEO.stg);$('board').classList.toggle('tbz',!!(GEO.zz&&(G.table||G.fill)));
+  $('board').classList.toggle('zz',!!GEO.zz);$('board').classList.toggle('stg',!!GEO.stg);$('board').classList.toggle('tbs',!!(GEO.stg&&(G.table||G.fill)));$('board').classList.toggle('tbz',!!(GEO.zz&&(G.table||G.fill)));
   $('board').innerHTML=h+routeSvg()+'<div id="tokens"></div>';if(GEO.zz&&G.fill){const tp=document.querySelector('.top');tp.classList.add('inb');$('board').appendChild(tp)}buildTokens();if(G.table||G.fill)$('board').appendChild($('act'));else $('board').after($('act'));$('act').classList.toggle('tb',!!(G.table||G.fill));spins=[];if(G.one){DP=0;setDice(G.dice[0]||1,G.dice[1]||1,false)}else G.players.forEach((p,pi)=>{DP=pi;const d=p.d||[1,1];setDice(d[0],d[1],false)});DP=G.turn;dpLock=false;$('result').classList.add('hide');$('mMsg').textContent='';$('mBtn').innerHTML='';
 }
 function routeSvg(){
   if(!GEO.stg)return'';let h='';const hd=(x,y,a,z)=>{const c=Math.cos(a),n=Math.sin(a),P=(u,v)=>(x+u*c-v*n).toFixed(2)+','+(y+u*n+v*c).toFixed(2);return`<polygon points="${P(0,0)} ${P(-z,z*.62)} ${P(-z,-z*.62)}"/>`};
   for(let i=0;i<N;i++){const a=GEO[i],b=GEO[(i+1)%N],f0=a.corner?.56:.38,f1=b.corner?.44:.62,x0=a.x+(b.x-a.x)*f0,y0=a.y+(b.y-a.y)*f0,x1=a.x+(b.x-a.x)*f1,y1=a.y+(b.y-a.y)*f1;
-    h+=`<line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}"/>`+hd(x1,y1,Math.atan2(y1-y0,x1-x0),1.05)}
+    h+=`<line x1="${x0.toFixed(2)}" y1="${y0.toFixed(2)}" x2="${x1.toFixed(2)}" y2="${y1.toFixed(2)}"/>`+hd(x1,y1,Math.atan2(y1-y0,x1-x0),.82)}
   let big='';for(let i=0;i<N;i++){const g=GEO[i];if(!g.corner)continue;const dx=GEO.cx-g.x,dy=GEO.cy-g.y,dl=Math.hypot(dx,dy),x=g.x+dx/dl*13.2+g.ux*3.2,y=g.y+dy/dl*13.2+g.uy*3.2,a=Math.atan2(g.uy,g.ux),c=Math.cos(a),n=Math.sin(a);
     big+=`<line x1="${(x-c*2).toFixed(2)}" y1="${(y-n*2).toFixed(2)}" x2="${(x+c*.9).toFixed(2)}" y2="${(y+n*.9).toFixed(2)}"/>`+hd(x+c*2.1,y+n*2.1,a,1.7)}
   return`<svg id="route" viewBox="0 0 100 100" aria-hidden="true"><g class="rs">${h}</g><g class="rb">${big}</g></svg>`}
@@ -734,7 +740,7 @@ function render(){
     const h=G.players.map((p,k)=>{const n=badges(k);return n?`<div class="aw"><span>🏅 ${p.e} ${esc(p.name)} · 특산물 뱃지 ${n}개</span><span>끝날 때 +${won(n*20)} · 방어권 ${Math.max(0,n-(p.bu||0))}회</span></div>`:''}).join('')+(bm?`<div class="aw"><span>🎆 관광 붐 — ${GNAME[bm.g]}</span><span>${bm.until}바퀴까지 통행료 2배</span></div>`:'')+(G.lead!=null&&G.players[G.lead]?`<div class="aw"><span>🎯 현상금 — ${G.players[G.lead].e} ${esc(G.players[G.lead].name)}</span><span>이 사람에게 통행료를 받으면 +10만</span></div>`:'')+(al?`<div class="aw"><span>🤝 동맹 — ${esc(G.players[al.a].name)} · ${esc(G.players[al.b].name)}</span><span>${al.until}바퀴까지 통행료 면제</span></div>`:'')+(F2('pace')?`<div class="aw"><span>⏱️ 판 길이 맞춤</span><span>통행료 ×${pace().toFixed(1)} (뒤로 갈수록 오름)</span></div>`:'')+(F2('phase')?`<div class="aw"><span>${STG[stage()]}</span><span></span></div>`:'')+(G.mods||[]).map(k=>`<div class="aw"><span>${MODS[k][0]} ${MODS[k][1]}</span><span>${MODS[k][2]}</span></div>`).join('')+
       (F2('jobs')?G.players.filter(p=>p.job).map(p=>`<div class="aw"><span>${p.e} ${esc(p.name)} · ${JOBS[p.job][0]} ${JOBS[p.job][1]}</span><span>${JOBS[p.job][2]}</span></div>`).join(''):'')+
       (F2('prov')?PROV.map((v,g)=>`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
-    if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}}}
+    if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}$('ruleWrap').classList.toggle('hide',!h)}}
   {const p=G.players[G.turn],on=G.hint&&(GEO.stg||GEO.zz)&&p&&!p.ai&&!G.over;for(let i=0;i<N;i++){const el=$('c'+i);if(!el)continue;const k=on?(i-p.pos+N)%N:0,hit=on&&k>=1&&k<=12;el.classList.toggle('nx',!!hit);if(hit)el.style.setProperty('--k',k)}}
   placeTokens();drawMap();
   $('mInfo').textContent=infoText();
