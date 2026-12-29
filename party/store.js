@@ -43,6 +43,10 @@
     }
     return id;
   }
+  var COLORS = [["#f6b93b", "#3a2a00"], ["#3b82c4", "#fff"], ["#e5484d", "#fff"], ["#7b8794", "#fff"], ["#3fae6a", "#fff"], ["#8e5bd0", "#fff"]];
+  function colorOf(id) { // 접수 번호마다 정해지는 공 색(휴대폰 화면과 추첨 화면이 같은 색을 씀)
+    var h = 0, s = String(id || ""); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length];
+  }
   function err(code, message) { var e = new Error(message || code); e.code = code; return e; }
   function loadScript(src) {
     return new Promise(function (res, rej) {
@@ -204,7 +208,7 @@
     configured: !!CFG, demo: DEMO, DEFAULT_STATE: DEFAULT_STATE, event: EVENT, events: EVENTS,
     deptText: function (e) { return e.dept + (e.shift ? " · " + e.shift : ""); },
     query: function (id, demo) { var q = []; if (id && id !== EVENTS[0].id) q.push("e=" + id); if (demo) q.push("demo=1"); return q.length ? "?" + q.join("&") : ""; },
-    norm: norm, keyOf: keyOf, clean: clean, fixState: fixState,
+    colors: COLORS, colorOf: colorOf, norm: norm, keyOf: keyOf, clean: clean, fixState: fixState,
     create: function () { if (DEMO) return demoStore(); if (CFG) return firebaseStore(); return null; },
     rnd: function (n) {
       if (window.crypto && crypto.getRandomValues) { var lim = Math.floor(4294967296 / n) * n, a = new Uint32Array(1); do { crypto.getRandomValues(a); } while (a[0] >= lim); return a[0] % n; }

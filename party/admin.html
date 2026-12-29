@@ -103,15 +103,30 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 .boardhead .rank{font-size:44px;font-weight:800;line-height:1;color:var(--accent)}
 .boardhead .prize{font-size:24px;font-weight:700;overflow-wrap:anywhere}
 .boardhead .prog{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.board{position:relative}
+#spot{position:absolute;inset:0;z-index:2;display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--panel) 86%,transparent)}
+#spot .ball{width:min(62%,380px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:9%;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.8),var(--bc) 34%,var(--bc));color:var(--bt);box-shadow:0 14px 34px rgba(0,0,0,.28);animation:spotIn .45s cubic-bezier(.2,1.5,.4,1)}
+#spot.spin .ball{animation:spotIn .45s cubic-bezier(.2,1.5,.4,1),spotWob .5s .45s ease-in-out infinite}
+#spot.open .ball{animation:spotOpen .4s cubic-bezier(.2,1.6,.4,1)}
+#spot small{font-size:clamp(17px,2.2vw,30px);font-weight:700;overflow-wrap:anywhere}
+#spot strong{font-size:clamp(30px,5vw,72px);line-height:1.1;overflow-wrap:anywhere}
+@keyframes spotIn{from{transform:translateX(-60%) scale(.15) rotate(-300deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes spotWob{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes spotOpen{from{transform:scale(.82)}to{transform:none}}
+.wc.on{animation:cardIn .35s ease-out}
+@keyframes cardIn{from{transform:scale(.92);opacity:.3}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#spot .ball,#spot.spin .ball,#spot.open .ball,.wc.on{animation:none}}
 .cards{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);flex:1;align-content:start}
 .cards.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wc{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:10px 14px;min-height:76px}
 .wc b{width:40px;height:40px;border-radius:50%;background:var(--line);color:var(--muted);display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.wc.on b{background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.8),var(--bc,var(--gold)) 36%,var(--bc,var(--gold)));color:var(--bt,#3a2a00)}
 .wc div{min-width:0;display:flex;flex-direction:column}
 .wc strong{font-size:30px;line-height:1.15;overflow-wrap:anywhere}
 .wc span{color:var(--muted);font-size:17px;overflow-wrap:anywhere}
 .wc.on{border-color:var(--gold);background:var(--panel)}
-.wc.on b{background:var(--gold);color:#3a2a00}
+
 .cards.one .wc{min-height:220px;grid-template-columns:minmax(0,1fr);text-align:center}
 .cards.one .wc b{display:none}
 .cards.one .wc strong{font-size:76px}
@@ -137,7 +152,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 /* QR 크게 */
 #qrFull{position:fixed;inset:0;background:#fff;color:#16233b;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:3vh;text-align:center}
 #qrFull h2{font-size:5vh;display:block}
-#qrFull canvas{height:56vh;width:auto;max-width:90vw}
+#qrFull .qrrow{display:flex;gap:4vw;align-items:center;justify-content:center;flex-wrap:wrap}
+#qrFull .qrrow div{display:flex;flex-direction:column;align-items:center;gap:1vh}
+#qrFull canvas{height:50vh;width:auto;max-width:44vw}
+#qrFull span.cap{font-size:2.4vh;color:#5d6b84}
 #qrFull p{margin:0;font-size:3.4vh;font-weight:700}
 #qrFull button{position:absolute;top:16px;right:16px;background:#f6f8fc;color:#16233b;border-color:#d3dbe8}
 footer{color:var(--muted);font-size:13px;text-align:right}
@@ -245,6 +263,7 @@ footer{color:var(--muted);font-size:13px;text-align:right}
           <section class="panel board">
             <div class="boardhead"><span class="rank" id="bRank">5등</span><span class="prize" id="bPrize"></span><span class="drawer" id="bDrawer" hidden></span><span class="prog" id="bProg"></span></div>
             <div class="cards" id="cards" aria-live="polite"></div>
+            <div id="spot" hidden><div class="ball"><small id="spotDept"></small><strong id="spotName">?</strong></div></div>
           </section>
         </div>
         <section class="panel ctrl">
@@ -274,8 +293,11 @@ footer{color:var(--muted);font-size:13px;text-align:right}
 <div id="qrFull" hidden>
   <button type="button" id="qrClose">닫기</button>
   <h2 id="qrTitle">송년회 경품 추첨</h2>
-  <canvas id="qr2" width="900" height="900"></canvas>
-  <p>휴대폰 카메라로 찍고 이름과 부서를 적어 주세요</p>
+  <div class="qrrow">
+    <div><canvas id="qr2" width="900" height="900"></canvas><span class="cap">휴대폰 카메라로 찍어 주세요</span></div>
+    <div><canvas id="jcv" width="520" height="520" role="img" aria-label="접수한 사람 수만큼 공이 든 추첨 통"></canvas><span class="cap">접수하면 내 공이 통에 들어갑니다</span></div>
+  </div>
+  <p>이름과 부서를 적으면 접수됩니다</p>
   <p><span id="cnt2">0</span>명 접수</p>
 </div>
 
@@ -286,7 +308,7 @@ footer{color:var(--muted);font-size:13px;text-align:right}
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)},P=window.Party;
-var COLORS=[["#f6b93b","#3a2a00"],["#3b82c4","#fff"],["#e5484d","#fff"],["#7b8794","#fff"],["#3fae6a","#fff"],["#8e5bd0","#fff"]];
+var COLORS=P.colors;
 var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 var store=P.create(),state=null,entries=[],winners=[],winMap={},tab="Join",selRank=0,selK=0,planTouched=false,curSel=null,curDrawer="",batchN=0;
 var draft=null; // 등수 설정 편집본
@@ -385,7 +407,34 @@ $("toggleOpen").addEventListener("click",function(){
   topErr("");var s=JSON.parse(JSON.stringify(state));s.open=!s.open;
   store.saveState(s).catch(function(){topErr("접수 상태를 바꾸지 못했습니다. 다시 눌러 주세요.")});
 });
+var jcv=$("jcv"),jx=jcv.getContext("2d"),jb=[],JC=260,JR=244,JMAX=300;
+function syncJoinBalls(){ // 접수한 사람마다 공 하나(화면에는 300개까지)
+  var ids=entries.slice(0,JMAX).map(function(e){return e.id}),want={},have={};ids.forEach(function(i){want[i]=1});
+  jb=jb.filter(function(b){return want[b.id]});jb.forEach(function(b){have[b.id]=1});
+  var add=ids.filter(function(i){return !have[i]}),r=Math.max(6,Math.min(26,JR*Math.sqrt(0.5/Math.max(ids.length,1))));
+  add.forEach(function(id){var c=P.colorOf(id),b={id:id,c:c[0],vx:(Math.random()-0.5)*120,vy:0,r:r};
+    if(add.length>6){var a=Math.random()*6.283,d=Math.sqrt(Math.random())*(JR-r-2);b.x=JC+Math.cos(a)*d;b.y=JC+Math.sin(a)*d}
+    else{b.x=JC+(Math.random()-0.5)*90;b.y=JC-JR+r+4;b.vy=260}
+    jb.push(b)});
+  jb.forEach(function(b){b.r=r});
+}
+function stepJoin(dt){
+  var i,j,b,o;
+  for(i=0;i<jb.length;i++){b=jb[i];b.vy+=1500*dt;b.vx*=0.992;b.vy*=0.992;b.x+=b.vx*dt;b.y+=b.vy*dt}
+  for(i=0;i<jb.length;i++){b=jb[i];for(j=i+1;j<jb.length;j++){o=jb[j];var dx=o.x-b.x,dy=o.y-b.y,m=b.r+o.r;
+    if(dx>m||dx<-m||dy>m||dy<-m)continue;var d2=dx*dx+dy*dy;if(d2>=m*m)continue;var d=Math.sqrt(d2)||0.01,nx=dx/d,ny=dy/d,ov=(m-d)/2;
+    b.x-=nx*ov;b.y-=ny*ov;o.x+=nx*ov;o.y+=ny*ov;var rv=(o.vx-b.vx)*nx+(o.vy-b.vy)*ny;if(rv<0){var im=-1.25*rv/2;b.vx-=im*nx;b.vy-=im*ny;o.vx+=im*nx;o.vy+=im*ny}}}
+  for(i=0;i<jb.length;i++){b=jb[i];var wx=b.x-JC,wy=b.y-JC,wd=Math.sqrt(wx*wx+wy*wy),lim=JR-b.r-3;
+    if(wd>lim){var ux=wx/(wd||1),uy=wy/(wd||1);b.x=JC+ux*lim;b.y=JC+uy*lim;var vn=b.vx*ux+b.vy*uy;if(vn>0){b.vx-=1.25*vn*ux;b.vy-=1.25*vn*uy}}}
+}
+function drawJoin(){
+  jx.clearRect(0,0,520,520);jx.beginPath();jx.arc(JC,JC,JR,0,6.2832);jx.fillStyle="#f6f8fc";jx.fill();
+  for(var i=0;i<jb.length;i++){var b=jb[i];jx.beginPath();jx.arc(b.x,b.y,b.r,0,6.2832);jx.fillStyle=b.c;jx.fill();
+    jx.beginPath();jx.arc(b.x-b.r*0.32,b.y-b.r*0.35,b.r*0.3,0,6.2832);jx.fillStyle="rgba(255,255,255,.5)";jx.fill()}
+  jx.beginPath();jx.arc(JC,JC,JR,0,6.2832);jx.lineWidth=7;jx.strokeStyle="#9fb0c9";jx.stroke();
+}
 function renderJoin(){
+  syncJoinBalls();
   $("cnt").textContent=entries.length.toLocaleString();$("cnt2").textContent=entries.length.toLocaleString();
   $("cntOf").textContent=" / "+state.limit.toLocaleString()+"명 접수";
   $("openTag").textContent=state.open?"접수 받는 중":"접수 닫힘";
@@ -510,11 +559,11 @@ var balls=[],confetti=[],phase="idle",phaseT=0,queue=0,curRank=0,curTotal=0,curD
 function fontBody(){return '"Noto Sans KR","Malgun Gothic",sans-serif'}
 function readTheme(){var cs=getComputedStyle(document.documentElement);["--drum","--rim","--panel"].forEach(function(k){theme[k]=cs.getPropertyValue(k).trim()})}
 function fillBalls(){
-  var n=Math.min(pool().length,MAXB);
+  var p=pool(),n=Math.min(p.length,MAXB);
   if(balls.length===n)return;
   var r=Math.max(9,Math.min(40,V.R*Math.sqrt(0.36/Math.max(n,1))));balls=[];
-  for(var i=0;i<n;i++){var a=Math.random()*6.283,d=Math.sqrt(Math.random())*(V.R-r-2),c=COLORS[i%COLORS.length];
-    balls.push({x:V.cx+Math.cos(a)*d,y:V.cy+Math.sin(a)*d,vx:0,vy:0,r:r,c:c[0],tc:c[1]})}
+  for(var i=0;i<n;i++){var a=Math.random()*6.283,d=Math.sqrt(Math.random())*(V.R-r-2),c=P.colorOf(p[i].id);
+    balls.push({id:p[i].id,x:V.cx+Math.cos(a)*d,y:V.cy+Math.sin(a)*d,vx:0,vy:0,r:r,c:c[0],tc:c[1]})}
 }
 function renderDrawUi(){
   var running=phase!=="idle";
@@ -571,11 +620,14 @@ function pick(){
   var p=pool().filter(function(e){return !picked[e.id]});
   if(!p.length||!balls.length){queue=0;phase="idle";renderAll();return}
   winEntry=p[P.rnd(p.length)];picked[winEntry.id]=1;
-  winBall=balls[P.rnd(balls.length)];phase="pull";phaseT=0;
+  winBall=balls.filter(function(b){return b.id===winEntry.id})[0]||balls[P.rnd(balls.length)];
+  var wc=P.colorOf(winEntry.id);winBall.c=wc[0];winBall.tc=wc[1]; // 뽑힌 공은 그 사람의 공 색으로
+  phase="pull";phaseT=0;
 }
 function reveal(){
   var e=winEntry,card=$("cards").children[curDone];
-  if(card){card.classList.add("on");card.querySelector("strong").textContent=e.name;card.querySelector("span").textContent=P.deptText(e)}
+  if(card){card.style.setProperty("--bc",winBall.c);card.style.setProperty("--bt",winBall.tc);card.classList.add("on");card.querySelector("strong").textContent=e.name;card.querySelector("span").textContent=P.deptText(e)}
+  var sp=$("spot");sp.className="open";$("spotDept").textContent=P.deptText(e);$("spotName").textContent=e.name;sp.hidden=!!reduce;
   var no=winners.filter(function(w){return w.rank===curRank}).length+1;
   store.addWinner(e,curRank,no,curDrawer).catch(function(){topErr(e.name+" ("+P.deptText(e)+") 님의 당첨 기록을 저장하지 못했습니다. 인터넷을 확인해 주세요.")});
   trayBall={name:e.name,c:winBall.c,tc:winBall.tc};curDone++;queue--;
@@ -611,8 +663,11 @@ function step(dt){
   else if(phase==="pull"){if(winBall.y>V.cy+V.R-winBall.r*0.2||phaseT>1.6){
     var k=balls.indexOf(winBall);if(k>=0)balls.splice(k,1);
     drop={x0:winBall.x,y0:Math.max(winBall.y,V.cy+V.R-winBall.r),r0:winBall.r};trayBall=null;phase="drop";phaseT=0}}
-  else if(phase==="drop"){if(phaseT>=(reduce?0.15:0.75))reveal()}
-  else if(phase==="show"){if(phaseT>=(reduce?0.4:1.1*fast)){
+  else if(phase==="drop"){if(phaseT>=(reduce?0.15:0.75)){ // 떨어진 공이 가운데로 굴러 나와 흔들리다가 열린다
+    var sp=$("spot");sp.style.setProperty("--bc",winBall.c);sp.style.setProperty("--bt",winBall.tc);$("spotDept").textContent="";$("spotName").textContent="?";
+    sp.className="spin";sp.hidden=!!reduce;phase="spot";phaseT=0}}
+  else if(phase==="spot"){if(phaseT>=(reduce?0.05:1.1*fast))reveal()}
+  else if(phase==="show"){if(phaseT>=(reduce?0.4:1.5*fast)){$("spot").hidden=true;
     if(queue>0)beginMix();else{queue=0;phase="idle";winBall=null;planTouched=false;renderAll()}}}
   for(i=confetti.length-1;i>=0;i--){var p=confetti[i];p.t+=dt;p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t>1.5)confetti.splice(i,1)}
 }
@@ -646,6 +701,7 @@ window.addEventListener("beforeunload",function(e){if(phase!=="idle"){e.preventD
 var last=0,themeT=9;
 function frame(ts){var dt=Math.min(0.034,(ts-last)/1000||0.016);last=ts;themeT+=dt;if(themeT>0.8){themeT=0;readTheme()}
   if(tab==="Draw"||phase!=="idle"){step(dt/2);step(dt/2);if(tab==="Draw")draw()}
+  if(!$("qrFull").hidden){stepJoin(dt/2);stepJoin(dt/2);drawJoin()}
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 })();

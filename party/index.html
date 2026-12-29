@@ -36,6 +36,8 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .opts label{flex-direction:row;align-items:center;justify-content:center;gap:8px;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:18px;cursor:pointer}
 .opts input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.myball{width:104px;height:104px;border-radius:50%;margin:0 auto;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85),var(--bc,#e5484d) 36%,var(--bc,#e5484d));box-shadow:0 8px 18px rgba(0,0,0,.22)}
+.myball.won{box-shadow:0 0 0 6px var(--gold),0 8px 18px rgba(0,0,0,.22)}
 .demo{font-size:13px;color:var(--muted);text-align:center;border:1px dashed var(--line);border-radius:8px;padding:4px}
 [hidden]{display:none!important}
 </style>
@@ -62,13 +64,15 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
   </form>
 
   <section id="vDone" hidden>
-    <div class="box"><span>접수되었습니다</span><strong id="myName"></strong><span id="myDept"></span></div>
-    <p class="muted">이 화면을 닫아도 접수는 그대로입니다.<br>당첨되면 이 화면에도 표시됩니다.</p>
+    <div class="myball" id="myBall" role="img" aria-label="내 추첨 공"></div>
+    <div class="box"><span>내 공이 추첨 통에 들어갔습니다</span><strong id="myName"></strong><span id="myDept"></span></div>
+    <p class="muted">이 화면을 닫아도 접수는 그대로입니다.<br>내 공이 뽑히면 이 화면에도 표시됩니다.</p>
     <button type="button" class="sub" id="redo">잘못 적었어요 · 다시 접수하기</button>
   </section>
 
   <section id="vWin" hidden>
-    <div class="box win"><span>축하합니다</span><span class="rank" id="winRank"></span><strong id="winPrize"></strong></div>
+    <div class="myball won" id="winBall" role="img" aria-label="뽑힌 내 공"></div>
+    <div class="box win"><span>내 공이 뽑혔습니다 · 축하합니다</span><span class="rank" id="winRank"></span><strong id="winPrize"></strong></div>
     <div class="box"><strong id="winName"></strong><span id="winDept"></span></div>
   </section>
 </main>
@@ -81,7 +85,9 @@ var $=function(id){return document.getElementById(id)};
 var views=["vLoad","vClosed","vForm","vDone","vWin"];
 var state=null,mine=null,win=null,gotState=false,gotMine=false,busy=false,redoArmed=0;
 function show(v){views.forEach(function(x){$(x).hidden=x!==v})}
+function paint(){var c=window.Party.colorOf(store&&store.uid)[0];$("myBall").style.setProperty("--bc",c);$("winBall").style.setProperty("--bc",c)}
 function render(){
+  paint();
   if(state&&state.title){$("title").textContent=state.title;document.title=state.title+" 접수"}
   if(!gotState||!gotMine){show("vLoad");return}
   if(win){
