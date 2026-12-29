@@ -65,9 +65,25 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .list .r button{justify-self:end}
 .list .empty{padding:24px;text-align:center;color:var(--muted)}
 /* 등수 설정 */
-.rk{display:grid;grid-template-columns:52px minmax(0,1fr) 84px;gap:8px;align-items:center}
+.rk{display:grid;grid-template-columns:52px minmax(0,1fr) 84px 60px;gap:8px;align-items:center}
 .rk.head{color:var(--muted);font-size:13px}
-.rk.head span:last-child{text-align:center}
+.rk.head span:nth-child(3),.rk .tot{text-align:center}
+.rk .no{color:var(--muted);font-size:13px;text-align:center}
+.rk .small{padding:0 6px}
+.rk .add{justify-self:start;padding:0 10px}
+.rblk{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.plan{border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto}
+.pr{display:grid;grid-template-columns:40px 56px minmax(0,1fr) minmax(0,1fr) 64px 84px;gap:8px;align-items:center;width:100%;height:auto;min-height:46px;
+  padding:6px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left;font-size:15px}
+.pr:last-child{border-bottom:0}
+.pr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .n,.pr .s{text-align:right;font-variant-numeric:tabular-nums}
+.pr.h{position:sticky;top:0;background:var(--field);color:var(--muted);font-size:13px;min-height:32px;z-index:1}
+.pr:disabled{opacity:1;cursor:default}
+.pr.done{color:var(--muted)}
+.pr.sel{background:var(--panel);box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}
+.pr.sel .s{color:var(--accent)}
+.boardhead .drawer{font-size:22px;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:2px 12px;overflow-wrap:anywhere}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper input{width:64px}
 .stepper button{width:40px;padding:0;font-size:20px;line-height:1}
@@ -108,7 +124,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 .go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 /* 결과 */
 .res{display:flex;flex-direction:column;gap:6px}
-.res .r{display:grid;grid-template-columns:56px 36px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 84px;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.res .r{display:grid;grid-template-columns:56px 36px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 84px;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
 .res .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res .r .n{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .res .r .p{color:var(--muted);font-size:13px}
@@ -124,7 +140,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 footer{color:var(--muted);font-size:13px;text-align:right}
 @media (max-width:900px){.two,.stagegrid{grid-template-columns:minmax(0,1fr)}.cards.c2{grid-template-columns:minmax(0,1fr)}
   .list .r{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) 84px}.list .r .t{display:none}
-  .res .r{grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) 84px}.res .r .n,.res .r .p{display:none}}
+  .res .r{grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) 84px}.res .r .n,.res .r .p{display:none}
+  .pr{grid-template-columns:30px 50px minmax(0,1fr) 56px 72px}.pr span:nth-child(3){display:none}}
 </style>
 </head>
 <body>
@@ -192,14 +209,15 @@ footer{color:var(--muted);font-size:13px;text-align:right}
     </div>
 
     <!-- 등수 설정 -->
-    <div class="two" id="pRank" hidden>
+    <div class="two" id="pRank" hidden style="grid-template-columns:minmax(0,600px) minmax(0,1fr)">
       <section class="panel">
         <h2>행사와 등수<span id="slotInfo"></span></h2>
         <label for="evTitle">행사 이름</label><input type="text" id="evTitle" maxlength="40">
         <div class="row"><label for="rankN">몇 등까지</label>
           <div class="stepper"><button type="button" id="minus" aria-label="등수 줄이기">−</button><input type="number" id="rankN" min="1" max="10" value="5" inputmode="numeric"><button type="button" id="plus" aria-label="등수 늘리기">+</button></div></div>
-        <div class="rk head"><span>등수</span><span>상품 (안 적어도 됨)</span><span>당첨 인원</span></div>
-        <div id="rankRows" style="display:grid;gap:8px"></div>
+        <p class="hint">등수마다 추첨자와 그 사람이 뽑을 인원을 적습니다. 추첨자가 여럿이면 「추첨자 추가」로 줄을 늘리세요. 등수별 당첨 인원은 그 합계입니다.</p>
+        <div class="rk head"><span>등수</span><span>상품 · 추첨자</span><span>인원</span><span></span></div>
+        <div id="rankRows" style="display:grid;gap:12px"></div>
         <button type="button" class="primary" id="saveRanks">저장</button>
         <p class="hint" id="rankMsg" role="status"></p>
       </section>
@@ -217,15 +235,16 @@ footer{color:var(--muted);font-size:13px;text-align:right}
         <div class="stagegrid">
           <section class="panel"><canvas id="cv" width="520" height="650" role="img" aria-label="추첨 통"></canvas></section>
           <section class="panel board">
-            <div class="boardhead"><span class="rank" id="bRank">5등</span><span class="prize" id="bPrize"></span><span class="prog" id="bProg"></span></div>
+            <div class="boardhead"><span class="rank" id="bRank">5등</span><span class="prize" id="bPrize"></span><span class="drawer" id="bDrawer" hidden></span><span class="prog" id="bProg"></span></div>
             <div class="cards" id="cards" aria-live="polite"></div>
           </section>
         </div>
         <section class="panel ctrl">
-          <div class="ctrlrow"><span>등수</span><div class="seg" id="rankSeg"></div></div>
+          <div class="row"><strong>추첨 순서</strong><span class="hint">5등부터 차례로 진행합니다. 다른 줄을 누르면 그 차례로 바꿉니다.</span></div>
+          <div class="plan" id="planList"></div>
           <div class="ctrlrow"><span>인원</span><div class="seg" id="sizeSeg">
-            <button type="button" data-n="10" aria-pressed="true">10명</button><button type="button" data-n="5" aria-pressed="false">5명</button><button type="button" data-n="1" aria-pressed="false">1명</button>
-            <input type="number" id="sizeN" min="1" max="50" value="10" inputmode="numeric" aria-label="한 번에 뽑을 인원" style="width:72px;height:48px"></div></div>
+            <button type="button" data-n="0" aria-pressed="true">한 번에</button><button type="button" data-n="10" aria-pressed="false">10명씩</button><button type="button" data-n="5" aria-pressed="false">5명씩</button><button type="button" data-n="1" aria-pressed="false">1명씩</button>
+            <input type="number" id="sizeN" min="1" max="50" placeholder="직접" inputmode="numeric" aria-label="한 번에 뽑을 인원 직접 입력" style="width:76px;height:48px"></div></div>
           <div class="go"><button type="button" class="primary big" id="start">추첨 시작</button><button type="button" class="big" id="full">전체 화면</button></div>
           <div class="row"><label class="check" for="fast"><input type="checkbox" id="fast"> 빠르게 뽑기</label><span class="hint" id="drawInfo"></span></div>
         </section>
@@ -261,7 +280,7 @@ footer{color:var(--muted);font-size:13px;text-align:right}
 var $=function(id){return document.getElementById(id)},P=window.Party;
 var COLORS=[["#f6b93b","#3a2a00"],["#3b82c4","#fff"],["#e5484d","#fff"],["#7b8794","#fff"],["#3fae6a","#fff"],["#8e5bd0","#fff"]];
 var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-var store=P.create(),state=null,entries=[],winners=[],winMap={},tab="Join",selRank=0,rankTouched=false,batchN=10;
+var store=P.create(),state=null,entries=[],winners=[],winMap={},tab="Join",selRank=0,selK=0,planTouched=false,curSel=null,curDrawer="",batchN=0;
 var draft=null; // 등수 설정 편집본
 
 function show(id){["vSetup","vLogin","vLoad","vMain"].forEach(function(v){$(v).hidden=v!==id})}
@@ -276,7 +295,12 @@ function prizeOf(r){return state&&state.ranks[r-1]?state.ranks[r-1].prize:""}
 function validAt(r){return winners.filter(function(w){return w.rank===r&&!w.void}).length}
 function remAt(r){return state&&state.ranks[r-1]?Math.max(0,state.ranks[r-1].count-validAt(r)):0}
 function pool(){return entries.filter(function(e){return !winMap[e.id]})}
-function nextRank(){if(!state)return 0;for(var i=state.ranks.length;i>=1;i--)if(remAt(i)>0)return i;return 0}
+function plan(){ // 추첨 순서: 낮은 등수부터, 등수 안에서는 적은 순서대로
+  var out=[];if(!state)return out;
+  for(var r=state.ranks.length;r>=1;r--){(function(r){var v=validAt(r),cum=0,found=false;
+    state.ranks[r-1].rounds.forEach(function(rd,k){var start=cum;cum+=rd.count;var done=v>=cum,cur=!done&&!found;if(cur)found=true;
+      out.push({rank:r,k:k,drawer:rd.drawer,count:rd.count,done:done,cur:cur,rem:cur?cum-Math.max(v,start):(done?0:rd.count)})})})(r)}
+  return out}
 
 /* ---------- 시작 ---------- */
 if(P.demo)$("modeTag").hidden=false;
@@ -382,27 +406,40 @@ $("bulkGo").addEventListener("click",function(){
   addMany(list).then(function(n){if(n)$("bulk").value=""})});
 
 /* ---------- 등수 설정 ---------- */
+function numFix(inp){var v=parseInt(inp.value,10);if(!(v>=1))v=1;if(v>999)v=999;inp.value=v;return v}
 function renderRankForm(){
   if(!draft)return;$("evTitle").value=draft.title;$("rankN").value=draft.ranks.length;
   var box=$("rankRows");box.textContent="";
   draft.ranks.forEach(function(rk,i){
-    var row=el("div","rk");row.appendChild(el("span","pill",(i+1)+"등"));
-    var pr=el("input");pr.type="text";pr.id="prize"+(i+1);pr.maxLength=40;pr.value=rk.prize;pr.placeholder="상품 이름";pr.setAttribute("aria-label",(i+1)+"등 상품");
-    var ct=el("input");ct.type="number";ct.id="cnt"+(i+1);ct.min="1";ct.max="999";ct.value=rk.count;ct.inputMode="numeric";ct.setAttribute("aria-label",(i+1)+"등 당첨 인원");
+    var r=i+1,blk=el("div","rblk"),row=el("div","rk");row.appendChild(el("span","pill",r+"등"));
+    var pr=el("input");pr.type="text";pr.id="prize"+r;pr.maxLength=40;pr.value=rk.prize;pr.placeholder="상품 이름 (안 적어도 됨)";pr.setAttribute("aria-label",r+"등 상품");
     pr.addEventListener("input",function(){rk.prize=pr.value});
-    ct.addEventListener("change",function(){var v=parseInt(ct.value,10);if(!(v>=1))v=1;if(v>999)v=999;ct.value=v;rk.count=v;slotInfo()});
-    row.appendChild(pr);row.appendChild(ct);box.appendChild(row);
-  });slotInfo();
+    var tot=el("strong","tot");tot.id="tot"+r;row.appendChild(pr);row.appendChild(tot);row.appendChild(el("span"));blk.appendChild(row);
+    rk.rounds.forEach(function(rd,k){
+      var line=el("div","rk");line.appendChild(el("span","no",(k+1)+"번째"));
+      var dn=el("input");dn.type="text";dn.id="drawer"+r+"_"+(k+1);dn.maxLength=30;dn.value=rd.drawer;dn.placeholder="추첨자 (예: 병원장)";dn.setAttribute("aria-label",r+"등 "+(k+1)+"번째 추첨자");
+      var ct=el("input");ct.type="number";ct.id="cnt"+r+"_"+(k+1);ct.min="1";ct.max="999";ct.value=rd.count;ct.inputMode="numeric";ct.setAttribute("aria-label",r+"등 "+(k+1)+"번째 추첨 인원");
+      dn.addEventListener("input",function(){rd.drawer=dn.value});
+      ct.addEventListener("change",function(){rd.count=numFix(ct);sums()});
+      var del=el("button","small","빼기");del.type="button";del.disabled=rk.rounds.length<2;
+      del.addEventListener("click",function(){rk.rounds.splice(k,1);renderRankForm()});
+      line.appendChild(dn);line.appendChild(ct);line.appendChild(del);blk.appendChild(line);
+    });
+    var al=el("div","rk"),add=el("button","small add","+ 추첨자 추가");add.type="button";add.id="add"+r;add.disabled=rk.rounds.length>=20;
+    add.addEventListener("click",function(){rk.rounds.push({drawer:"",count:rk.rounds[rk.rounds.length-1].count});renderRankForm()});
+    al.appendChild(el("span"));al.appendChild(add);blk.appendChild(al);box.appendChild(blk);
+  });sums();
 }
-function slotInfo(){$("slotInfo").textContent="당첨 합계 "+draft.ranks.reduce(function(s,r){return s+r.count},0)+"명"}
-function setRankN(n){n=Math.max(1,Math.min(10,n||1));while(draft.ranks.length<n)draft.ranks.push({count:1,prize:""});draft.ranks.length=n;renderRankForm()}
+function sums(){var all=0;draft.ranks.forEach(function(rk,i){var t=rk.rounds.reduce(function(a,x){return a+x.count},0);rk.count=t;all+=t;var e=$("tot"+(i+1));if(e)e.textContent=t+"명"});
+  $("slotInfo").textContent="당첨 합계 "+all+"명"}
+function setRankN(n){n=Math.max(1,Math.min(10,n||1));while(draft.ranks.length<n)draft.ranks.push({count:1,prize:"",rounds:[{drawer:"",count:1}]});draft.ranks.length=n;renderRankForm()}
 $("rankN").addEventListener("change",function(){setRankN(parseInt($("rankN").value,10))});
 $("minus").addEventListener("click",function(){setRankN(draft.ranks.length-1)});
 $("plus").addEventListener("click",function(){setRankN(draft.ranks.length+1)});
 $("evTitle").addEventListener("input",function(){draft.title=$("evTitle").value});
 $("saveRanks").addEventListener("click",function(){
   var s=P.fixState({open:state.open,title:draft.title,ranks:draft.ranks});
-  store.saveState(s).then(function(){$("rankMsg").textContent="저장했습니다.";rankTouched=false})
+  store.saveState(s).then(function(){$("rankMsg").textContent="저장했습니다.";planTouched=false})
     .catch(function(){$("rankMsg").textContent="저장하지 못했습니다. 다시 눌러 주세요."});
 });
 twoStep($("wipe"),"접수·당첨 기록 모두 지우기","한 번 더 누르면 모두 지워집니다",function(){
@@ -421,7 +458,7 @@ function renderRes(){
   list.forEach(function(w){
     var r=el("div","r"+(w.void?" void":""));seq[w.rank]=(seq[w.rank]||0)+(w.void?0:1);
     r.appendChild(el("span","pill",w.rank+"등"));r.appendChild(el("span","n",w.void?"":seq[w.rank]));
-    r.appendChild(el("strong","",w.name));r.appendChild(el("span","",w.dept));r.appendChild(el("span","p",w.void?"취소됨":prizeOf(w.rank)));
+    r.appendChild(el("strong","",w.name));r.appendChild(el("span","",w.dept));r.appendChild(el("span","p",w.void?"취소됨":prizeOf(w.rank)));r.appendChild(el("span","p",w.drawer?"추첨 "+w.drawer:""));
     var b=el("button","small",w.void?"되돌리기":"취소");b.type="button";
     if(w.void)b.addEventListener("click",function(){store.setVoid(w.id,false)});
     else twoStep(b,"취소","취소 확정",function(){store.setVoid(w.id,true).catch(function(){topErr("취소하지 못했습니다.")})});
@@ -429,7 +466,7 @@ function renderRes(){
   });
 }
 function resultLines(sep){
-  return sortedWinners().filter(function(w){return !w.void}).map(function(w){return [w.rank+"등",prizeOf(w.rank),w.name,w.dept].join(sep)});
+  return sortedWinners().filter(function(w){return !w.void}).map(function(w){return [w.rank+"등",prizeOf(w.rank),w.name,w.dept,w.drawer||""].join(sep)});
 }
 $("copy").addEventListener("click",function(){
   var text=resultLines("\t").join("\n"),m=$("resMsg");
@@ -438,7 +475,7 @@ $("copy").addEventListener("click",function(){
 });
 $("csv").addEventListener("click",function(){
   var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
-  var lines=["등수,상품,이름,부서"].concat(sortedWinners().filter(function(w){return !w.void}).map(function(w){return [q(w.rank+"등"),q(prizeOf(w.rank)),q(w.name),q(w.dept)].join(",")}));
+  var lines=["등수,상품,이름,부서,추첨자"].concat(sortedWinners().filter(function(w){return !w.void}).map(function(w){return [q(w.rank+"등"),q(prizeOf(w.rank)),q(w.name),q(w.dept),q(w.drawer||"")].join(",")}));
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}));a.download="송년회 당첨 결과.csv";
   document.body.appendChild(a);a.click();a.remove();
 });
@@ -456,28 +493,39 @@ function fillBalls(){
     balls.push({x:V.cx+Math.cos(a)*d,y:V.cy+Math.sin(a)*d,vx:0,vy:0,r:r,c:c[0],tc:c[1]})}
 }
 function renderDrawUi(){
-  var running=phase!=="idle",seg=$("rankSeg");
+  var running=phase!=="idle";
   if(!running){
-    if(!rankTouched||!selRank||selRank>state.ranks.length)selRank=nextRank()||state.ranks.length;
-    seg.textContent="";
-    for(var i=state.ranks.length;i>=1;i--){(function(r){
-      var b=el("button","",r+"등");b.type="button";b.id="rk"+r;b.setAttribute("aria-pressed",r===selRank);
-      b.appendChild(el("small","","남음 "+remAt(r)));b.disabled=remAt(r)===0;
-      b.addEventListener("click",function(){selRank=r;rankTouched=true;renderDrawUi()});seg.appendChild(b)})(i)}
-    $("bRank").textContent=selRank+"등";$("bPrize").textContent=prizeOf(selRank);
-    $("bProg").textContent="당첨 "+validAt(selRank)+" / "+state.ranks[selRank-1].count+"명";
+    var pl=plan(),sel=null;
+    if(planTouched)sel=pl.filter(function(x){return x.rank===selRank&&x.k===selK&&x.cur})[0]||null;
+    if(!sel){planTouched=false;sel=pl.filter(function(x){return x.cur})[0]||null}
+    curSel=sel;selRank=sel?sel.rank:0;selK=sel?sel.k:0;
+    var box=$("planList"),top=box.scrollTop;box.textContent="";
+    var h=el("div","pr h");["순서","등수","상품","추첨자","인원","상태"].forEach(function(t,i){h.appendChild(el("span",i===0||i===4?"n":i===5?"s":"",t))});box.appendChild(h);
+    pl.forEach(function(x,i){
+      var row=el("button","pr"+(x===sel?" sel":"")+(x.done?" done":""));row.type="button";row.id="pl"+(i+1);
+      row.appendChild(el("span","n",i+1));row.appendChild(el("span","pill",x.rank+"등"));row.appendChild(el("span","",prizeOf(x.rank)||"—"));
+      row.appendChild(el("span","",x.drawer||"—"));row.appendChild(el("span","n",x.count+"명"));
+      row.appendChild(el("span","s",x.done?"완료":(x.cur&&x.rem<x.count?x.rem+"명 남음":(x===sel?"지금 차례":"대기"))));
+      row.disabled=!x.cur;if(x===sel)row.setAttribute("aria-current","true");
+      row.addEventListener("click",function(){selRank=x.rank;selK=x.k;planTouched=true;renderDrawUi()});box.appendChild(row)});
+    box.scrollTop=top;
+    var d=$("bDrawer");
+    if(sel){$("bRank").textContent=sel.rank+"등";$("bPrize").textContent=prizeOf(sel.rank);d.textContent="추첨 "+sel.drawer;d.hidden=!sel.drawer;
+      $("bProg").textContent="당첨 "+validAt(sel.rank)+" / "+state.ranks[sel.rank-1].count+"명"}
+    else{$("bRank").textContent="끝";$("bPrize").textContent="모든 추첨을 마쳤습니다";d.hidden=true;$("bProg").textContent=""}
     if(tab==="Draw")fillBalls();
   }
-  var can=Math.min(batchN,remAt(selRank),pool().length);
+  var rem=curSel?curSel.rem:0,can=Math.min(batchN||rem,rem,pool().length);
   Array.prototype.forEach.call($("sizeSeg").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",parseInt(b.dataset.n,10)===batchN);b.disabled=running});
-  $("sizeN").disabled=running;if(document.activeElement!==$("sizeN"))$("sizeN").value=batchN;
-  Array.prototype.forEach.call(seg.querySelectorAll("button"),function(b){if(running)b.disabled=true});
+  $("sizeN").disabled=running;if(document.activeElement!==$("sizeN"))$("sizeN").value=[0,10,5,1].indexOf(batchN)>=0?"":batchN;
+  if(running)Array.prototype.forEach.call($("planList").querySelectorAll("button"),function(b){b.disabled=true});
   $("start").disabled=running||can<1;
-  $("start").textContent=running?curRank+"등 추첨 중… "+curDone+" / "+curTotal:(can>=1?selRank+"등 "+can+"명 추첨":(pool().length?selRank+"등은 모두 뽑았습니다":"추첨할 사람이 없습니다"));
+  $("start").textContent=running?curRank+"등 추첨 중… "+curDone+" / "+curTotal:
+    (can>=1?selRank+"등 · "+(curSel.drawer?curSel.drawer+" · ":"")+can+"명 추첨":(curSel?"추첨할 사람이 없습니다":"모든 추첨을 마쳤습니다"));
   $("drawInfo").textContent="추첨 대상 "+pool().length+"명"+(state.open?" · 접수가 아직 열려 있습니다":"");
 }
 Array.prototype.forEach.call($("sizeSeg").querySelectorAll("button"),function(b){b.addEventListener("click",function(){batchN=parseInt(b.dataset.n,10);renderDrawUi()})});
-$("sizeN").addEventListener("change",function(){var v=parseInt($("sizeN").value,10);if(!(v>=1))v=1;if(v>50)v=50;batchN=v;$("sizeN").value=v;renderDrawUi()});
+$("sizeN").addEventListener("change",function(){var v=parseInt($("sizeN").value,10);if(!(v>=1)){batchN=0;renderDrawUi();return}if(v>50)v=50;batchN=v;renderDrawUi()});
 $("full").addEventListener("click",function(){
   var s=$("stage");if(document.fullscreenElement){document.exitFullscreen();return}
   if(s.requestFullscreen)s.requestFullscreen().catch(function(){topErr("이 브라우저에서는 전체 화면을 쓸 수 없습니다. F11 키를 눌러 주세요.")});
@@ -490,9 +538,8 @@ function makeCards(n){
 }
 $("start").addEventListener("click",function(){
   if(phase!=="idle"||!state)return;
-  var n=Math.min(batchN,remAt(selRank),pool().length);if(n<1)return;
-  topErr("");curRank=selRank;curTotal=n;curDone=0;queue=n;picked={};firstMix=true;trayBall=null;confetti=[];
-  $("bRank").textContent=curRank+"등";$("bPrize").textContent=prizeOf(curRank);
+  if(!curSel)return;var n=Math.min(batchN||curSel.rem,curSel.rem,pool().length);if(n<1)return;
+  topErr("");curRank=selRank;curDrawer=curSel.drawer;curTotal=n;curDone=0;queue=n;picked={};firstMix=true;trayBall=null;confetti=[];
   makeCards(n);fillBalls();beginMix();
 });
 function beginMix(){phase="mix";phaseT=0;winBall=null;renderDrawUi()}
@@ -506,7 +553,7 @@ function reveal(){
   var e=winEntry,card=$("cards").children[curDone];
   if(card){card.classList.add("on");card.querySelector("strong").textContent=e.name;card.querySelector("span").textContent=e.dept}
   var no=winners.filter(function(w){return w.rank===curRank}).length+1;
-  store.addWinner(e,curRank,no).catch(function(){topErr(e.name+" ("+e.dept+") 님의 당첨 기록을 저장하지 못했습니다. 인터넷을 확인해 주세요.")});
+  store.addWinner(e,curRank,no,curDrawer).catch(function(){topErr(e.name+" ("+e.dept+") 님의 당첨 기록을 저장하지 못했습니다. 인터넷을 확인해 주세요.")});
   trayBall={name:e.name,c:winBall.c,tc:winBall.tc};curDone++;queue--;
   if(!reduce){for(var i=0;i<40;i++){var a=-Math.PI/2+(Math.random()-0.5)*2.4,s=260+Math.random()*420;
     confetti.push({x:TRAY.x,y:TRAY.y-20,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,c:COLORS[i%6][0],w:5+Math.random()*5,sp:Math.random()*10})}}
@@ -542,7 +589,7 @@ function step(dt){
     drop={x0:winBall.x,y0:Math.max(winBall.y,V.cy+V.R-winBall.r),r0:winBall.r};trayBall=null;phase="drop";phaseT=0}}
   else if(phase==="drop"){if(phaseT>=(reduce?0.15:0.75))reveal()}
   else if(phase==="show"){if(phaseT>=(reduce?0.4:1.1*fast)){
-    if(queue>0)beginMix();else{queue=0;phase="idle";winBall=null;rankTouched=false;renderAll()}}}
+    if(queue>0)beginMix();else{queue=0;phase="idle";winBall=null;planTouched=false;renderAll()}}}
   for(i=confetti.length-1;i>=0;i--){var p=confetti[i];p.t+=dt;p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t>1.5)confetti.splice(i,1)}
 }
 function bounce(t){var n=7.5625,d=2.75;if(t<1/d)return n*t*t;if(t<2/d){t-=1.5/d;return n*t*t+.75}if(t<2.5/d){t-=2.25/d;return n*t*t+.9375}t-=2.625/d;return n*t*t+.984375}

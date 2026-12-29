@@ -17,8 +17,13 @@
     var o = { open: !!(s && s.open), title: clean((s && s.title) || DEFAULT_STATE.title, 40), ranks: [] };
     var src = (s && Array.isArray(s.ranks) && s.ranks.length) ? s.ranks : DEFAULT_STATE.ranks;
     src.slice(0, 10).forEach(function (r) {
-      var c = parseInt(r && r.count, 10); if (!(c >= 1)) c = 1; if (c > 999) c = 999;
-      o.ranks.push({ count: c, prize: clean(r && r.prize, 40) });
+      var rounds = [];
+      function num(v) { var c = parseInt(v, 10); if (!(c >= 1)) c = 1; if (c > 999) c = 999; return c; }
+      ((r && Array.isArray(r.rounds)) ? r.rounds : []).slice(0, 20).forEach(function (d) {
+        rounds.push({ drawer: clean(d && d.drawer, 30), count: num(d && d.count) });
+      });
+      if (!rounds.length) rounds.push({ drawer: "", count: num(r && r.count) }); // 추첨자별 순서가 없으면 한 번에 뽑는 것으로 봄
+      o.ranks.push({ count: rounds.reduce(function (t, x) { return t + x.count; }, 0), prize: clean(r && r.prize, 40), rounds: rounds });
     });
     return o;
   }
@@ -112,8 +117,8 @@
       var b = db.batch(); b.delete(col("entries").doc(entry.id)); b.delete(col("winners").doc(entry.id));
       if (entry.key) b.delete(col("names").doc(entry.key)); return b.commit();
     };
-    S.addWinner = function (entry, rank, no) {
-      return col("winners").doc(entry.id).set({ name: entry.name, dept: entry.dept, rank: rank, no: no, void: false, at: FV.serverTimestamp() });
+    S.addWinner = function (entry, rank, no, drawer) {
+      return col("winners").doc(entry.id).set({ name: entry.name, dept: entry.dept, rank: rank, no: no, drawer: drawer || "", void: false, at: FV.serverTimestamp() });
     };
     S.setVoid = function (id, v) { return col("winners").doc(id).update({ void: !!v }); };
     S.resetAll = function () {
@@ -166,8 +171,8 @@
       write(d); return Promise.resolve();
     };
     S.removeEntry = function (entry) { var d = read(); delete d.entries[entry.id]; delete d.winners[entry.id]; write(d); return Promise.resolve(); };
-    S.addWinner = function (entry, rank, no) {
-      var d = read(); d.winners[entry.id] = { name: entry.name, dept: entry.dept, rank: rank, no: no, void: false, at: Date.now() }; write(d); return Promise.resolve();
+    S.addWinner = function (entry, rank, no, drawer) {
+      var d = read(); d.winners[entry.id] = { name: entry.name, dept: entry.dept, rank: rank, no: no, drawer: drawer || "", void: false, at: Date.now() }; write(d); return Promise.resolve();
     };
     S.setVoid = function (id, v) { var d = read(); if (d.winners[id]) d.winners[id].void = !!v; write(d); return Promise.resolve(); };
     S.resetAll = function () { var d = read(); d.entries = {}; d.winners = {}; write(d); return Promise.resolve(); };
