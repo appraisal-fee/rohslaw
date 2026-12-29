@@ -6,51 +6,56 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null && request.auth.token.get('email', '') in ['관리자메일@example.com'];
     }
-    function isOpen() {
-      return get(/databases/$(database)/documents/party_meta/state).data.open == true;
-    }
 
-    // 행사 이름·등수 설정·접수 열림 여부: 누구나 읽고 관리자만 바꿈
-    match /party_meta/{doc} {
-      allow get: if true;
-      allow list, write: if isAdmin();
-    }
+    // 추첨 행사마다(main = 교직원, shift = 이브닝·나이트 근무자) 명단·등수·당첨 기록을 따로 둠
+    match /party/{ev} {
+      function isOpen() {
+        return get(/databases/$(database)/documents/party/$(ev)/meta/state).data.open == true;
+      }
 
-    // 접수 명단. 문서 이름은 기기마다 만든 긴 무작위 번호라서, 그 번호를 아는 기기만 자기 접수를 읽고 지울 수 있음.
-    // 전체 명단 보기는 관리자만.
-    match /party_entries/{id} {
-      allow get: if true;
-      allow list, update: if isAdmin();
-      allow create: if isAdmin() || (
-        id.size() >= 32 && isOpen()
-        && request.resource.data.keys().hasOnly(['name', 'dept', 'key', 'at'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
-        && request.resource.data.dept is string && request.resource.data.dept.size() > 0 && request.resource.data.dept.size() <= 30
-        && request.resource.data.key is string && request.resource.data.key.size() > 0 && request.resource.data.key.size() <= 60
-        && request.resource.data.at == request.time
-        && getAfter(/databases/$(database)/documents/party_names/$(request.resource.data.key)).data.id == id
-      );
-      allow delete: if isAdmin() || (
-        isOpen() && !exists(/databases/$(database)/documents/party_winners/$(id))
-      );
-    }
+      // 행사 이름·등수 설정·접수 열림 여부: 누구나 읽고 관리자만 바꿈
+      match /meta/{doc} {
+        allow get: if true;
+        allow list, write: if isAdmin();
+      }
 
-    // 이름+부서 중복 막기: 같은 이름·부서 문서가 이미 있으면 새로 만들 수 없음. 내용은 관리자만 봄.
-    match /party_names/{key} {
-      allow read, update: if isAdmin();
-      allow create: if isAdmin() || (
-        request.resource.data.keys().hasOnly(['id']) && request.resource.data.id is string
-        && getAfter(/databases/$(database)/documents/party_entries/$(request.resource.data.id)).data.key == key
-      );
-      allow delete: if isAdmin() || (
-        !existsAfter(/databases/$(database)/documents/party_entries/$(resource.data.id))
-      );
-    }
+      // 접수 명단. 문서 이름은 기기마다 만든 긴 무작위 번호라서, 그 번호를 아는 기기만 자기 접수를 읽고 지울 수 있음.
+      // 전체 명단 보기는 관리자만.
+      match /entries/{id} {
+        allow get: if true;
+        allow list, update: if isAdmin();
+        allow create: if isAdmin() || (
+          id.size() >= 32 && isOpen()
+          && request.resource.data.keys().hasOnly(['name', 'dept', 'key', 'at', 'shift'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
+          && request.resource.data.dept is string && request.resource.data.dept.size() > 0 && request.resource.data.dept.size() <= 30
+          && request.resource.data.key is string && request.resource.data.key.size() > 0 && request.resource.data.key.size() <= 60
+          && request.resource.data.get('shift', '') in ['', '이브닝', '나이트']
+          && request.resource.data.at == request.time
+          && getAfter(/databases/$(database)/documents/party/$(ev)/names/$(request.resource.data.key)).data.id == id
+        );
+        allow delete: if isAdmin() || (
+          isOpen() && !exists(/databases/$(database)/documents/party/$(ev)/winners/$(id))
+        );
+      }
 
-    // 당첨 기록: 관리자만 쓰고, 당첨자 본인 기기는 자기 것만 볼 수 있음
-    match /party_winners/{id} {
-      allow get: if true;
-      allow list, write: if isAdmin();
+      // 이름+부서 중복 막기: 같은 이름·부서 문서가 이미 있으면 새로 만들 수 없음. 내용은 관리자만 봄.
+      match /names/{key} {
+        allow read, update: if isAdmin();
+        allow create: if isAdmin() || (
+          request.resource.data.keys().hasOnly(['id']) && request.resource.data.id is string
+          && getAfter(/databases/$(database)/documents/party/$(ev)/entries/$(request.resource.data.id)).data.key == key
+        );
+        allow delete: if isAdmin() || (
+          !existsAfter(/databases/$(database)/documents/party/$(ev)/entries/$(resource.data.id))
+        );
+      }
+
+      // 당첨 기록: 관리자만 쓰고, 당첨자 본인 기기는 자기 것만 볼 수 있음
+      match /winners/{id} {
+        allow get: if true;
+        allow list, write: if isAdmin();
+      }
     }
   }
 }

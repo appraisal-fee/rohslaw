@@ -23,6 +23,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 h1{font-size:26px;margin:0;overflow-wrap:anywhere}
 h2{font-size:18px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 h2 span{font-size:13px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.evsw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.evsw a{display:inline-flex;align-items:center;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:var(--field);color:var(--muted);text-decoration:none;font-size:14px}
+.evsw a[aria-current="page"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .badge{border:1px dashed var(--line);border-radius:8px;padding:2px 8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;display:flex;flex-direction:column;gap:14px}
@@ -151,9 +154,11 @@ footer{color:var(--muted);font-size:13px;text-align:right}
     <div class="who"><span class="badge" id="modeTag" hidden>연습 모드 · 예시 명단</span><span id="whoMail"></span><button type="button" class="small" id="logout" hidden>나가기</button></div>
   </header>
 
+  <nav class="evsw" id="evsw" aria-label="추첨 행사 고르기"><span class="hint">추첨 행사</span></nav>
+
   <section class="panel" id="vSetup" hidden>
     <h2>아직 저장 서버가 연결되지 않았습니다</h2>
-    <p class="hint">파이어베이스 설정을 넣으면 실제 접수와 추첨을 할 수 있습니다. 그 전에는 연습 모드에서 예시 명단 520명으로 화면과 추첨 흐름을 미리 볼 수 있습니다.</p>
+    <p class="hint">파이어베이스 설정을 넣으면 실제 접수와 추첨을 할 수 있습니다. 그 전에는 연습 모드에서 예시 명단으로 화면과 추첨 흐름을 미리 볼 수 있습니다.</p>
     <div class="btns"><button type="button" class="primary" id="goDemo">연습 모드로 열어 보기</button></div>
   </section>
 
@@ -183,7 +188,7 @@ footer{color:var(--muted);font-size:13px;text-align:right}
       <section class="panel">
         <h2>접수 QR<span id="openTag"></span></h2>
         <div class="qrbox"><canvas id="qr" width="600" height="600" role="img" aria-label="접수 화면으로 가는 QR 코드"></canvas><div class="url" id="joinUrl"></div></div>
-        <div class="count"><span id="cnt">0</span><small> 명 접수</small></div>
+        <div class="count"><span id="cnt">0</span><small id="cntOf"> 명 접수</small></div>
         <button type="button" class="primary big" id="toggleOpen">접수 열기</button>
         <button type="button" id="qrBig">QR 크게 띄우기</button>
         <p class="hint">추첨을 시작하기 전에 접수를 마감해 두면 추첨 도중에 명단이 바뀌지 않습니다.</p>
@@ -213,6 +218,9 @@ footer{color:var(--muted);font-size:13px;text-align:right}
       <section class="panel">
         <h2>행사와 등수<span id="slotInfo"></span></h2>
         <label for="evTitle">행사 이름</label><input type="text" id="evTitle" maxlength="40">
+        <div class="row"><label for="limitN">접수 정원</label>
+          <div class="stepper"><input type="number" id="limitN" min="1" max="5000" value="1000" inputmode="numeric" style="width:96px"><span>명</span></div></div>
+        <p class="hint">접수 인원이 정원에 이르면 이 관리자 화면이 접수를 자동으로 마감합니다. 접수받는 동안 이 화면을 켜 두세요.</p>
         <div class="row"><label for="rankN">몇 등까지</label>
           <div class="stepper"><button type="button" id="minus" aria-label="등수 줄이기">−</button><input type="number" id="rankN" min="1" max="10" value="5" inputmode="numeric"><button type="button" id="plus" aria-label="등수 늘리기">+</button></div></div>
         <p class="hint">등수마다 추첨자와 그 사람이 뽑을 인원을 적습니다. 추첨자가 여럿이면 「추첨자 추가」로 줄을 늘리세요. 등수별 당첨 인원은 그 합계입니다.</p>
@@ -310,7 +318,9 @@ else{
     if(store.email)enter();else show("vLogin");
   }).catch(function(){$("loadMsg").textContent="연결하지 못했습니다. 인터넷을 확인하고 화면을 새로 고쳐 주세요."});
 }
-$("goDemo").addEventListener("click",function(){location.search="?demo=1"});
+$("goDemo").addEventListener("click",function(){location.search=P.query(P.event.id,true)});
+P.events.forEach(function(ev){var a=el("a","",ev.label);a.href="admin.html"+P.query(ev.id,P.demo);a.id="ev_"+ev.id;if(ev.id===P.event.id)a.setAttribute("aria-current","page");$("evsw").appendChild(a)});
+$("title").textContent=P.event.title;
 $("loginForm").addEventListener("submit",function(e){
   e.preventDefault();$("lgo").disabled=true;$("lmsg").textContent="확인하는 중입니다…";
   store.login($("lmail").value.trim(),$("lpw").value).then(enter).catch(function(x){$("lmsg").textContent=(x&&x.code==="auth/network-request-failed")?"연결하지 못했습니다. 인터넷을 확인해 주세요.":"메일이나 비밀번호가 맞지 않습니다."})
@@ -332,14 +342,15 @@ function enter(){
     state=s;gotS=true;if(!draft)draft=JSON.parse(JSON.stringify(s));first();if(gotE)renderAll()},denied));
   unsub.push(store.watchEntries(function(list){
     entries=list.sort(function(a,b){return a.at-b.at});gotE=true;first();
-    if(P.demo&&!entries.length&&!enter.seeded){enter.seeded=true;store.seedSample(520)}
+    if(P.demo&&!entries.length&&!enter.seeded){enter.seeded=true;store.seedSample(P.event.shifts?180:520,P.event.shifts)}
+    autoClose();
     if(gotS)renderSoon()},denied));
   unsub.push(store.watchWinners(function(list){winners=list;winMap={};list.forEach(function(w){winMap[w.id]=w});if(gotS&&gotE)renderSoon()},denied));
 }
 var soon=0;function renderSoon(){if(soon)return;soon=setTimeout(function(){soon=0;renderAll()},300)}
 
 function renderAll(){
-  if(!state)return;
+  if(!state)return;autoClose();
   $("title").textContent=state.title;document.title=state.title+" 관리";$("qrTitle").textContent=state.title;
   renderJoin();renderDrawUi();renderRes();
 }
@@ -351,7 +362,13 @@ function setTab(t){tab=t;TABS.forEach(function(x){$("tab"+x).setAttribute("aria-
 TABS.forEach(function(x){$("tab"+x).addEventListener("click",function(){setTab(x)})});
 
 /* ---------- 접수 ---------- */
-var joinUrl=location.href.replace(/admin\.html.*$/,"").replace(/[?#].*$/,"")+(P.demo?"?demo=1":"");
+var joinUrl=location.href.replace(/admin\.html.*$/,"").replace(/[?#].*$/,"")+P.query(P.event.id,P.demo);
+var closing=false;
+function autoClose(){ // 정원이 차면 접수를 닫는다
+  if(!state||!state.open||closing||entries.length<state.limit)return;closing=true;
+  var s=JSON.parse(JSON.stringify(state));s.open=false;
+  store.saveState(s).then(function(){topErr("접수 정원 "+state.limit.toLocaleString()+"명이 차서 접수를 마감했습니다.")}).catch(function(){}).then(function(){closing=false});
+}
 function drawQr(cv){
   var q=qrcode(0,"M");q.addData(joinUrl);q.make();
   var n=q.getModuleCount(),m=4,c=cv.getContext("2d"),s=cv.width/(n+m*2);
@@ -363,11 +380,14 @@ $("joinUrl").textContent=joinUrl;
 $("qrBig").addEventListener("click",function(){$("qrFull").hidden=false});
 $("qrClose").addEventListener("click",function(){$("qrFull").hidden=true});
 $("toggleOpen").addEventListener("click",function(){
-  if(!state)return;var s=JSON.parse(JSON.stringify(state));s.open=!s.open;
+  if(!state)return;
+  if(!state.open&&entries.length>=state.limit){topErr("접수 정원 "+state.limit.toLocaleString()+"명이 이미 찼습니다. 더 받으려면 등수 설정에서 접수 정원을 늘려 주세요.");return}
+  topErr("");var s=JSON.parse(JSON.stringify(state));s.open=!s.open;
   store.saveState(s).catch(function(){topErr("접수 상태를 바꾸지 못했습니다. 다시 눌러 주세요.")});
 });
 function renderJoin(){
-  $("cnt").textContent=entries.length;$("cnt2").textContent=entries.length;
+  $("cnt").textContent=entries.length.toLocaleString();$("cnt2").textContent=entries.length.toLocaleString();
+  $("cntOf").textContent=" / "+state.limit.toLocaleString()+"명 접수";
   $("openTag").textContent=state.open?"접수 받는 중":"접수 닫힘";
   var b=$("toggleOpen");b.textContent=state.open?"접수 마감하기":"접수 열기";b.className=state.open?"big":"primary big";
   renderList();
@@ -375,13 +395,13 @@ function renderJoin(){
 function renderList(){
   var q=P.norm($("q").value),box=$("list"),rows=entries.slice().reverse();
   if(q)rows=rows.filter(function(e){return P.norm(e.name+e.dept).indexOf(q)>=0});
-  $("listInfo").textContent=q?rows.length+"명 찾음":"최근 접수가 위";
+  $("listInfo").textContent=q?rows.length+"명 찾음":(rows.length>200?"최근 200명만 보임 · 나머지는 찾기로":"최근 접수가 위");
   var top=box.scrollTop;box.textContent="";
   if(!rows.length){box.appendChild(el("div","empty",q?"찾는 사람이 없습니다.":"아직 접수한 사람이 없습니다."));return}
   var h=el("div","r h");["번호","이름","부서","시각",""].forEach(function(t,i){h.appendChild(el("span",i===0?"n":i===3?"t":"",t))});box.appendChild(h);
   var total=entries.length,idx={};entries.forEach(function(e,i){idx[e.id]=i+1});
-  rows.slice(0,700).forEach(function(e){
-    var r=el("div","r");r.appendChild(el("span","n",idx[e.id]));r.appendChild(el("span","",e.name));r.appendChild(el("span","",e.dept));
+  rows.slice(0,200).forEach(function(e){
+    var r=el("div","r");r.appendChild(el("span","n",idx[e.id]));r.appendChild(el("span","",e.name));r.appendChild(el("span","",P.deptText(e)));
     r.appendChild(el("span","t",hhmm(e.at)));
     var w=winMap[e.id];
     if(w&&!w.void){r.appendChild(el("span","pill",w.rank+"등"))}
@@ -396,7 +416,10 @@ function addMany(list){
   list.forEach(function(x){var name=P.clean(x.name,20),dept=P.clean(x.dept,30),k=P.keyOf(name,dept);
     if(!P.norm(name)||!P.norm(dept))return;if(seen[k]){dup++;return}seen[k]=1;ok.push({name:name,dept:dept})});
   if(!ok.length){$("addMsg").textContent=dup?"이미 접수된 사람입니다.":"이름과 부서를 모두 적어 주세요.";return Promise.resolve(0)}
-  return store.addEntries(ok).then(function(){$("addMsg").textContent=ok.length+"명을 넣었습니다."+(dup?" 이미 있는 "+dup+"명은 건너뛰었습니다.":"");return ok.length})
+  var room=Math.max(0,state.limit-entries.length),over=Math.max(0,ok.length-room);
+  if(!room){$("addMsg").textContent="접수 정원 "+state.limit.toLocaleString()+"명이 찼습니다.";return Promise.resolve(0)}
+  if(over)ok=ok.slice(0,room);
+  return store.addEntries(ok).then(function(){$("addMsg").textContent=ok.length+"명을 넣었습니다."+(dup?" 이미 있는 "+dup+"명은 건너뛰었습니다.":"")+(over?" 정원이 차서 "+over+"명은 넣지 못했습니다.":"");return ok.length})
     .catch(function(){$("addMsg").textContent="넣지 못했습니다. 다시 눌러 주세요.";return 0});
 }
 $("addForm").addEventListener("submit",function(e){e.preventDefault();
@@ -408,7 +431,7 @@ $("bulkGo").addEventListener("click",function(){
 /* ---------- 등수 설정 ---------- */
 function numFix(inp){var v=parseInt(inp.value,10);if(!(v>=1))v=1;if(v>999)v=999;inp.value=v;return v}
 function renderRankForm(){
-  if(!draft)return;$("evTitle").value=draft.title;$("rankN").value=draft.ranks.length;
+  if(!draft)return;$("evTitle").value=draft.title;$("rankN").value=draft.ranks.length;$("limitN").value=draft.limit;
   var box=$("rankRows");box.textContent="";
   draft.ranks.forEach(function(rk,i){
     var r=i+1,blk=el("div","rblk"),row=el("div","rk");row.appendChild(el("span","pill",r+"등"));
@@ -437,8 +460,9 @@ $("rankN").addEventListener("change",function(){setRankN(parseInt($("rankN").val
 $("minus").addEventListener("click",function(){setRankN(draft.ranks.length-1)});
 $("plus").addEventListener("click",function(){setRankN(draft.ranks.length+1)});
 $("evTitle").addEventListener("input",function(){draft.title=$("evTitle").value});
+$("limitN").addEventListener("change",function(){var v=parseInt($("limitN").value,10);if(!(v>=1))v=1000;if(v>5000)v=5000;$("limitN").value=v;draft.limit=v});
 $("saveRanks").addEventListener("click",function(){
-  var s=P.fixState({open:state.open,title:draft.title,ranks:draft.ranks});
+  var s=P.fixState({open:state.open,title:draft.title,limit:draft.limit,ranks:draft.ranks});
   store.saveState(s).then(function(){$("rankMsg").textContent="저장했습니다.";planTouched=false})
     .catch(function(){$("rankMsg").textContent="저장하지 못했습니다. 다시 눌러 주세요."});
 });
@@ -458,7 +482,7 @@ function renderRes(){
   list.forEach(function(w){
     var r=el("div","r"+(w.void?" void":""));seq[w.rank]=(seq[w.rank]||0)+(w.void?0:1);
     r.appendChild(el("span","pill",w.rank+"등"));r.appendChild(el("span","n",w.void?"":seq[w.rank]));
-    r.appendChild(el("strong","",w.name));r.appendChild(el("span","",w.dept));r.appendChild(el("span","p",w.void?"취소됨":prizeOf(w.rank)));r.appendChild(el("span","p",w.drawer?"추첨 "+w.drawer:""));
+    r.appendChild(el("strong","",w.name));r.appendChild(el("span","",P.deptText(w)));r.appendChild(el("span","p",w.void?"취소됨":prizeOf(w.rank)));r.appendChild(el("span","p",w.drawer?"추첨 "+w.drawer:""));
     var b=el("button","small",w.void?"되돌리기":"취소");b.type="button";
     if(w.void)b.addEventListener("click",function(){store.setVoid(w.id,false)});
     else twoStep(b,"취소","취소 확정",function(){store.setVoid(w.id,true).catch(function(){topErr("취소하지 못했습니다.")})});
@@ -466,7 +490,7 @@ function renderRes(){
   });
 }
 function resultLines(sep){
-  return sortedWinners().filter(function(w){return !w.void}).map(function(w){return [w.rank+"등",prizeOf(w.rank),w.name,w.dept,w.drawer||""].join(sep)});
+  return sortedWinners().filter(function(w){return !w.void}).map(function(w){return [w.rank+"등",prizeOf(w.rank),w.name,w.dept,w.shift||"",w.drawer||""].join(sep)});
 }
 $("copy").addEventListener("click",function(){
   var text=resultLines("\t").join("\n"),m=$("resMsg");
@@ -475,8 +499,8 @@ $("copy").addEventListener("click",function(){
 });
 $("csv").addEventListener("click",function(){
   var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
-  var lines=["등수,상품,이름,부서,추첨자"].concat(sortedWinners().filter(function(w){return !w.void}).map(function(w){return [q(w.rank+"등"),q(prizeOf(w.rank)),q(w.name),q(w.dept),q(w.drawer||"")].join(",")}));
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}));a.download="송년회 당첨 결과.csv";
+  var lines=["등수,상품,이름,부서,근무,추첨자"].concat(sortedWinners().filter(function(w){return !w.void}).map(function(w){return [q(w.rank+"등"),q(prizeOf(w.rank)),q(w.name),q(w.dept),q(w.shift||""),q(w.drawer||"")].join(",")}));
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}));a.download=(P.event.id==="main"?"송년회 당첨 결과":"송년회 당첨 결과 "+P.event.label.replace(/[^\p{L}\p{N} ]/gu," ")).trim()+".csv";
   document.body.appendChild(a);a.click();a.remove();
 });
 
@@ -551,9 +575,9 @@ function pick(){
 }
 function reveal(){
   var e=winEntry,card=$("cards").children[curDone];
-  if(card){card.classList.add("on");card.querySelector("strong").textContent=e.name;card.querySelector("span").textContent=e.dept}
+  if(card){card.classList.add("on");card.querySelector("strong").textContent=e.name;card.querySelector("span").textContent=P.deptText(e)}
   var no=winners.filter(function(w){return w.rank===curRank}).length+1;
-  store.addWinner(e,curRank,no,curDrawer).catch(function(){topErr(e.name+" ("+e.dept+") 님의 당첨 기록을 저장하지 못했습니다. 인터넷을 확인해 주세요.")});
+  store.addWinner(e,curRank,no,curDrawer).catch(function(){topErr(e.name+" ("+P.deptText(e)+") 님의 당첨 기록을 저장하지 못했습니다. 인터넷을 확인해 주세요.")});
   trayBall={name:e.name,c:winBall.c,tc:winBall.tc};curDone++;queue--;
   if(!reduce){for(var i=0;i<40;i++){var a=-Math.PI/2+(Math.random()-0.5)*2.4,s=260+Math.random()*420;
     confetti.push({x:TRAY.x,y:TRAY.y-20,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,c:COLORS[i%6][0],w:5+Math.random()*5,sp:Math.random()*10})}}
