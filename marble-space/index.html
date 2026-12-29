@@ -366,7 +366,7 @@ body.fill .top button{min-width:0;min-height:30px;padding:3px 7px;font-size:11.5
 
 <script>
 'use strict';
-const N=80, COLORS=['#e5484d','#2f6fed','#12a150','#e8a100'], GROUP=['#8fb6e8','#7fc8c0','#9ccb7c','#d7c95c','#f0a95e','#ee8a8a','#c59be6','#8d9bea'], GNAME=["지구 둘레","달","태양 가까이","화성","목성","토성","먼 행성","별과 은하"];
+let N=80;const COLORS=['#e5484d','#2f6fed','#12a150','#e8a100'], GROUP=['#8fb6e8','#7fc8c0','#9ccb7c','#d7c95c','#f0a95e','#ee8a8a','#c59be6','#8d9bea'], GNAME=["지구 둘레","달","태양 가까이","화성","목성","토성","먼 행성","별과 은하"];
 const ANIMALS=['🐶','🐱','🐰','🐼','🦊','🐯','🐸','🐧','🦄','🐲','🤖','👑'];
 const TOKENS=[["우주선",["🚀","🛸","🛰️","👨‍🚀","👩‍🚀","👽","🌍","🌙","🪐","☄️","⭐","🌟","🔭","🤖","👾"]],["비행기·배",["✈️","🛩️","🚁","🚢","⛵","🚤","🎈"]],["기차·자동차",["🚂","🚄","🚗","🚕","🚙","🚌","🚓","🚒","🚜","🏎️","🏍️","🚲"]],["말·동물",["🐴","🦄","🐶","🐱","🐰","🐼","🦊","🐯","🐸","🐧","🐲","🐢","🦖"]]];
 const KIND={start:'출발',city:'도시',trans:'탈것',card:'행운',gift:'기부',island:'블랙홀',fund:'기금',warp:'이동',tax:'세금',invest:'투자'};
@@ -421,7 +421,7 @@ function cmpQ(){let a=Math.floor(Math.random()*8),b;do{b=Math.floor(Math.random(
 function retryQ(){if(!F2('retry')||!SPEED)return null;const w=book().w;if(!w||!w.length||Math.random()>=.3)return null;const it=w[Math.floor(Math.random()*w.length)];return[it[0],it[1],it[2],'🔁 다시 풀기',it[3],1]}
 function wrongSave(z){if(!F2('retry')||!SPEED||/^\d+ [+−×÷]/.test(z[0])||z[3].startsWith('🗺️'))return;const b=book();b.w=b.w||[];if(!b.w.some(x=>x[0]===z[0])){b.w.push([z[0],z[1],z[2],z[4]||'']);if(b.w.length>30)b.w.shift()}bookSave()}
 function rightSave(z){const b=book();if(b.w&&b.w.some(x=>x[0]===z[0])){b.w=b.w.filter(x=>x[0]!==z[0]);bookSave()}}
-function mapQ(){const ix=k0=>G.sw&&G.sw[k0]!==undefined?G.sw[k0]:k0,ks=Object.keys(MAPPTS).filter(k0=>S(ix(k0)).t==='city'),k0=pickOne(ks),nm=S(ix(k0)).name;let o;do{o=S(ix(pickOne(ks))).name}while(o===nm);G.mq=k0;drawMap();return['지도에서 빨갛게 깜빡이는 곳은 어디일까요?',nm,o,'🗺️ 지도 퀴즈',INFO[nm]]}
+function mapQ(){const ix=k0=>bi(+k0),ks=Object.keys(MAPPTS).filter(k0=>ix(k0)>=0&&S(ix(k0)).t==='city'),k0=pickOne(ks),nm=S(ix(k0)).name;let o;do{o=S(ix(pickOne(ks))).name}while(o===nm);G.mq=k0;drawMap();return['지도에서 빨갛게 깜빡이는 곳은 어디일까요?',nm,o,'🗺️ 지도 퀴즈',INFO[nm]]}
 function qpick(){const cs=[[QUIZ,'🪐 태양계 퀴즈','e'],[QUIZ2,'🚀 우주 탐사 퀴즈','l']];if(F2('hist'))cs.push([QUIZ3,'✨ 별·은하 퀴즈','h']);if(F2('kor')&&QUIZ4.length)cs.push([QUIZ4,'📖 국어 퀴즈','k']);XQ.forEach(x=>{if(F2(x[0]))cs.push([x[3],x[1],x[2]])});if(TH==='s'&&F2('cmp'))cs.push('cmp');if(F2('math'))cs.push(null);
   const c=pickOne(cs);if(!c)return mathQ(false);if(c==='cmp')return cmpQ();G.qz=(G.qz||[]).filter(x=>typeof x==='string');let left=c[0].map((_,k)=>k).filter(k=>!G.qz.includes(c[2]+k));if(!left.length){G.qz=G.qz.filter(x=>x[0]!==c[2]);left=c[0].map((_,k)=>k)}const k=pickOne(left);G.qz.push(c[2]+k);const it=c[0][k];return[it[0],it[1],it[2],c[1],it[3]]}
 const CARDS=[
@@ -460,7 +460,7 @@ let opt=Object.assign({snd:true,tts:false,stag:true},store.get('uju.opt')||{});
 if(!opt.lv3){opt.lv3=1;opt.level='all';opt.custom={};store.set('uju.opt',opt)}
 let setup=[{name:'나',kind:'h',e:'🚀'},{name:'컴퓨터',kind:'a',e:'🛸'},{name:'',kind:'x',e:'🛰️'},{name:'',kind:'x',e:'👨‍🚀'}];
 
-function okCfg(c){return c&&c.v===6&&Array.isArray(c.spaces)&&c.spaces.length===N&&c.spaces.every((s,i)=>s&&s.t===DEF.spaces[i].t)}
+function okCfg(c){return c&&c.v===6&&Array.isArray(c.spaces)&&c.spaces.length===80&&c.spaces.every((s,i)=>s&&s.t===DEF.spaces[i].t)}
 function fixCfg(c){if(c.title==='우리나라 한 바퀴'||c.title==='출발 팔도 여행')c.title=DEF.title;c.spaces.forEach((s,i)=>{if(!s.e)s.e=DEF.spaces[i].e;if(s.lot===undefined)s.lot=DEF.spaces[i].lot});return c}
 document.addEventListener('gesturestart',e=>{if(document.documentElement.classList.contains('play'))e.preventDefault()});
 function show(id){document.documentElement.classList.toggle('play',id==='play');for(const s of['home','edit','play'])$(s).classList.toggle('hide',s!==id);window.scrollTo(0,0)}
@@ -529,7 +529,7 @@ function drawHome(){
   $('ruleList').innerHTML=[
    `돈은 각자의 <b>탐사 카드</b>로 결제됩니다(시작 화면에서 현금이 오가는 모습으로 바꿀 수 있습니다). 처음 잔액은 ${won(cfg.startMoney)}입니다.`,
    '주인 없는 탐사지·탈것에 서면 살 수 있습니다. 살 때 📡 관측소·🛰️ 연구 기지·🌃 우주 도시까지 한 번에 지을 수 있고, 내 탐사지에 다시 서면 더 올릴 수 있습니다.',
-   '판 모양은 시작 화면에서 사각형·오각형·육각형·팔각형 가운데 고릅니다(기본 팔각형). 팔각형에서는 변마다 한 지역(지구 둘레·달·태양 가까이·화성·목성·토성·먼 행성·별과 은하)가 10칸씩이고, 어느 모양이든 모두 80칸입니다. 지역마다 탐사지 7곳과 탈것 1곳, 행운 카드가 있습니다. 칸을 누르면 값과 통행료가 보입니다.',
+   '판 모양은 시작 화면에서 사각형·오각형·육각형·팔각형 가운데 고릅니다(기본 팔각형). 팔각형에서는 변마다 한 지역(지구 둘레·달·태양 가까이·화성·목성·토성·먼 행성·별과 은하)가 10칸씩 모두 80칸입니다. 사각형·오각형·육각형도 변마다 10칸씩(40·50·60칸)이며, 판마다 나오는 지역이 달라집니다. 지역마다 탐사지 7곳과 탈것 1곳, 행운 카드가 있습니다. 칸을 누르면 값과 통행료가 보입니다.',
    '<b>버는 길</b> — 통행료, 내 땅에 설 때 자원 수입, 결제액의 5% 포인트 캐시백, 블랙홀 아르바이트, 탐사 기금, 행운 카드.',
    '<b>내는 길</b> — 통행료, 궤도세, 기지 한 단계마다 재산세 2만(월급날), 대출 이자, 행운 카드의 생활비.',
    '<b>🏦 대출과 금리</b> — 돈이 모자라면 살 때 값의 60%까지 은행 대출이 되고, 급할 때는 마이너스 통장(50만까지)이 자동으로 쓰입니다. 월급날마다 금리만큼 이자를 내며, 금리는 5%·10%·20% 사이에서 뉴스에 따라 바뀝니다. 내 차례에 갚을 수 있습니다.',
@@ -572,19 +572,21 @@ $('bStart').onclick=()=>{
   if(ps.length<2){$('bStart').textContent='참가자를 2명 이상 정해 주세요';setTimeout(()=>$('bStart').textContent='새 게임 시작',1500);return}
   G={players:ps.map(newPlayer),own:{},turn:0,round:1,fund:0,log:[],over:null,dice:[0,0],ev:null,evNew:false,hist:[],sec:0,rate:1,shape:+opt.shape||8,F:effF(),mods:[],ai:opt.ai||'normal',table:!!opt.table,fill:!!opt.fill,lite:!!opt.lite,stag:!!opt.stag,team:!!opt.team&&ps.length===4,cell:opt.cell||'hex',qf:opt.qf||'std',seat:!!opt.seat,one:!!opt.one};if((G.shape===1||G.stag)&&(G.table||G.fill))G.one=true;
   G.cfg=clone(cfg);fixCfg(G.cfg);
+  if([4,5,6].includes(G.shape)){const rest=[1,3,5,6,7].sort(()=>Math.random()-.5).slice(0,G.shape-3);G.reg=[0,2,4].concat(rest).sort((a,b)=>a-b);G.cfg.spaces=G.reg.flatMap(r=>G.cfg.spaces.slice(r*10,r*10+10));G.log.push('이번 판 지역: '+G.reg.map(r=>GNAME[r]).join(' → '))}
+  N=G.cfg.spaces.length;
   if(F2('first')&&!G.team){const rs=G.players.map(()=>rnd()+rnd()+Math.random()*.5);const od=G.players.map((p,k)=>k).sort((a,b)=>rs[b]-rs[a]);G.log.push('순서 정하기: '+od.map(k=>`${G.players[k].name} ${Math.floor(rs[k])}`).join(' → '));G.first=od.map(k=>`${G.players[k].e} ${G.players[k].name} (${Math.floor(rs[k])})`);G.players=od.map(k=>G.players[k])}
-  if(F2('corner')&&G.shape!==8){G.sw={};for(let k=1;k<G.shape;k++){const v=Math.round(N*k/G.shape),c=Math.floor(v/10)*10,sp=G.cfg.spaces,buyv=sp[v].t==='city'||sp[v].t==='trans',buyc=sp[c].t==='city'||sp[c].t==='trans';if(v!==c&&!buyc&&(buyv||sp[v].t==='card')){[sp[v],sp[c]]=[sp[c],sp[v]];G.sw[v]=c}}}
+  if(0){G.sw={};for(let k=1;k<G.shape;k++){const v=Math.round(N*k/G.shape),c=Math.floor(v/10)*10,sp=G.cfg.spaces,buyv=sp[v].t==='city'||sp[v].t==='trans',buyc=sp[c].t==='city'||sp[c].t==='trans';if(v!==c&&!buyc&&(buyv||sp[v].t==='card')){[sp[v],sp[c]]=[sp[c],sp[v]];G.sw[v]=c}}}
   goFull(G.fill);voice(opt.voice);
   const cs=G.cfg.spaces.map((x,i)=>x.t==='city'?i:-1).filter(i=>i>=0).sort(()=>Math.random()-.5);
   G.players.forEach((p,k)=>{p.home=cs[k];G.log.push(`${p.name} 님의 고향은 ${G.cfg.spaces[cs[k]].name}입니다.`)});
-  const ms=[{k:'do',g:Math.floor(Math.random()*8)},{k:'do',g:Math.floor(Math.random()*8)},{k:'trans'},{k:'resort'},{k:'don'},{k:'city'}].sort(()=>Math.random()-.5);
+  const ms=[{k:'do',g:pickOne(REG())},{k:'do',g:pickOne(REG())},{k:'trans'},{k:'resort'},{k:'city'}].concat(G.cfg.spaces.some(x=>x.t==='gift')?[{k:'don'}]:[{k:'trans'}]).sort(()=>Math.random()-.5);
   if(F2('mods')){const pool=Object.keys(MODS).filter(k=>!MODREQ[k]||F(MODREQ[k])).sort(()=>Math.random()-.5),n=3+Math.floor(Math.random()*3);for(const k of pool){if(G.mods.length>=n)break;if((k==='halfRent'&&G.mods.includes('rentUp'))||(k==='rentUp'&&G.mods.includes('halfRent')))continue;G.mods.push(k)}G.mods.forEach(k=>G.log.push(`이번 판 규칙: ${MODS[k][1]} — ${MODS[k][2]}`))}
   if(F2('jobs')){const js=Object.keys(JOBS).sort(()=>Math.random()-.5);G.players.forEach((p,k)=>{p.job=js[k];G.log.push(`${p.name} 님의 직업: ${JOBS[p.job][1]} (${JOBS[p.job][2]})`)})}
   G.players.forEach(p=>{if(kidOn(p))p.kf=1});
   if(F('mission'))G.players.forEach((p,k)=>{p.ms=ms[k];G.log.push(`${p.name} 님의 미션: ${msText(p.ms)}`)});
   begin();
 };
-const savedGame=()=>{const s=lastSave||store.get('uju.game');return s&&s.players&&s.cfg&&s.cfg.spaces&&s.cfg.spaces.length===N?s:null};
+const savedGame=()=>{const s=lastSave||store.get('uju.game');return s&&s.players&&s.cfg&&s.cfg.spaces&&s.cfg.spaces.length===([4,5,6].includes(s.shape)?s.shape*10:80)?s:null};
 $('bResume').onclick=()=>{const s=savedGame();if(s){G=clone(s);goFull(G.fill);voice(opt.voice);begin()}};
 let VR=null,vrOn=false;
 const vnorm=x=>x.replace(/[^가-힣0-9a-zA-Z]/g,'');
@@ -678,7 +680,9 @@ function buildGeo(n,stag){
   out.stg=!!stag;out.cx=cx;out.cy=cy;out.ia=ap-D;out.outer=pg(O);out.inner=pg(I);return out;
 }
 const S=i=>G.cfg.spaces[i];
-const grp=i=>Math.floor(i/10);
+const REG=()=>G&&G.reg||[0,1,2,3,4,5,6,7];
+const grp=i=>REG()[Math.floor(i/10)];
+const bi=k0=>{const r=REG().indexOf(Math.floor(k0/10));return r<0?-1:r*10+k0%10};
 const cost=i=>Math.max(1,Math.round(S(i).price*0.5));
 const PV=(i,g)=>F2('prov')&&S(i).t==='city'&&grp(i)===g;
 function prog(){const c=G.cfg;return c.timeLimit?(G.sec||0)/(c.timeLimit*60):c.maxRounds?G.round/c.maxRounds:Math.min(1,G.round/30)}
@@ -692,7 +696,7 @@ function rent(i){if(G.ecl&&G.ecl>=G.round)return 0;const r=rent0(i);if(!r)return
 function rent0(i){const o=G.own[i],s=S(i);if(!o)return 0;
   if(s.t==='trans'){if(G.ev&&G.ev.k==='free')return 0;const k=Object.keys(G.own).filter(j=>G.own[j].p===o.p&&S(j).t==='trans').length;return Math.max(1,Math.round(s.price*0.15*k))}
   return Math.max(1,Math.round(s.price*RENT[o.lv]))*(G.ev&&G.ev.k==='fest'&&G.ev.g===grp(i)?2:1)*(mono(o.p,grp(i))?1.5:1)*(o.re?2:1)*(o.gx?1.5:1)*(fin()?2:1)|0}
-function mono(pl,g){let n=0;for(let j=g*10;j<g*10+10;j++)if(S(j).t==='city'&&G.own[j]&&G.own[j].p===pl)n++;return n>=4}
+function mono(pl,g){let n=0;for(let j=0;j<N;j++)if(grp(j)===g&&S(j).t==='city'&&G.own[j]&&G.own[j].p===pl)n++;return n>=4}
 function homeOf(i){const p=G.players.find(q=>q.home===i&&!q.out);return p?`<span class="em">🏡</span>`:''}
 function infoText(){const c=G.cfg,a=[c.maxRounds?`${Math.min(G.round,c.maxRounds)} / ${c.maxRounds}바퀴`:`${G.round}바퀴`];if(c.timeLimit){const left=c.timeLimit*60-(G.sec||0);a.push(left>0?`남은 시간 ${Math.ceil(left/60)}분`:'마지막 바퀴')}a.push(`금리 ${rate()}%`,`기금 ${won(G.fund)}`);return a.join(' · ')}
 setInterval(()=>{if(G&&!G.over&&!$('play').classList.contains('hide')&&document.visibilityState==='visible'){G.sec=(G.sec||0)+1;const m=$('mInfo');if(m)m.textContent=infoText()}},1000);
@@ -720,7 +724,7 @@ const SEAT={2:['b','t'],3:['b','r','t'],4:['b','r','t','l']},SEATXY={b:[0,1],t:[
 function buildBoard(){
   $('board').after($('act'));{const tp=document.querySelector('.top');tp.classList.remove('inb');document.querySelector('.pcol1').prepend(tp)}
   $('pTitle').textContent=G.cfg.title;drawOpt();
-  let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`+(GEO.stg?`<svg id="routeU" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${GEO.map(g=>g.x.toFixed(2)+','+g.y.toFixed(2)).join(' ')}"/></svg>`:'');for(let i=0;i<N;i++){const g=GEO[i];h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${g.x.toFixed(2)}%;top:${g.y.toFixed(2)}%;${g.corner?'':'width:'+(g.w*.96).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div>${GEO.zz?`<s>${i===79?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
+  let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`+(GEO.stg?`<svg id="routeU" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${GEO.map(g=>g.x.toFixed(2)+','+g.y.toFixed(2)).join(' ')}"/></svg>`:'');for(let i=0;i<N;i++){const g=GEO[i];h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${g.x.toFixed(2)}%;top:${g.y.toFixed(2)}%;${g.corner?'':'width:'+(g.w*.96).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div>${GEO.zz?`<s>${i===N-1?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
   const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
   const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.8:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+SEATXY[st][0]*GEO.ia*df,y=GEO.zz?(tb?52.5:51.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${!GEO.zz&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
   if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4;return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${GEO.cx+SEATXY[st][0]*r}%;top:${GEO.cy+SEATXY[st][1]*r}%;--pc:${p.color};rotate:${{b:0,r:-90,t:180,l:90}[st]}deg"></div>`}).join('')+'</div>');
@@ -779,7 +783,7 @@ function render(){
   {const bm=G.boom&&G.boom.until>=G.round?G.boom:null,al=G.ally&&G.ally.until>=G.round?G.ally:null,on=bm||F2('badge')||G.mods&&G.mods.length||F2('jobs')||F2('prov')||F2('phase')||F2('pace')||al||G.lead!=null;$('ruleWrap').classList.toggle('hide',!on);if(on){
     const h=G.players.map((p,k)=>{const n=badges(k);return n?`<div class="aw"><span>🏅 ${p.e} ${esc(p.name)} · 자원 뱃지 ${n}개</span><span>끝날 때 +${won(n*20)} · 방어권 ${Math.max(0,n-(p.bu||0))}회</span></div>`:''}).join('')+(bm?`<div class="aw"><span>🎆 탐사 붐 — ${GNAME[bm.g]}</span><span>${bm.until}바퀴까지 통행료 2배</span></div>`:'')+(G.lead!=null&&G.players[G.lead]?`<div class="aw"><span>🎯 현상금 — ${G.players[G.lead].e} ${esc(G.players[G.lead].name)}</span><span>이 사람에게 통행료를 받으면 +10만</span></div>`:'')+(al?`<div class="aw"><span>🤝 동맹 — ${esc(G.players[al.a].name)} · ${esc(G.players[al.b].name)}</span><span>${al.until}바퀴까지 통행료 면제</span></div>`:'')+(F2('pace')?`<div class="aw"><span>⏱️ 판 길이 맞춤</span><span>통행료 ×${pace().toFixed(1)} (뒤로 갈수록 오름)</span></div>`:'')+(F2('phase')?`<div class="aw"><span>${STG[stage()]}</span><span></span></div>`:'')+(G.mods||[]).map(k=>`<div class="aw"><span>${MODS[k][0]} ${MODS[k][1]}</span><span>${MODS[k][2]}</span></div>`).join('')+
       (F2('jobs')?G.players.filter(p=>p.job).map(p=>`<div class="aw"><span>${p.e} ${esc(p.name)} · ${JOBS[p.job][0]} ${JOBS[p.job][1]}</span><span>${JOBS[p.job][2]}</span></div>`).join(''):'')+
-      (F2('prov')?PROV.map((v,g)=>`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
+      (F2('prov')?PROV.map((v,g)=>!REG().includes(g)?'':`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
     if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}$('ruleWrap').classList.toggle('hide',!h)}}
   {const p=G.players[G.turn],on=G.hint&&(GEO.stg||GEO.zz)&&p&&!p.ai&&!G.over;for(let i=0;i<N;i++){const el=$('c'+i);if(!el)continue;const k=on?(i-p.pos+N)%N:0,hit=on&&k>=1&&k<=12;el.classList.toggle('nx',!!hit);if(hit)el.style.setProperty('--k',k)}}
   placeTokens();drawMap();
@@ -810,7 +814,7 @@ async function tip(key,title,text){
 function openInfo(h){$('infoBox').innerHTML=h+`<div class="btns"><button class="wide" id="iClose">닫기</button></div>`;$('info').classList.remove('hide');$('iClose').focus()}
 $('info').onclick=e=>{if($('tipBtn'))return;if(e.target.id==='info'||e.target.id==='iClose')$('info').classList.add('hide')};
 $('players').onclick=e=>{const r=e.target.closest('.pl[data-p]');if(!r)return;const pi=+r.dataset.p,p=G.players[pi];
-  openInfo(cardHtml(p,pi)+`<div class="tag" style="margin-top:8px">고향 ${p.home!=null?esc(S(p.home).name):'없음'} · 포인트 ${won(Math.floor(p.pt))} · 환급 예정 ${won(p.ref)}<br>은행 대출 ${won(p.loan)} · 마이너스 통장 ${won(p.cr)} · 추첨 점수 ${p.lt}${p.job?`<br>직업: ${JOBS[p.job][0]} ${JOBS[p.job][1]} (${JOBS[p.job][2]})`:''}<br>미션: ${msText(p.ms)}${p.msOk?' ✅':''} · 탐사 도장 ${[0,1,2,3,4,5,6,7].filter(g=>p.stamp>>g&1).length}/8${p.stOk?' ✅':''}</div><table>${p.h.slice().reverse().map(x=>`<tr><td>${esc(x[0])}</td><td style="color:${x[1]<0?'#d2453f':'#12a150'}">${x[1]>0?'+':'−'}${won(Math.abs(x[1]))}</td></tr>`).join('')}</table>`)};
+  openInfo(cardHtml(p,pi)+`<div class="tag" style="margin-top:8px">고향 ${p.home!=null?esc(S(p.home).name):'없음'} · 포인트 ${won(Math.floor(p.pt))} · 환급 예정 ${won(p.ref)}<br>은행 대출 ${won(p.loan)} · 마이너스 통장 ${won(p.cr)} · 추첨 점수 ${p.lt}${p.job?`<br>직업: ${JOBS[p.job][0]} ${JOBS[p.job][1]} (${JOBS[p.job][2]})`:''}<br>미션: ${msText(p.ms)}${p.msOk?' ✅':''} · 탐사 도장 ${REG().filter(g=>p.stamp>>g&1).length}/${REG().length}${p.stOk?' ✅':''}</div><table>${p.h.slice().reverse().map(x=>`<tr><td>${esc(x[0])}</td><td style="color:${x[1]<0?'#d2453f':'#12a150'}">${x[1]>0?'+':'−'}${won(Math.abs(x[1]))}</td></tr>`).join('')}</table>`)};
 
 /* ───── 기다리기·묻기 ───── */
 const STOP={};
@@ -829,6 +833,7 @@ function begin(){
   if(!G.cfg)G.cfg=clone(cfg);fixCfg(G.cfg);
   G.players.forEach((p,i)=>{p.e=p.e||ANIMALS[i];p.h=p.h||[];p.st=p.st||{in:0,dbl:0,buy:0,card:0};p.st.don=p.st.don||0;p.pt=p.pt||0;p.ref=p.ref||0;p.pass=p.pass||0;p.esc=p.esc||0;p.loan=p.loan||0;p.stamp=p.stamp||0;p.cr=p.cr||0;p.lt=p.lt||0;if(p.home===undefined)p.home=null});G.sec=G.sec||0;if(G.rate===undefined)G.rate=1;G.mods=G.mods||[];if(G.intro===undefined&&G.round>1)G.intro=1;G.hist=G.hist||[];if(G.ev===undefined)G.ev=null;
   if(!G.hist.length)G.hist.push(G.players.map((p,i)=>assets(i)));
+  N=G.cfg.spaces.length;
   run++;pick=null;show('play');buildBoard();render();
   if(G.over){finish();return}
   loop().catch(e=>{if(e!==STOP)throw e});
@@ -922,7 +927,7 @@ async function loop(){
       let st=a+b;if(p.x2){p.x2=false;st*=2;say(`⚡ 2배 주사위! ${st}칸 갑니다.`);await sleep(800)}
       st=await gv(p,st);await move(p,st);
       await land(p,0);
-      if(F2('tour6')&&!p.t6&&!p.out){const gs=new Set(Object.keys(G.own).filter(j=>G.own[j].p===G.turn&&S(j).t==='city').map(j=>grp(+j)));if(gs.size>=6){p.t6=1;credit(p,80,'세계 일주');SND.win();react(p,'🌏');log(`${p.name}: 여섯 지역에 땅을 가져 세계 일주 보너스 80만`);hl(`${p.name} 님이 여섯 지역에 땅을 가졌습니다`,65);say(`🌏 세계 일주 달성! ${p.name} 님이 여섯 지역에 땅을 가져 80만을 받습니다.`);render();await sleep(2200)}}
+      if(F2('tour6')&&!p.t6&&!p.out){const gs=new Set(Object.keys(G.own).filter(j=>G.own[j].p===G.turn&&S(j).t==='city').map(j=>grp(+j)));if(gs.size>=Math.min(6,REG().length-1)){p.t6=1;credit(p,80,'세계 일주');SND.win();react(p,'🌏');log(`${p.name}: 여섯 지역에 땅을 가져 세계 일주 보너스 80만`);hl(`${p.name} 님이 여섯 지역에 땅을 가졌습니다`,65);say(`🌏 세계 일주 달성! ${p.name} 님이 여섯 지역에 땅을 가져 80만을 받습니다.`);render();await sleep(2200)}}
       if(F2('deco')&&!p.ai&&!p.out){const pi=G.turn;for(const j of Object.keys(G.own)){const w=G.own[j];if(w.p===pi&&w.lv===3&&!w.fg){render();w.fg=await ask(`🎨 ${S(j).name} 우주 도시를 꾸며 보세요! 어떤 장식을 달까요?`,['🚩','🎏','🎡','🌈','🎪','⭐'].map(e=>[e,e]));SND.buy();log(`${p.name}: ${S(j).name} 우주 도시에 ${w.fg} 장식을 달았습니다.`);render()}}}
       if(F2('nick')&&!p.ai&&!p.out){const pi=G.turn;for(const j of Object.keys(G.own)){const w=G.own[j];if(w.p===pi&&w.lv===3&&!w.nq){w.nq=1;const v=await askText(`✏️ ${S(j).name} 우주 도시에 별명을 지어 주세요! (6자까지, 예: 비빔타워)`,6);if(v){w.nk=v;log(`${p.name}: ${S(j).name} 우주 도시 별명 「${v}」`);render()}}}}
       for(const q of G.players)if(!q.out&&!q.msOk&&msDone(q)){q.msOk=true;credit(q,60,'미션 달성');SND.win();confetti(70);react(q,'🥳');log(`${q.name}: 미션 「${msText(q.ms)}」 달성! 보너스 60만`);hl(`${q.name} 님이 미션을 달성했습니다`,55);say(`🎯 ${q.name} 님 미션 달성! 「${msText(q.ms)}」 보너스 60만 입금!`);render();await sleep(1900)}
@@ -945,7 +950,7 @@ function advance(){
 }
 function newRound(){
   G.round++;G.hist.push(G.players.map((p,i)=>p.out?0:assets(i)));if(G.hist.length>200)G.hist.shift();
-  const r=Math.random();G.ev=!F('news')?null:r<.22?{k:'fest',g:Math.floor(Math.random()*8)}:r<.36?{k:'sale'}:r<.5?{k:'bonus'}:r<.58?{k:'free'}:r<.68&&F2('hometown')?{k:'home'}:r<.8&&F2('fx')?{k:'fx',g:Math.floor(Math.random()*8),up:Math.random()<.5}:null;G.evNew=true;G.cheer=F('cheer')&&(M('cheerAll')?G.round>=2:G.round>=3&&G.round%2===1)?1:0;G.rateNew=F('loan')&&Math.random()<.15&&setRate(Math.random()<.5?1:-1)?1:0;
+  const r=Math.random();G.ev=!F('news')?null:r<.22?{k:'fest',g:pickOne(REG())}:r<.36?{k:'sale'}:r<.5?{k:'bonus'}:r<.58?{k:'free'}:r<.68&&F2('hometown')?{k:'home'}:r<.8&&F2('fx')?{k:'fx',g:pickOne(REG()),up:Math.random()<.5}:null;G.evNew=true;G.cheer=F('cheer')&&(M('cheerAll')?G.round>=2:G.round>=3&&G.round%2===1)?1:0;G.rateNew=F('loan')&&Math.random()<.15&&setRate(Math.random()<.5?1:-1)?1:0;
   if(G.cfg.timeLimit&&G.sec>=G.cfg.timeLimit*60)G.over=true;
   if(F2('bounty')&&G.round>=4){const as=G.players.map((p,i)=>p.out?-1e9:assets(i));G.lead=as.indexOf(Math.max(...as))}
   if(F2('party')&&G.round%3===0&&alive().length>1)G.party=1;
@@ -953,7 +958,7 @@ function newRound(){
 }
 async function shock(){
   if(TH==='s'&&F2('sevent')&&Math.random()<.5){SND.news();let t;if(Math.random()<.5){alive().forEach(p=>credit(p,10,'유성우'));t='🌠 깜짝 사건: 유성우! 소원을 빌고 모두 10만씩 받습니다.'}else{G.ecl=G.round+1;t='🌑 깜짝 사건: 일식! 2바퀴 동안 통행료를 받지 않습니다.'}log(t);say(t);render();await sleep(2600);return}
-  const k=pickOne(['typhoon','boom','boom','harvest','road','aid']),g=Math.floor(Math.random()*8),ps=alive();SND.news();let t;
+  const k=pickOne(['typhoon','boom','boom','harvest','road','aid']),g=pickOne(REG()),ps=alive();SND.news();let t;
   if(k==='typhoon'){const hit=Object.keys(G.own).filter(j=>S(j).t==='city'&&grp(+j)===g&&G.own[j].lv>=1);if(!hit.length){t=`🌀 깜짝 사건: 태양 폭풍이 ${GNAME[g]}${EUL(GNAME[g])} 지나갔지만 피해는 없었습니다.`}else{hit.forEach(j=>{G.own[j].lv--});shake();t=`🌀 깜짝 사건: 태양 폭풍! ${GNAME[g]}의 기지 ${hit.length}곳이 한 단계씩 내려갑니다.`;hl(`태양 폭풍이 ${GNAME[g]}${EUL(GNAME[g])} 덮쳤습니다`,45)}}
   else if(k==='boom'){G.boom={g,until:G.round+1};t=`🎆 깜짝 사건: 탐사 붐! 2바퀴 동안 ${GNAME[g]} 탐사지 통행료가 2배입니다.`}
   else if(k==='harvest'){ps.forEach(p=>credit(p,15,'자원 발견'));confetti(40);t='💎 깜짝 사건: 자원 발견! 모두 15만씩 받습니다.'}
@@ -1068,8 +1073,9 @@ async function move(p,n){
 }
 async function land(p,depth){
   const i=p.pos,s=S(i),pi=G.players.indexOf(p),o=G.own[i];render();
-  if(!p.stOk&&F('stamp')){p.stamp|=1<<grp(i);if(p.stamp===255){p.stOk=true;credit(p,J(p,'writer')?100:50,'우주 일주 도장');SND.win();confetti(60);react(p,'🥳');log(`${p.name}: 여덟 지역을 모두 밟아 우주 일주 보너스 50만을 받았습니다.`);say('🗺️ 여덟 지역 탐사 도장을 모두 모았습니다! 우주 일주 보너스 50만 입금!');await sleep(1800)}}
-  if(F2('info')&&s.t==='city'&&depth===0&&INFO[s.name]&&!(G.seen=G.seen||{})[i]){G.seen[i]=1;say(`📍 ${s.name} — ${INFO[s.name]}.`);log(`📍 ${s.name}: ${INFO[s.name]}.`);await sleep(p.ai?1800:2600)}
+  if(!p.stOk&&F('stamp')){p.stamp|=1<<grp(i);if(REG().every(g=>p.stamp>>g&1)){p.stOk=true;credit(p,J(p,'writer')?100:50,'우주 일주 도장');SND.win();confetti(60);react(p,'🥳');log(`${p.name}: 여덟 지역을 모두 밟아 우주 일주 보너스 50만을 받았습니다.`);say('🗺️ 여덟 지역 탐사 도장을 모두 모았습니다! 우주 일주 보너스 50만 입금!');await sleep(1800)}}
+  let iv=0;
+  if(F2('info')&&s.t==='city'&&depth===0&&INFO[s.name]&&!(G.seen=G.seen||{})[i]&&(!F('quiz')||Math.random()<.5)){G.seen[i]=1;iv=1;say(`📍 ${s.name} — ${INFO[s.name]}.`);log(`📍 ${s.name}: ${INFO[s.name]}.`);await sleep(p.ai?1800:2600)}
   if(F2('book')&&!p.ai&&s.t==='city'&&!book().c[i]){book().c[i]=1;bookSave()}
   if(G.ev&&G.ev.k==='home'&&p.home===i&&depth===0){credit(p,20,'고향 방문');SND.coin();react(p,'🥰');log(`${p.name}: 고향 방문 선물 20만`);say(`🏡 고향 ${s.name}에 왔습니다! 선물 20만을 받습니다.`);await sleep(1500)}
   if(TH==='s'&&F2('fuel')&&s.t==='city'&&depth===0&&grp(i)>=6&&!(o&&o.p===pi)&&!Object.keys(G.own).some(j=>G.own[j].p===pi&&S(j).t==='trans')){const v=pay(p,Math.min(3,p.money),'fund','연료비');say(`⛽ 먼 우주라 연료비 ${won(v)}을 냅니다. 탈것을 가지면 내지 않습니다.`);await sleep(1300)}
@@ -1082,7 +1088,7 @@ async function land(p,depth){
     if(!o){
       if(!p.ai)await tip('buy','땅 사기','주인 없는 탐사지에 서면 살 수 있습니다. 기지(관측소·연구 기지·우주 도시)를 함께 지으면 통행료를 더 많이 받습니다. 칸을 누르면 값과 통행료를 볼 수 있습니다.');
       let pr=s.price;
-      if(F('quiz')&&s.t==='city'&&depth===0&&Math.random()<qRate())await quizTime(p,i);
+      if(!iv&&F('quiz')&&s.t==='city'&&depth===0&&Math.random()<qRate())await quizTime(p,i);
       const nb=F('nb')&&[(i+1)%N,(i+N-1)%N].some(j=>G.own[j]&&G.own[j].p===pi);
       if(s.lot&&F('lot')){
         if(p.ai){say(`🎟️ ${s.name}은(는) 인기 지구입니다. ${p.name} 님이 추첨합니다.`);await sleep(900)}else await ask(`🎟️ ${s.name}은(는) 인기 지구입니다. 주사위와 추첨 점수(${p.lt})를 더해 4 이상이면 당첨, 30% 싸게 살 수 있습니다.`,[['🎲 추첨 추첨',1]]);
@@ -1101,7 +1107,7 @@ async function land(p,depth){
       if(L>=0){const t=tot(L),b=ln(L),memo=s.name+(L?' 구입·'+LVNAME[L]:' 구입');if(b&&!p.ai)await tip('loan','은행 대출','돈이 모자라 은행에서 빌렸습니다. 출발 칸을 지날 때마다 이자를 내고, 내 차례에 「대출 갚기」로 갚을 수 있습니다.');if(b){p.loan+=b;credit(p,b,'은행 대출');log(`${p.name}: 은행에서 ${won(b)}을 대출받았습니다. (금리 ${rate()}%)`)}pay(p,t,null,memo);p.st.buy+=t;G.own[i]={p:pi,lv:L,b:G.round};log(`${p.name}: ${s.name}을(를) 샀습니다${L?' ('+LVNAME[L]+'까지)':''}. (−${won(t)})`);await showPay(p,t,'',memo);if(L)await buildFx(i,L);SND.buy();confetti(L===3?40:18+L*10);react(p,L===3?'🤩':'🎉');say(`${p.name} 님이 ${s.name}의 주인이 되었습니다!${L?' '+LVE[L]+' '+LVNAME[L]+'도 섰습니다.':''}`);talk(p,'buy');await sleep(800)}
       else{say(`${s.name}을(를) 지나칩니다.`);if(p.ai)await sleep(700);if(!s.lot)await auction(i,p)}
     }else if(o.p===pi){
-      if(F('quiz')&&s.t==='city'&&depth===0&&(G.qf==='high'||G.qf==='all')&&Math.random()<qRate()){await quizTime(p,i);if(p.out){render();return}}
+      if(!iv&&F('quiz')&&s.t==='city'&&depth===0&&(G.qf==='high'||G.qf==='all')&&Math.random()<qRate()){await quizTime(p,i);if(p.out){render();return}}
       if(s.t==='trans'&&F2('ride')&&depth===0&&!p.ai){if(await ask(`${s.e} 내 ${s.name}입니다. 타고 원하는 칸으로 갈까요? 지나치는 남의 땅 한 곳마다 이용료 1만을 냅니다.`,[['탄다',true],['안 탄다',false]])){await jump(p,depth,`${s.e} 갈 칸을 판에서 눌러 주세요.`,1);return}}
       const c=bc(i,p),sp=s.t==='city'?Math.max(1,Math.round(s.price*0.1*(o.lv+1)*(J(p,'farmer')?2:1)*(PV(i,2)?2:1))):0;
       if(sp){credit(p,sp,s.name+' 자원');SND.coin();log(`${p.name}: ${s.name} 자원을 팔아 ${won(sp)}을 벌었습니다.`);say(`${s.e} ${s.name} 자원 수입 ${won(sp)} 입금!`);await sleep(1000)}
