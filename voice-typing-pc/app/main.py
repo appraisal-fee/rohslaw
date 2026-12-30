@@ -155,6 +155,44 @@ def uishot(out_dir):
 
     report = []
     pump(0.2)
+    # 동전 모양 막대
+    try:
+        report.append("동전 모양: %s, 크기 %d" % (app.coin is not None, app.coin.d if app.coin else 0))
+        app.root.geometry("+700+500")
+        pump(0.3)
+        shot("1-coin")
+        real0 = app.dictation.is_listening
+        app.dictation.is_listening = lambda: True
+        app._status("듣는 중… 환자분 혈압은 백이십에", ui.DOT_SPEECH)
+        app.coin.draw(force=True)
+        pump(0.3)
+        shot("1-coin-on")
+        app.dictation.is_listening = real0
+        app.coin._hide_bubble()
+        app.coin.open_petals()
+        pump(0.3)
+        shot("1-coin-petals")
+        report.append("동전 둘레 단추: %r" % app.coin.petal_keys())
+        app.coin.close_petals()
+        for size in ("small", "large"):
+            app.cfg["coin_size"] = size
+            app.set_shape("coin")
+            pump(0.2)
+            shot("1-coin-" + size)
+        app.cfg["coin_size"] = "medium"
+        app.coin._enter()
+        pump(0.3)
+        shot("1-coin-hover")
+        app.coin._leave()
+        app.set_shape("bar")
+        app.root.geometry("+%d+%d" % ((app.root.winfo_screenwidth() - app.root.winfo_reqwidth()) // 2,
+                                       app.root.winfo_screenheight() - app.root.winfo_reqheight() - 90))
+        pump(0.3)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        report.append("동전 시험 오류: %r\n%s" % (e, traceback.format_exc()))
+        if getattr(app, "coin", None) is not None:
+            app.set_shape("bar")
     shot("1-bar")
     real = app.dictation.is_listening
     app.dictation.is_listening = lambda: True

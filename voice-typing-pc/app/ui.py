@@ -131,6 +131,331 @@ STATUS_W_SMALL = 16
 DOT_PAUSE = "#9AA7BA"
 
 
+COIN_SIZES = {"small": 58, "medium": 76, "large": 100}
+COIN_KEY = "#010203"       # 동전 바깥(투명하게 뚫리는 색)
+
+
+class CoinBar:
+    """동전 모양 막대: 평소엔 작은 동전(누르면 말하기), 오른쪽 단추나 길게 누르면 둘레에 기능 단추가 펼쳐진다.
+    기존 막대의 상태 글·점·고정 칸 표시는 그대로 두고(숨김), 동전이 그 상태를 따라 그린다."""
+
+    LONG = 0.45            # 이만큼 누르고 있으면 펼친다 (초)
+
+    def __init__(self, app):
+        self.app = app
+        root = app.root
+        self.scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
+        self.d = int(COIN_SIZES.get(app.cfg.get("coin_size", "medium"), 76) * self.scale)
+        self.cv = tk.Canvas(root, width=self.d + 8, height=self.d + 8, bg=COIN_KEY, highlightthickness=0, cursor="hand2")
+        self.bubble = None
+        self.petals = None
+        self._sig = None
+        self._press = None
+        self._long_job = None
+        self._blink = 0
+        self._last_fg = None
+        self._fs_hidden = False
+        self._hover = False
+        self._bubble_job = None
+        self.cv.bind("<ButtonPress-1>", self._down)
+        self.cv.bind("<B1-Motion>", self._move)
+        self.cv.bind("<ButtonRelease-1>", self._up)
+        self.cv.bind("<Button-3>", lambda e: self.toggle_petals())
+        self.cv.bind("<Enter>", lambda e: self._enter())
+        self.cv.bind("<Leave>", lambda e: self._leave())
+
+    # ── 붙이기·떼기 ──
+    def attach(self):
+        root = self.app.root
+        self.app.bar_frame.pack_forget()
+        root.configure(bg=COIN_KEY)
+        try:
+            root.attributes("-transparentcolor", COIN_KEY)
+        except tk.TclError:
+            pass
+        self.cv.pack()
+        self.draw(force=True)
+        self._tick()
+
+    def detach(self):
+        self.close_petals()
+        self._hide_bubble()
+        self.cv.pack_forget()
+        try:
+            self.app.root.attributes("-transparentcolor", "")
+        except tk.TclError:
+            pass
+        self.app.root.configure(bg=BG)
+        self.app.bar_frame.pack()
+
+    # ── 그리기 ──
+    def _state(self):
+        a = self.app
+        try:
+            dot = a.dot.itemcget(a.dot_id, "fill")
+        except tk.TclError:
+            dot = DOT_IDLE
+        listening = a.dictation.is_listening()
+        locked = a.lock is not None and (listening or a.lock is a.pin)
+        return (dot, listening, locked, self._blink % 2, BG, FG, LOCK_FG, ON_EDGE)
+
+    def draw(self, force=False):
+        sig = self._state()
+        if sig == self._sig and not force:
+            return
+        self._sig = sig
+        dot, listening, locked, blink, bg, fg, lock_fg, edge = sig
+        c, d = self.cv, self.d
+        c.delete("all")
+        o = 4
+        ring = max(3, d // 14)
+        rim = edge if (listening or blink) else dot
+        if blink:
+            rim = "#FACC15"
+        c.create_oval(o, o, o + d, o + d, fill=bg, outline=rim, width=ring)
+        if listening:
+            c.create_oval(o + ring + 2, o + ring + 2, o + d - ring - 2, o + d - ring - 2, outline=dot, width=max(2, ring // 2))
+        # 마이크 모양
+        cx, cy = o + d / 2, o + d / 2 - d * 0.06
+        w, h = d * 0.16, d * 0.30
+        col = fg if listening else DIM
+        c.create_oval(cx - w, cy - h, cx + w, cy - h + 2 * w, fill=col, outline="")
+        c.create_rectangle(cx - w, cy - h + w, cx + w, cy + h - w, fill=col, outline="")
+        c.create_oval(cx - w, cy + h - 2 * w, cx + w, cy + h, fill=col, outline="")
+        c.create_arc(cx - w * 1.7, cy - h * 0.2, cx + w * 1.7, cy + h * 1.25, start=200, extent=140, style="arc",
+                     outline=col, width=max(2, d // 30))
+        c.create_line(cx, cy + h * 1.25, cx, cy + h * 1.55, fill=col, width=max(2, d // 30))
+        # 아래 작은 글: 상태
+        word = "듣는 중" if listening else "말하기"
+        c.create_text(cx, o + d * 0.84, text=word, fill=col, font=("맑은 고딕", max(7, int(d / 11 / self.scale)), "bold"))
+        # 고정 표시: 오른쪽 위 작은 핀 배지
+        if locked:
+            r = d * 0.15
+            bx, by = o + d * 0.84, o + d * 0.16
+            c.create_oval(bx - r, by - r, bx + r, by + r, fill=lock_fg, outline=bg, width=2)
+            c.create_text(bx, by, text="고정", fill=bg, font=("맑은 고딕", max(6, int(d / 16 / self.scale)), "bold"))
+
+    # ── 누르기·끌기 ──
+    def _down(self, e):
+        a = self.app
+        self._press = (e.x_root, e.y_root, time.monotonic(), e.x_root - a.root.winfo_x(), e.y_root - a.root.winfo_y(), False)
+        self._long_job = a.root.after(int(self.LONG * 1000), self._long)
+
+    def _move(self, e):
+        if not self._press:
+            return
+        x0, y0, t0, dx, dy, moved = self._press
+        if moved or abs(e.x_root - x0) > 4 or abs(e.y_root - y0) > 4:
+            if self._long_job:
+                self.app.root.after_cancel(self._long_job)
+                self._long_job = None
+            self._press = (x0, y0, t0, dx, dy, True)
+            self.app.root.geometry("+%d+%d" % (e.x_root - dx, e.y_root - dy))
+            self.close_petals()
+            self._hide_bubble()
+
+    def _up(self, e):  # noqa: ARG002
+        a = self.app
+        if self._long_job:
+            a.root.after_cancel(self._long_job)
+            self._long_job = None
+        p, self._press = self._press, None
+        if not p:
+            return
+        if p[5]:
+            a.cfg["pos"] = [a.root.winfo_x(), a.root.winfo_y()]
+            store.save(a.cfg)
+            return
+        if p[2] is None:          # 길게 눌러 이미 펼침
+            return
+        if self.petals is not None:
+            self.close_petals()
+            return
+        a.toggle_listen()
+
+    def _long(self):
+        self._long_job = None
+        if self._press and not self._press[5]:
+            p = self._press
+            self._press = (p[0], p[1], None, p[3], p[4], False)
+            self.toggle_petals()
+
+    # ── 둘레 단추 ──
+    def petal_keys(self):
+        keys = [k for k in self.app.bar_keys() if k not in ("mic", "min", "hide")]
+        for must in ("pin", "settings", "close"):
+            if must not in keys:
+                keys.append(must)
+        return keys[:10]
+
+    def toggle_petals(self):
+        if self.petals is not None:
+            self.close_petals()
+        else:
+            self.open_petals()
+
+    def open_petals(self):
+        a = self.app
+        self._hide_bubble()
+        keys = self.petal_keys()
+        n = len(keys)
+        pr = int(max(24, self.d * 0.36) * 1.0 + 6 * self.scale)        # 꽃잎(단추) 반지름
+        R = int(self.d / 2 + pr + 6 * self.scale)                       # 가운데에서 꽃잎 중심까지
+        size = 2 * (R + pr) + 8
+        win = tk.Toplevel(a.root)
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg=COIN_KEY)
+        try:
+            win.attributes("-transparentcolor", COIN_KEY)
+        except tk.TclError:
+            pass
+        cv = tk.Canvas(win, width=size, height=size, bg=COIN_KEY, highlightthickness=0)
+        cv.pack()
+        cx = a.root.winfo_rootx() + 4 + self.d // 2
+        cy = a.root.winfo_rooty() + 4 + self.d // 2
+        sw, sh = a.root.winfo_screenwidth(), a.root.winfo_screenheight()
+        left = max(0, min(cx - size // 2, sw - size))
+        top = max(0, min(cy - size // 2, sh - size))
+        win.geometry("%dx%d+%d+%d" % (size, size, left, top))
+        mx, my = cx - left, cy - top                     # 창 안에서 동전 가운데
+        font = ("맑은 고딕", max(8, int(pr / 3.2 / self.scale)), "bold")
+        self._petal_items = []
+        for i, key in enumerate(keys):
+            ang = -math.pi / 2 + 2 * math.pi * i / n
+            px, py = mx + R * math.cos(ang), my + R * math.sin(ang)
+            label = BAR_BUTTONS[key][0]
+            if key == "mode":
+                label = "대화" if a.mode == "작성" else "작성"
+            oid = cv.create_oval(px - pr, py - pr, px + pr, py + pr, fill=KEY, outline=BG, width=2)
+            tid = cv.create_text(px, py, text=label, fill=FG, font=font, width=pr * 2 - 6, justify="center")
+            for item in (oid, tid):
+                cv.tag_bind(item, "<Button-1>", lambda e, k=key: self._pick(k))
+                cv.tag_bind(item, "<Enter>", lambda e, o=oid: cv.itemconfigure(o, fill=KEY_HOVER))
+                cv.tag_bind(item, "<Leave>", lambda e, o=oid: cv.itemconfigure(o, fill=KEY))
+        # 가운데: 동전 자리 (누르면 접기)
+        r0 = self.d // 2
+        hole = cv.create_oval(mx - r0, my - r0, mx + r0, my + r0, fill=BG, outline=ON_EDGE, width=3)
+        ht = cv.create_text(mx, my, text="접기", fill=FG, font=("맑은 고딕", max(8, int(self.d / 9 / self.scale)), "bold"))
+        for item in (hole, ht):
+            cv.tag_bind(item, "<Button-1>", lambda e: self.close_petals())
+        cv.bind("<Button-3>", lambda e: self.close_petals())
+        winio.make_noactivate(win)
+        self.petals = win
+        self._petal_box = (left, top, size)
+        self._petal_away = 0.0
+        self._petal_watch()
+
+    def _petal_watch(self):
+        """마우스가 펼친 단추 밖으로 나가 1.5초가 지나면 접는다."""
+        if self.petals is None:
+            return
+        x, y = winio.cursor_pos()
+        l, t, s = self._petal_box
+        inside = l <= x <= l + s and t <= y <= t + s
+        self._petal_away = 0.0 if inside else self._petal_away + 0.2
+        if self._petal_away >= 1.5:
+            self.close_petals()
+            return
+        self.app.root.after(200, self._petal_watch)
+
+    def _pick(self, key):
+        self.close_petals()
+        self.app._bar_action(key)
+
+    def close_petals(self):
+        if self.petals is not None:
+            try:
+                self.petals.destroy()
+            except tk.TclError:
+                pass
+            self.petals = None
+
+    # ── 말풍선: 안내 글을 동전 옆에 잠깐 ──
+    def say(self, text, ms=2600):
+        a = self.app
+        if a.headless or not text or self.petals is not None or not a.root.winfo_viewable():
+            return
+        if self.bubble is None:
+            b = tk.Toplevel(a.root)
+            b.overrideredirect(True)
+            b.attributes("-topmost", True)
+            lbl = tk.Label(b, text="", bg=BG, fg=FG, font=FONT, padx=10, pady=5, justify="left",
+                           highlightthickness=1, highlightbackground=DIM)
+            lbl.pack()
+            winio.make_noactivate(b)
+            self.bubble = (b, lbl)
+        b, lbl = self.bubble
+        lbl.configure(text=text, bg=BG, fg=FG, wraplength=int(360 * self.scale))
+        b.update_idletasks()
+        bw, bh = b.winfo_reqwidth(), b.winfo_reqheight()
+        rx, ry = a.root.winfo_rootx(), a.root.winfo_rooty()
+        sw = a.root.winfo_screenwidth()
+        x = rx - bw - 6 if rx + self.d + 14 + bw > sw else rx + self.d + 14
+        y = ry + (self.d + 8 - bh) // 2
+        b.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        b.deiconify()
+        b.lift()
+        if self._bubble_job:
+            a.root.after_cancel(self._bubble_job)
+        self._bubble_job = a.root.after(ms, self._hide_bubble)
+
+    def _hide_bubble(self):
+        self._bubble_job = None
+        if self.bubble is not None and not self._hover:
+            try:
+                self.bubble[0].withdraw()
+            except tk.TclError:
+                pass
+
+    def _enter(self):
+        self._hover = True
+        a = self.app
+        text = a.status.cget("text")
+        if a.lock is not None and a.lock_lbl.winfo_manager():
+            text += "\n" + a.lock_lbl.cget("text")
+        text += "\n누르기: 말하기 · 길게/오른쪽: 기능 · 끌기: 옮기기"
+        self.say(text, 60000)
+
+    def _leave(self):
+        self._hover = False
+        self._hide_bubble()
+
+    # ── 화면이 바뀔 때: 맨 위로 다시, 깜빡여 알리기, 전체 화면이면 숨기기 ──
+    def _tick(self):
+        a = self.app
+        if a.coin is not self:
+            return
+        try:
+            self.draw()
+            fg = winio.foreground()[0] if not a.headless else None
+            mine = fg in (winio.hwnd_of(a.root),) or (self.petals is not None and fg == winio.hwnd_of(self.petals))
+            if fg and fg != self._last_fg and not mine:
+                self._last_fg = fg
+                full = a.cfg.get("coin_hide_full", True) and winio.is_fullscreen(fg)
+                if full and a.root.winfo_viewable():
+                    self._fs_hidden = True
+                    self.close_petals()
+                    self._hide_bubble()
+                    a.root.withdraw()
+                elif not full and self._fs_hidden:
+                    self._fs_hidden = False
+                    a.root.deiconify()
+                    winio.make_noactivate(a.root)
+                if not full and a.root.winfo_viewable():
+                    if a.cfg.get("coin_raise", True):
+                        a.root.attributes("-topmost", False)
+                        a.root.attributes("-topmost", True)
+                        a.root.lift()
+                    if a.cfg.get("coin_blink", True):
+                        self._blink = 4
+            if self._blink:
+                self._blink -= 1
+        except Exception:  # noqa: BLE001
+            pass
+        a.root.after(150 if self._blink else 300, self._tick)
+
+
 class App:
     def __init__(self, root, headless=False):
         self.root = root
@@ -346,6 +671,23 @@ class App:
         y = max(0, min(int(pos[1]), root.winfo_screenheight() - 40))
         root.geometry("+%d+%d" % (x, y))
         winio.make_noactivate(root)
+        self.coin = None
+        if self.cfg.get("bar_shape", "coin") == "coin":
+            self.set_shape("coin")
+
+    def set_shape(self, shape):
+        """막대 모양: 'coin'(동전) / 'bar'(가로 막대)."""
+        if shape == "coin":
+            if self.coin is not None:
+                self.coin.detach()
+            self.coin = CoinBar(self)
+            self.coin.attach()
+        elif self.coin is not None:
+            c, self.coin = self.coin, None
+            c.detach()
+            if self.folded:
+                self.unfold()
+        self.root.update_idletasks()
 
     def bar_keys(self):
         keys = [k for k in (self.cfg.get("bar_buttons") or BAR_DEFAULT) if k in BAR_BUTTONS]
@@ -423,7 +765,7 @@ class App:
     def recolor_bar(self):
         """설정에서 색을 바꾸면 막대를 바로 다시 칠한다."""
         apply_theme(self.cfg)
-        self.root.configure(bg=BG)
+        self.root.configure(bg=COIN_KEY if getattr(self, "coin", None) is not None else BG)
         self.bar_frame.configure(bg=BG)
         self.dot.configure(bg=BG)
         self.status.configure(bg=BG)
@@ -493,6 +835,9 @@ class App:
 
     def _say(self, text):
         self.status.configure(text=self._fit(text))
+        coin = getattr(self, "coin", None)
+        if coin is not None and not getattr(self, "_saying_idle", False):
+            coin.say(text)
 
     def _status(self, text, dot=None):
         self._say(text)
@@ -508,7 +853,11 @@ class App:
                 who = " · " + pr["current"]          # 공용 PC: 지금 누구로 쓰는지
         except Exception:  # noqa: BLE001
             pass
-        self._status("대기 중 · 켜고 끄기 %s%s" % (winio.hotkey_label(self.cfg["hotkey_toggle"]), who), DOT_IDLE)
+        self._saying_idle = True              # 동전: 쉬는 동안 안내는 말풍선으로 띄우지 않는다
+        try:
+            self._status("대기 중 · 켜고 끄기 %s%s" % (winio.hotkey_label(self.cfg["hotkey_toggle"]), who), DOT_IDLE)
+        finally:
+            self._saying_idle = False
 
     def _flash(self, text):
         """방금 넣은 글을 잠깐 보여 준다."""
@@ -612,6 +961,8 @@ class App:
             r.winfo_rooty() - 6 <= y <= r.winfo_rooty() + r.winfo_height() + 6
 
     def _fold_check(self):
+        if getattr(self, "coin", None) is not None:
+            return                               # 동전 모양은 접지 않는다
         if self.minimized:
             if not self.folded:
                 self.fold()
@@ -5196,7 +5547,7 @@ class SettingsWindow(tk.Toplevel):
     def _tab_bar(self, book):
         tab = ttk.Frame(book, padding=16)
         book.add(tab, text=" 막대 ")
-        ttk.Label(tab, text="화면 아래 검은 막대에 놓을 단추를 고르고 차례를 정합니다. 왼쪽 목록의 위쪽부터 막대의 왼쪽에 놓입니다.",
+        ttk.Label(tab, text="막대(동전이면 둘레)에 놓을 단추를 고르고 차례를 정합니다. 동전은 위쪽부터 시계 방향으로 놓입니다.",
                   foreground="#5C6573").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
 
         def tree(parent, title, cols):
@@ -5232,6 +5583,27 @@ class SettingsWindow(tk.Toplevel):
         self.v_tpin = tk.BooleanVar(value=bool(cfg.get("title_pin", True)))
         ttk.Checkbutton(look, text="창 제목줄에 핀 단추 보이기 (누르면 그 프로그램에 말을 넣음, 꺼도 기억)",
                         variable=self.v_tpin).grid(row=6, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Label(look, text="모양", width=14).grid(row=7, column=0, sticky="w", pady=4)
+        shp = ttk.Frame(look)
+        shp.grid(row=7, column=1, columnspan=2, sticky="w", pady=4)
+        self.shape_combo = ttk.Combobox(shp, values=[t for _v, t in self.SHAPE_CHOICES], state="readonly", width=20)
+        self.shape_combo.set(dict(self.SHAPE_CHOICES).get(cfg.get("bar_shape", "coin"), self.SHAPE_CHOICES[0][1]))
+        self.shape_combo.grid(row=0, column=0, sticky="w")
+        ttk.Label(shp, text="동전 크기").grid(row=0, column=1, sticky="w", padx=(18, 8))
+        self.coin_combo = ttk.Combobox(shp, values=[t for _v, t in self.COIN_CHOICES], state="readonly", width=8)
+        self.coin_combo.set(dict(self.COIN_CHOICES).get(cfg.get("coin_size", "medium"), "중간"))
+        self.coin_combo.grid(row=0, column=2, sticky="w")
+        ttk.Label(shp, text="동전: 누르면 말하기 · 길게 누르거나 오른쪽 단추면 기능 단추가 펼쳐짐",
+                  foreground="#5C6573").grid(row=0, column=3, sticky="w", padx=(18, 0))
+        self.v_craise = tk.BooleanVar(value=bool(cfg.get("coin_raise", True)))
+        self.v_cblink = tk.BooleanVar(value=bool(cfg.get("coin_blink", True)))
+        self.v_cfull = tk.BooleanVar(value=bool(cfg.get("coin_hide_full", True)))
+        cb = ttk.Frame(look)
+        cb.grid(row=8, column=0, columnspan=3, sticky="w", pady=2)
+        for c, (var, text) in enumerate(((self.v_craise, "창이 바뀌면 맨 위로 다시 올리기"),
+                                         (self.v_cblink, "창이 바뀌면 깜빡여 알리기"),
+                                         (self.v_cfull, "전체 화면일 땐 숨기기"))):
+            ttk.Checkbutton(cb, text=text, variable=var).grid(row=0, column=c, sticky="w", padx=(0, 18))
         ttk.Label(look, text="막대 크기", width=14).grid(row=4, column=0, sticky="w", pady=4)
         self.size_combo = ttk.Combobox(look, values=[t for _v, t in self.SIZE_CHOICES], state="readonly", width=20)
         self.size_combo.set(dict(self.SIZE_CHOICES).get(cfg.get("bar_size", "normal"), self.SIZE_CHOICES[0][1]))
@@ -5305,6 +5677,8 @@ class SettingsWindow(tk.Toplevel):
             self._bar_fill(sel[0])
 
     SIZE_CHOICES = (("normal", "보통"), ("small", "작게"))
+    SHAPE_CHOICES = (("coin", "동전 (둘레에 기능 단추)"), ("bar", "가로 막대"))
+    COIN_CHOICES = (("small", "작게"), ("medium", "중간"), ("large", "크게"))
 
     def _theme_key(self):
         name = self.theme_combo.get()
@@ -5342,12 +5716,20 @@ class SettingsWindow(tk.Toplevel):
                     "sound_on": bool(self.v_sound.get()), "cursor_dot": bool(self.v_cdot.get()),
                     "bar_size": {t: v for v, t in self.SIZE_CHOICES}.get(self.size_combo.get(), "normal"),
                     "bar_theme": self._theme_key(), "bar_colors": dict(self._custom),
-                    "title_pin": bool(self.v_tpin.get())})
+                    "title_pin": bool(self.v_tpin.get()),
+                    "coin_raise": bool(self.v_craise.get()), "coin_blink": bool(self.v_cblink.get()),
+                    "coin_hide_full": bool(self.v_cfull.get())})
+        shape = {t: v for v, t in self.SHAPE_CHOICES}.get(self.shape_combo.get(), "coin")
+        size = {t: v for v, t in self.COIN_CHOICES}.get(self.coin_combo.get(), "medium")
+        reshape = shape != cfg.get("bar_shape", "coin") or (shape == "coin" and size != cfg.get("coin_size", "medium"))
+        cfg.update({"bar_shape": shape, "coin_size": size})
         store.save(cfg)
         self.app.minimized = False
         self.app.unfold()
         self.app.recolor_bar()
         self.app.layout_bar()
+        if reshape:
+            self.app.set_shape(shape)
         messagebox.showinfo("막대", "저장했습니다." + ("\n화면 크기는 프로그램을 다시 켜면 바뀝니다." if scale_changed else ""), parent=self)
 
     # ── 소리 ──

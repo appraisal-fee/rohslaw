@@ -1020,3 +1020,30 @@ def unprotect(blob):
         return ""
     out = _dpapi(base64.b64decode(blob[6:]), False)
     return out.decode("utf-8") if out else ""
+
+
+def is_fullscreen(hwnd):
+    """창이 모니터 전체를 덮는 전체 화면인지 (동영상·발표 등). 바탕 화면·작업 표시줄은 빼고."""
+    if not hwnd:
+        return False
+    try:
+        if class_name(hwnd) in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+            return False
+        r = wintypes.RECT()
+        if not user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
+            return False
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                        ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        user32.MonitorFromWindow.restype = wintypes.HANDLE
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        mon = user32.MonitorFromWindow(hwnd, 2)
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(mi)
+        if not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return False
+        m = mi.rcMonitor
+        return r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+    except Exception:  # noqa: BLE001
+        return False
