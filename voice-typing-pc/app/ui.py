@@ -231,12 +231,18 @@ class CoinBar:
         # 아래 작은 글: 상태
         word = "듣는 중" if listening else "말하기"
         c.create_text(cx, o + d * 0.81, text=word, fill=col, font=("맑은 고딕", max(7, int(d / 12 / self.scale)), "bold"))
-        # 고정 표시: 오른쪽 위 작은 핀 배지
+        # 고정 표시: 오른쪽 위 빨간 압정 배지 (제목줄 📌 핀과 같은 모양)
         if locked:
-            r = d * 0.15
-            bx, by = o + d * 0.84, o + d * 0.16
-            c.create_oval(bx - r, by - r, bx + r, by + r, fill=lock_fg, outline=bg, width=2)
-            c.create_text(bx, by, text="고정", fill=bg, font=("맑은 고딕", max(6, int(d / 16 / self.scale)), "bold"))
+            r = d * 0.17
+            bx, by = o + d * 0.85, o + d * 0.16
+            c.create_oval(bx - r, by - r, bx + r, by + r, fill="#E24B4A", outline=bg, width=2)
+            lw = max(2, int(d / 34))
+            # 압정: 45도로 기운 바늘 + 몸통 + 머리
+            c.create_line(bx - r * 0.55, by + r * 0.55, bx - r * 0.05, by + r * 0.05, fill="#FFFFFF", width=lw)
+            c.create_line(bx - r * 0.30, by - r * 0.30 + r * 0.05, bx + r * 0.30 + r * 0.05, by + r * 0.30,
+                          fill="#FFFFFF", width=lw + 1)
+            hx, hy, hr = bx + r * 0.22, by - r * 0.22, r * 0.30
+            c.create_oval(hx - hr, hy - hr, hx + hr, hy + hr, fill="#FFFFFF", outline="")
 
     # ── 누르기·끌기 ──
     def _down(self, e):

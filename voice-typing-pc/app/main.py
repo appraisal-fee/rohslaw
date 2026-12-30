@@ -170,6 +170,13 @@ def uishot(out_dir):
         app.dictation.is_listening = real0
         app._status("대기 중", ui.DOT_IDLE)
         app.coin._hide_bubble()
+        old_lock, old_pin = app.lock, app.pin
+        app.pin = app.lock = {"hwnd": 0}
+        app.coin.draw(force=True)
+        pump(0.2)
+        shot("1-coin-pin")
+        app.lock, app.pin = old_lock, old_pin
+        app.coin.draw(force=True)
         app.coin.open_petals()
         pump(0.3)
         shot("1-coin-petals")
