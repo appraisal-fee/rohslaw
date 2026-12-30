@@ -154,6 +154,15 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 .c .in{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(calc(var(--t) - var(--a)));display:flex;align-items:center;gap:.1em;white-space:nowrap}
 .c .in.v{writing-mode:vertical-rl;text-orientation:upright}
 .c.cn .in{top:50%;flex-direction:column;gap:0}
+.c .pr{font-size:.8em;color:var(--sub);font-weight:500;line-height:1.05}
+.c .pr.rt{color:var(--ink);font-weight:800}
+.c .pr .tcy{font-style:normal;text-combine-upright:all;-webkit-text-combine:horizontal}
+#board.ls-band .c:not(.cn) .in{top:50%}
+#board.ls .c .in.up,#board.ls .c .in.sd{flex-direction:column;gap:.18em}
+#board.ls .c .in .rw{display:flex;align-items:center;justify-content:center;gap:.12em}
+#board.ls .c .in.up .em{font-size:1.15em}
+#board.ls.sq .c:not(.cn){font-size:clamp(7px,2cqw,17px)}
+
 #cnr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #board.ls .c.cn{border:0;border-radius:0;background:transparent!important;box-shadow:none!important;font-size:clamp(6px,1.5cqw,13px)}
 #board.ls.sq .c.cn{font-size:clamp(7px,2cqw,17px)}
@@ -599,6 +608,7 @@ function drawHome(){
    '<b>재미 더하기 2</b> — 통행료 주사위 승부(이기면 무료, 지면 2배), 깜짝 사건(4바퀴마다 태풍·관광 붐 등), 도우미 찬스(퀴즈에서 가족에게 묻기, 한 판에 한 번), 어린 참가자 덤(🧒는 월급날 10만 더, 첫 통행료 면제), 내 도시 꾸미기(리조트에 장식 달기).',
    '<b>재미 더하기 3</b> — 통행료 퀴즈 도전(맞히면 반값, 틀리면 1.5배), 특산물 뱃지(한 도에 4곳: 끝날 때 +20만, 방어권 1회), 탈것 골라 타기, 리조트 더블 도전(같은 눈이면 무료), 무인도 맛집 투어(나올 때 선물), 역습 찬스(바닥나면 한 번 살아남), 리조트 별명 짓기. 퀴즈에는 한국사·국어·산수도 섞여 나옵니다.',
    '<b>칸 모양</b> — 「자세한 설정」의 「칸 모양」에서 벌집(육각형, 기본), 징검다리(둥근 돌을 선으로 이음), 길 위의 칸(굵은 길 띠 위의 둥근 네모) 가운데 고릅니다.',
+   '<b>칸의 금액</b> — 칸에 적힌 회색 숫자는 땅값, 주인이 생긴 뒤의 굵은 숫자는 지금 통행료입니다(단위 만). 칸의 그림은 그곳의 특산물이나 이름난 것입니다.',
    '<b>칸 디자인</b> — 「자세한 설정」의 「칸 디자인」에서 이어진 띠(기본)·떨어진 카드·고전 보드게임 가운데 고릅니다. 모서리 칸은 모서리 모양에 꼭 맞게 들어갑니다. 팔각형 판은 「칸 놓기」를 「엇갈림」으로 바꾸면 칸을 두 줄로 번갈아 놓아 넓게 볼 수 있습니다.',
    '<b>공부 더하기</b> — 퀴즈를 풀면 정답 풀이가 한 줄 나오고(풀이가 준비된 문제), 틀린 문제는 여행 수첩에 모았다가 다음에 「다시 풀기」로 나옵니다. 세 문제를 잇따라 맞히면 상금이 2배입니다.',
    '<b>부루마불 방식</b> — 내 차례에 「거래」로 남의 땅에 값을 부르고, 「팔기」로 내 땅이나 숙소를 직접 팔고, 「내 땅 문서」로 가진 땅을 모아 봅니다. 시작할 때 주사위로 순서를 정하고, 갚지 못해 탈락하면 땅이 받을 사람에게 넘어갑니다. 「편 나누기」를 켜면 4명이 둘씩 한 편이 됩니다.',
@@ -717,7 +727,7 @@ function buildGeo(n,stag){
   const SD=[...Array(n).keys()].map(k=>{const A=V[k],B=V[k+1],sl=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/sl,uy=(B[1]-A[1])/sl;let nx=uy,ny=-ux;if(((A[0]+B[0])/2-cx)*nx+((A[1]+B[1])/2-cy)*ny<0){nx=-nx;ny=-ny}return{ux,uy,nx,ny}});
   for(let k=0;k<n;k++){
     const A=V[k],B=V[k+1],sl=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/sl,uy=(B[1]-A[1])/sl,m=idx[k+1]-idx[k]-1,w=(sl-2*c0)/m,ang=Math.round(Math.atan2(uy,ux)*180/Math.PI);
-    let th=((ang+90)%180+180)%180;if(th>90)th-=180;const v=Math.abs(th)>55,ta=v?(th>0?th-90:th+90):th;
+    let th=((ang+90)%180+180)%180;if(th>90)th-=180;const up=Math.abs(th)>55,wide=!stag&&w>=6.6,v=up&&!wide,ta=up?(th>0?th-90:th+90):th,lay=wide?(up?'up':'sd'):'';
     {const a=SD[(k+n-1)%n],b=SD[k],h=D/2,pts=[O[k],[A[0]+b.ux*c0+b.nx*h,A[1]+b.uy*c0+b.ny*h],[A[0]+b.ux*c0-b.nx*h,A[1]+b.uy*c0-b.ny*h],I[k],[A[0]-a.ux*c0-a.nx*h,A[1]-a.uy*c0-a.ny*h],[A[0]-a.ux*c0+a.nx*h,A[1]-a.uy*c0+a.ny*h]];
       const px=pts.map(p=>p[0]),py=pts.map(p=>p[1]),bx0=Math.min(...px),bx1=Math.max(...px),by0=Math.min(...py),by1=Math.max(...py);
       const tx=A[0]+(O[k][0]-A[0])*.2,ty=A[1]+(O[k][1]-A[1])*.2;out.push({x:stag?A[0]:A[0]+(I[k][0]-A[0])*.45,y:stag?A[1]:A[1]+(I[k][1]-A[1])*.45,ang:0,ta:0,ux,uy,corner:true,pts,bx:(bx0+bx1)/2,by:(by0+by1)/2,bw:bx1-bx0,bh:by1-by0,clip:'polygon('+pts.map(p=>((p[0]-bx0)/(bx1-bx0)*100).toFixed(1)+'% '+((p[1]-by0)/(by1-by0)*100).toFixed(1)+'%').join(',')+')',ix:(tx-bx0)/(bx1-bx0)*100,iy:(ty-by0)/(by1-by0)*100})}
@@ -725,7 +735,7 @@ function buildGeo(n,stag){
       const need=D/2*Math.tan(Math.PI/n)+.3;let cs=4.6,ce=4.6,ws=(sl-cs-ce)/m;for(let t=0;t<6;t++){cs=Math.max(4.6,need-.5*ws);ce=m%2?cs:Math.max(4.6,need+.5*ws);ws=(sl-cs-ce)/m}
       for(let j=0;j<m;j++){const d=cs+ws*(j+.5),o=(j%2?-1:1)*D/4;out.push({x:A[0]+ux*d+nx*o,y:A[1]+uy*d+ny*o,ang,ta,v,ux,uy,w:2*ws*.99})}
       continue}
-    for(let j=0;j<m;j++){const d=c0+w*(j+.5);out.push({x:A[0]+ux*d,y:A[1]+uy*d,ang,ta,v,ux,uy,w})}
+    for(let j=0;j<m;j++){const d=c0+w*(j+.5);out.push({x:A[0]+ux*d,y:A[1]+uy*d,ang,ta,v,ux,uy,w,lay})}
   }
   const pg=a=>'polygon('+a.map(p=>p[0].toFixed(2)+'% '+p[1].toFixed(2)+'%').join(',')+')';
   out.stg=!!stag;out.cx=cx;out.cy=cy;out.ia=ap-D;out.outer=pg(O);out.inner=pg(I);return out;
@@ -778,7 +788,7 @@ function buildBoard(){
   $('board').after($('act'));{const tp=document.querySelector('.top');tp.classList.remove('inb');document.querySelector('.pcol1').prepend(tp)}
   $('pTitle').textContent=G.cfg.title;drawOpt();
   let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`+(GEO.stg?`<svg id="routeU" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${GEO.map(g=>g.x.toFixed(2)+','+g.y.toFixed(2)).join(' ')}"/></svg>`:'');const LS=!GEO.stg&&!GEO.zz?(G.line||'band'):'',wf=LS==='card'?.9:LS?1.004:.96;if(LS)h+=`<svg id="cnr" viewBox="0 0 100 100" aria-hidden="true">${GEO.filter(g=>g.corner).map(g=>`<polygon points="${g.pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
-  for(let i=0;i<N;i++){const g=GEO[i],fit=LS&&g.corner;h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${(fit?g.bx:g.x).toFixed(2)}%;top:${(fit?g.by:g.y).toFixed(2)}%;${fit?`width:${g.bw.toFixed(2)}%;height:${g.bh.toFixed(2)}%;clip-path:${g.clip};--ix:${g.ix.toFixed(1)}%;--iy:${g.iy.toFixed(1)}%;`:g.corner?'':'width:'+(g.w*wf).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}"></div>${GEO.zz?`<s>${i===N-1?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
+  for(let i=0;i<N;i++){const g=GEO[i],fit=LS&&g.corner;h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${(fit?g.bx:g.x).toFixed(2)}%;top:${(fit?g.by:g.y).toFixed(2)}%;${fit?`width:${g.bw.toFixed(2)}%;height:${g.bh.toFixed(2)}%;clip-path:${g.clip};--ix:${g.ix.toFixed(1)}%;--iy:${g.iy.toFixed(1)}%;`:g.corner?'':'width:'+(g.w*wf).toFixed(2)+'%;'}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}${LS&&g.lay?' '+g.lay:''}"></div>${GEO.zz?`<s>${i===N-1?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
   const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
   const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.8:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+SEATXY[st][0]*GEO.ia*df,y=GEO.zz?(tb?52.5:51.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${!GEO.zz&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
   if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4;return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${GEO.cx+SEATXY[st][0]*r}%;top:${GEO.cy+SEATXY[st][1]*r}%;--pc:${p.color};rotate:${{b:0,r:-90,t:180,l:90}[st]}deg"></div>`}).join('')+'</div>');
@@ -830,7 +840,9 @@ function render(){
     el.style.boxShadow=o?`inset 0 0 0 2px ${G.players[o.p].color}`:'';if(o)el.style.setProperty('--oc',G.players[o.p].color);
     el.style.background=o?`color-mix(in srgb,${G.players[o.p].color} 22%,var(--cell))`:'';if(o)el.style.setProperty('--ob',`color-mix(in srgb,${G.players[o.p].color} 30%,var(--cell))`);else el.style.removeProperty('--ob');
     const ow=el.lastChild;ow.style.display=o?'':'none';if(o){const q=G.players[o.p];ow.style.borderColor=q.color;const k=o.p+(q.img?'i':q.e);if(ow.dataset.k!==k){ow.dataset.k=k;ow.innerHTML=av(q)}}
-    el.firstChild.innerHTML=`<span class="em">${s.img?`<img class="ci" src="${s.img}" alt="">`:esc(s.e)}</span><span class="nm${(n=>n>=5?' l5':n>=4?' l4':'')((o&&o.nk&&o.lv===3?o.nk:s.name).length)}">${esc(o&&o.nk&&o.lv===3?o.nk:s.name)}</span>`+(o&&o.lv?`<span class="em">${LVE[o.lv]}${o.re?'✨':''}${o.fg&&o.lv===3?o.fg:''}</span>`:'')+(o&&o.gx?'<span class="em">🚄</span>':'')+(s.lot&&!o&&F('lot')?'<span class="em">🎟️</span>':'')+homeOf(i)+(s.t==='fund'&&GEO[i].corner?`<span class="sb">${won(G.fund)}</span>`:'');
+    {const ls=!GEO.stg&&!GEO.zz,lay=ls&&GEO[i].lay,pv=buy&&ls?(o?rent(i):s.price):null,pt=pv==null?'':`<span class="pr${o?' rt':''}">${lay?won(pv):GEO[i].v?`<i class="tcy">${pv}</i>`:pv}</span>`;
+    const a=`<span class="em">${s.img?`<img class="ci" src="${s.img}" alt="">`:esc(s.e)}</span>`,b=`<span class="nm${(n=>n>=5?' l5':n>=4?' l4':'')((o&&o.nk&&o.lv===3?o.nk:s.name).length)}">${esc(o&&o.nk&&o.lv===3?o.nk:s.name)}</span>`,c=(o&&o.lv?`<span class="em">${LVE[o.lv]}${o.re?'✨':''}${o.fg&&o.lv===3?o.fg:''}</span>`:'')+(o&&o.gx?'<span class="em">🚄</span>':'')+(s.lot&&!o&&F('lot')?'<span class="em">🎟️</span>':'')+homeOf(i)+(s.t==='fund'&&GEO[i].corner?`<span class="sb">${won(G.fund)}</span>`:'');
+    const h=lay==='up'?`<span class="rw">${a}${c}</span>${b}${pt}`:lay==='sd'?`<span class="rw">${a}${b}${c}</span>${pt}`:a+b+c+pt;if(el.firstChild.dataset.h!==h){el.firstChild.dataset.h=h;el.firstChild.innerHTML=h}}
   }
   if(!dpLock)DP=G.turn;{const hp=G.players[DP],dg=!G.table||G.over?0:hp&&!hp.ai?{b:0,r:-90,t:180,l:90}[SEAT[G.players.length][DP]]:null;if(dg!==null){$('board').style.transform=dg?`rotate(${dg}deg)`:'';document.body.style.setProperty('--rot',dg+'deg')}}if(G.one){const d=$('dice0'),q=G.players[DP];if(d&&q){d.classList.add('on');d.style.setProperty('--pc',q.color);const u=d.querySelector('u'),k=DP+(q.img?'i':q.e);if(u.dataset.k!==k){u.dataset.k=k;u.innerHTML=av(q)}}}else G.players.forEach((p,pi)=>{const d=$('dice'+pi);if(d){d.classList.toggle('on',pi===DP&&!G.over);d.classList.toggle('hide',p.out)}});
   if(G.seat)G.players.forEach((p,pi)=>{const m=$('mny'+pi);if(!m)return;m.classList.toggle('hide',p.out);m.classList.toggle('now',pi===G.turn&&!G.over);const t=`<b>${av(p).startsWith('<')?'':p.e+' '}${esc(p.name)} 💳 ${won(p.money)}</b><small>${debt(p)?'대출 '+won(debt(p))+' · ':''}순자산 ${won(assets(pi))}</small>`;if(m.dataset.t!==t){if(m.dataset.t&&SPEED){m.classList.remove('fx');void m.offsetWidth;m.classList.add('fx')}m.dataset.t=t;m.innerHTML=t}});
