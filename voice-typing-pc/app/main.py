@@ -168,6 +168,7 @@ def uishot(out_dir):
         pump(0.3)
         shot("1-coin-on")
         app.dictation.is_listening = real0
+        app._status("대기 중", ui.DOT_IDLE)
         app.coin._hide_bubble()
         app.coin.open_petals()
         pump(0.3)

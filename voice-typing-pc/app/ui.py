@@ -218,8 +218,8 @@ class CoinBar:
         if listening:
             c.create_oval(o + ring + 2, o + ring + 2, o + d - ring - 2, o + d - ring - 2, outline=dot, width=max(2, ring // 2))
         # 마이크 모양
-        cx, cy = o + d / 2, o + d / 2 - d * 0.06
-        w, h = d * 0.16, d * 0.30
+        cx, cy = o + d / 2, o + d * 0.37
+        w, h = d * 0.10, d * 0.19
         col = fg if listening else DIM
         c.create_oval(cx - w, cy - h, cx + w, cy - h + 2 * w, fill=col, outline="")
         c.create_rectangle(cx - w, cy - h + w, cx + w, cy + h - w, fill=col, outline="")
@@ -229,7 +229,7 @@ class CoinBar:
         c.create_line(cx, cy + h * 1.25, cx, cy + h * 1.55, fill=col, width=max(2, d // 30))
         # 아래 작은 글: 상태
         word = "듣는 중" if listening else "말하기"
-        c.create_text(cx, o + d * 0.84, text=word, fill=col, font=("맑은 고딕", max(7, int(d / 11 / self.scale)), "bold"))
+        c.create_text(cx, o + d * 0.81, text=word, fill=col, font=("맑은 고딕", max(7, int(d / 12 / self.scale)), "bold"))
         # 고정 표시: 오른쪽 위 작은 핀 배지
         if locked:
             r = d * 0.15
@@ -376,7 +376,7 @@ class CoinBar:
     # ── 말풍선: 안내 글을 동전 옆에 잠깐 ──
     def say(self, text, ms=2600):
         a = self.app
-        if a.headless or not text or self.petals is not None or not a.root.winfo_viewable():
+        if not text or self.petals is not None or not a.root.winfo_viewable():
             return
         if self.bubble is None:
             b = tk.Toplevel(a.root)
