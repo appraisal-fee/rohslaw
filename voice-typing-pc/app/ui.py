@@ -175,7 +175,7 @@ class CoinBar:
             pass
         self.cv.pack()
         self.draw(force=True)
-        self._tick()
+        self.app.root.after(300, self._tick)
 
     def detach(self):
         self.close_petals()
@@ -195,8 +195,10 @@ class CoinBar:
             dot = a.dot.itemcget(a.dot_id, "fill")
         except tk.TclError:
             dot = DOT_IDLE
-        listening = a.dictation.is_listening()
-        locked = a.lock is not None and (listening or a.lock is a.pin)
+        d = getattr(a, "dictation", None)            # 막대는 엔진보다 먼저 만들어진다
+        listening = bool(d is not None and d.is_listening())
+        lock = getattr(a, "lock", None)
+        locked = lock is not None and (listening or lock is getattr(a, "pin", None))
         return (dot, listening, locked, self._blink % 2, BG, FG, LOCK_FG, ON_EDGE)
 
     def draw(self, force=False):
