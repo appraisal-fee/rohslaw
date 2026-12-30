@@ -211,12 +211,13 @@ class CoinBar:
         c.delete("all")
         o = 4
         ring = max(3, d // 14)
-        rim = edge if (listening or blink) else dot
+        # 테두리 색: 쉬는 중 = 회색, 듣는 중 = 초록(말소리가 들리면 노랑), 창이 바뀌면 잠깐 노랗게 깜빡
+        rim = dot
+        if listening:
+            rim = dot if dot not in (DOT_IDLE, DOT_LISTEN) else edge
         if blink:
             rim = "#FACC15"
         c.create_oval(o, o, o + d, o + d, fill=bg, outline=rim, width=ring)
-        if listening:
-            c.create_oval(o + ring + 2, o + ring + 2, o + d - ring - 2, o + d - ring - 2, outline=dot, width=max(2, ring // 2))
         # 마이크 모양
         cx, cy = o + d / 2, o + d * 0.37
         w, h = d * 0.10, d * 0.19
