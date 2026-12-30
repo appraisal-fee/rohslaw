@@ -5596,7 +5596,7 @@ class SettingsWindow(tk.Toplevel):
         self.coin_combo = ttk.Combobox(shp, values=[t for _v, t in self.COIN_CHOICES], state="readonly", width=8)
         self.coin_combo.set(dict(self.COIN_CHOICES).get(cfg.get("coin_size", "medium"), "중간"))
         self.coin_combo.grid(row=0, column=2, sticky="w")
-        ttk.Label(shp, text="동전: 누르면 말하기 · 길게 누르거나 오른쪽 단추면 기능 단추가 펼쳐짐",
+        ttk.Label(shp, text="누르면 말하기 · 길게 누르면 기능",
                   foreground="#5C6573").grid(row=0, column=3, sticky="w", padx=(18, 0))
         self.v_craise = tk.BooleanVar(value=bool(cfg.get("coin_raise", True)))
         self.v_cblink = tk.BooleanVar(value=bool(cfg.get("coin_blink", True)))
