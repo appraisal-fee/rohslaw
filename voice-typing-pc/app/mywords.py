@@ -119,33 +119,61 @@ class Fixer:
                 out.append((w, jamo(w)))
         return out
 
+    @staticmethod
+    def _lims(jw):
+        """(찾아볼 차이, 바로 고칠 차이) — 긴 낱말일수록 자모 차이를 조금 더 허용한다."""
+        n = len(jw)
+        if n < 8:
+            return 1, 1
+        if n < 10:
+            return 2, 1
+        if n < 16:
+            return 2, 2
+        return 3, 3
+
     def candidates(self, text):
-        """고칠 만한 곳 [(시작, 끝, 바꿀 낱말, 자모 거리, 칸 글자 여부)] — 겹치면 앞의 것."""
-        found = []
+        """고칠 만한 곳 [(시작, 끝, 바꿀 낱말, 자모 거리, 칸 글자 여부, 바로 고칠 차이)] — 겹치면 앞의 것.
+        띄어쓰기가 잘못 들어가 낱말이 두세 조각으로 나뉜 것(예: '혈액 토석')도 이어 붙여 견준다."""
         exact = {w for w, _ in self.words} | {w for w, _ in self.context}
-        for m in _WORD.finditer(text):
-            tok = m.group(0)
-            if not _HANGUL.match(tok):
+        toks = [m for m in _WORD.finditer(text) if _HANGUL.match(m.group(0))]
+        found, taken = [], -1
+        for i, m in enumerate(toks):
+            if m.start() < taken:
                 continue
-            stem, _tail = split_tail(tok)
-            if len(stem) < 2 or stem in exact or tok in exact:
-                continue
-            js = jamo(stem)
             best = None
-            for pool, is_ctx in ((self.words, False), (self.context, True)):
-                for w, jw in pool:
-                    if abs(len(w) - len(stem)) > 1:
-                        continue
-                    lim = 2 if len(jw) >= 8 else 1
-                    d = distance(js, jw, lim)
-                    if d > lim:
-                        continue
-                    if best is None or d < best[3]:
-                        best = (m.start(), m.start() + len(stem), w, d, is_ctx, False)
-                    elif d == best[3] and w != best[2]:
-                        best = best[:5] + (True,)          # 같은 거리 후보가 둘: 애매
-            if best and not best[5]:
-                found.append(best[:5])
+            for k in (1, 2, 3):
+                if i + k > len(toks):
+                    break
+                span = toks[i:i + k]
+                if k > 1 and any(text[span[t].end():span[t + 1].start()].strip() for t in range(k - 1)):
+                    break                                   # 사이에 문장부호 등이 있으면 잇지 않는다
+                stem, _tail = split_tail(span[-1].group(0))
+                joined = "".join(x.group(0) for x in span[:-1]) + stem
+                if len(joined) < 2 or (k == 1 and (stem in exact or span[0].group(0) in exact)):
+                    break
+                if k > 1 and joined in exact:
+                    best = None
+                    break
+                js = jamo(joined)
+                for pool, is_ctx in ((self.words, False), (self.context, True)):
+                    for w, jw in pool:
+                        if abs(len(w) - len(joined)) > 1 or (k > 1 and len(w) < 4):
+                            continue
+                        look, direct = self._lims(jw)
+                        d = distance(js, jw, look)
+                        if d > look:
+                            continue
+                        end = span[-1].start() + len(stem)
+                        cand = (m.start(), end, w, d, is_ctx, direct, False)
+                        if best is None or d < best[3] or (d == best[3] and k == 1 and best[1] > end):
+                            best = cand
+                        elif d == best[3] and w != best[2]:
+                            best = best[:6] + (True,)          # 같은 거리 후보가 둘: 애매
+                if best is not None and k == 1 and best[3] == 0:
+                    break
+            if best and not best[6]:
+                found.append(best[:6])
+                taken = best[1]
         return found
 
     def fix(self, text, confirm=None):
@@ -157,14 +185,18 @@ class Fixer:
             return text, []
         changes = []
         out, pos = [], 0
-        for s, e, w, d, is_ctx in self.candidates(text):
+        for s, e, w, d, is_ctx, direct in self.candidates(text):
             if s < pos:
                 continue
             ok = False
-            common = max(freq(text[s:e]), freq(text[s:e].rstrip("다"))) >= COMMON
+            seg = text[s:e]
+            if " " in seg:                      # 두세 조각을 이은 것: 조각이 모두 흔한 말이면 원래 띄어 쓴 말로 본다
+                common = all(freq(split_tail(p)[0]) >= COMMON for p in seg.split())
+            else:
+                common = max(freq(seg), freq(seg.rstrip("다"))) >= COMMON
             if confirm is not None:
                 ok = w in confirm and not (common and len(w) < 3)
-            elif common or d != 1:
+            elif common or d > direct:
                 ok = False                      # 흔한 말이거나 차이가 크면 다시 들어 보고 정한다
             elif not is_ctx and len(w) >= 3:
                 ok = True                       # 내가 정한 세 글자 이상 낱말과 자모 하나 차이
@@ -184,7 +216,7 @@ class Fixer:
         """다시 들어 볼 만한 곳이 있는지 (바로 고치지 못한 후보가 있을 때)."""
         fixed, ch = self.fix(text)
         done = {b for _a, b in ch}
-        return any(w not in done for _s, _e, w, _d, _c in self.candidates(text))
+        return any(c[2] not in done for c in self.candidates(text))
 
     def hotwords(self):
         return [w for w, _ in self.words] + [w for w, _ in self.context][:150]

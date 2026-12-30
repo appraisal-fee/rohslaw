@@ -373,6 +373,10 @@ def uishot(out_dir):
         app._write_hotwords()
         report.append("내 단어 살리기: %r" % (app.fixer.fix("아목시시린을 처방하고 반코마이씬 투여, 원무팀에 연락")[0],))
         report.append("흔한 말 보호: %r" % (app.fixer.fix("있지만 하는 일은 그대로")[0],))
+        report.append("의학용어 살리기: %r / %r / %r (우대 낱말 %d개)" % (
+            app.fixer.fix("만성신포전으로 주 3회 혈액 토석을 받고 있습니다.")[0],
+            app.fixer.fix("대상포진으로 발야시클로버를 처방")[0],
+            app.fixer.fix("인터넷 검색 결과가 나왔습니다")[0], len(app.fixer.words)))
         app.fixer.set_context(mywords.context_words("부에노스아이레스 출장 보고서. 가문비나무 조사 결과를 정리했습니다."))
         report.append("칸 안 낱말: %r (우대 낱말 %d개)" % (app.fixer.fix("부에노스아레스로 출장")[0], len(app.fixer.context)))
         report.append("확인 글로 고침: %r" % (app.fixer.fix("가뭄비나무를 조사", confirm="가문비나무를 조사")[0],))
@@ -1439,10 +1443,58 @@ if(location.hash=='#c'){c.focus();var r=document.createRange();r.selectNodeConte
     return 0
 
 
+def _working_set_mb():
+    import ctypes
+    from ctypes import wintypes
+
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+    c = PMC()
+    c.cb = ctypes.sizeof(c)
+    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+    return c.WorkingSetSize / 1048576, c.PeakWorkingSetSize / 1048576, c.PrivateUsage / 1048576
+
+
+def memtest(conf, out_path):
+    """인식 방식마다 프로그램이 실제로 쓰는 메모리 (빌드 서버에서 방식마다 따로 켜서 잰다)."""
+    import numpy as np
+    import engine
+    audio = _read_wav(os.path.join(engine.model_dir(), "whisper-small", "0.wav"))
+    segs = engine.split_speech(engine.new_vad(), audio)
+    base = _working_set_mb()[0]
+    rec = live = None
+    if conf in ("lean", "auto_low"):
+        rec = engine.load_recognizer("sensevoice")
+    if conf in ("tiny", "tiny_live"):
+        rec = engine.load_recognizer("tiny")
+    if conf in ("auto_low", "tiny_live"):
+        live = engine.live_recognizer()
+    texts = []
+    for _ in range(2):
+        texts = [engine.recognize(rec, engine.prepare(sg)) for sg in segs] if rec is not None else []
+        if live is not None:
+            st = live.create_stream()
+            for sg in segs:
+                st.accept_waveform(engine.RATE, sg)
+                while live.is_ready(st):
+                    live.decode_stream(st)
+    ws, peak, priv = _working_set_mb()
+    with open(out_path, "a", encoding="utf-8") as f:
+        f.write("%-10s 시작 %4.0fMB → 지금 %4.0fMB (최고 %4.0fMB, 전용 %4.0fMB) %s\n"
+                % (conf, base, ws, peak, priv, " / ".join(texts)[:60]))
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     if len(args) == 2 and args[0] == "--selftest":
         return selftest(args[1])
+    if len(args) == 3 and args[0] == "--memtest":
+        return memtest(args[1], args[2])
     if len(args) == 2 and args[0] == "--uishot":
         return uishot(args[1])
     import tkinter as tk

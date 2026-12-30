@@ -2058,10 +2058,15 @@ class App:
         for pair in self.all_dict() + [list(x) for x in self.cfg.get("med_terms") or []]:
             if len(pair) > 1:
                 words.append(str(pair[1]))
-        for path in (medterms.user_drug_file(store.data_dir()), os.path.join(os.path.dirname(medterms.__file__), "data", "drug_core.txt")):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(medterms.__file__)))
+        for path in (medterms.user_drug_file(store.data_dir()), os.path.join(base, "data", "med_core.txt"),
+                     os.path.join(base, "data", "drug_core.txt")):
             try:
                 with open(path, encoding="utf-8") as f:
-                    words += [w.strip() for w in f if w.strip() and not w.startswith("#")]
+                    for line in f:
+                        if line.strip() and not line.startswith("#"):
+                            # 기본 의학용어는 한 줄에 여러 낱말, 약 이름은 한 줄에 하나
+                            words += line.split() if path.endswith("med_core.txt") else [line.strip()]
             except OSError:
                 pass
         seen, out = set(), []
@@ -5440,8 +5445,9 @@ class SettingsWindow(tk.Toplevel):
 
     END_CHOICES = ((0.45, "짧게"), (0.7, "보통 (기본)"), (1.0, "길게"), (1.3, "아주 길게"))
     ENGINE_CHOICES = (("auto", "자동 — 빠르게 넣고, 좋은 PC면 뒤에서 고침 (기본)"),
+                      ("lean", "가벼움 — 의학용어도 잘 받음 (메모리 4GB 추천)"),
                       ("sensevoice", "빠름 — 빠른 엔진만"),
-                      ("tiny", "아주 가벼움 — 메모리·CPU 가장 적게 (한국어 전용)"),
+                      ("tiny", "아주 가벼움 — 메모리 가장 적게 (의학용어 약함)"),
                       ("light", "가벼움 — 위스퍼 작은 모델 (느림)"),
                       ("accurate", "정확 — 위스퍼 큰 모델 (무거움)"))
     REFINE_CHOICES = (("auto", "자동 (성능 좋은 PC에서만, 기본)"), ("on", "늘 고치기 (정확, 느린 PC는 버벅임)"),

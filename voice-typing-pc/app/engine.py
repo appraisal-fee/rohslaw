@@ -199,8 +199,16 @@ def total_ram_gb():
 LIGHT_RAM_GB = 6.5     # 이보다 메모리가 적은 PC는 '자동'에서 가벼운 모델을 쓴다
 
 
+LEAN_RAM_GB = 6.5      # 이보다 메모리가 적은 PC는 '자동'에서 실시간 입력 모델을 띄우지 않는다 ('가벼움'과 같게)
+
+
 def resolve_kind(kind, mdir=None):
     """'자동'을 이 PC에 맞는 실제 방식으로 바꾼다."""
+    if kind == "lean":
+        # 가벼움(의학용어): 정확한 빠른 엔진 하나만 띄우고 실시간 입력·뒤에서 고치기·다시 듣기 모델은 띄우지 않는다
+        if has_sensevoice(mdir):
+            return "lean"
+        kind = "tiny"
     if kind == "tiny":
         return "tiny" if has_fastest(mdir) else "sensevoice"
     if kind == "fast":
@@ -210,7 +218,8 @@ def resolve_kind(kind, mdir=None):
     if kind == "auto":
         # 자동: 빠른 인식으로 바로 넣고 정확한 모델로 뒤에서 고친다 (빠른 모델이 없으면 예전처럼)
         if has_sensevoice(mdir):
-            return "auto"
+            ram = total_ram_gb()
+            return "lean" if (ram is not None and ram < LEAN_RAM_GB) else "auto"
         kind = "auto_accurate"
     if kind == "auto_accurate":
         ram = total_ram_gb()
@@ -230,7 +239,9 @@ def load_recognizer(kind, mdir=None, lang="ko"):
     if kind == "fastest" and has_fastest(mdir):
         return _zipformer(mdir)          # 한국어 전용 (영어는 한글 소리로 받은 뒤 영어 용어로 바꾼다)
     kind = resolve_kind(kind, mdir)
-    if kind in ("auto", "sensevoice"):
+    if kind == "tiny" and has_fastest(mdir):
+        return _zipformer(mdir)
+    if kind in ("auto", "sensevoice", "lean"):
         return load_sensevoice(mdir, lang)
     if kind == "light" and has_fw_small(mdir):
         return FWRecognizer(os.path.join(mdir, "fw-small"), 5, lang)
@@ -520,7 +531,7 @@ class Dictation:
                 # 첫 인식이 느리지 않도록 미리 한 번 돌려 둔다.
                 recognize(rec, np.zeros(RATE // 2, dtype=np.float32))
                 # 미리보기는 늘 가벼운 한국어 모델로 돌린다: 미리보기가 본 인식을 붙잡아 글이 늦게 들어가는 일을 막는다.
-                quick = rec if resolve_kind(kind) in ("auto", "sensevoice", "fastest", "tiny") else None
+                quick = rec if resolve_kind(kind) in ("auto", "sensevoice", "fastest", "tiny", "lean") else None
                 # 실시간 입력이 켜져 있으면 막대 미리보기는 실시간 글로 보여 주므로 미리보기 모델을 따로 띄우지 않는다 (메모리 약 140MB 절약).
                 if quick is None and has_fastest() and not self.opts.get("live"):
                     try:
@@ -641,9 +652,16 @@ class Dictation:
             self.close_mic()
         self._audio.put(None)
 
+    def lean(self):
+        """가벼움 방식인가 (메모리 4GB PC): 실시간 입력·다시 듣기 모델을 띄우지 않는다."""
+        return resolve_kind(self.kind or "") == "lean"
+
+    def _live_ok(self):
+        return bool(self.opts.get("live")) and not self.lean()
+
     def _ensure_live(self):
         """실시간 입력을 켰으면 스트리밍 인식기를 뒤에서 불러 둔다."""
-        if self.live_rec is not None or self._live_loading or not self.opts.get("live") or not has_live():
+        if self.live_rec is not None or self._live_loading or not self._live_ok() or not has_live():
             return
         self._live_loading = True
 
@@ -775,7 +793,7 @@ class Dictation:
                 if not len(piece):
                     continue
             # 실시간 입력: 들어온 소리를 스트리밍 인식기에 바로 넣고, 낱말이 늘면 알린다.
-            if self.opts.get("live"):
+            if self._live_ok():
                 if lstream is None and self.live_rec is not None:
                     lrec = self.live_rec
                     lstream = lrec.create_stream()
@@ -1023,7 +1041,7 @@ class Dictation:
                     if ch:
                         self.on_event("myfix", ch)
                     want_confirm = (bool(self.opts.get("confirm")) and not self.opts.get("save_cpu")
-                                    and resolve_kind(self.kind or "") != "tiny" and has_fastest()
+                                    and resolve_kind(self.kind or "") not in ("tiny", "lean") and has_fastest()
                                     and isinstance(seg, np.ndarray) and fixer.needs_confirm(text))
                 except Exception:  # noqa: BLE001
                     want_confirm = False

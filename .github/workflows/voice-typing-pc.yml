@@ -81,6 +81,13 @@ jobs:
           $p = Start-Process -FilePath "dist\VoiceTyping\VoiceTyping.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
           Get-Content selftest.txt -Encoding utf8
           if ($p.ExitCode -ne 0) { exit 1 }
+      - name: 인식 방식별 메모리 재기
+        continue-on-error: true
+        run: |
+          foreach ($c in @("none","lean","auto_low","tiny","tiny_live")) {
+            Start-Process -FilePath "dist\VoiceTyping\VoiceTyping.exe" -ArgumentList "--memtest",$c,"$PWD\memtest.txt" -Wait | Out-Null
+          }
+          Get-Content memtest.txt -Encoding utf8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
