@@ -294,6 +294,11 @@ def make_update_setup(manifest):
     with open(os.path.join(stage, "need_packs.txt"), "w", encoding="utf-8") as f:
         for k, h in sorted(keep.items()):
             f.write("%s=%s\n" % (k, h))
+    # packs.json이 없는 PC(예전 가벼운 판·zip): 담지 않은 조각의 파일을 하나하나 견줘 본다
+    with open(os.path.join(stage, "need_files.txt"), "w", encoding="utf-8") as f:
+        for k in sorted(keep):
+            for rel, h in sorted(manifest["packs"][k]["files"].items()):
+                f.write("%s|%s\n" % (rel.replace("/", "\\"), h))
     with open(os.path.join(stage, "packs.json"), "w", encoding="utf-8") as f:
         json.dump({k: p["hash"] for k, p in manifest["packs"].items()}, f)
     out = os.path.join(HERE, "update_out")
@@ -336,8 +341,8 @@ def make_setup():
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--zip-only":
+        manifest = make_packs()          # packs.json을 먼저 만들어 zip(가벼운 판 포함)에도 넣는다
         make_zip()
-        manifest = make_packs()
         make_setup()
         make_update_setup(manifest)
     else:

@@ -196,6 +196,29 @@ jobs:
           $c = Run $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
           "더 새 버전이 깔린 PC에 옛 설치 파일: 종료 코드 $c (0이 아니면 막힘), exe 그대로 $($h0 -eq (Get-FileHash $exe).Hash)"
           Set-ItemProperty $key DisplayVersion $real
+          # 가벼운 판: 큰 모델(fw-turbo)이 없는 PC
+          $big = Join-Path $dir "models\fw-turbo"
+          if (Test-Path $big) { Remove-Item $big -Recurse -Force }
+          Set-ItemProperty $key DisplayVersion "1.1.1"
+          $c = Run $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=0"
+          Start-Sleep 2; Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
+          "가벼운 판에 전체 설치 파일로 고쳐서 설치: 종료 코드 $c, 버전 $((Get-ItemProperty $key).DisplayVersion), 큰 모델 안 넣음 $(-not (Test-Path $big)), 설정 남음 $(Test-Path "$data\keep-me.txt")"
+          if (Test-Path voice-typing-pc-update-setup.zip) {
+            Remove-Item (Join-Path $dir "packs.json") -Force -ErrorAction SilentlyContinue
+            Set-ItemProperty $key DisplayVersion "1.1.1"
+            $t = Get-Date
+            $c = Run $us "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+            Start-Sleep 2; Get-Process -Name "말로쓰는키보드PC" -ErrorAction SilentlyContinue | Stop-Process -Force
+            "packs.json 없는 가벼운 판에 업데이트 전용: 종료 코드 $c, 버전 $((Get-ItemProperty $key).DisplayVersion), packs.json 생김 $(Test-Path (Join-Path $dir 'packs.json')), 큰 모델 안 넣음 $(-not (Test-Path $big)), 걸린 시간 $([int]((Get-Date) - $t).TotalSeconds)초"
+            $tok = Join-Path $dir "models\sensevoice\tokens.txt"
+            Remove-Item (Join-Path $dir "packs.json") -Force -ErrorAction SilentlyContinue
+            Set-ItemProperty $key DisplayVersion "1.1.1"
+            $orig = [IO.File]::ReadAllBytes($tok); Add-Content $tok "x"
+            $c = Run $us "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+            "담지 않은 파일이 다른 PC에 업데이트 전용: 종료 코드 $c (0이 아니면 막힘), 버전 $((Get-ItemProperty $key).DisplayVersion)"
+            [IO.File]::WriteAllBytes($tok, $orig)
+          }
+          Set-ItemProperty $key DisplayVersion $real
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}

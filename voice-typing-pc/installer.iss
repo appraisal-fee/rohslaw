@@ -60,13 +60,16 @@ Name: "default"; MessagesFile: "compiler:Default.isl"
 #ifdef UpdateOnly
 [Files]
 Source: "{#SrcDir}\need_packs.txt"; Flags: dontcopy
-Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "\need_packs.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SrcDir}\need_files.txt"; Flags: dontcopy
+Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "\need_packs.txt,\need_files.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
 #else
 [Tasks]
 Name: "desktopicon"; Description: "바탕 화면에 아이콘 만들기"; GroupDescription: "아이콘:"
 
 [Files]
-Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "\VoiceTyping.exe,test_wavs"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SrcDir}\*"; DestDir: "{app}"; Excludes: "\VoiceTyping.exe,test_wavs,\models\fw-turbo"; Flags: ignoreversion recursesubdirs createallsubdirs
+; 큰 위스퍼 모델: 가벼운 판이 깔린 PC에 '고쳐서 설치'하면 넣지 않는다 (업데이트만)
+Source: "{#SrcDir}\models\fw-turbo\*"; DestDir: "{app}\models\fw-turbo"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist; Check: WantBigModel
 Source: "{#SrcDir}\VoiceTyping.exe"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 Source: "{#GuideFile}"; DestDir: "{app}"; DestName: "사용법.txt"; Flags: ignoreversion
 
@@ -114,6 +117,13 @@ begin
   end;
 end;
 
+function IsLightPrev(): Boolean;
+{ 이미 깔린 것이 가벼운 판(큰 위스퍼 모델 없음)인가 }
+begin
+  Result := (PrevKind <> 0) and (PrevLoc <> '') and DirExists(AddBackslash(PrevLoc) + 'models') and
+            not DirExists(AddBackslash(PrevLoc) + 'models\fw-turbo');
+end;
+
 function BuildOf(const V: String): Integer;
 { '1.1.94' → 94 (모르면 0) }
 var
@@ -124,6 +134,29 @@ begin
   P := Pos('.', S); if P > 0 then Delete(S, 1, P);
   P := Pos('.', S); if P > 0 then Delete(S, 1, P);
   Result := StrToIntDef(S, 0);
+end;
+
+function FilesOk(): Boolean;
+{ packs.json이 없는 PC(예전 가벼운 판·zip으로 쓰던 것): 업데이트 파일에 담지 않은 부분이 이 PC에 이미 최신인지 파일마다 견준다 }
+var
+  Lines: TArrayOfString;
+  I, P: Integer;
+  F, H: String;
+begin
+  Result := False;
+  ExtractTemporaryFile('need_files.txt');
+  if not LoadStringsFromFile(ExpandConstant('{tmp}\need_files.txt'), Lines) then exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    P := Pos('|', Lines[I]);
+    if P = 0 then continue;
+    F := AddBackslash(PrevLoc) + Copy(Lines[I], 1, P - 1);
+    H := Copy(Lines[I], P + 1, Length(Lines[I]));
+    if Length(F) > 250 then continue;          { 아주 긴 경로는 건너뛴다 }
+    if not FileExists(F) then exit;
+    if CompareText(GetSHA256OfFile(F), H) <> 0 then exit;
+  end;
+  Result := True;
 end;
 
 function PacksOk(): Boolean;
@@ -137,7 +170,7 @@ begin
   Result := False;
   if not LoadStringFromFile(AddBackslash(PrevLoc) + 'packs.json', Have) then
   begin
-    Result := BuildOf(PrevVer) >= StrToIntDef('{#BaseBuild}', 999999);
+    Result := (BuildOf(PrevVer) >= StrToIntDef('{#BaseBuild}', 999999)) or FilesOk();
     exit;
   end;
   ExtractTemporaryFile('need_packs.txt');
@@ -198,6 +231,14 @@ begin
 #endif
 end;
 
+function LightNote(): String;
+begin
+  if IsLightPrev() then
+    Result := ' (가벼운 판 — 고쳐서 설치하면 프로그램만 새 버전으로 바뀌고 큰 모델은 넣지 않습니다)'
+  else
+    Result := '';
+end;
+
 procedure InitializeWizard();
 begin
 #ifdef UpdateOnly
@@ -207,13 +248,21 @@ begin
   ModePage := CreateInputOptionPage(wpWelcome,
     '이미 설치된 프로그램이 있습니다',
     '어떻게 설치할지 고르세요.',
-    '설치된 버전: ' + PrevVer + #13#10 + '위치: ' + PrevLoc + #13#10#13#10 +
+    '설치된 버전: ' + PrevVer + LightNote() + #13#10 + '위치: ' + PrevLoc + #13#10#13#10 +
     '이번에 설치할 버전: {#AppVersion}',
     True, False);
   ModePage.Add('고쳐서 설치 — 기존 프로그램에 새 버전을 덮어씁니다. 설정·문구·사전은 그대로 둡니다 (권장)');
   ModePage.Add('지우고 새로 설치 — 기존 프로그램을 지운 뒤 새로 설치합니다. 설정·문구·사전은 남겨 둡니다');
   ModePage.Add('모두 지우고 새로 설치 — 설정·문구·사전·내 목소리까지 지운 뒤 처음 상태로 설치합니다');
   ModePage.SelectedValueIndex := StrToIntDef(ExpandConstant('{param:MODE|0}'), 0);   { 관리자 배포용: /MODE=0·1·2 }
+end;
+
+function Mode(): Integer; forward;
+
+function WantBigModel(): Boolean;
+begin
+  { 가벼운 판에 고쳐서 설치(업데이트) → 큰 모델은 넣지 않는다. 지우고 새로 설치하면 전체를 넣는다 }
+  Result := not (IsLightPrev() and (Mode() = 0));
 end;
 
 function Mode(): Integer;
