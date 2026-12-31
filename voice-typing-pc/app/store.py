@@ -90,6 +90,7 @@ DEFAULTS = {
     "pin_v1": True,
     "min_v1": True,
     "busy_v2": True,            # 1.1.76: 키보드·마우스를 써도 '처음 칸에 계속 넣기'를 기본으로 (한 번만)
+    "pcsound_v2": True,
     "engine_v5": True,          # 1.1.57: 변환이 더디다는 의견으로 '자동' = 빠르게 넣고 뒤에서 정확하게 고치기 (한 번만)          # 1.1.55: 4GB PC에서 버벅인다는 의견으로 '자동'을 기본으로 (한 번만)
     "engine_v2": True,
     "engine_v3": True,          # 1.1.48: 잘 못 알아듣는다는 의견으로 '정확 + 실시간 입력'을 기본으로 (한 번만)
@@ -115,7 +116,7 @@ DEFAULTS = {
     ],
     "dict": [],
     "cleaned_v3": True,
-    "pc_sound": True,           # PC에서 나는 소리(동영상·화상회의)가 마이크에 들어오면 넣지 않기
+    "pc_sound": False,          # PC에서 나는 소리(동영상·화상회의)가 마이크에 들어오면 넣지 않기 (켜면 씀)
     "field_words": True,        # 지금 쓰는 칸에 이미 있는 낱말을 우대 (내 단어 살리기)
     "show_fixes": True,         # 내 단어로 고치거나 뒤에서 고친 낱말을 막대에 잠깐 보이기
 }
@@ -307,6 +308,10 @@ def load():
                     if r[0] not in have:
                         data.setdefault("app_rules", []).append(list(r))
                 data["rules_v2"] = True
+            if not saved.get("pcsound_v2"):
+                # 1.1.114: 'PC 소리 무시'는 일부 PC에서 프로그램이 꺼지는 원인이 될 수 있어 기본으로 끈다 (원하면 켬)
+                data["pc_sound"] = False
+                data["pcsound_v2"] = True
             if not saved.get("engine_v5"):
                 data["engine"] = "auto"
             data["engine_v5"] = True

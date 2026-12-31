@@ -1584,11 +1584,36 @@ def main():
             f.write("%d %d 조각 %s 받은 크기 %.1fMB" % (updater.current_build(), latest,
                                                  ",".join(plan[1]) if plan else "없음(예전 방식)", size / 1048576))
         return 0
+    import store
     if not winio.single_instance(wait=10.0 if "--wait-old" in sys.argv else 0.0):
+        # 이미 켜져 있다: 켜진 프로그램에 '화면에 다시 보여 줘'를 부탁한다 (숨어 있거나 화면 밖에 있을 때)
+        req = os.path.join(store.data_dir(), "show.request")
+        try:
+            with open(req, "w", encoding="utf-8") as f:
+                f.write(str(os.getpid()))
+        except OSError:
+            pass
+        for _ in range(16):
+            time.sleep(0.25)
+            if not os.path.exists(req):
+                return 0                    # 켜진 프로그램이 받아서 화면에 다시 띄웠다
+        try:
+            os.remove(req)
+        except OSError:
+            pass
         root = tk.Tk()
         root.withdraw()
-        messagebox.showinfo("말로 쓰는 키보드 PC", "이미 실행 중입니다. 화면 아래쪽의 작은 막대나 알림 영역(시계 옆)의 아이콘을 찾아보세요.")
-        return 0
+        if not messagebox.askyesno("말로 쓰는 키보드 PC",
+                                   "이미 켜져 있는데 응답이 없습니다.\n\n이전 프로그램을 끄고 새로 켤까요?"):
+            return 0
+        root.destroy()
+        _kill_others()
+        if not winio.single_instance(wait=8.0):
+            r2 = tk.Tk()
+            r2.withdraw()
+            messagebox.showerror("말로 쓰는 키보드 PC", "이전 프로그램을 끄지 못했습니다. PC를 다시 시작한 뒤 켜 주세요.")
+            return 0
+    safe = _check_last_run(store)
     try:
         import uninstall
         import updater
@@ -1597,9 +1622,79 @@ def main():
         pass
     from ui import App
     root = tk.Tk()
-    App(root)
+    app = App(root)
+    if safe:
+        root.after(3000, lambda: app._notice(safe, 9000))
     root.mainloop()
+    _mark_clean(store)
     return 0
+
+
+def _crash_files(store):
+    d = store.root_dir()
+    return os.path.join(d, "running.flag"), os.path.join(d, "crash.log")
+
+
+def _check_last_run(store):
+    """지난번에 갑자기 꺼졌으면(정상 종료 표시가 없으면) 꺼지게 했을 만한 기능을 끄고 안전하게 켠다. 안내 글을 돌려준다."""
+    import faulthandler
+    flag, crash = _crash_files(store)
+    try:
+        faulthandler.enable(open(crash, "a", encoding="utf-8"))     # 갑자기 꺼질 때 원인을 남긴다
+    except OSError:
+        pass
+    msg = ""
+    try:
+        n = 0
+        if os.path.exists(flag):
+            with open(flag, encoding="utf-8") as f:
+                parts = f.read().split()
+            n = int(parts[1]) + 1 if len(parts) > 1 and parts[1].isdigit() else 1
+        if n:
+            cfg = store.load()
+            changed = []
+            if cfg.get("pc_sound"):
+                cfg["pc_sound"] = False
+                changed.append("PC 소리 무시")
+            if n >= 2:
+                for key, name, off in (("title_pin", "제목줄 핀", False), ("side_button", "마우스 옆 단추", ""),
+                                       ("bar_shape", "동전 모양", "bar"), ("live_type", "실시간 입력", False)):
+                    if cfg.get(key) not in (off, None, ""):
+                        cfg[key] = off
+                        changed.append(name)
+            store.save(cfg)
+            msg = "지난번에 프로그램이 갑자기 꺼져서 안전하게 켰습니다" + (" (끈 기능: %s)" % ", ".join(changed) if changed else "")
+            try:
+                import report
+                report.log_error("갑자기 꺼진 뒤 다시 켬", RuntimeError("연속 %d번, 끈 기능: %s" % (n, ", ".join(changed) or "없음")))
+            except Exception:  # noqa: BLE001
+                pass
+        with open(flag, "w", encoding="utf-8") as f:
+            f.write("%d %d" % (os.getpid(), n))
+    except Exception:  # noqa: BLE001
+        pass
+    return msg
+
+
+def _mark_clean(store):
+    try:
+        os.remove(_crash_files(store)[0])
+    except OSError:
+        pass
+
+
+def _kill_others():
+    """같은 프로그램의 다른 실행(응답 없는 것)을 끈다."""
+    import subprocess
+    exe = os.path.basename(sys.executable) if getattr(sys, "frozen", False) else None
+    if not exe:
+        return
+    try:
+        subprocess.run(["taskkill", "/F", "/IM", exe, "/FI", "PID ne %d" % os.getpid()],
+                       capture_output=True, timeout=10, creationflags=0x08000000)
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(1.0)
 
 
 if __name__ == "__main__":

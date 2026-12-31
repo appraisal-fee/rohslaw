@@ -1029,6 +1029,8 @@ def is_fullscreen(hwnd):
     try:
         if class_name(hwnd) in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
             return False
+        if has_caption(hwnd):
+            return False                   # 제목줄·테두리가 있으면 최대화한 보통 창 (전체 화면 아님)
         r = wintypes.RECT()
         if not user32.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
             return False

@@ -81,6 +81,36 @@ jobs:
           $p = Start-Process -FilePath "dist\VoiceTyping\VoiceTyping.exe" -ArgumentList "--selftest","$PWD\selftest.txt" -Wait -PassThru
           Get-Content selftest.txt -Encoding utf8
           if ($p.ExitCode -ne 0) { exit 1 }
+      - name: 실제 실행에서 설정 저장·다시 켜기 시험
+        continue-on-error: true
+        run: |
+          $exe = "dist\VoiceTyping\VoiceTyping.exe"
+          $log = "$PWD\autotest.txt"
+          $env:MALO_AUTOTEST = $log
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep 25
+          $env:MALO_AUTOTEST = ""
+          $t = Get-Date
+          $p2 = Start-Process -FilePath $exe -PassThru
+          $p2.WaitForExit(15000) | Out-Null
+          "두 번째 실행: 끝남 $($p2.HasExited), 걸린 시간 $([int]((Get-Date)-$t).TotalSeconds)초, 첫 프로그램 살아 있음 $(-not $p.HasExited)"
+          $p.WaitForExit(150000) | Out-Null
+          "시험 프로그램 끝남 $($p.HasExited), 종료 코드 $($p.ExitCode)"
+          if (Test-Path $log) { Get-Content $log -Encoding utf8 }
+          $flag = Join-Path $env:APPDATA "MalloKeyboardPC\running.flag"
+          "정상 종료 표시(갑자기 꺼짐 표시 없음): $(-not (Test-Path $flag))"
+          $p3 = Start-Process -FilePath $exe -PassThru
+          Start-Sleep 30
+          "다시 켠 뒤 30초: 살아 있음 $(-not $p3.HasExited)"
+          Stop-Process -Id $p3.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          $p4 = Start-Process -FilePath $exe -PassThru
+          Start-Sleep 25
+          "강제로 끈 뒤 다시 켬: 살아 있음 $(-not $p4.HasExited)"
+          Get-Content (Join-Path $env:APPDATA "MalloKeyboardPC\errors.log") -Encoding utf8 -ErrorAction SilentlyContinue | Select-Object -Last 8
+          $c = Join-Path $env:APPDATA "MalloKeyboardPC\crash.log"
+          if (Test-Path $c) { "crash.log:"; Get-Content $c -Encoding utf8 | Select-Object -Last 20 }
+          Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
       - name: 인식 방식별 메모리 재기
         continue-on-error: true
         run: |

@@ -682,7 +682,20 @@ class App:
         winio.make_noactivate(root)
         self.coin = None
         if self.cfg.get("bar_shape", "coin") == "coin":
-            self.set_shape("coin")
+            try:
+                self.set_shape("coin")
+            except Exception as e:  # noqa: BLE001
+                self.coin = None                 # 동전을 못 그리면 가로 막대로라도 켠다
+                try:
+                    import report
+                    report.log_error("동전 모양 막대", e)
+                except Exception:  # noqa: BLE001
+                    pass
+                self.bar_frame.pack()
+        if not self.headless:
+            self.root.after(1500, self._watch_show_request)
+        if os.environ.get("MALO_AUTOTEST") and not self.headless:
+            self.root.after(1000, self._autotest)
 
     def set_shape(self, shape):
         """막대 모양: 'coin'(동전) / 'bar'(가로 막대)."""
@@ -3466,6 +3479,78 @@ class App:
         self._notice("맞춤법을 %d곳 고쳤습니다 · 되돌리려면 Ctrl+Z" % max(n, 1), 4000)
 
     # ── 알림 영역·새 버전 ──
+    def _watch_show_request(self):
+        """다시 켜기(두 번째 실행)가 '화면에 보여 달라'고 부탁하면 막대·동전을 화면 안으로 다시 띄운다."""
+        try:
+            req = os.path.join(store.data_dir(), "show.request")
+            if os.path.exists(req):
+                os.remove(req)
+                self.bring_back()
+        except Exception:  # noqa: BLE001
+            pass
+        self.root.after(700, self._watch_show_request)
+
+    def _autotest(self, step=0):
+        """빌드 서버 시험: 실제 실행 상태에서 설정을 바꿔 저장해도 꺼지지 않는지 (엔진 바꾸기·막대·안전 탭)."""
+        out = os.environ.get("MALO_AUTOTEST")
+
+        def log(t):
+            with open(out, "a", encoding="utf-8") as f:
+                f.write(time.strftime("%H:%M:%S ") + t + "\n")
+        try:
+            if step == 0:
+                if not self.ready:
+                    self.root.after(1000, lambda: self._autotest(0))
+                    return
+                log("준비됨, 동전 %s" % (self.coin is not None))
+                messagebox.showinfo = lambda *a, **k: None
+                self.open_settings()
+                st = self.settings
+                st.v_engine.set("lean")
+                st._save()
+                log("일반 저장(가벼움)")
+                st._bar_save()
+                log("막대 저장")
+                st._save_safety()
+                log("안전 저장")
+                st.destroy()
+                self.root.after(15000, lambda: self._autotest(1))
+            elif step == 1:
+                log("15초 뒤 살아 있음, 준비 %s, 보임 %s" % (self.ready, self.root.winfo_viewable()))
+                self.open_settings()
+                st = self.settings
+                st.v_engine.set("auto")
+                st._save()
+                st.destroy()
+                self.root.after(15000, lambda: self._autotest(2))
+            elif step == 2:
+                log("다시 자동으로 바꾼 뒤 살아 있음, 준비 %s" % self.ready)
+                self.root.after(20000, lambda: self._autotest(3))
+            elif step == 3:
+                log("끝 (정상 종료)")
+                self.quit()
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            log("오류 %r %s" % (e, traceback.format_exc()))
+
+    def bring_back(self):
+        coin = getattr(self, "coin", None)
+        if coin is not None:
+            coin._fs_hidden = False
+            coin._blink = 6
+        self.root.deiconify()
+        winio.make_noactivate(self.root)
+        self.root.update_idletasks()
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        w, h = self.root.winfo_width(), self.root.winfo_height()
+        if x < 0 or y < 0 or x + w > sw or y + h > sh:          # 화면 밖에 있으면 안으로
+            self.root.geometry("+%d+%d" % (max(0, (sw - w) // 2), max(0, sh - h - 90)))
+        self.root.attributes("-topmost", False)
+        self.root.attributes("-topmost", True)
+        self.root.lift()
+        self._notice("여기 있습니다 — 이미 켜져 있었습니다", 4000)
+
     def set_bar_visible(self, show):
         if show:
             self.root.deiconify()
