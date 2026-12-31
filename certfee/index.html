@@ -89,6 +89,7 @@ table.fees tr.in-cart td.name{box-shadow:inset 3px 0 0 var(--ok)}
 .b3.on{background:var(--navy);color:var(--navy-ink)}
 .b3.less{border-color:var(--warn);color:var(--warn)}
 .b3[disabled]{opacity:.35;cursor:default}
+.b3[aria-disabled="true"]{cursor:default}
 .star{width:28px;height:28px;margin:-4px 4px -4px -6px;padding:0;border:0;background:none;color:var(--muted);font-size:19px;line-height:1;vertical-align:middle}
 .star[aria-pressed="true"]{color:#d99a00}
 table.fees tr.grp.fav td{background:#8a6400;color:#fff}
@@ -321,10 +322,12 @@ function hintText(it, line){
   if(it.t==='record') return o<=0 ? '매수를 넣어 주세요.' : o<=5 ? `${o}매 → ${won(recordFee(o,c))}` : `5매 ${won(c['cfg-rec35'])} + 초과 ${o-5}매 × ${won(c['cfg-over'])}`;
   if(it.t==='each') return o<=0 ? '수량을 넣어 주세요.' : `${won(it.f)} × ${o}${it.u}`;
   const parts = [];
-  if(o>0) parts.push(o===1 ? `원본 1부 ${it.f===0?'무료':won(it.f)}` : `원본 ${o}부 × ${it.f===0?'무료':won(it.f)}`);
+  if(o>0) parts.push(`원본 1부 ${it.f===0?'무료':won(it.f)}`);
   if(k>0) parts.push(`사본 ${k}부 × ${won(c['cfg-extra'])}`);
   return parts.join(' + ') || '부수를 넣어 주세요.';
 }
+/* 증명서 원본은 처음 발급할 때 1부뿐이므로 1부까지만 담긴다. 더 필요한 부수는 사본으로 담는다. */
+function maxOf(it, k){ return it.t==='cert' && k==='o' ? 1 : 9999; }
 function qtyText(it, l){ return it.t==='cert' ? [l.o?`원본 ${l.o}부`:'', l.c?`사본 ${l.c}부`:''].filter(Boolean).join(' · ') : `${l.o}${it.u}`; }
 function amountOf(line){ const it = eff(byId[line.id]); return lineAmount(it.t, it.f, line.o, line.c, cfg()); }
 function total(){ return state.cart.reduce((s,l) => s + amountOf(l), 0); }
@@ -377,7 +380,7 @@ function listBtns(it, l){
   const o = l ? l.o : 0, c = l ? l.c : 0, has = o+c>0, nm = esc(it.n+' '+it.c);
   const less = `<button type="button" class="b3 less" data-less="${it.id}" ${has?'':'disabled'} aria-label="${nm} 빼기">빼기</button>`;
   if(it.t!=='cert') return `<span class="acts3"><button type="button" class="b3 two ${o?'on':''}" data-orig="${it.id}" aria-label="${nm} 담기">담기${o?' '+o+it.u:''}</button>${less}</span>`;
-  return `<span class="acts3"><button type="button" class="b3 ${o?'on':''}" data-orig="${it.id}" aria-label="${nm} 원본 담기">원본${o?' '+o:''}</button><button type="button" class="b3 ${c?'on':''}" data-copy="${it.id}" aria-label="${nm} 사본 담기">사본${c?' '+c:''}</button>${less}</span>`;
+  return `<span class="acts3"><button type="button" class="b3 ${o?'on':''}" data-orig="${it.id}" ${o?'aria-disabled="true"':''} aria-label="${nm} 원본 ${o?'1부 담김':'담기'}">원본${o?' 1':''}</button><button type="button" class="b3 ${c?'on':''}" data-copy="${it.id}" aria-label="${nm} 사본 담기">사본${c?' '+c:''}</button>${less}</span>`;
 }
 function renderCfg(){
   $('cfg').classList.toggle('on', state.edit);
@@ -435,7 +438,7 @@ $('rows').addEventListener('click', e => {
       if(l.c>0) l.c -= 1; else if(l.o>0) l.o -= 1;                      // 사본부터 1부씩 빼고, 다 빼면 담기 취소
       if(l.o+l.c<=0) state.cart = state.cart.filter(x => x!==l); }
     else { if(!l){ l = {id, o:0, c:0}; state.cart.push(l); }
-      if(d.orig) l.o = Math.min(9999, l.o+1); else l.c = Math.min(9999, l.c+1); }
+      if(d.orig) l.o = Math.min(maxOf(byId[id],'o'), l.o+1); else l.c = Math.min(9999, l.c+1); }
     renderRows(); renderCart(); say(''); }
   if(r) saveOverride(r.dataset.reset, null);
 });
@@ -444,13 +447,15 @@ $('lines').addEventListener('click', e => {
   const l = state.cart.find(x => x.id===id); if(!l) return;
   if(t.dataset.rm){ state.cart = state.cart.filter(x => x!==l); renderRows(); renderCart(); backIfEmpty(); return; }
   if(!t.dataset.step) return;
-  const k = t.dataset.k; l[k] = Math.max(0, Math.min(9999, l[k] + Number(t.dataset.step)));
+  const k = t.dataset.k; l[k] = Math.max(0, Math.min(maxOf(byId[id],k), l[k] + Number(t.dataset.step)));
   $('q'+k+'-'+id).value = l[k]; patchTotals(); renderRows();
 });
 $('lines').addEventListener('input', e => {
   const t = e.target, id = t.dataset.id; if(!t.dataset.q || !id) return;
   const l = state.cart.find(x => x.id===id); if(!l) return;
-  l[t.dataset.q] = Math.min(9999, parseInt(t.value.replace(/\D/g,''),10) || 0); patchTotals(); renderRows();
+  const v = Math.min(maxOf(byId[id],t.dataset.q), parseInt(t.value.replace(/\D/g,''),10) || 0);
+  l[t.dataset.q] = v; if(String(v)!==t.value && t.value!=='') t.value = v;     // 원본에 2 이상을 넣으면 1로 되돌린다
+  patchTotals(); renderRows();
 });
 const goTop = () => window.scrollTo({top:0, behavior:'smooth'});
 $('btn-top').addEventListener('click', goTop);
@@ -642,7 +647,7 @@ function start(saved){
     state.q = typeof saved.q==='string' ? saved.q : ''; state.group = GROUPS.includes(saved.group) ? saved.group : '전체';
     state.cart = saved.cart.filter(l => l && byId[l.id]).map(l => {
       const n = v => Math.max(0, Math.min(9999, parseInt(v,10)||0));
-      if('o' in l || 'c' in l) return {id:l.id, o:n(l.o), c:byId[l.id].t==='cert' ? n(l.c) : 0};
+      if('o' in l || 'c' in l) return {id:l.id, o:Math.min(n(l.o), maxOf(byId[l.id],'o')), c:byId[l.id].t==='cert' ? n(l.c) : 0};
       const q = n(l.qty), cert = byId[l.id].t==='cert';          // 예전 방식(수량+구분)으로 남은 내역을 옮긴다
       return !cert ? {id:l.id, o:q, c:0} : l.mode==='re' ? {id:l.id, o:0, c:q} : {id:l.id, o:Math.min(1,q), c:Math.max(0,q-1)};
     });
