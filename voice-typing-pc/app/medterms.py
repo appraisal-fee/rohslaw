@@ -533,3 +533,64 @@ def drugs():
                     break
         _DRUG = Drugs(path, user_drug_file(DRUG_USER_DIR) if DRUG_USER_DIR else None, core)
     return _DRUG
+
+
+# ── 영상 검사 약어 바로잡기 (CT·MRI 등) ──
+# 받아쓰기는 'CT'를 시티·시트·시피·식티로, 'MRI'를 엠알아·에마라·엠마아처럼 적기 쉽다.
+# 흔한 말(시트·시티)과 겹치는 것은 앞뒤에 검사 부위(흉부·복부…)나 검사 낱말(촬영·결과·판독…)이 있을 때만 바꾼다.
+_IMG_BODY = ("흉부|복부|골반|복부골반|뇌|두부|머리|폐|흉곽|조영|저선량|고해상도|경추|요추|흉추|척추|무릎|어깨|팔꿈치|손목|"
+             "발목|고관절|부비동|안면|측두골|심장|관상동맥|뇌혈관|경동맥|전신|간|신장|췌장|유방|갑상선|목|허리|복강|전립선|"
+             "자궁|난소|요로|담도|대장|흉부복부")
+_IMG_EXAM = ("촬영", "검사", "결과", "판독", "판도", "소견", "찍", "예약", "사진", "영상", "상에서", "상으로", "상", "시행", "조영")
+_IMG_PART = "으로|에서|에게|에는|에서는|상|상에서|상으로|[은는이가을를의로에과와도만]"
+_IMG_RULES = (   # (적힌 모양들, 약어, 흔한 말과 겹치나)
+    ("펫씨티|펫시티|페트씨티|페트시티|팻씨티|팻시티|펫시트", "PET-CT", False),
+    ("엠알에이|엠아르에이|엠아레이|에마레이|엠마레이|엠알레이", "MRA", False),
+    ("엠알아이|엠아르아이|엠아라이|엠마라이|에마라이|엠알라이|엠말아이|엠알아|엠마아|에말아|에알아|에마라|엠말아|엠알이", "MRI", False),
+    ("씨티|씨트", "CT", False),
+    ("엠알|엠아르", "MRI", True),
+    ("시티|시트|시피|식티|치티|취피|시퇴|씨피|시틸", "CT", True),
+)
+_IMG_RES = [(re.compile(r"^(?P<pre>[가-힣]{0,6}?)(?P<v>%s)(?P<part>(?:%s){1,2})?$" % (forms, _IMG_PART)), abbr, weak)
+            for forms, abbr, weak in _IMG_RULES]
+_IMG_BODY_RE = re.compile(r"^(?:%s)$" % _IMG_BODY)
+
+
+def fix_imaging(text):
+    """영상 검사 약어(CT·MRI·MRA·PET-CT)를 바로잡는다. 바꾼 글을 돌려준다."""
+    if not text:
+        return text
+    # 'CT와 MRI'처럼 '와·과'로 붙어 적힌 것은 먼저 나눈다 (예: 식티와엠마아를 → 식티와 엠마아를)
+    allv = "|".join(f for f, _a, _w in _IMG_RULES)
+    text = re.sub(r"(?<![가-힣])((?:%s))(와|과)((?:%s))" % (allv, allv), r"\1\2 \3", text)
+    parts = re.split(r"(\s+)", text)
+    words = [i for i in range(0, len(parts), 2)]
+    for n, i in enumerate(words):
+        tok = parts[i]
+        m0 = re.match(r"^(.*?)([.,!?…·)\]]*)$", tok)
+        core, punct = m0.group(1), m0.group(2)
+        if not core or not re.search(r"[가-힣]", core):
+            continue
+        prev = re.sub(r"[^가-힣]", "", parts[words[n - 1]]) if n > 0 else ""
+        nxt = parts[words[n + 1]] if n + 1 < len(words) else ""
+        for pat, abbr, weak in _IMG_RES:
+            m = pat.match(core)
+            if not m:
+                continue
+            pre, part = m.group("pre"), m.group("part") or ""
+            body_pre = bool(pre) and bool(_IMG_BODY_RE.match(pre))
+            if pre and not body_pre and weak and part != "상" and not nxt.startswith(_IMG_EXAM):
+                continue                     # 앞에 다른 말이 붙은 흔한 낱말(예: 맨시티)은 그대로
+            pair = part in ("와", "과") and re.match(r"^(?:%s)" % allv, re.sub(r"[^가-힣]", "", nxt) or "-")
+            if nxt.startswith(("결과표", "결과지")) and not body_pre:
+                continue
+            part = re.sub(r"^(을|를|은|는|이|가)\1$", r"\1", part)          # '를를'처럼 겹친 조사
+            if weak and not (body_pre or _IMG_BODY_RE.match(prev or "-") or part.startswith("상")
+                             or nxt.startswith(_IMG_EXAM) or pair or prev.endswith(("와", "과")) and n > 0
+                             and re.search(r"(?:CT|MRI|MRA)(?:와|과)$", parts[words[n - 1]])):
+                continue
+            if not weak and pre and not body_pre and len(pre) > 2:
+                continue
+            parts[i] = (pre + " " if pre else "") + abbr + part + punct
+            break
+    return "".join(parts)

@@ -103,6 +103,7 @@ DEFAULTS = {
     "newline": "enter",         # enter / shift_enter
     "punct": True,
     "medical": False,           # 의학용어 모드 (의무기록용 약어·단위 바꾸기)
+    "imaging_abbr": True,       # CT·MRI 등 영상 검사 약어는 의학용어 모드와 상관없이 바로잡기
     "mic": "",
     "pos": None,
     "phrases": [

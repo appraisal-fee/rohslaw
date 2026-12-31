@@ -423,6 +423,10 @@ def uishot(out_dir):
             app.fixer.fix("만성신포전으로 주 3회 혈액 토석을 받고 있습니다.")[0],
             app.fixer.fix("대상포진으로 발야시클로버를 처방")[0],
             app.fixer.fix("인터넷 검색 결과가 나왔습니다")[0], len(app.fixer.words)))
+        import medterms as _mt
+        report.append("CT·MRI 바로잡기: %r" % [_mt.fix_imaging(t) for t in (
+            "복부시티에서 이상 소견은 없습니다.", "요체엠알아를 촬영할 예정입니다.", "식티와엠마아를 모두 시행",
+            "침대 시트를 갈아 주세요.", "맨시티 경기를 봤습니다.")])
         app.fixer.set_context(mywords.context_words("부에노스아이레스 출장 보고서. 가문비나무 조사 결과를 정리했습니다."))
         report.append("칸 안 낱말: %r (우대 낱말 %d개)" % (app.fixer.fix("부에노스아레스로 출장")[0], len(app.fixer.context)))
         report.append("확인 글로 고침: %r" % (app.fixer.fix("가뭄비나무를 조사", confirm="가문비나무를 조사")[0],))

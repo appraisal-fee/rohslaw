@@ -2240,6 +2240,8 @@ class App:
         out = textproc.apply(textproc.drop_repeat_tail(raw), self.all_dict(), punct)
         if self.cfg.get("numfmt", True):
             out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
+        if self.cfg.get("imaging_abbr", True):
+            out = medterms.fix_imaging(out)        # CT·MRI·MRA·PET-CT (의학용어 모드가 꺼져 있어도)
         if eff["medical"]:
             out = self.medpack().apply(out)
             if self.cfg.get("eng_terms", True):
@@ -6021,6 +6023,13 @@ class SettingsWindow(tk.Toplevel):
             row=0, column=1, sticky="w", padx=(18, 0))
         ttk.Checkbutton(row0, text="영어 섞어 말하기", variable=self.v_mixed, command=toggle_mixed).grid(
             row=0, column=2, sticky="w", padx=(18, 0))
+        self.v_img = tk.BooleanVar(value=bool(self.app.cfg.get("imaging_abbr", True)))
+
+        def toggle_img():
+            self.app.cfg["imaging_abbr"] = bool(self.v_img.get())
+            store.save(self.app.cfg)
+        ttk.Checkbutton(row0, text="CT·MRI 늘 바로잡기", variable=self.v_img, command=toggle_img).grid(
+            row=0, column=3, sticky="w", padx=(18, 0))
         ttk.Label(tab, text=("켜면 의학 약어를 의무기록 꼴로 바꿉니다: 씨티 → CT, 혈압 120에 80 → 120/80, 100밀리그램 → 100mg\n"
                              "영어 용어: 어큐트 어펜디사이티스 → acute appendicitis, 뉴모니아로 → pneumonia로 (약 500개)\n"
                              "질병명을 한 글자 틀리게 받아 적으면 바로잡습니다 (위장엄 → 위장염)."),
