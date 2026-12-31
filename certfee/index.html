@@ -82,13 +82,16 @@ table.fees td.name{font-weight:600}
 table.fees td.cond{color:var(--muted)}
 table.fees td.fee{font-weight:700}
 table.fees td.note{font-size:13.5px;color:var(--muted)}
-table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:middle}
+table.fees tr.in-cart td.name{box-shadow:inset 3px 0 0 var(--ok)}
 .acts3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:190px}
 .b3{height:32px;padding:0;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap}
 .b3.two{grid-column:span 2}
 .b3.on{background:var(--navy);color:var(--navy-ink)}
 .b3.less{border-color:var(--warn);color:var(--warn)}
 .b3[disabled]{opacity:.35;cursor:default}
+.star{width:28px;height:28px;margin:-4px 4px -4px -6px;padding:0;border:0;background:none;color:var(--muted);font-size:19px;line-height:1;vertical-align:middle}
+.star[aria-pressed="true"]{color:#d99a00}
+table.fees tr.grp.fav td{background:#8a6400;color:#fff}
 .changed{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:var(--warn-bg);color:var(--warn);font-size:11.5px;font-weight:600;vertical-align:middle}
 .add{width:100px;height:32px;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--navy);font-weight:600;font-size:14px}
 .add:hover{background:var(--navy);color:var(--navy-ink)}
@@ -122,6 +125,7 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
   table.fees td:nth-child(4){grid-column:1/-1;grid-row:3;white-space:normal}
   table.fees td:nth-child(5){grid-column:1/-1;grid-row:4;text-align:right;padding-top:6px}
   table.fees td:nth-child(5):empty{display:none}
+  table.fees tr.in-cart{box-shadow:inset 4px 0 0 var(--ok)} table.fees tr.in-cart td.name{box-shadow:none}
   .acts3{width:100%;gap:8px} .b3{height:40px;font-size:15px}
   .add,.reset{width:118px;height:36px}
   .edit-in{height:38px;font-size:16px}
@@ -269,7 +273,8 @@ const ITEMS = [
  {id:'dvd',g:'기록·영상',n:'영상자료 DVD',c:'',f:20000,m:'용량에 따른 취사 (600MB 초과 2,000MB 이내)',t:'each',u:'장'},
 ];
 const CFG_DEFAULT = {'cfg-extra':1000,'cfg-rec1':1000,'cfg-rec2':2000,'cfg-rec35':3000,'cfg-over':100};
-const GROUPS = ['전체','진단서','입원','외래','응급','사망·출생','장애·상해','장기요양·기타','기록·영상'];
+const FAV = '★ 자주 쓰는';
+const GROUPS = ['전체',FAV,'진단서','입원','외래','응급','사망·출생','장애·상해','장기요양·기타','기록·영상'];
 
 /*CALC-START*/
 function recordFee(pages, cfg){
@@ -297,6 +302,9 @@ let state = {q:'', group:'전체', edit:false, cart:[]};   // cart: [{id, qty, m
 let overrides = {};                                       // id → {fee?, note?}
 let store = {kind:'wait', db:null, canWrite:true};        // wait | db | local
 const LS_KEY = 'certfee.overrides.v1';
+const FAV_KEY = 'certfee.favs.v1';                         // 별표는 쓰는 사람마다 다르므로 이 기기에만 저장
+let favs = new Set();
+try{ const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); if(Array.isArray(a)) favs = new Set(a.filter(x => typeof x==='string')); }catch(_){}
 
 function cfg(){ const c = {...CFG_DEFAULT}; for(const k in c){ const o = overrides[k]; if(o && Number.isFinite(o.fee)) c[k] = o.fee; } return c; }
 function eff(item){ const o = overrides[item.id] || {}; return {...item, f: Number.isFinite(o.fee) ? o.fee : item.f, m: typeof o.note==='string' ? o.note : item.m, changed: Number.isFinite(o.fee) || typeof o.note==='string'}; }
@@ -325,31 +333,44 @@ function total(){ return state.cart.reduce((s,l) => s + amountOf(l), 0); }
 function renderChips(){
   $('chips').innerHTML = GROUPS.map(g => `<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${g===state.group}">${esc(g)}</button>`).join('');
 }
-function renderRows(){
-  const tokens = state.q.toLowerCase().split(/\s+/).filter(Boolean), key = tokens.join('');
-  const inCart = new Map(state.cart.map(l => [l.id, l]));
-  let html = '', last = null, count = 0;
-  for(const raw of ITEMS){
-    const it = eff(raw);
-    if(state.group!=='전체' && it.g!==state.group) continue;
-    if(key){ const hay = (it.n+it.c+it.g+noteText(it)).replace(/\s+/g,'').toLowerCase();   // 낱말이 모두 들어 있으면 순서와 띄어쓰기는 따지지 않는다
-      if(!hay.includes(key) && !tokens.every(t => hay.includes(t))) continue; }
-    if(it.g!==last){ html += `<tr class="grp"><td colspan="5">${esc(it.g)}</td></tr>`; last = it.g; }
-    count++;
-    const mark = it.changed ? '<span class="changed">수정됨</span>' : '';
-    if(state.edit && it.t!=='record'){
-      html += `<tr><td class="name">${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
+function starBtn(it){
+  const on = favs.has(it.id);
+  return `<button type="button" class="star" data-star="${it.id}" aria-pressed="${on}" aria-label="${esc(it.n+' '+it.c)} ${on?'별표 지우기':'자주 쓰는 양식으로 별표'}">${on?'★':'☆'}</button>`;
+}
+function rowHtml(it, inCart){
+  const mark = it.changed ? '<span class="changed">수정됨</span>' : '';
+  if(state.edit && it.t!=='record') return `<tr><td class="name">${starBtn(it)}${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
         <td><input class="edit-in num" id="fee-${it.id}" data-fee="${it.id}" inputmode="numeric" value="${it.f}" aria-label="${esc(it.n+' '+it.c)} 수수료"></td>
         <td><input class="edit-in" id="note-${it.id}" data-note="${it.id}" value="${esc(it.m)}" aria-label="${esc(it.n+' '+it.c)} 비고"></td>
         <td><button type="button" class="reset" data-reset="${it.id}" ${it.changed?'':'disabled'}>원래대로</button></td></tr>`;
-    } else {
-      html += `<tr class="${inCart.has(it.id)?'in-cart':''}"><td class="name">${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
+  return `<tr class="${inCart.has(it.id)?'in-cart':''}"><td class="name">${starBtn(it)}${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
         <td class="fee num">${esc(feeText(it))}</td><td class="note">${esc(noteText(it))}</td>
         <td>${state.edit ? '' : listBtns(it, inCart.get(it.id))}</td></tr>`;
-    }
+}
+function renderRows(){
+  const tokens = state.q.toLowerCase().split(/\s+/).filter(Boolean), key = tokens.join('');
+  const inCart = new Map(state.cart.map(l => [l.id, l])), onlyFav = state.group===FAV;
+  let html = '', last = null, count = 0;
+  const shown = [];
+  for(const raw of ITEMS){
+    const it = eff(raw);
+    if(onlyFav ? !favs.has(it.id) : (state.group!=='전체' && it.g!==state.group)) continue;
+    if(key){ const hay = (it.n+it.c+it.g+noteText(it)).replace(/\s+/g,'').toLowerCase();   // 낱말이 모두 들어 있으면 순서와 띄어쓰기는 따지지 않는다
+      if(!hay.includes(key) && !tokens.every(t => hay.includes(t))) continue; }
+    shown.push(it);
+  }
+  // 전체 보기에서는 별표한 양식을 맨 위에 모아 보여 주고, 아래 분류에서는 다시 보이지 않게 한다(수정 중에는 원래 자리 그대로)
+  const lift = state.group==='전체' && !state.edit;
+  const top = lift || onlyFav ? shown.filter(it => favs.has(it.id)) : [];
+  if(top.length){ html += `<tr class="grp fav"><td colspan="5">★ 자주 쓰는 양식</td></tr>`; for(const it of top){ html += rowHtml(it, inCart); count++; } }
+  if(!onlyFav) for(const it of shown){
+    if(lift && favs.has(it.id)) continue;
+    if(it.g!==last){ html += `<tr class="grp"><td colspan="5">${esc(it.g)}</td></tr>`; last = it.g; }
+    html += rowHtml(it, inCart); count++;
   }
   $('rows').innerHTML = html;
   $('empty').hidden = count>0;
+  $('empty').textContent = onlyFav && !key ? '별표한 양식이 없습니다. 이름 앞의 ☆를 누르면 여기에 모입니다.' : '검색 결과가 없습니다. 다른 낱말로 찾아보세요.';
 }
 /* 줄마다 원본·사본·빼기 단추를 늘 보여 준다. 기록·영상처럼 사본이 없는 항목은 담기·빼기 두 개. */
 function listBtns(it, l){
@@ -403,6 +424,10 @@ function say(t){ $('msg').textContent = t; }
 $('q').addEventListener('input', e => { state.q = e.target.value; renderRows(); voiceSay(''); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b) return; state.group = b.dataset.g; renderChips(); renderRows(); });
 $('rows').addEventListener('click', e => {
+  const st = e.target.closest('[data-star]');
+  if(st){ const sid = st.dataset.star; if(favs.has(sid)) favs.delete(sid); else favs.add(sid);
+    try{ localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); }catch(_){}
+    renderRows(); return; }
   const r = e.target.closest('[data-reset]'), d = (e.target.closest('.b3') || e.target).dataset;
   const id = d.orig || d.copy || d.less;
   if(id){ let l = state.cart.find(x => x.id===id);
