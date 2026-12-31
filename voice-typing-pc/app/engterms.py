@@ -34,7 +34,7 @@ TERMS = {
     "hematoma": "헤마토마", "edema": "이디마|에데마|에디마", "effusion": "이퓨전|에퓨전|이퓨젼",
     "stenosis": "스테노시스", "obstruction": "옵스트럭션|오브스트럭션", "perforation": "퍼포레이션|퍼퍼레이션",
     "rupture": "럽처|럽쳐", "hemorrhage": "헤모리지|헤머리지|헤모리쥐", "ischemia": "이스키미아|이스케미아",
-    "infarction": "인팍션|인팩션|인파크션", "thrombosis": "쓰롬보시스|트롬보시스|뜨롬보시스",
+    "infarction": "인팍션|인팩션|인파크션|인팍|인팩|인파크|임팍션|임팍|인팍숀", "infarct": "인팍트|인파크트|인팩트", "thrombosis": "쓰롬보시스|트롬보시스|뜨롬보시스",
     "embolism": "엠볼리즘|엠보리즘", "aneurysm": "애뉴리즘|아뉴리즘|어뉴리즘", "necrosis": "네크로시스|니크로시스",
     "atrophy": "아트로피|애트로피", "hypertrophy": "하이퍼트로피", "lesion": "리전|리젼", "mass": "매스",
     "nodule": "노듈|나듈", "cyst": "시스트", "polyp": "폴립|폴맆", "ulcer": "얼서|얼써", "erosion": "이로전|이로젼",

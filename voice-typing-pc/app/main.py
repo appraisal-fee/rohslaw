@@ -427,6 +427,8 @@ def uishot(out_dir):
         report.append("CT·MRI 바로잡기: %r" % [_mt.fix_imaging(t) for t in (
             "복부시티에서 이상 소견은 없습니다.", "요체엠알아를 촬영할 예정입니다.", "식티와엠마아를 모두 시행",
             "침대 시트를 갈아 주세요.", "맨시티 경기를 봤습니다.")])
+        report.append("약어 바로잡기: %r" % [_mt.fix_spelled(t) for t in (
+            "좌측 엠씨에이 인팍으로 입원", "엠씨에이인팍션 의심", "씨알피가 상승", "디브이치가 의심", "호화로운 비치 리조트", "피시방")])
         app.fixer.set_context(mywords.context_words("부에노스아이레스 출장 보고서. 가문비나무 조사 결과를 정리했습니다."))
         report.append("칸 안 낱말: %r (우대 낱말 %d개)" % (app.fixer.fix("부에노스아레스로 출장")[0], len(app.fixer.context)))
         report.append("확인 글로 고침: %r" % (app.fixer.fix("가뭄비나무를 조사", confirm="가문비나무를 조사")[0],))

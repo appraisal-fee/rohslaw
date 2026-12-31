@@ -594,3 +594,158 @@ def fix_imaging(text):
             parts[i] = (pre + " " if pre else "") + abbr + part + punct
             break
     return "".join(parts)
+
+
+# ── 알파벳을 한 글자씩 읽은 약어 (엠씨에이 → MCA) ──
+_LETTERS = {
+    "A": ("에이", "애이"), "B": ("비", "삐"), "C": ("씨", "시"), "D": ("디",), "E": ("이",), "F": ("에프", "애프", "에푸"),
+    "G": ("지", "쥐"), "H": ("에이치", "에이취", "에치", "에취"), "I": ("아이",), "J": ("제이",), "K": ("케이",),
+    "L": ("엘", "앨"), "M": ("엠", "앰"), "N": ("엔", "앤"), "O": ("오",), "P": ("피",), "Q": ("큐",),
+    "R": ("알", "아르"), "S": ("에스", "애스"), "T": ("티",), "U": ("유",), "V": ("브이", "뷔"),
+    "W": ("더블유", "더블류"), "X": ("엑스", "액스"), "Y": ("와이",), "Z": ("제트", "젯"),
+}
+_SPELL = sorted(((k, v) for v, ks in _LETTERS.items() for k in ks), key=lambda kv: -len(kv[0]))
+# 받아쓰기가 흔히 바꿔 적는 읽기: 자주 쓰는 약어와 맞을 때만 쓴다 (예: 디브이치 → DVT, 시오피드 → COPD)
+_LETTERS_WEAK = {"D": ("드",), "T": ("치",), "R": ("에르",), "A": ("애",)}
+_SPELL_ALL = sorted(_SPELL + [(k, v) for v, ks in _LETTERS_WEAK.items() for k in ks], key=lambda kv: -len(kv[0]))
+# 진료 기록에 자주 나오는 약어: 두 글자도 바꾸고, 읽는 법이 여럿일 때 이것을 고른다
+KNOWN_ABBR = set("""
+MCA ACA PCA ICA ECA CCA VA BA LAD LCX RCA LM SMA IMA SVC IVC CBC LFT RFT CRP ESR DVT PE BUN HBA HBV HCV HIV
+ECG EKG EEG EMG ST AF AFL VT VF PSVT COPD UTI URI GI AKI CKD ESRD ICU CCU NICU ER OR IV IM SC PO NPO BP HR RR BT
+CPR DNR DM HTN CHF CAD MI CVA TIA ICH SAH SDH EDH IVH GCS NRS VAS PCI CABG PTCA TPN NG PEG PCD ERCP EGD CFS
+ABGA ABG TFT ALT AST ALP GGT LDH CK INR PT APTT PLT WBC RBC HB HCT MCV ANC PSA CEA AFP CA ADL ROM OT PT RT
+SOB DOE LOC ENT OBGY GS NS OS IM FM EM PMR CS TBI SCI LBP HNP OA RA SLE DKA HHS SIADH ARDS PTE ILD TB
+DOA DOD CPAP BIPAP HFNC PRN QD BID TID QID STAT KUB IVP CT MRI MRA PET OPD IPD
+""".split()) - {"PC", "AC", "HS", "US", "OS", "OR", "CA", "CS", "EM", "FM", "OT", "RT", "GS", "NS", "IM", "PT", "LM"}
+# ↑ 우리말로도 흔히 쓰는 두 글자(피시·에이씨 등)는 빼서 잘못 바꾸지 않는다
+
+
+def _spell_parses(s, limit=20, table=None):
+    """한글 글자들을 알파벳 읽기로 나누는 모든 방법 (최대 limit개)."""
+    out = []
+    table = table or _SPELL
+
+    def go(i, acc):
+        if len(out) >= limit:
+            return
+        if i == len(s):
+            out.append("".join(acc))
+            return
+        for k, v in table:
+            if s.startswith(k, i):
+                go(i + len(k), acc + [v])
+    go(0, [])
+    return out
+
+
+_ABBR_PART = re.compile(r"(으로|에서|에게|에는|이나|과|와|은|는|이|가|을|를|의|로|에|도|만|상)$")
+
+
+def spelled(word, medical=False, common=None):
+    """'엠씨에이'·'씨알피가' 같은 낱말이 알파벳 약어면 (약어, 뒤 조사), 아니면 None."""
+    if not re.fullmatch(r"[가-힣]+", word or ""):
+        return None
+    tries = [(word, "")]
+    m = _ABBR_PART.search(word)
+    if m and len(word) > len(m.group(0)):
+        tries.insert(0, (word[:m.start()], m.group(0)))
+    for stem, tail in tries:
+        if common and common(stem) >= 30:
+            continue                              # 우리말로 흔한 낱말(비치·이지 등)은 그대로
+        known = [p for p in _spell_parses(stem, 40) if p in KNOWN_ABBR]
+        if not known:
+            known = [p for p in _spell_parses(stem, 40, _SPELL_ALL) if p in KNOWN_ABBR and len(p) >= 3]
+        if known:
+            return known[0], tail
+        parses = _spell_parses(stem)
+        if not parses:
+            continue
+        if not medical:
+            continue
+        best = min(parses, key=lambda p: (p.count("E"), len(p)))
+        if len(best) >= 3 and not (common and common(stem) >= 30):
+            return best, tail
+    return None
+
+
+def fix_spelled(text, medical=False):
+    """알파벳을 한 글자씩 읽은 약어를 영어 대문자로 바꾸고, 약어 바로 뒤 영어 의학용어(인팍 → infarction)도 바꾼다.
+    의학용어 모드가 꺼져 있으면 자주 쓰는 약어(KNOWN_ABBR)만 바꾼다."""
+    if not text:
+        return text
+    try:
+        import mywords
+        common = mywords.freq
+    except Exception:  # noqa: BLE001
+        common = None
+    try:
+        import engterms
+        eng = engterms.terms()
+    except Exception:  # noqa: BLE001
+        eng = None
+    # 약어와 영어 용어가 붙어 적힌 것은 먼저 띄운다 (엠씨에이인팍으로 → 엠씨에이 인팍으로)
+    if eng is not None:
+        def split_one(m):
+            w = m.group(0)
+            for i in range(len(w) - 2, 1, -1):
+                head, rest = w[:i], w[i:]
+                r = spelled(head, medical, common)
+                if not r or r[1] or r[0] not in KNOWN_ABBR or len(r[0]) < 3:
+                    continue
+                pm = _ABBR_PART.search(rest)
+                stem = rest[:pm.start()] if pm and len(rest) > len(pm.group(0)) + 1 else rest
+                if eng.lookup(stem) or eng.lookup(rest):
+                    return head + " " + rest
+            return w
+        text = re.sub(r"[가-힣]{5,}", split_one, text)
+    parts = re.split(r"(\s+)", text)
+    idx = list(range(0, len(parts), 2))
+    n = 0
+    changed_at = set()
+    while n < len(idx):
+        i = idx[n]
+        m0 = re.fullmatch(r"([^가-힣]*)([가-힣]+)([^가-힣]*)", parts[i])
+        if m0:
+            # 띄어 적힌 조각을 이어 본다 ('엠씨 에이' → MCA)
+            for k in (3, 2, 1):
+                if n + k > len(idx):
+                    continue
+                seg = [parts[idx[n + t]] for t in range(k)]
+                if k > 1 and not all(re.fullmatch(r"[가-힣]+", x) for x in seg[:-1]):
+                    continue
+                last = re.fullmatch(r"([가-힣]+)([^가-힣]*)", seg[-1]) if k > 1 else None
+                if k > 1 and not last:
+                    continue
+                joined = "".join(seg[:-1]) + (last.group(1) if k > 1 else m0.group(2))
+                r = spelled(joined, medical, common)
+                if r and (k == 1 or r[0] in KNOWN_ABBR):
+                    lead = m0.group(1)
+                    trail = last.group(2) if k > 1 else m0.group(3)
+                    parts[i] = lead + r[0] + r[1] + trail
+                    for t in range(1, k):
+                        parts[idx[n + t]] = ""
+                        parts[idx[n + t] - 1] = ""
+                    changed_at.add(n)
+                    n += k - 1
+                    break
+        n += 1
+    # 약어 바로 뒤 한글 발음 영어 용어 (MCA 인팍 → MCA infarction)
+    if eng is not None:
+        for n in sorted(changed_at):
+            j = n + 1
+            while j < len(idx) and parts[idx[j]] == "":
+                j += 1
+            if j >= len(idx):
+                continue
+            tok = parts[idx[j]]
+            mm = re.fullmatch(r"([가-힣]+)([^가-힣]*)", tok)
+            if not mm:
+                continue
+            w = mm.group(1)
+            pm = _ABBR_PART.search(w)
+            for stem, tail in ((w[:pm.start()], pm.group(0)) if pm and len(w) > len(pm.group(0)) + 1 else (w, ""), (w, "")):
+                e = eng.lookup(stem)
+                if e:
+                    parts[idx[j]] = e + tail + mm.group(2)
+                    break
+    return "".join(parts)

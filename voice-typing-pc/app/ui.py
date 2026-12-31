@@ -2242,6 +2242,7 @@ class App:
             out = numfmt.apply(out, self.cfg.get("date_fmt", "dot"))
         if self.cfg.get("imaging_abbr", True):
             out = medterms.fix_imaging(out)        # CT·MRI·MRA·PET-CT (의학용어 모드가 꺼져 있어도)
+            out = medterms.fix_spelled(out, eff["medical"])   # 엠씨에이 인팍 → MCA infarction
         if eff["medical"]:
             out = self.medpack().apply(out)
             if self.cfg.get("eng_terms", True):
@@ -6028,7 +6029,7 @@ class SettingsWindow(tk.Toplevel):
         def toggle_img():
             self.app.cfg["imaging_abbr"] = bool(self.v_img.get())
             store.save(self.app.cfg)
-        ttk.Checkbutton(row0, text="CT·MRI 늘 바로잡기", variable=self.v_img, command=toggle_img).grid(
+        ttk.Checkbutton(row0, text="CT·MRI·약어 바로잡기", variable=self.v_img, command=toggle_img).grid(
             row=0, column=3, sticky="w", padx=(18, 0))
         ttk.Label(tab, text=("켜면 의학 약어를 의무기록 꼴로 바꿉니다: 씨티 → CT, 혈압 120에 80 → 120/80, 100밀리그램 → 100mg\n"
                              "영어 용어: 어큐트 어펜디사이티스 → acute appendicitis, 뉴모니아로 → pneumonia로 (약 500개)\n"
