@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>증명서 발급 수수료 계산</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{ /* 배치: 왼쪽 수수료표(검색·분류) + 오른쪽 고정 계산 내역. 원본 안내문의 남색 표 머리를 그대로 가져옴 */
+  --bg:#f3f5f9; --surface:#ffffff; --ink:#18233a; --muted:#5d6980; --line:#d5dbe6;
+  --navy:#1d3f7c; --navy-ink:#ffffff; --tint:#e9eef7; --warn:#a4540a; --warn-bg:#fdf1de; --ok:#1c6b47;
+  --font:"IBM Plex Sans KR","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#101622; --surface:#18202f; --ink:#e7ecf5; --muted:#9aa6bb; --line:#2d384b;
+  --navy:#2f5aa8; --navy-ink:#ffffff; --tint:#1f2a3f; --warn:#f0b266; --warn-bg:#3a2c14; --ok:#6fd0a0;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#101622; --surface:#18202f; --ink:#e7ecf5; --muted:#9aa6bb; --line:#2d384b;
+  --navy:#2f5aa8; --navy-ink:#ffffff; --tint:#1f2a3f; --warn:#f0b266; --warn-bg:#3a2c14; --ok:#6fd0a0;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--navy);color:var(--navy-ink)}
+.top-in{max-width:1320px;margin:0 auto;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.top h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.top .asof{font-size:13px;opacity:.85}
+.top .grow{flex:1}
+.top button{background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:6px;padding:6px 14px;font-weight:500}
+.top button[aria-pressed="true"]{background:#fff;color:#1d3f7c;border-color:#fff}
+.status{max-width:1320px;margin:0 auto;padding:8px 20px 0;font-size:13px;color:var(--muted);min-height:28px}
+.status.warn{color:var(--warn)}
+</style>
+<header class="top">
+  <div class="top-in">
+    <h1>증명서 발급 수수료 계산</h1>
+    <span class="asof">가톨릭대학교 부천성모병원 · 2027년 1월 1일 현재</span>
+    <span class="grow"></span>
+    <button type="button" id="btn-edit" aria-pressed="false">수수료 수정</button>
+  </div>
+</header>
+<div class="status" id="status" role="status">저장된 수정 내용을 불러오는 중입니다.</div>
+
+<style>
+.wrap{max-width:1320px;margin:0 auto;padding:8px 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+@media (max-width:1040px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.tools{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.search{width:100%;height:42px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);font-size:14px}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--navy-ink);font-weight:600}
+.tablebox{overflow-x:auto}
+table.fees{width:100%;border-collapse:collapse;table-layout:fixed;min-width:720px}
+table.fees col.c-name{width:27%} table.fees col.c-cond{width:13%} table.fees col.c-fee{width:15%}
+table.fees col.c-note{width:auto} table.fees col.c-act{width:98px}
+table.fees th{background:var(--tint);font-size:13px;font-weight:600;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.fees th.num{text-align:right}
+table.fees td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+table.fees tr.grp td{background:var(--navy);color:var(--navy-ink);font-weight:600;font-size:13px;padding:5px 12px}
+table.fees td.name{font-weight:600}
+table.fees td.cond{color:var(--muted)}
+table.fees td.fee{font-weight:700}
+table.fees td.note{font-size:13.5px;color:var(--muted)}
+table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:middle}
+.changed{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:var(--warn-bg);color:var(--warn);font-size:11.5px;font-weight:600;vertical-align:middle}
+.add{width:74px;height:32px;border:1px solid var(--navy);border-radius:6px;background:var(--surface);color:var(--navy);font-weight:600;font-size:14px}
+.add:hover{background:var(--navy);color:var(--navy-ink)}
+:root[data-theme="dark"] .add{color:var(--ink)}
+.edit-in{width:100%;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg)}
+.edit-in.num{text-align:right}
+.reset{height:32px;width:74px;white-space:nowrap;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px}
+.reset[disabled]{opacity:.35;cursor:default}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.cfg{padding:14px 16px;border-bottom:1px solid var(--line);display:none;gap:10px}
+.cfg.on{display:grid}
+.cfg h2{margin:0;font-size:14px}
+.cfg-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.cfg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cfg label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.foot{padding:12px 16px;font-size:13px;color:var(--muted)}
+</style>
+<main class="wrap">
+  <section class="panel" aria-label="수수료표">
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="증명서 이름·조건·비고로 검색 (예: 입퇴원, 영문, 장애)" autocomplete="off">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="cfg" id="cfg">
+      <h2>공통 기준 금액</h2>
+      <div class="cfg-grid">
+        <label>추가(재)발급 1부당<input class="edit-in num" id="fee-cfg-extra" inputmode="numeric"></label>
+        <label>진료기록 1장<input class="edit-in num" id="fee-cfg-rec1" inputmode="numeric"></label>
+        <label>진료기록 2장<input class="edit-in num" id="fee-cfg-rec2" inputmode="numeric"></label>
+        <label>진료기록 3~5매<input class="edit-in num" id="fee-cfg-rec35" inputmode="numeric"></label>
+        <label>5매 초과 1매당<input class="edit-in num" id="fee-cfg-over" inputmode="numeric"></label>
+      </div>
+    </div>
+    <div class="tablebox">
+      <table class="fees">
+        <colgroup><col class="c-name"><col class="c-cond"><col class="c-fee"><col class="c-note"><col class="c-act"></colgroup>
+        <thead><tr><th>증명서</th><th>조건</th><th class="num">수수료(1부)</th><th>비고</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty" hidden>검색 결과가 없습니다. 다른 낱말로 찾아보세요.</div>
+    <div class="foot">의료법 제45조의3 및 보건복지부 고시(2025-247호)에 따른 게시 금액입니다. 일부 수가는 건보공단 안내에 따라 인상될 수 있습니다. · 개발 노상엽</div>
+  </section>
+
+<style>
+.cart{position:sticky;top:12px;display:grid}
+@media (max-width:1040px){.cart{position:static}}
+.cart-h{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.cart-h h2{margin:0;font-size:16px;flex:1}
+.link{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:4px}
+.lines{list-style:none;margin:0;padding:0;max-height:52vh;overflow-y:auto}
+.line{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}
+.line .nm{font-weight:600}
+.line .nm small{font-weight:400;color:var(--muted);margin-left:6px}
+.line .amt{font-weight:700;font-size:16px}
+.line .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.line select{height:32px;border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:0 6px}
+.step{display:inline-grid;grid-template-columns:32px 52px 32px;height:32px;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.step button{border:0;background:var(--tint);font-size:17px;line-height:1}
+.step input{border:0;border-inline:1px solid var(--line);background:var(--bg);text-align:center;width:100%;font-variant-numeric:tabular-nums}
+.unit{font-size:13px;color:var(--muted)}
+.rm{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;justify-self:end}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.none{padding:26px 16px;color:var(--muted);text-align:center;font-size:14px}
+.total{padding:14px 16px;display:flex;align-items:baseline;gap:10px;background:var(--tint)}
+.total span{flex:1;font-weight:600}
+.total strong{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.acts{padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{height:40px;border-radius:6px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:var(--navy-ink)}
+.btn.wide{grid-column:1/-1}
+.btn[disabled]{opacity:.45;cursor:default}
+.msg{padding:0 16px 12px;font-size:13px;color:var(--muted);min-height:20px}
+</style>
+  <aside class="panel cart" aria-label="계산 내역">
+    <div class="cart-h"><h2>계산 내역</h2><button type="button" class="link" id="btn-clear">모두 지우기</button></div>
+    <ul class="lines" id="lines"></ul>
+    <div class="none" id="none">왼쪽 표에서 <b>담기</b>를 누르면 여기에 합계가 계산됩니다.</div>
+    <div class="total"><span>합계</span><strong id="total">0원</strong></div>
+    <div class="acts">
+      <button type="button" class="btn pri" id="btn-save-bill">내역서 인쇄용 저장</button>
+      <button type="button" class="btn" id="btn-copy">내역 복사</button>
+      <button type="button" class="btn wide" id="btn-save-table">전체 수수료표 인쇄용 저장</button>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+  </aside>
+</main>
+
+<script>
+/* ───── 수수료 자료 (2027년 증명서 발급 수수료 안내 원본 그대로) ─────
+   t: cert=추가발급 규칙 적용 / each=매번 같은 금액 / record=진료기록 매수 계산 */
+const ITEMS = [
+ {id:'dx-ko',g:'진단서',n:'진단서',c:'국문',f:20000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'dx-en',g:'진단서',n:'진단서',c:'영문',f:20000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'tb-ko',g:'진단서',n:'결핵진단서',c:'국문',f:20000,m:'국내체류 외국인 대상, 호흡기내과 발급',t:'cert'},
+ {id:'work',g:'진단서',n:'근로능력평가용 진단서',c:'',f:10000,m:'의료급여법에 따른 기초생활수급자 신청 또는 갱신자',t:'cert'},
+ {id:'army',g:'진단서',n:'병무용 진단서',c:'본인(가족)',f:20000,m:'병무청(또는 현역부대) 제출용임 (사진 2매 필요)',t:'cert'},
+ {id:'adm-ko',g:'입원',n:'입원사실증명서',c:'국문',f:3000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'adm-en',g:'입원',n:'입원사실증명서',c:'영문',f:20000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'adm-conf',g:'입원',n:'입퇴원확인서',c:'국문/영문',f:3000,m:'진단명(병명) 제외됨',t:'cert'},
+ {id:'opd-ko',g:'외래',n:'통원치료확인서',c:'국문',f:3000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'opd-en',g:'외래',n:'통원치료확인서',c:'영문',f:20000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'opd-conf',g:'외래',n:'외래진료확인서',c:'국문/영문',f:3000,m:'진단명(병명) 제외됨',t:'cert'},
+ {id:'er-ko',g:'응급',n:'응급실치료확인서',c:'국문',f:3000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'er-en',g:'응급',n:'응급실치료확인서',c:'영문',f:20000,m:'진단명(병명) 포함됨',t:'cert'},
+ {id:'er-conf',g:'응급',n:'응급실진료확인서',c:'국문/영문',f:3000,m:'진단명(병명) 제외됨',t:'cert'},
+ {id:'death-ko',g:'사망·출생',n:'사망진단서',c:'국문',f:10000,m:'주민등록상 주소와 일치해야 신고 가능함',t:'cert'},
+ {id:'death-en',g:'사망·출생',n:'사망진단서',c:'영문',f:20000,m:'',t:'cert'},
+ {id:'still',g:'사망·출생',n:'사산/사태 증명서',c:'',f:10000,m:'주민등록상 주소와 일치해야 신고 가능함',t:'cert'},
+ {id:'postmortem',g:'사망·출생',n:'시체검안서',c:'D.O.A',f:30000,m:'주민등록상 주소와 일치해야 신고 가능함',t:'cert'},
+ {id:'birth-ko',g:'사망·출생',n:'출생증명서',c:'국문 · (가)퇴원수납시',f:3000,m:'최초 1부 무료, 재(추가)발급시 사본 수수료 부담함',t:'cert'},
+ {id:'birth-en',g:'사망·출생',n:'출생증명서',c:'영문',f:20000,m:'최초 발행 요청시에도 유료 발급함',t:'cert'},
+ {id:'sequela',g:'장애·상해',n:'후유장애진단서',c:'',f:100000,m:'',t:'cert'},
+ {id:'dis-body',g:'장애·상해',n:'장애정도심사용 진단서',c:'신체적 장애',f:15000,m:'주민센터(읍·면·동사무소) 제출용',t:'cert'},
+ {id:'dis-mind',g:'장애·상해',n:'장애정도심사용 진단서',c:'지적, 정신적 장애',f:40000,m:'주민센터(읍·면·동사무소) 제출용',t:'cert'},
+ {id:'nps',g:'장애·상해',n:'국민연금 장애심사용 진단서',c:'',f:15000,m:'공단 제출용',t:'cert'},
+ {id:'mobility',g:'장애·상해',n:'이동지원 서비스 종합조사용 진단서',c:'',f:15000,m:'주민센터(읍·면·동사무소) 제출용',t:'cert'},
+ {id:'injury-lt3',g:'장애·상해',n:'상해진단서',c:'3주 미만',f:100000,m:'',t:'cert'},
+ {id:'injury-ge3',g:'장애·상해',n:'상해진단서',c:'3주 이상',f:150000,m:'',t:'cert'},
+ {id:'future-lt',g:'장애·상해',n:'향후치료비추정서',c:'천만원 미만',f:50000,m:'',t:'cert'},
+ {id:'future-ge',g:'장애·상해',n:'향후치료비추정서',c:'천만원 이상',f:100000,m:'',t:'cert'},
+ {id:'ltc-n1',g:'장기요양·기타',n:'노인장기요양보험 소견서',c:'소견서(N1)',f:62970,m:'전액을 본인이 부담하는 경우 산정함 (국민건강보험공단)',t:'cert'},
+ {id:'ltc-dem',g:'장기요양·기타',n:'노인장기요양보험 소견서',c:'치매보완',f:30340,m:'전액을 본인이 부담하는 경우 산정함 (국민건강보험공단)',t:'cert'},
+ {id:'ltc-n5',g:'장기요양·기타',n:'노인장기요양보험 소견서',c:'소견서+치매(N5)',f:93310,m:'전액을 본인이 부담하는 경우 산정함 (국민건강보험공단)',t:'cert'},
+ {id:'visit-nurse',g:'장기요양·기타',n:'방문간호지시서',c:'1회당',f:25590,m:'전액을 본인이 부담하는 경우 산정함',t:'each',u:'회'},
+ {id:'dev-rehab',g:'장기요양·기타',n:'발달재활서비스의뢰서',c:'',f:10000,m:'',t:'cert'},
+ {id:'room',g:'장기요양·기타',n:'상급병실 사용확인서',c:'',f:0,m:'1인실 이용자에 한함',t:'cert'},
+ {id:'surgery',g:'장기요양·기타',n:'수술확인서',c:'',f:3000,m:'',t:'cert'},
+ {id:'vaccine',g:'장기요양·기타',n:'예방접종증명서',c:'영문',f:20000,m:'민원24에서 국문 발급 가능함',t:'cert'},
+ {id:'record',g:'기록·영상',n:'진료기록(의무기록) 사본',c:'매수 계산',f:0,m:'',t:'record',u:'매'},
+ {id:'cd',g:'기록·영상',n:'영상자료 CD',c:'',f:10000,m:'용량에 따른 취사 (600MB 이내)',t:'each',u:'장'},
+ {id:'dvd',g:'기록·영상',n:'영상자료 DVD',c:'',f:20000,m:'용량에 따른 취사 (600MB 초과 2,000MB 이내)',t:'each',u:'장'},
+];
+const CFG_DEFAULT = {'cfg-extra':1000,'cfg-rec1':1000,'cfg-rec2':2000,'cfg-rec35':3000,'cfg-over':100};
+const GROUPS = ['전체','진단서','입원','외래','응급','사망·출생','장애·상해','장기요양·기타','기록·영상'];
+
+/*CALC-START*/
+function recordFee(pages, cfg){
+  if(pages<=0) return 0;
+  if(pages===1) return cfg['cfg-rec1'];
+  if(pages===2) return cfg['cfg-rec2'];
+  if(pages<=5) return cfg['cfg-rec35'];
+  return cfg['cfg-rec35'] + (pages-5)*cfg['cfg-over'];
+}
+/* mode: new=새로 발급(첫 1부 정가, 추가 부수는 1부당 추가발급 금액) / re=재발급(모든 부수 추가발급 금액) */
+function lineAmount(type, fee, qty, mode, cfg){
+  qty = Math.max(0, Math.floor(Number(qty)||0));
+  if(qty===0) return 0;
+  if(type==='record') return recordFee(qty, cfg);
+  if(type==='each') return fee*qty;
+  if(mode==='re') return qty*cfg['cfg-extra'];
+  return fee + (qty-1)*cfg['cfg-extra'];
+}
+/*CALC-END*/
+
+const won = n => Number(n).toLocaleString('ko-KR') + '원';
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+let state = {q:'', group:'전체', edit:false, cart:[]};   // cart: [{id, qty, mode}]
+let overrides = {};                                       // id → {fee?, note?}
+let store = {kind:'wait', db:null, canWrite:true};        // wait | db | local
+const LS_KEY = 'certfee.overrides.v1';
+
+function cfg(){ const c = {...CFG_DEFAULT}; for(const k in c){ const o = overrides[k]; if(o && Number.isFinite(o.fee)) c[k] = o.fee; } return c; }
+function eff(item){ const o = overrides[item.id] || {}; return {...item, f: Number.isFinite(o.fee) ? o.fee : item.f, m: typeof o.note==='string' ? o.note : item.m, changed: Number.isFinite(o.fee) || typeof o.note==='string'}; }
+function feeText(it){
+  if(it.t==='record'){ const c = cfg(); return won(c['cfg-rec35']) + ' 이내'; }
+  return it.f===0 ? '무료' : won(it.f);
+}
+function noteText(it){
+  if(it.t==='record'){ const c = cfg(); return `1장 ${won(c['cfg-rec1'])} / 2장 ${won(c['cfg-rec2'])} / 3~5매 ${won(c['cfg-rec35'])} / 5매 초과 시 1매당 ${won(c['cfg-over'])}`; }
+  return it.m;
+}
+function hintText(it, line){
+  const c = cfg(), q = line.qty;
+  if(q<=0) return '수량을 넣어 주세요.';
+  if(it.t==='record') return q<=5 ? `${q}매 → ${won(recordFee(q,c))}` : `5매 ${won(c['cfg-rec35'])} + 초과 ${q-5}매 × ${won(c['cfg-over'])}`;
+  if(it.t==='each') return `${won(it.f)} × ${q}${it.u}`;
+  if(line.mode==='re') return `재발급 ${q}부 × ${won(c['cfg-extra'])}`;
+  return q===1 ? `1부 ${it.f===0?'무료':won(it.f)}` : `1부 ${it.f===0?'무료':won(it.f)} + 추가 ${q-1}부 × ${won(c['cfg-extra'])}`;
+}
+function amountOf(line){ const it = eff(byId[line.id]); return lineAmount(it.t, it.f, line.qty, line.mode, cfg()); }
+function total(){ return state.cart.reduce((s,l) => s + amountOf(l), 0); }
+
+/* ───── 수수료표 ───── */
+function renderChips(){
+  $('chips').innerHTML = GROUPS.map(g => `<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${g===state.group}">${esc(g)}</button>`).join('');
+}
+function renderRows(){
+  const key = state.q.replace(/\s+/g,'').toLowerCase();
+  const inCart = new Set(state.cart.map(l => l.id));
+  let html = '', last = null, count = 0;
+  for(const raw of ITEMS){
+    const it = eff(raw);
+    if(state.group!=='전체' && it.g!==state.group) continue;
+    if(key && !(it.n+it.c+it.g+noteText(it)).replace(/\s+/g,'').toLowerCase().includes(key)) continue;
+    if(it.g!==last){ html += `<tr class="grp"><td colspan="5">${esc(it.g)}</td></tr>`; last = it.g; }
+    count++;
+    const mark = it.changed ? '<span class="changed">수정됨</span>' : '';
+    if(state.edit && it.t!=='record'){
+      html += `<tr><td class="name">${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
+        <td><input class="edit-in num" id="fee-${it.id}" data-fee="${it.id}" inputmode="numeric" value="${it.f}" aria-label="${esc(it.n+' '+it.c)} 수수료"></td>
+        <td><input class="edit-in" id="note-${it.id}" data-note="${it.id}" value="${esc(it.m)}" aria-label="${esc(it.n+' '+it.c)} 비고"></td>
+        <td><button type="button" class="reset" data-reset="${it.id}" ${it.changed?'':'disabled'}>원래대로</button></td></tr>`;
+    } else {
+      html += `<tr class="${inCart.has(it.id)?'in-cart':''}"><td class="name">${esc(it.n)}${mark}</td><td class="cond">${esc(it.c)}</td>
+        <td class="fee num">${esc(feeText(it))}</td><td class="note">${esc(noteText(it))}</td>
+        <td>${state.edit?'':`<button type="button" class="add" data-add="${it.id}">담기</button>`}</td></tr>`;
+    }
+  }
+  $('rows').innerHTML = html;
+  $('empty').hidden = count>0;
+}
+function renderCfg(){
+  $('cfg').classList.toggle('on', state.edit);
+  const c = cfg();
+  for(const k in CFG_DEFAULT){ const el = $('fee-'+k); if(document.activeElement!==el) el.value = c[k]; el.dataset.fee = k; }
+}
+
+/* ───── 계산 내역 ───── */
+function renderCart(){
+  $('none').hidden = state.cart.length>0;
+  $('lines').innerHTML = state.cart.map(l => {
+    const it = eff(byId[l.id]), unit = it.u || '부';
+    const mode = it.t==='cert' ? `<select id="mode-${it.id}" data-mode="${it.id}" aria-label="발급 구분">
+        <option value="new" ${l.mode==='new'?'selected':''}>새로 발급</option><option value="re" ${l.mode==='re'?'selected':''}>재발급(사본)</option></select>` : '';
+    return `<li class="line" data-line="${it.id}">
+      <div class="nm">${esc(it.n)}<small>${esc(it.c)}</small></div>
+      <div class="amt num" data-amt>${won(amountOf(l))}</div>
+      <div class="ctl">${mode}
+        <span class="step"><button type="button" data-dec="${it.id}" aria-label="줄이기">−</button>
+        <input id="qty-${it.id}" data-qty="${it.id}" inputmode="numeric" value="${l.qty}" aria-label="수량">
+        <button type="button" data-inc="${it.id}" aria-label="늘리기">+</button></span><span class="unit">${unit}</span></div>
+      <button type="button" class="rm" data-rm="${it.id}">빼기</button>
+      <div class="hint" data-hint>${esc(hintText(it,l))}</div></li>`;
+  }).join('');
+  patchTotals();
+}
+function patchTotals(){
+  for(const l of state.cart){
+    const li = document.querySelector(`[data-line="${l.id}"]`); if(!li) continue;
+    li.querySelector('[data-amt]').textContent = won(amountOf(l));
+    li.querySelector('[data-hint]').textContent = hintText(eff(byId[l.id]), l);
+  }
+  $('total').textContent = won(total());
+  const none = state.cart.length===0;
+  $('btn-copy').disabled = none; $('btn-save-bill').disabled = none;
+}
+function renderAll(){ renderChips(); renderCfg(); renderRows(); renderCart(); }
+function say(t){ $('msg').textContent = t; }
+
+/* ───── 조작 ───── */
+$('q').addEventListener('input', e => { state.q = e.target.value; renderRows(); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b) return; state.group = b.dataset.g; renderChips(); renderRows(); });
+$('rows').addEventListener('click', e => {
+  const a = e.target.closest('[data-add]'), r = e.target.closest('[data-reset]');
+  if(a){ const id = a.dataset.add, l = state.cart.find(x => x.id===id);
+    if(l) l.qty += 1; else state.cart.push({id, qty:1, mode:'new'});
+    renderRows(); renderCart(); say(''); }
+  if(r) saveOverride(r.dataset.reset, null);
+});
+$('lines').addEventListener('click', e => {
+  const t = e.target, id = t.dataset.inc || t.dataset.dec || t.dataset.rm; if(!id) return;
+  const l = state.cart.find(x => x.id===id); if(!l) return;
+  if(t.dataset.rm){ state.cart = state.cart.filter(x => x!==l); renderRows(); renderCart(); return; }
+  l.qty = Math.max(1, l.qty + (t.dataset.inc ? 1 : -1)); $('qty-'+id).value = l.qty; patchTotals();
+});
+$('lines').addEventListener('input', e => {
+  const id = e.target.dataset.qty; if(!id) return;
+  const l = state.cart.find(x => x.id===id); if(!l) return;
+  l.qty = Math.min(9999, parseInt(e.target.value.replace(/\D/g,''),10) || 0); patchTotals();
+});
+$('lines').addEventListener('change', e => {
+  const id = e.target.dataset.mode; if(!id) return;
+  const l = state.cart.find(x => x.id===id); if(l){ l.mode = e.target.value; patchTotals(); }
+});
+$('btn-clear').addEventListener('click', () => { state.cart = []; renderRows(); renderCart(); say(''); });
+$('btn-edit').addEventListener('click', () => {
+  state.edit = !state.edit;
+  $('btn-edit').setAttribute('aria-pressed', state.edit); $('btn-edit').textContent = state.edit ? '수정 마치기' : '수수료 수정';
+  renderCfg(); renderRows(); showStatus();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.dataset.fee){ const v = parseInt(t.value.replace(/\D/g,''),10);
+    if(!Number.isFinite(v)){ renderCfg(); renderRows(); return; }
+    saveOverride(t.dataset.fee, {fee:v}); }
+  else if(t.dataset.note) saveOverride(t.dataset.note, {note:t.value.trim()});
+});
+
+/* ───── 수정 내용 저장 (공유 저장소, 없으면 이 PC) ───── */
+const chain = {};
+function saveOverride(id, patch){
+  const base = byId[id];
+  let next = patch===null ? null : {...(overrides[id]||{}), ...patch};
+  if(next && base){                       // 원래 값과 같아지면 수정 표시를 없앤다
+    if(next.fee===base.f) delete next.fee;
+    if(next.note===base.m) delete next.note;
+    if(!('fee' in next) && !('note' in next)) next = null;
+  }
+  if(next && !base && next.fee===CFG_DEFAULT[id]) next = null;
+  if(next) overrides[id] = next; else delete overrides[id];
+  renderCfg(); renderRows(); renderCart();
+  if(store.kind==='db'){
+    const ref = store.db.doc('fees/'+id);
+    chain[id] = (chain[id]||Promise.resolve()).then(() => next ? ref.set(next) : ref.delete())
+      .then(() => showStatus('저장했습니다. 이 페이지를 여는 모든 직원에게 적용됩니다.'))
+      .catch(err => { if(err && err.code==='invalid_argument'){ store.canWrite = false; showStatus('수정 권한이 없어 저장되지 않았습니다. 페이지 주인에게 기여자 이상 권한을 요청하세요.', true); }
+                      else showStatus('저장하지 못했습니다. 잠시 뒤 다시 고쳐 주세요.', true); });
+  } else if(store.kind==='local'){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(overrides)); showStatus('이 기기에만 저장했습니다. 다른 사람 화면에는 적용되지 않습니다.'); }
+    catch(_){ showStatus('저장할 수 없는 환경입니다. 화면을 닫으면 수정 내용이 사라집니다.', true); }
+  } else showStatus('저장소 연결 전이라 아직 저장되지 않았습니다. 연결되면 다시 고쳐 주세요.', true);
+}
+function showStatus(text, warn){
+  const el = $('status'); el.classList.toggle('warn', !!warn);
+  if(text){ el.textContent = text; return; }
+  const n = Object.keys(overrides).length;
+  const where = store.kind==='db' ? '모든 직원에게 공유되는' : store.kind==='local' ? '이 기기에만 저장된' : '';
+  el.textContent = state.edit ? '금액이나 비고를 고치고 칸을 벗어나면 바로 저장됩니다.' + (store.kind==='local' ? ' 수정 내용은 이 기기에서만 보입니다.' : '')
+    : n ? `${where} 수정 ${n}건이 적용되어 있습니다.` : '원본 안내문 금액 그대로입니다.';
+}
+function cleanDoc(d){ const o = {}; if(d && Number.isFinite(Number(d.fee)) && Number(d.fee)>=0 && d.fee!==null && d.fee!=='') o.fee = Math.floor(Number(d.fee)); if(d && typeof d.note==='string') o.note = d.note.slice(0,200); return o; }
+async function connect(){
+  const timer = setTimeout(() => { if(store.kind==='wait') showStatus('저장소에 아직 연결되지 않아 원본 금액으로 표시합니다.', true); }, 10000);
+  let db = null;
+  try{ db = await window.claude?.use?.('db') ?? null; }catch(_){ db = null; }
+  if(!db){
+    clearTimeout(timer); store.kind = 'local';
+    try{ const raw = JSON.parse(localStorage.getItem(LS_KEY)||'{}'); for(const k in raw){ if(byId[k] || k in CFG_DEFAULT){ const c = cleanDoc(raw[k]); if(Object.keys(c).length) overrides[k] = c; } } }catch(_){}
+    renderAll(); showStatus(); return;
+  }
+  store.db = db; store.kind = 'db';
+  db.collection('fees').onSnapshot(snap => {
+    if(!snap.metadata.fromCache) clearTimeout(timer);
+    const next = {};
+    for(const d of snap.docs){ if(!(byId[d.id] || d.id in CFG_DEFAULT)) continue; const c = cleanDoc(d.data()); if(Object.keys(c).length) next[d.id] = c; }
+    overrides = next;
+    const a = document.activeElement;
+    if(!(a && (a.dataset.fee || a.dataset.note))){ renderCfg(); renderRows(); }   // 고치는 중인 칸은 건드리지 않는다
+    renderCart(); if(!state.edit) showStatus();
+  }, () => { clearTimeout(timer); showStatus('저장소 연결이 끊겼습니다. 지금 보이는 금액은 마지막으로 받은 값입니다.', true); });
+}
+
+/* ───── 인쇄용 파일 · 복사 ───── */
+function today(){ const d = new Date(); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`; }
+function printDoc(title, bodyHtml){
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;color:#111;font-size:10.5pt;line-height:1.45;margin:0 auto;max-width:182mm;padding:8mm 0}
+h1{font-size:18pt;text-align:center;margin:0 0 3mm;color:#1d3f7c;border-bottom:1.2mm solid #1d3f7c;padding-bottom:3mm}
+p{margin:2mm 0}.r{text-align:right}table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:3mm}
+th{background:#1d3f7c;color:#fff;font-weight:600;padding:1.6mm 2mm;border:.2mm solid #1d3f7c}
+td{padding:1.5mm 2mm;border:.2mm solid #9aa5b8;vertical-align:middle;word-break:keep-all;overflow-wrap:anywhere}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.g{background:#e9eef7;font-weight:700}
+tr.sum td{font-weight:700;font-size:12pt;background:#e9eef7}.org{margin-top:8mm;text-align:center;font-size:13pt;font-weight:700;color:#1d3f7c}
+.bar{text-align:center;margin-bottom:6mm}.bar button{font:inherit;padding:2mm 8mm;border:.3mm solid #1d3f7c;background:#1d3f7c;color:#fff;border-radius:1.5mm;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}}tr{break-inside:avoid}
+</style></head><body><div class="bar"><button onclick="window.print()">인쇄하기</button></div>${bodyHtml}<div class="org">가톨릭대학교 부천성모병원</div></body></html>`;
+}
+function billHtml(){
+  const rows = state.cart.filter(l => l.qty>0).map(l => { const it = eff(byId[l.id]);
+    return `<tr><td>${esc(it.n)}</td><td>${esc(it.c)}</td><td class="n">${l.qty}${it.u||'부'}</td><td>${esc(hintText(it,l))}</td><td class="n">${won(amountOf(l))}</td></tr>`; }).join('');
+  return `<h1>증명서 발급 수수료 내역</h1><p class="r">${today()}</p>
+<table><colgroup><col style="width:30%"><col style="width:17%"><col style="width:10%"><col><col style="width:17%"></colgroup>
+<thead><tr><th>증명서</th><th>조건</th><th class="n">수량</th><th>계산</th><th class="n">금액</th></tr></thead>
+<tbody>${rows}<tr class="sum"><td colspan="4">합계</td><td class="n">${won(total())}</td></tr></tbody></table>
+<p>● 모든 증명서(영상자료 제외) 추가(재) 발급 시 1부당 ${won(cfg()['cfg-extra'])}의 부담이 있으며, 일부 수가는 건보공단 안내에 따라 인상될 수 있습니다.</p>`;
+}
+function tableHtml(){
+  let rows = '', last = null;
+  for(const raw of ITEMS){ const it = eff(raw);
+    if(it.g!==last){ rows += `<tr><td class="g" colspan="4">${esc(it.g)}</td></tr>`; last = it.g; }
+    rows += `<tr><td>${esc(it.n)}</td><td>${esc(it.c)}</td><td class="n">${esc(feeText(it))}</td><td>${esc(noteText(it))}</td></tr>`; }
+  return `<h1>증명서 발급 수수료 안내</h1>
+<p>● 의료법 제45조의3(제증명수수료의 기준 고시) 및 보건복지부 고시(2025-247호)에 따라 우리병원의 증명서 발급 수수료를 다음과 같이 게시(비치)하오니 병원 이용에 참고하시기 바랍니다.</p>
+<p class="r">${today()} 출력</p>
+<table><colgroup><col style="width:30%"><col style="width:17%"><col style="width:15%"><col></colgroup>
+<thead><tr><th>증명서</th><th>조건</th><th class="n">수수료/부</th><th>비고</th></tr></thead><tbody>${rows}</tbody></table>
+<p>● 참고사항 ; 모든 증명서(영상자료 제외) 추가(재) 발급 시 1부당 ${won(cfg()['cfg-extra'])}의 부담이 있으며, 일부 수가는 건보공단 안내에 따라 인상될 수 있음.</p>`;
+}
+let downloads = null;
+function printFrame(html){            // 숨은 틀에 인쇄용 문서를 넣고 바로 인쇄 창을 연다
+  document.getElementById('print-frame')?.remove();
+  const f = document.createElement('iframe'); f.id = 'print-frame'; f.title = '인쇄용 문서';
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.onload = () => { try{ f.contentWindow.focus(); f.contentWindow.print(); say('인쇄 창을 열었습니다.'); }catch(_){ say('인쇄 창을 열지 못했습니다. 내역 복사를 이용해 주세요.'); } };
+  f.srcdoc = html.replace('<div class="bar"><button onclick="window.print()">인쇄하기</button></div>','');
+  document.body.appendChild(f);
+}
+async function saveFile(filename, html){
+  if(!downloads){ printFrame(html); return; }
+  try{ await downloads.save({filename, data: html}); say('저장했습니다. 받은 파일을 열고 인쇄하기를 누르세요.'); }
+  catch(err){ say(err && err.code==='declined' ? '저장을 취소했습니다.' : '파일을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+}
+$('btn-save-bill').addEventListener('click', () => saveFile('증명서_발급_수수료_내역.html', printDoc('증명서 발급 수수료 내역', billHtml())));
+$('btn-save-table').addEventListener('click', () => saveFile('증명서_발급_수수료_안내표.html', printDoc('증명서 발급 수수료 안내', tableHtml())));
+$('btn-copy').addEventListener('click', async () => {
+  const text = state.cart.filter(l => l.qty>0).map(l => { const it = eff(byId[l.id]); return `${it.n}${it.c?' ('+it.c+')':''} ${l.qty}${it.u||'부'}  ${won(amountOf(l))}`; }).join('\n') + `\n합계  ${won(total())}`;
+  try{ await navigator.clipboard.writeText(text); say('내역을 복사했습니다. 붙여넣기 하세요.'); }
+  catch(_){ say('복사하지 못했습니다. 내역서 인쇄를 이용해 주세요.'); }
+});
+
+/* ───── 시작 ───── */
+function start(saved){
+  if(saved && Array.isArray(saved.cart)){
+    state.q = typeof saved.q==='string' ? saved.q : ''; state.group = GROUPS.includes(saved.group) ? saved.group : '전체';
+    state.cart = saved.cart.filter(l => l && byId[l.id]).map(l => ({id:l.id, qty:Math.max(0,parseInt(l.qty,10)||0), mode:l.mode==='re'?'re':'new'}));
+  }
+  $('q').value = state.q;
+  renderAll();
+  window.claude?.hot?.snapshot?.(() => ({q:state.q, group:state.group, cart:state.cart}));
+  connect();
+  Promise.resolve(window.claude?.use?.('downloads')).then(d => { downloads = d || null;
+    if(!downloads){ $('btn-save-bill').textContent = '내역서 인쇄'; $('btn-save-table').textContent = '전체 수수료표 인쇄'; } }).catch(() => {});
+}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
