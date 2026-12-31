@@ -108,6 +108,9 @@ def make(app, folder=None):
             p = os.path.join(store.data_dir(), name)
             if os.path.exists(p):
                 z.write(p, name)
+        cp = os.path.join(store.root_dir(), "crash.log")        # 갑자기 꺼질 때 남는 기록
+        if os.path.exists(cp) and os.path.getsize(cp) > 0:
+            z.write(cp, "crash.log")
         for name in ("malo_update_result.txt", "malo_update_log.txt"):
             p = os.path.join(tempfile.gettempdir(), name)
             if os.path.exists(p):
