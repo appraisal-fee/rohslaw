@@ -119,12 +119,14 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
   body .step{grid-template-columns:36px 46px 36px;height:38px;flex:none} body .step input{font-size:16px}
   body .acts{padding:12px} body .btn{height:44px}
 }
+.totop{display:none;position:fixed;right:12px;bottom:16px;z-index:6;height:40px;padding:0 14px;border:1px solid var(--navy);border-radius:20px;background:var(--surface);color:var(--ink);font-weight:600;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.totop.on{display:block}
 /* 좁은 화면에서 합계를 늘 보이게 하는 아래 띠 */
 .mini{display:none}
 @media (max-width:1040px){
   .mini.on{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--navy);color:var(--navy-ink);border:0;width:100%;text-align:left}
   .mini span{flex:1;font-size:14px} .mini strong{font-size:20px;font-variant-numeric:tabular-nums}
-  body.has-mini{padding-bottom:64px}
+  body.has-mini{padding-bottom:64px} body.has-mini .totop{bottom:calc(68px + env(safe-area-inset-bottom))}
 }
 </style>
 <main class="wrap">
@@ -207,6 +209,7 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
   </aside>
 </main>
 <button type="button" class="mini" id="mini" aria-label="계산 내역으로 이동"><span id="mini-n">계산 내역 보기</span><strong id="mini-total">0원</strong></button>
+<button type="button" class="totop" id="btn-top">▲ 맨 위로</button>
 
 <script>
 /* ───── 수수료 자료 (2027년 증명서 발급 수수료 안내 원본 그대로) ─────
@@ -408,7 +411,7 @@ $('rows').addEventListener('change', e => { if(e.target.dataset.lqty) renderRows
 $('lines').addEventListener('click', e => {
   const t = e.target, id = t.dataset.inc || t.dataset.dec || t.dataset.rm; if(!id) return;
   const l = state.cart.find(x => x.id===id); if(!l) return;
-  if(t.dataset.rm){ state.cart = state.cart.filter(x => x!==l); renderRows(); renderCart(); return; }
+  if(t.dataset.rm){ state.cart = state.cart.filter(x => x!==l); renderRows(); renderCart(); backIfEmpty(); return; }
   l.qty = Math.max(1, l.qty + (t.dataset.inc ? 1 : -1)); $('qty-'+id).value = l.qty; patchTotals(); renderRows();
 });
 $('lines').addEventListener('input', e => {
@@ -420,8 +423,13 @@ $('lines').addEventListener('change', e => {
   const id = e.target.dataset.mode; if(!id) return;
   const l = state.cart.find(x => x.id===id); if(l){ l.mode = e.target.value; patchTotals(); }
 });
+const goTop = () => window.scrollTo({top:0, behavior:'smooth'});
+$('btn-top').addEventListener('click', goTop);
+addEventListener('scroll', () => $('btn-top').classList.toggle('on', window.scrollY > 300), {passive:true});
+/* 좁은 화면에서는 계산 내역이 맨 아래에 있으므로, 거기서 마지막 줄까지 빼면 수수료표 맨 위로 돌아간다 */
+const backIfEmpty = () => { if(state.cart.length===0 && window.matchMedia('(max-width:1040px)').matches) goTop(); };
 $('mini').addEventListener('click', () => $('cart').scrollIntoView({behavior:'smooth', block:'start'}));
-$('btn-clear').addEventListener('click', () => { state.cart = []; renderRows(); renderCart(); say(''); });
+$('btn-clear').addEventListener('click', () => { state.cart = []; renderRows(); renderCart(); say(''); backIfEmpty(); });
 $('btn-edit').addEventListener('click', () => {
   state.edit = !state.edit;
   $('btn-edit').setAttribute('aria-pressed', state.edit); $('btn-edit').textContent = state.edit ? '수정 마치기' : '수수료 수정';
