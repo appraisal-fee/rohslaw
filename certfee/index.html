@@ -58,6 +58,11 @@ button{cursor:pointer}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .tools{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
 .search{width:100%;height:42px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.searchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mic{width:46px;height:42px;display:grid;place-items:center;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:var(--navy-ink)}
+.mic[aria-pressed="true"]{background:#c0392b;border-color:#c0392b;animation:micpulse 1.2s ease-in-out infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 6px rgba(192,57,43,.25)}}
+.voice-msg{font-size:13px;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);font-size:14px}
 .chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--navy-ink);font-weight:600}
@@ -125,7 +130,13 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
 <main class="wrap">
   <section class="panel" aria-label="수수료표">
     <div class="tools">
-      <input class="search" id="q" type="search" placeholder="이름·조건·비고 검색 (예: 입퇴원, 영문)" autocomplete="off">
+      <div class="searchrow">
+        <input class="search" id="q" type="search" placeholder="이름·조건·비고 검색 (예: 입퇴원, 영문)" autocomplete="off">
+        <button type="button" class="mic" id="btn-mic" aria-label="말로 검색" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+        </button>
+      </div>
+      <div class="voice-msg" id="voice-msg" role="status" hidden></div>
       <div class="chips" id="chips"></div>
     </div>
     <div class="cfg" id="cfg">
@@ -297,13 +308,14 @@ function renderChips(){
   $('chips').innerHTML = GROUPS.map(g => `<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${g===state.group}">${esc(g)}</button>`).join('');
 }
 function renderRows(){
-  const key = state.q.replace(/\s+/g,'').toLowerCase();
+  const tokens = state.q.toLowerCase().split(/\s+/).filter(Boolean), key = tokens.join('');
   const inCart = new Set(state.cart.map(l => l.id));
   let html = '', last = null, count = 0;
   for(const raw of ITEMS){
     const it = eff(raw);
     if(state.group!=='전체' && it.g!==state.group) continue;
-    if(key && !(it.n+it.c+it.g+noteText(it)).replace(/\s+/g,'').toLowerCase().includes(key)) continue;
+    if(key){ const hay = (it.n+it.c+it.g+noteText(it)).replace(/\s+/g,'').toLowerCase();   // 낱말이 모두 들어 있으면 순서와 띄어쓰기는 따지지 않는다
+      if(!hay.includes(key) && !tokens.every(t => hay.includes(t))) continue; }
     if(it.g!==last){ html += `<tr class="grp"><td colspan="5">${esc(it.g)}</td></tr>`; last = it.g; }
     count++;
     const mark = it.changed ? '<span class="changed">수정됨</span>' : '';
@@ -362,7 +374,7 @@ function renderAll(){ renderChips(); renderCfg(); renderRows(); renderCart(); }
 function say(t){ $('msg').textContent = t; }
 
 /* ───── 조작 ───── */
-$('q').addEventListener('input', e => { state.q = e.target.value; renderRows(); });
+$('q').addEventListener('input', e => { state.q = e.target.value; renderRows(); voiceSay(''); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(!b) return; state.group = b.dataset.g; renderChips(); renderRows(); });
 $('rows').addEventListener('click', e => {
   const a = e.target.closest('[data-add]'), r = e.target.closest('[data-reset]');
@@ -400,6 +412,58 @@ document.addEventListener('change', e => {
     saveOverride(t.dataset.fee, {fee:v}); }
   else if(t.dataset.note) saveOverride(t.dataset.note, {note:t.value.trim()});
 });
+
+/* ───── 말로 검색 ─────
+   Claude 페이지에서는 받아쓰기 기능을, 일반 주소에서는 브라우저의 음성 인식을 쓴다. 둘 다 없으면 단추를 숨긴다. */
+/*VOICE-START*/
+function cleanSpoken(t){
+  return String(t||'').replace(/[.,?!~]/g,' ')
+    .replace(/(수수료|비용|가격|금액)(는|은|가|이)?/g,' ')
+    .replace(/(얼마(야|예요|에요|입니까|인가요|죠|지)?|검색(해\s*줘|해\s*주세요)?|찾아\s*(줘|주세요)|알려\s*(줘|주세요)|보여\s*(줘|주세요))/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+/*VOICE-END*/
+const voice = {on:false, dict:null, rec:null, base:''};
+function voiceSay(t){ const el = $('voice-msg'); el.hidden = !t; el.textContent = t || ''; }
+function voiceSet(on){ voice.on = on; $('btn-mic').setAttribute('aria-pressed', on); $('btn-mic').setAttribute('aria-label', on ? '듣기 멈추기' : '말로 검색'); if(on) voiceSay('듣고 있습니다. 증명서 이름을 말해 주세요. (예: 영문 진단서)'); }
+function voiceApply(text, final){
+  const t = cleanSpoken(text); if(!t && !final) return;
+  if(t){ state.q = t; $('q').value = t; state.group = '전체'; renderChips(); renderRows(); }
+  if(final) voiceSay(t ? `「${t}」(으)로 찾았습니다.` : '알아듣지 못했습니다. 다시 눌러 말해 주세요.');
+}
+function voiceSetup(){
+  const btn = $('btn-mic');
+  const viaBrowser = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return;
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+      if(voice.on){ try{ voice.rec.stop(); }catch(_){} return; }
+      const rec = voice.rec = new SR(); let got = '', failed = false;
+      rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+      rec.onresult = e => { got = Array.from(e.results).map(r => r[0].transcript).join(' '); voiceApply(got, false); };
+      rec.onerror = e => { failed = true;
+        voiceSay(e.error==='not-allowed' || e.error==='service-not-allowed' ? '마이크 사용이 허용되지 않았습니다. 주소창의 자물쇠에서 마이크를 허용하거나 글자로 검색해 주세요.'
+          : e.error==='audio-capture' ? '마이크를 찾지 못했습니다. 글자로 검색해 주세요.'
+          : e.error==='no-speech' ? '말소리가 들리지 않았습니다. 다시 눌러 말해 주세요.' : '음성 인식을 쓸 수 없습니다. 글자로 검색해 주세요.'); };
+      rec.onend = () => { voiceSet(false); if(!failed) voiceApply(got, true); };
+      try{ rec.start(); voiceSet(true); }catch(_){ voiceSay('음성 인식을 시작하지 못했습니다. 글자로 검색해 주세요.'); }
+    });
+  };
+  if(!window.claude?.use){ viaBrowser(); return; }
+  Promise.resolve(window.claude.use('dictation')).then(d => {
+    if(!d) return;                                   // 이 화면에서는 받아쓰기를 쓸 수 없음: 단추를 숨긴 채 글자 검색만
+    voice.dict = d; btn.hidden = false; let got = '';
+    d.onPartial(({text}) => voiceApply((got+' '+text).trim(), false));
+    d.onFinal(({text}) => { got = (got+' '+text).trim(); voiceApply(got, false); d.stop().catch(() => {}); });
+    d.onState(({state:st}) => { if(st==='listening') voiceSet(true); else if(st==='idle' && voice.on){ voiceSet(false); voiceApply(got, true); } });
+    btn.addEventListener('click', () => {
+      if(voice.on){ d.stop().catch(() => {}); return; }
+      got = '';
+      d.start().catch(err => { voiceSet(false);
+        voiceSay(err && err.code==='not_granted' ? '마이크 사용이 허용되지 않았습니다. 글자로 검색해 주세요.' : '음성 입력을 시작하지 못했습니다. 다시 눌러 주세요.'); });
+    });
+  }).catch(() => {});
+}
 
 /* ───── 수정 내용 저장 (공유 저장소, 없으면 이 PC) ───── */
 const chain = {};
@@ -522,7 +586,7 @@ function start(saved){
   $('q').value = state.q;
   renderAll();
   window.claude?.hot?.snapshot?.(() => ({q:state.q, group:state.group, cart:state.cart}));
-  connect();
+  connect(); voiceSetup();
   Promise.resolve(window.claude?.use?.('downloads')).then(d => { downloads = d || null;
     if(!downloads){ $('btn-save-bill').textContent = '내역서 인쇄'; $('btn-save-table').textContent = '전체 수수료표 인쇄'; } }).catch(() => {});
 }
