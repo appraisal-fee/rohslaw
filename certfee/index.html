@@ -182,9 +182,11 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
 .step{display:inline-grid;grid-template-columns:32px 52px 32px;height:32px;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .step button{border:0;background:var(--tint);font-size:17px;line-height:1}
 .step input{border:0;border-inline:1px solid var(--line);background:var(--bg);text-align:center;width:100%;font-variant-numeric:tabular-nums}
-.step.sm{grid-template-columns:30px 38px 30px;width:100px;vertical-align:middle}
-.step.sm button:first-child[data-last]{font-size:13px;font-weight:600;color:var(--warn)}
-@media (max-width:640px){.step.sm{grid-template-columns:36px 44px 36px;width:118px;height:36px} .step.sm input{font-size:16px}}
+.add.added{background:var(--navy);color:var(--navy-ink)}
+.pick{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;width:100px;vertical-align:middle}
+.pick button{height:32px;padding:0;border-radius:6px;border:1px solid var(--navy);background:var(--surface);color:var(--ink);font-weight:600;font-size:13.5px}
+.pick button[data-less]{border-color:var(--warn);color:var(--warn)}
+@media (max-width:640px){.pick{width:118px} .pick button{height:36px;font-size:14.5px}}
 .unit{font-size:13px;color:var(--muted)}
 .rm{border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;justify-self:end}
 .hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -343,12 +345,12 @@ function renderRows(){
   $('rows').innerHTML = html;
   $('empty').hidden = count>0;
 }
-/* 담은 줄은 담기 단추 자리에 수량 조절이 나온다. 1에서 줄이면 담기가 취소된다. */
+/* 담은 줄의 단추는 「담김 N부」로 바뀐다. 다시 누르면 사본 추가인지 빼기인지 고른다. */
+let openId = null;
 function listStep(it, l){
-  const unit = it.u || '부', last = l.qty<=1;
-  return `<span class="step sm"><button type="button" data-ldec="${it.id}" ${last?'data-last':''} aria-label="${last?'담기 취소':'줄이기'}">${last?'취소':'−'}</button>
-    <input id="lqty-${it.id}" data-lqty="${it.id}" inputmode="numeric" value="${l.qty}" aria-label="${esc(it.n)} 수량(${unit})">
-    <button type="button" data-linc="${it.id}" aria-label="늘리기">+</button></span>`;
+  const unit = it.u || '부';
+  if(openId===it.id) return `<span class="pick"><button type="button" data-more="${it.id}">${it.t==='cert'?'사본':'추가'}</button><button type="button" data-less="${it.id}">빼기</button></span>`;
+  return `<button type="button" class="add added" data-open="${it.id}" aria-label="${esc(it.n)} ${l.qty}${unit} 담김, 사본 추가 또는 빼기 고르기">담김 ${l.qty}${unit}</button>`;
 }
 function renderCfg(){
   $('cfg').classList.toggle('on', state.edit);
@@ -397,21 +399,17 @@ $('rows').addEventListener('click', e => {
   const a = e.target.closest('[data-add]'), r = e.target.closest('[data-reset]');
   if(a){ const id = a.dataset.add, l = state.cart.find(x => x.id===id);
     if(l) l.qty += 1; else state.cart.push({id, qty:1, mode:'new'});
-    renderRows(); renderCart(); say(''); }
-  const sid = e.target.dataset.linc || e.target.dataset.ldec;
-  if(sid){ const l = state.cart.find(x => x.id===sid); if(!l) return;
-    if(e.target.dataset.ldec && l.qty<=1) state.cart = state.cart.filter(x => x!==l);   // 1에서 줄이면 담기 취소
-    else l.qty = Math.min(9999, l.qty + (e.target.dataset.linc ? 1 : -1));
+    openId = null; renderRows(); renderCart(); say(''); }
+  const d = e.target.dataset;
+  if(d.open){ openId = d.open; renderRows(); return; }
+  const sid = d.more || d.less;
+  if(sid){ const l = state.cart.find(x => x.id===sid); openId = null; if(!l){ renderRows(); return; }
+    if(d.more) l.qty = Math.min(9999, l.qty + 1);                       // 사본(추가 1부)
+    else if(l.qty<=1) state.cart = state.cart.filter(x => x!==l);       // 마지막 1부를 빼면 담기 취소
+    else l.qty -= 1;
     renderRows(); renderCart(); }
   if(r) saveOverride(r.dataset.reset, null);
 });
-$('rows').addEventListener('input', e => {
-  const id = e.target.dataset.lqty; if(!id) return;
-  const l = state.cart.find(x => x.id===id); if(!l) return;
-  l.qty = Math.min(9999, parseInt(e.target.value.replace(/\D/g,''),10) || 0);
-  const c = $('qty-'+id); if(c) c.value = l.qty; patchTotals();
-});
-$('rows').addEventListener('change', e => { if(e.target.dataset.lqty) renderRows(); });
 $('lines').addEventListener('click', e => {
   const t = e.target, id = t.dataset.inc || t.dataset.dec || t.dataset.rm; if(!id) return;
   const l = state.cart.find(x => x.id===id); if(!l) return;
