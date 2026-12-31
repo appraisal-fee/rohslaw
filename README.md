@@ -32,5 +32,5 @@
 - 출발! 세계 여행(가족용 주사위 보드게임, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/marble-world/ (`marble-world/` 폴더, 설명서 `marble-world/manual.html`) — 세계 여행지 56곳, 지구과학·세계 여행·세계사 퀴즈
 - 출발! 우주 여행(가족용 주사위 보드게임, 휴대폰 가능): https://appraisal-fee.github.io/rohslaw/marble-space/ (`marble-space/` 폴더, 설명서 `marble-space/manual.html`) — 우주 탐사지 56곳, 태양계·우주 탐사·별과 은하 퀴즈
 - 송년회 경품 추첨(교직원 QR 접수 + 등수별 추첨): 접수 https://appraisal-fee.github.io/rohslaw/party/ · 관리자 https://appraisal-fee.github.io/rohslaw/party/admin.html (`party/` 폴더, 저장은 파이어베이스 — `party/설치안내.md`대로 연결하고 `party/config.js`에 설정을 넣으면 켜짐. 관리자 주소 끝에 `?demo=1`을 붙이면 예시 명단으로 연습. 이브닝·나이트 근무자용 추첨은 주소 끝에 `?e=shift` — 명단·당첨 기록이 따로 저장됨. 행사마다 접수 정원 기본 1,000명)
-- 개발자: 노상엽
 - 대한의료감정학회 감정 표준서식 내려받기(감정 수행자용, 회신서 5종·출장신체감정 검사/의사지시서 한글 파일 + 감정 절차도 그림 2장): https://appraisal-fee.github.io/rohslaw/kaime-forms/ (`kaime-forms/` 폴더) — 서식이 바뀌면 `kaime-forms/forms/`의 같은 이름 파일을 교체, 절차도는 `proc-1.png`·`proc-2.png`를 교체
+- 개발자: 노상엽
