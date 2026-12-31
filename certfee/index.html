@@ -90,11 +90,42 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
 @media (max-width:760px){.cfg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cfg label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
 .foot{padding:12px 16px;font-size:13px;color:var(--muted)}
+/* 휴대폰 세로 화면: 표를 가로로 밀지 않도록 한 줄을 카드처럼 쌓는다 */
+@media (max-width:640px){
+  .top-in{padding:12px 14px} .top h1{font-size:18px;flex-basis:100%} .status{padding:8px 14px 0}
+  .wrap{padding:8px 10px 24px;gap:12px}
+  .tools{padding:12px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none} .chip{flex:none;height:36px}
+  .tablebox{overflow-x:visible}
+  table.fees{min-width:0;display:block} table.fees colgroup,table.fees thead{display:none} table.fees tbody{display:block}
+  table.fees tr{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:2px 12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+  table.fees td{padding:0;border:0}
+  table.fees tr.grp{display:block;padding:0;border:0} table.fees tr.grp td{display:block;padding:6px 12px}
+  table.fees td:nth-child(1){grid-column:1;grid-row:1;font-size:16px}
+  table.fees td:nth-child(2){grid-column:1;grid-row:2;font-size:13.5px;min-height:20px}
+  table.fees td:nth-child(3){grid-column:2;grid-row:1;font-size:16px;text-align:right}
+  table.fees td:nth-child(4){grid-column:1/-1;grid-row:3;white-space:normal}
+  table.fees td:nth-child(5){grid-column:2;grid-row:2;text-align:right}
+  .add,.reset{width:96px;height:36px}
+  .edit-in{height:38px;font-size:16px}
+  .cfg{padding:12px}
+  .lines{max-height:none} .line{padding:12px}
+  .line .ctl{flex-wrap:nowrap} .line select{min-width:0;flex:0 1 auto;padding:0 2px}
+  .step{grid-template-columns:36px 46px 36px;height:38px;flex:none} .step input{font-size:16px} .line select{height:38px;font-size:16px}
+  .acts{padding:12px} .btn{height:44px}
+}
+/* 좁은 화면에서 합계를 늘 보이게 하는 아래 띠 */
+.mini{display:none}
+@media (max-width:1040px){
+  .mini.on{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--navy);color:var(--navy-ink);border:0;width:100%;text-align:left}
+  .mini span{flex:1;font-size:14px} .mini strong{font-size:20px;font-variant-numeric:tabular-nums}
+  body.has-mini{padding-bottom:64px}
+}
 </style>
 <main class="wrap">
   <section class="panel" aria-label="수수료표">
     <div class="tools">
-      <input class="search" id="q" type="search" placeholder="증명서 이름·조건·비고로 검색 (예: 입퇴원, 영문, 장애)" autocomplete="off">
+      <input class="search" id="q" type="search" placeholder="이름·조건·비고 검색 (예: 입퇴원, 영문)" autocomplete="off">
       <div class="chips" id="chips"></div>
     </div>
     <div class="cfg" id="cfg">
@@ -148,7 +179,7 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
 .btn[disabled]{opacity:.45;cursor:default}
 .msg{padding:0 16px 12px;font-size:13px;color:var(--muted);min-height:20px}
 </style>
-  <aside class="panel cart" aria-label="계산 내역">
+  <aside class="panel cart" id="cart" aria-label="계산 내역">
     <div class="cart-h"><h2>계산 내역</h2><button type="button" class="link" id="btn-clear">모두 지우기</button></div>
     <ul class="lines" id="lines"></ul>
     <div class="none" id="none">왼쪽 표에서 <b>담기</b>를 누르면 여기에 합계가 계산됩니다.</div>
@@ -161,6 +192,7 @@ table.fees tr.in-cart td.name::before{content:"";display:inline-block;width:7px;
     <div class="msg" id="msg" role="status"></div>
   </aside>
 </main>
+<button type="button" class="mini" id="mini" aria-label="계산 내역으로 이동"><span id="mini-n">계산 내역 보기</span><strong id="mini-total">0원</strong></button>
 
 <script>
 /* ───── 수수료 자료 (2027년 증명서 발급 수수료 안내 원본 그대로) ─────
@@ -323,6 +355,8 @@ function patchTotals(){
   $('total').textContent = won(total());
   const none = state.cart.length===0;
   $('btn-copy').disabled = none; $('btn-save-bill').disabled = none;
+  $('mini').classList.toggle('on', !none); document.body.classList.toggle('has-mini', !none);
+  $('mini-n').textContent = `담은 증명서 ${state.cart.length}건 · 내역 보기`; $('mini-total').textContent = won(total());
 }
 function renderAll(){ renderChips(); renderCfg(); renderRows(); renderCart(); }
 function say(t){ $('msg').textContent = t; }
@@ -352,6 +386,7 @@ $('lines').addEventListener('change', e => {
   const id = e.target.dataset.mode; if(!id) return;
   const l = state.cart.find(x => x.id===id); if(l){ l.mode = e.target.value; patchTotals(); }
 });
+$('mini').addEventListener('click', () => $('cart').scrollIntoView({behavior:'smooth', block:'start'}));
 $('btn-clear').addEventListener('click', () => { state.cart = []; renderRows(); renderCart(); say(''); });
 $('btn-edit').addEventListener('click', () => {
   state.edit = !state.edit;
