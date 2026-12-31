@@ -93,8 +93,16 @@ def _month(tok):
     return {"유": 6, "시": 10}.get(tok) or parse_num(tok)
 
 
+def _join(s):
+    """띄어 말한 수를 붙인다: '열 한 시' → '열한 시', '삼십 오 분' → '삼십오 분', '이천 오 년' → '이천오 년'."""
+    s = re.sub(r"(?<![가-힣])열\s(한|두|세|네|다섯|여섯|일곱|여덟|아홉)(?=\s?시)", r"열\1", s)
+    s = re.sub(r"(?<![가-힣])([%s]*[십백천])\s([일이삼사오육칠팔구])(?=\s?(?:분|초|시|세|회|일|개월|년|도|점|퍼센트|씨씨|밀리|킬로|센티)(?!석|류|노|명|야|간))" % _C,
+               r"\1\2", s)
+    return s
+
+
 def apply(text, style="dot"):
-    s = text or ""
+    s = _join(text or "")
 
     # 전화번호: 공일공 일이삼사 오육칠팔 / 010 1234 5678 → 010-1234-5678
     def phone_k(m):
@@ -130,8 +138,8 @@ def apply(text, style="dot"):
             return m.group(0)
         if compact in ("만", "억") and u != "원":
             return m.group(0)       # 만세, 만 명(?) 등
-        if compact == "십" and u == "분":
-            return m.group(0)       # 십분 활용
+        if compact == "십" and u == "분" and " " not in m.group(0):
+            return m.group(0)       # 십분 활용 ('십 분'처럼 띄어 말하면 10분)
         n = parse_num(compact)
         if n is None:
             return m.group(0)
@@ -140,6 +148,89 @@ def apply(text, style="dot"):
         return "%d%s" % (n, u)
     s = _UNIT.sub(unit, s)
 
+    s = more(s)
     # 금액에 쉼표: 35000원 → 35,000원
     s = _COMMA.sub(lambda m: "{:,}".format(int(m.group(1))), s)
+    return s
+
+
+# ── 진료 기록 숫자 (혈압·소수점·점수·용량 단위·시각·내선번호) ──
+_DG = "영공일이삼사오육칠팔구"
+_NATIVE = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10,
+           "열한": 11, "열두": 12, "열세": 13, "열네": 14, "열다섯": 15, "열여섯": 16, "열일곱": 17, "열여덟": 18,
+           "열아홉": 19, "스무": 20}
+_NAT = "|".join(sorted(_NATIVE, key=len, reverse=True))
+_END = r"(?=$|[\s,.?!)]|[은는이가을를의로에도만과와]|입니다|이고|이며|이다|으로|에서|까지|부터|정도|가량|씩|쯤|경)"
+_BP_WORD = r"(혈압[은이가]?\s*(?:측정\s*)?(?:결과\s*)?)"
+_BP_K = re.compile(_BP_WORD + r"(%s)\s?(?:에|에서|오버|/)\s?(%s)" % (NUM, NUM))
+_BP_GLUE = re.compile(_BP_WORD + r"(\d{2,3})[1일](\d{2,3})(?!\d)")
+_DEC = re.compile(_LEFT + r"(%s)\s?점\s?([%s]{1,3})(?=$|[\s,.)]|도|로|으로|입니다|이고|이며|이다|에서|까지|퍼센트|프로|%%|mg|g\b|밀리|킬로|센티|씨씨|cc)" % (NUM, _DG))
+_SCORE = re.compile(_LEFT + r"(%s)\s?점(?=$|[\s,.)]|입니다|이고|이며|이다|으로|에서|까지|이상|이하|미만|만점|[은는이가을를의로에도만])" % NUM)
+_CNT1 = re.compile(_LEFT + r"([삼사오육칠팔구])\s(일|주|회|차|분|초|개월|시간|단위|층|병동|세|번째|째)" + _END)
+_CNT2 = re.compile(_LEFT + r"([일이])\s(개월|시간|단위|층|병동|번째|차)" + _END)
+_HOUR = re.compile(r"(?<![가-힣])(%s)\s?(시간|시)(?=$|[\s,.]|에|부터|까지|쯤|경|반|간|\d|[%s]+\s?분)" % (_NAT, _DG + "십"))
+_NAT_UNIT = re.compile(r"(?<![가-힣])(%s)\s(단위|알|봉|포)" % _NAT + _END)
+_UNIT_SYM = (("씨씨|시시|실시시|씨시|시씨", "cc"), ("밀리그램|밀리그람", "mg"), ("마이크로그램", "mcg"), ("밀리리터", "mL"),
+             ("킬로그램|킬로그람", "kg"), ("센티미터|센치미터|센티|센치", "cm"), ("밀리미터", "mm"), ("그램", "g"))
+_EXT = re.compile(r"((?:내선|교환|번호는?|전화)\s*)([%s]{3,5})(?=$|[\s,.]|번|으로|로|입니다|이고|에|를|이에요)" % _DG)
+_YEAR5 = re.compile(r"(?<!\d)20(\d)0(\d)(?=\s?년)")
+_BARE = re.compile(_LEFT + r"((?:[%s]*[만억]\s)?[%s]+)" % (_C, _C) +
+                   r"(?=\s?(?:입니다|이고|이며|이다)|으로|로|에서|까지|정도|가량|\s*$|[\s]*[,.])")
+_BARE_STOP = {"이천", "사천", "오천", "삼천", "천만", "백만", "일만", "만", "억", "십", "백", "천", "구천", "칠천", "만만", "천천"}
+
+
+def more(s):
+    def num(t):
+        return parse_num(t.replace(" ", ""))
+
+
+    def bp(m):
+        a, b = num(m.group(2)), num(m.group(3))
+        if a and b and 50 <= a <= 300 and 20 <= b <= 200 and a > b:
+            return "%s%d/%d" % (m.group(1), a, b)
+        return m.group(0)
+    s = _BP_K.sub(bp, s)
+    s = _BP_GLUE.sub(bp, s)
+
+    def dec(m):
+        a = num(m.group(1))
+        if a is None:
+            return m.group(0)
+        return "%d.%s" % (a, "".join(str(DIG[c]) for c in m.group(2)))
+    s = _DEC.sub(dec, s)
+    s = re.sub(r"(\d\.\d+)\s(도|퍼센트|%)", r"\1\2", s)
+
+    def score(m):
+        a = num(m.group(1))
+        return "%d점" % a if a is not None and a <= 1000 else m.group(0)
+    s = _SCORE.sub(score, s)
+    s = _CNT1.sub(lambda m: "%d%s" % (DIG[m.group(1)], m.group(2)), s)
+    # '이백오 일 전', '십사 일 동안' → 205일 전, 14일 동안
+    s = re.sub(_LEFT + r"([%s]*[십백천][%s]*)\s?일(?=\s?(?:전|후|째|간|동안|뒤|부터|만에|이내|이상|분)|$)" % (_C, _C),
+               lambda m: ("%d일" % num(m.group(1))) if num(m.group(1)) is not None else m.group(0), s)
+    s = _CNT2.sub(lambda m: "%d%s" % (DIG[m.group(1)], m.group(2)), s)
+
+    def hour(m):
+        n = _NATIVE[m.group(1)]
+        if m.group(2) == "시" and n > 12:
+            return m.group(0)
+        return "%d%s" % (n, m.group(2))
+    s = _HOUR.sub(hour, s)
+    s = _NAT_UNIT.sub(lambda m: "%d%s" % (_NATIVE[m.group(1)], m.group(2)), s)
+    # 남은 '삼십 분'·'십오 분' 같은 시각 분 (예: 2시 삼십 분)
+    s = re.sub(r"(\d시\s?)(%s)\s?분" % NUM, lambda m: m.group(1) + ("%d분" % num(m.group(2)) if num(m.group(2)) is not None else m.group(2) + "분"), s)
+    # 수 뒤 용량·길이 단위를 기호로: 500밀리그램 → 500mg, 1000씨씨 → 1000cc
+    for forms, sym in _UNIT_SYM:
+        s = re.sub(r"(\d)\s?(?:%s)(?![가-힣]*(?:터|램))" % forms, lambda m, sym=sym: m.group(1) + sym, s)
+    s = re.sub(r"(\d{2,})\s?실시(?=입니다|를|로|씩|가|$|[\s,.])(?!\s*(?:하|했|합|하였|함|예정|중))", r"\1cc", s)
+    s = _EXT.sub(lambda m: m.group(1) + "".join(str(DIG[c]) for c in m.group(2)), s)
+    s = _YEAR5.sub(r"20\1\2", s)
+
+    def bare(m):
+        t = m.group(1).replace(" ", "")
+        if t in _BARE_STOP or not re.search(r"[십백천만]", t) or re.fullmatch(r"\d+", t):
+            return m.group(0)
+        n = parse_num(t)
+        return str(n) if n is not None else m.group(0)
+    s = _BARE.sub(bare, s)
     return s
