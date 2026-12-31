@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>증명서 발급 수수료 계산</title>
+<meta name="theme-color" content="#1d3f7c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -47,6 +50,7 @@ button{cursor:pointer}
     <h1>증명서 발급 수수료 계산</h1>
     <span class="asof">가톨릭대학교 부천성모병원 · 2027년 1월 1일 현재</span>
     <span class="grow"></span>
+    <button type="button" id="btn-install" hidden>앱으로 설치</button>
     <button type="button" id="btn-edit" aria-pressed="false">수수료 수정</button>
   </div>
 </header>
@@ -621,6 +625,13 @@ function start(saved){
     if(!downloads){ $('btn-save-bill').textContent = '내역서 인쇄'; $('btn-save-table').textContent = '전체 수수료표 인쇄'; } }).catch(() => {});
 }
 if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+
+/* ───── 앱으로 설치(홈 화면에 추가) ───── */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btn-install').hidden = false; });
+$('btn-install').addEventListener('click', async () => { if(!installEvt) return; installEvt.prompt(); try{ await installEvt.userChoice; }catch(_){} installEvt = null; $('btn-install').hidden = true; });
+addEventListener('appinstalled', () => { $('btn-install').hidden = true; });
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
