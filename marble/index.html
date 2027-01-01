@@ -374,7 +374,6 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
 #board .ov .lc{width:min(40cqw,300px)}
 #board .ov>.box{width:72cqw;max-width:72cqw;max-height:72cqw;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:clamp(8px,2cqw,18px);font-size:clamp(13px,2.2cqw,18px)}
 #board .ov button{min-height:max(36px,5.6cqw);font-size:clamp(13px,2.4cqw,19px)}
-#menu .gsw{grid-template-columns:1fr 1fr}
 #menu .top{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:0 0 8px}
 #menu .top b{grid-column:1/-1;text-align:center;font-size:1.15em}
 #menu .top button{min-width:0;padding:2px 6px}
@@ -437,8 +436,9 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
 .lf.back small{font-size:15px;font-weight:700}
 .lf.front{background:#fffdf8;color:#23211d;transform:rotateY(180deg);border:5px solid #f0c24b}
 .lf.front span{font-size:64px;line-height:1}.lf.front p{margin:0;font-size:15px;font-weight:600;word-break:keep-all}
-.gsw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
-.gsw a,.gsw b{display:flex;align-items:center;justify-content:center;gap:.15em;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
+.gsw{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}
+.gsw i{font-style:normal;font-size:19px;line-height:1.1}
+.gsw a,.gsw b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;line-height:1.2;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
 .gsw label{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:.4em;min-height:30px;font-size:13px;color:var(--sub);cursor:pointer}.gsw label input{width:18px;height:18px;margin:0}
 .gswn{text-align:center;color:var(--acc);font-weight:700;margin:4px 0}
 .gsw b{background:var(--acc);border-color:var(--acc);color:var(--accink)}
@@ -919,7 +919,7 @@ function takeShare(){const v=store.get(SHK);if(!v||v.to!==TH)return false;store.
   const st=store.get('hanbakwi.sets')||{},my=setup.map(p=>p.e);for(const k in v.sets||{})if(!st[k]&&Object.keys(st).length<8){const z=clone(v.sets[k]);(z.setup||[]).forEach((x,i)=>{x.e=my[i]||x.e});st[k]=z}store.set('hanbakwi.sets',st);return true}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.gsw a[data-t]');if(!a)return;saveSetup();if(opt.carry!==false)packFor(a.dataset.t);else store.del(SHK)},true);
 document.addEventListener('change',e=>{if(!e.target.matches('.gswc'))return;opt.carry=e.target.checked;store.set('hanbakwi.opt',opt);document.querySelectorAll('.gswc').forEach(x=>x.checked=opt.carry)});
-{const pub=/\.github\.io$/.test(location.hostname),h=[['k','marble','\u{1f5fa}\ufe0f\u0020\ud314\ub3c4'],['w','marble-world','\u{1f30d}\u0020\uc138\uacc4'],['s','marble-space','\u{1f680}\u0020\uc6b0\uc8fc'],['y','yut','\u{1fab5}\u0020\uc737\ub180\uc774']].map(([t,d,n])=>t===TH?`<b aria-current="page">${n}</b>`:`<a href="${pub?'../':'https://appraisal-fee.github.io/rohslaw/'}${d}/"${pub?` data-t="${t}"`:' target="_blank" rel="noopener"'}>${n}</a>`).join('');document.querySelectorAll('.gsw').forEach(e=>e.innerHTML=h+(pub?`<label><input type="checkbox" class="gswc"${opt.carry!==false?' checked':''}> 옮길 때 이름·설정도 함께 가져가기</label>`:''))}
+{const pub=/\.github\.io$/.test(location.hostname),h=[['k','marble','\u{1f5fa}\ufe0f','\ud314\ub3c4'],['w','marble-world','\u{1f30d}','\uc138\uacc4'],['s','marble-space','\u{1f680}','\uc6b0\uc8fc'],['y','yut','\u{1fab5}','\uc737\ub180\uc774'],['t','time-train','\u{1f682}','\uae30\ucc28']].map(([t,d,g,w,n=`<i>${g}</i><span>${w}</span>`])=>t===TH?`<b aria-current="page">${n}</b>`:`<a href="${pub?'../':'https://appraisal-fee.github.io/rohslaw/'}${d}/"${pub?` data-t="${t}"`:' target="_blank" rel="noopener"'}>${n}</a>`).join('');document.querySelectorAll('.gsw').forEach(e=>e.innerHTML=h+(pub?`<label><input type="checkbox" class="gswc"${opt.carry!==false?' checked':''}> 옮길 때 이름·설정도 함께 가져가기</label>`:''))}
 const rollB=()=>[...$('mBtn').querySelectorAll('button')].find(x=>/🎲.*굴리기/.test(x.textContent));
 new MutationObserver(()=>{const m=$('mid');if(m)m.classList.toggle('rdy',!!rollB());const b=[...$('mBtn').querySelectorAll('button')];$('mBtn').classList.toggle('g2',b.length>2&&b.every(x=>x.textContent.length<17));$('mBtn').classList.toggle('odd',b.length%2===1);fitAct()}).observe($('mBtn'),{childList:true});
 function fitAct(){const a=$('act');if(!$('board').contains(a))return;a.classList.remove('tall');if(G&&!G.table&&a.scrollHeight>a.clientHeight+2)a.classList.add('tall');a.scrollTop=0}
