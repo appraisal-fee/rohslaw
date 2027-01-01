@@ -49,6 +49,7 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 </style>
 <section id="home">
   <h1 id="hTitle">출발! 팔도 여행</h1>
+  <nav class="gsw" aria-label="다른 게임으로"></nav>
   <p class="tag">주사위를 굴려 전국 여행지를 사고, 숙소를 올리고, 통행료를 받는 놀이</p>
   <h2>참가자 <span class="tag">(그림을 누르면 말이 바뀌고, 📷을 누르면 사진을 넣습니다)</span></h2>
   <div class="box" id="setup"></div>
@@ -401,6 +402,7 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
   <div id="act" class="tb"><div id="mWho" class="hide"></div><div id="mTop"><span id="mInfo"></span><span id="mNews"></span></div><div id="mMsg" aria-live="polite"></div><div id="mTalk"></div><div id="mBtn"></div></div>
   <button id="bMenu" aria-label="메뉴 열기">☰</button><button id="bSkip" class="hide" aria-label="컴퓨터 빨리">⏩</button>
   <div id="menu" class="ov hide"><div class="box"><div class="top"><b id="pTitle"></b><button id="bSnd"></button><button id="bTts"></button><button id="bHome">처음으로</button><button id="bMClose" class="pri">닫기</button></div>
+  <nav class="gsw" aria-label="다른 게임으로"></nav>
   <div class="box" id="players"></div>
   <details id="ruleWrap" class="fd hide"><summary>지금 규칙</summary><div class="box" id="ruleBox" style="font-size:13px"></div></details>
   <details id="logWrap" class="fd"><summary>지나온 일</summary><div class="box"><ul id="log"></ul></div></details></div></div>
@@ -434,6 +436,9 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
 .lf.back small{font-size:15px;font-weight:700}
 .lf.front{background:#fffdf8;color:#23211d;transform:rotateY(180deg);border:5px solid #f0c24b}
 .lf.front span{font-size:64px;line-height:1}.lf.front p{margin:0;font-size:15px;font-weight:600;word-break:keep-all}
+.gsw{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.gsw a,.gsw b{display:flex;align-items:center;justify-content:center;gap:.3em;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
+.gsw b{background:var(--acc);border-color:var(--acc);color:var(--accink)}
 #lcPick{display:none}#cardov.picking #lcPick{display:flex;gap:2.5cqw;justify-content:center}
 #cardov.picking .lc,#cardov.picking #lcBtn{display:none}
 #cardov.picking::before{content:"뒷면만 보고 한 장을 고르세요";color:#fff;background:#1a6a49;padding:.35em 1em;border-radius:2em;font-weight:800;font-size:clamp(14px,3.3cqw,28px)}
@@ -668,6 +673,7 @@ function drawHome(){
    '<b>공부 더하기</b> — 퀴즈를 풀면 정답 풀이가 한 줄 나오고(풀이가 준비된 문제), 틀린 문제는 여행 수첩에 모았다가 다음에 「다시 풀기」로 나옵니다. 세 문제를 잇따라 맞히면 상금이 2배입니다.',
    '<b>부루마불 방식</b> — 내 차례에 「거래」로 남의 땅에 값을 부르고, 「팔기」로 내 땅이나 숙소를 직접 팔고, 「내 땅 문서」로 가진 땅을 모아 봅니다. 시작할 때 주사위로 순서를 정하고, 갚지 못해 탈락하면 땅이 받을 사람에게 넘어갑니다. 「편 나누기」를 켜면 4명이 둘씩 한 편이 됩니다.',
    '<b>주사위 설정</b> — 「주사위」를 「하나를 같이 쓰기」로 바꾸면 주사위 한 벌을 모두가 함께 쓰고, 「말로 하기」를 켜면 “던져”라고 말해 굴리고, 퀴즈 답과 여러 선택도 “1번”, “2번”이나 보기 이름을 말해 고를 수 있습니다(마이크 허용 필요).',
+   '<b>다른 게임으로</b> — 첫 화면 위쪽과 ☰ 메뉴에서 다른 두 게임으로 바로 옮겨 갈 수 있습니다. 하던 판은 저장되어 돌아와서 「이어서 하기」로 계속합니다.',
    '<b>누구 차례인지</b> — 말마다 이름표가 붙습니다. 판 가운데 위쪽 띠에 지금 하는 사람의 색·말·이름과 다음 사람이 나오고, 차례가 바뀌면 이름이 크게 나타납니다. 그 사람의 이름 칸은 색이 채워집니다.',
    '<b>화면</b> — 안내 글·단추·퀴즈·결제·시상식이 모두 판 안에서 나옵니다. 내 차례에는 주사위나 판 가운데를 누르면 굴러갑니다. 판 안의 ☰ 단추를 누르면 소리·읽어 주기·잔액 표·지금 규칙·지나온 일·처음으로가 있습니다. 「전체 화면」을 켜면 주소창까지 숨깁니다.',
    `<b>규칙 수준</b> — 기본은 모든 규칙입니다. 쉬운 판은 사기·짓기·통행료에 퀴즈·도장·꼴찌 응원·막판 뒤집기만, 보통은 여기에 미션·이웃 할인·깎기·재건축·인수·투자·여행 소식을 더하고, 모든 규칙은 대출·금리·청약·경매까지 넣습니다. (지금: ${{easy:'쉬운 판',std:'보통',all:'모든 규칙'}[opt.level||'std']})`,
@@ -899,6 +905,7 @@ async function buildFx(i,lv,big){
 }
 function vib(ms){try{if(opt.snd&&SPEED&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 function shake(){if(!LITE())vib(120)}
+{const pub=/\.github\.io$/.test(location.hostname),h=[['k','marble','\u{1f5fa}\ufe0f\u0020\ud314\ub3c4'],['w','marble-world','\u{1f30d}\u0020\uc138\uacc4'],['s','marble-space','\u{1f680}\u0020\uc6b0\uc8fc']].map(([t,d,n])=>t===TH?`<b aria-current="page">${n}</b>`:`<a href="${pub?'../':'https://appraisal-fee.github.io/rohslaw/'}${d}/"${pub?'':' target="_blank" rel="noopener"'}>${n}</a>`).join('');document.querySelectorAll('.gsw').forEach(e=>e.innerHTML=h)}
 const rollB=()=>[...$('mBtn').querySelectorAll('button')].find(x=>/🎲.*굴리기/.test(x.textContent));
 new MutationObserver(()=>{const m=$('mid');if(m)m.classList.toggle('rdy',!!rollB());const b=[...$('mBtn').querySelectorAll('button')];$('mBtn').classList.toggle('g2',b.length>2&&b.every(x=>x.textContent.length<17));$('mBtn').classList.toggle('odd',b.length%2===1);fitAct()}).observe($('mBtn'),{childList:true});
 function fitAct(){const a=$('act');if(!$('board').contains(a))return;a.classList.remove('tall');if(G&&!G.table&&a.scrollHeight>a.clientHeight+2)a.classList.add('tall');a.scrollTop=0}
