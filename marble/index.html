@@ -434,14 +434,19 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
 .lf.back small{font-size:15px;font-weight:700}
 .lf.front{background:#fffdf8;color:#23211d;transform:rotateY(180deg);border:5px solid #f0c24b}
 .lf.front span{font-size:64px;line-height:1}.lf.front p{margin:0;font-size:15px;font-weight:600;word-break:keep-all}
-#lcBtn{min-height:44px}#lcBtn button{min-width:130px}
+#lcPick{display:none}#cardov.picking #lcPick{display:flex;gap:2.5cqw;justify-content:center}
+#cardov.picking .lc,#cardov.picking #lcBtn{display:none}
+#cardov.picking::before{content:"뒷면만 보고 한 장을 고르세요";color:#fff;background:#1a6a49;padding:.35em 1em;border-radius:2em;font-weight:800;font-size:clamp(14px,3.3cqw,28px)}
+#board .ov #lcPick button{width:21cqw;height:28cqw;min-width:0;min-height:0;padding:0;border:max(2px,.6cqw) solid #fff;border-radius:2cqw;color:#fff;background:repeating-linear-gradient(135deg,#1f7a55 0 2cqw,#1a6a49 2cqw 4cqw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;box-shadow:0 .6cqw 2cqw #0007}
+#lcPick button span{font-size:10cqw;line-height:1}#lcPick button small{font-size:clamp(11px,2.3cqw,19px);font-weight:700}
+#lcBtn{min-height:44px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#lcBtn button{min-width:130px}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
 #fx i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall 1.7s linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 </style>
 <div id="info" class="ov hide"><div class="box" id="infoBox"></div></div>
 <div id="payov" class="ov hide"></div>
-<div id="cardov" class="ov hide"><div class="lc" id="lc"><div class="lcin"><div class="lf back">🍀<small>행운 카드</small></div><div class="lf front"><span id="lcE"></span><p id="lcT"></p></div></div></div><div id="lcBtn"></div></div>
+<div id="cardov" class="ov hide"><div id="lcPick"></div><div class="lc" id="lc"><div class="lcin"><div class="lf back">🍀<small>행운 카드</small></div><div class="lf front"><span id="lcE"></span><p id="lcT"></p></div></div></div><div id="lcBtn"></div></div>
 <div id="fx"></div>
 
 </main>
@@ -473,7 +478,7 @@ const XQ=[["food","🍚 음식·특산물 퀴즈","f",[["춘천의 대표 음식
 const FLAGS=[['quiz','상식 퀴즈'],['cityq','도시 퀴즈'],['hist','한국사 퀴즈'],['kor','국어 퀴즈'],['math','산수 퀴즈'],['stamp','여행 도장'],['cheer','꼴찌 응원'],['fin','막판 뒤집기'],['mission','미션'],['nb','이웃 할인'],['haggle','통행료 깎기'],['news','여행 소식'],['invest','투자 거래소'],['takeover','인수'],['redev','재건축'],['tax4','부동산세 추가분'],['loan','대출과 금리'],['lot','청약 지구'],['auction','경매'],['mods','이번 판 규칙 뽑기'],['jobs','직업 카드'],['prov','도마다 다른 특성'],['phase','초반·중반·막판'],['pace','판 길이 맞춤'],['duel','통행료 주사위 승부'],['shock','깜짝 사건'],['help','도우미 찬스'],['kidbonus','어린 참가자 덤'],['deco','내 도시 꾸미기'],['tollquiz','통행료 퀴즈 도전'],['badge','특산물 뱃지'],['ride','탈것 골라 타기'],['dbl','리조트 더블 도전'],['foodtour','무인도 맛집 투어'],['comeback','역습 찬스'],['nick','리조트 별명 짓기'],['food','음식·특산물 퀴즈','k'],['dial','사투리 퀴즈','k'],['mapq','지도 퀴즈','k'],['hometown','고향 방문 소식','k'],['flagq','국기 퀴즈','w'],['greet','인사말 퀴즈','w'],['fx','환율 소식','w'],['dateline','날짜 변경선','w'],['tour6','세계 일주 목표','w'],['order','행성 순서 놀이','s'],['cmp','행성 비교 퀴즈','s'],['grav','중력 규칙','s'],['fuel','연료 규칙','s'],['sevent','우주 사건','s'],['trade','사람끼리 거래'],['sell','땅·숙소 직접 팔기'],['first','순서 정하기'],['inherit','파산 때 넘겨주기'],['classic','고전 행운 카드'],['wfee','공항 요금 고르기'],['giftfund','기금 내는 칸'],['explain','정답 풀이'],['retry','틀린 문제 다시 내기'],['streak','연속 정답 보너스'],['body','몸으로 하는 미션'],['party','다 같이 놀이'],['steal','퀴즈 가로채기'],['box','복불복 상자'],['ally','동맹과 배신'],['bounty','현상금'],['info','도시 소개'],['drama','역전·명장면'],['book','여행 수첩'],['titles','칭호']];
 FLAGS.splice(0,FLAGS.length,...FLAGS.filter(f=>!f[2]||f[2].includes(TH)));
 function effF(){const lv=opt.level||'std',c=opt.custom||{},o={};FLAGS.forEach(([k])=>{o[k]=c[k]!==undefined?!!c[k]:lv==='all'?true:!!LEVELS[lv][k]});return o}
-const MODS={halfRent:['🎈','통행료 반값의 해','모든 통행료가 반값'],dice3:['🎲','주사위 셋 중 둘','주사위 3개를 굴려 2개를 고름'],landSale:['🏷️','땅값 할인','모든 땅값 20% 할인'],dblPay:['👯','쌍둥이 보너스','같은 눈이 나오면 월급을 받음'],card2:['🃏','카드 골라잡기','행운 카드 2장 중 1장을 고름'],noResort:['⛔','리조트 금지','숙소는 펜션까지만'],zeroRate:['🏦','무이자의 해','대출 이자를 내지 않음'],startX2:['💵','월급 2배','월급이 2배'],cheerAll:['📣','응원 대잔치','바퀴마다 꼴찌가 행운 카드를 받음'],quiz3:['🧠','퀴즈왕','퀴즈 상금 3배'],taxFree:['🕊️','세금 없는 해','부동산세와 재산세를 내지 않음'],halfBuild:['🏗️','건축 붐','숙소값 반값'],bigFund:['💰','기금 2배','여행 기금을 2배로 받음'],haggle5:['🎯','깎기 달인','깎기 주사위 5·6이면 반값'],quizOften:['📚','퀴즈 풍년','퀴즈가 두 배 자주 나옴'],rentUp:['🔥','성수기','모든 통행료 1.5배'],point10:['💳','캐시백 2배','결제액의 10%가 포인트로 쌓임'],islandJob:['🏝️','섬 일자리','무인도 아르바이트 15만'],homeHalf:['🏡','고향 사랑','내 고향 땅은 반값']};
+const MODS={halfRent:['🎈','통행료 반값의 해','모든 통행료가 반값'],dice3:['🎲','주사위 셋 중 둘','주사위 3개를 굴려 2개를 고름'],landSale:['🏷️','땅값 할인','모든 땅값 20% 할인'],dblPay:['👯','쌍둥이 보너스','같은 눈이 나오면 월급을 받음'],card2:['🃏','카드 바꿔 뽑기','뒤집은 행운 카드를 한 번 바꿀 수 있음'],noResort:['⛔','리조트 금지','숙소는 펜션까지만'],zeroRate:['🏦','무이자의 해','대출 이자를 내지 않음'],startX2:['💵','월급 2배','월급이 2배'],cheerAll:['📣','응원 대잔치','바퀴마다 꼴찌가 행운 카드를 받음'],quiz3:['🧠','퀴즈왕','퀴즈 상금 3배'],taxFree:['🕊️','세금 없는 해','부동산세와 재산세를 내지 않음'],halfBuild:['🏗️','건축 붐','숙소값 반값'],bigFund:['💰','기금 2배','여행 기금을 2배로 받음'],haggle5:['🎯','깎기 달인','깎기 주사위 5·6이면 반값'],quizOften:['📚','퀴즈 풍년','퀴즈가 두 배 자주 나옴'],rentUp:['🔥','성수기','모든 통행료 1.5배'],point10:['💳','캐시백 2배','결제액의 10%가 포인트로 쌓임'],islandJob:['🏝️','섬 일자리','무인도 아르바이트 15만'],homeHalf:['🏡','고향 사랑','내 고향 땅은 반값']};
 const MODREQ={zeroRate:'loan',haggle5:'haggle',quiz3:'quiz',quizOften:'quiz',cheerAll:'cheer'};
 const JOBS={agent:['🏘️','공인중개사','땅값 10% 할인'],arch:['📐','건축가','숙소값 반값'],banker:['🏦','은행원','월급날 10만 추가, 대출 이자 없음'],reporter:['📰','기자','퀴즈 상금 2배'],driver:['🚄','기관사','내 탈것 통행료 2배'],taxman:['🧾','세무사','세금 절반'],writer:['✍️','여행 작가','여행 도장 보너스 2배'],farmer:['🌾','농부','특산물 수입 2배']};
 const PROV=[['알뜰 고장','땅값 20% 할인'],['온천 고장','여행지에 서면 3만 받음'],['맛 고장','특산물 수입 2배'],['인심 고장','통행료 20% 할인'],['문화재 고장','숙소는 펜션까지, 통행료 1.3배'],['항구 고장','가진 땅 한 곳마다 월급날 2만'],['관광 고장','통행료 1.3배'],['교통 고장','남의 땅·빈 땅에 서면 교통비 3만']];
@@ -698,7 +703,7 @@ const savedGame=()=>{const s=lastSave||store.get('hanbakwi.game');return s&&s.pl
 $('bResume').onclick=()=>{const s=savedGame();if(s){G=clone(s);goFull(opt.fill);voice(opt.voice);begin()}};
 let VR=null,vrOn=false;
 const vnorm=x=>x.replace(/[^가-힣0-9a-zA-Z]/g,'');
-function vBtns(){for(const id of['tipBtn','lcBtn','mBtn']){const el=$(id);if(el&&el.offsetParent!==null){const bs=[...el.querySelectorAll('button')].filter(b=>!b.disabled);if(bs.length)return bs}}return[]}
+function vBtns(){for(const id of['tipBtn','lcPick','lcBtn','mBtn']){const el=$(id);if(el&&el.offsetParent!==null){const bs=[...el.querySelectorAll('button')].filter(b=>!b.disabled);if(bs.length)return bs}}return[]}
 function vmatch(t,bs){
   const z=vnorm(t);if(!z)return null;
   const num=[/^(1번|일번|첫번째|첫째|하나|위에거|위에것)/,/^(2번|이번|두번째|둘째|둘|아래거|아래것)/,/^(3번|삼번|세번째|셋째|셋)/,/^(4번|사번|네번째|넷째|넷)/,/^(5번|오번|다섯번째)/,/^(6번|육번|여섯번째)/];
@@ -1429,19 +1434,22 @@ async function special(p,c,depth){
 async function luck(p,depth){
   if(F2('box')&&Math.random()<.18){await boxGame(p);return}
   if(F2('body')&&!p.ai&&SPEED&&Math.random()<.25){await bodyMission(p);return}
-  let k;do{k=Math.floor(Math.random()*CARDS.length)}while((!F('loan')&&['rup','rdn','gift50'].includes(CARDS[k][2]))||(!F('redev')&&CARDS[k][2]==='redev')||(!F('tax4')&&['audit','multi'].includes(CARDS[k][2])));
-  if(M('card2')&&!p.ai){let k2;do{k2=Math.floor(Math.random()*CARDS.length)}while(k2===k||typeof CARDS[k2][2]==='string'&&['rup','rdn','gift50','redev','audit','multi'].includes(CARDS[k2][2])&&(!F('loan')||!F('redev')||!F('tax4')));
-    const sh=x=>`${CARDS[x][0]} ${CARDS[x][1].replace('[경제 뉴스] ','').slice(0,13)}…`;k=await ask('🃏 행운 카드 두 장 — 어느 것을 고를까요?',[[sh(k),k],[sh(k2),k2]])}
-  if(!F2('classic')&&['half','guard','tour','sight'].includes(CARDS[k][2])){await luck(p,depth);return}
-  const pi=G.players.indexOf(p),others=G.players.filter(q=>q!==p&&!q.out),[em,tx]=CARDS[k];
-  if(!p.ai)await tip('card','행운 카드','카드를 직접 눌러 뒤집습니다. 돈을 받거나 내고, 다른 칸으로 가거나, 작은 놀이가 나오기도 합니다.');
+  const okc=x=>{const t=CARDS[x][2];return!((!F('loan')&&['rup','rdn','gift50'].includes(t))||(!F('redev')&&t==='redev')||(!F('tax4')&&['audit','multi'].includes(t))||(!F2('classic')&&['half','guard','tour','sight'].includes(t)))};
+  const draw=no=>{let x;do{x=Math.floor(Math.random()*CARDS.length)}while(x===no||!okc(x));return x};
+  let k=draw(-1);
+  const pi=G.players.indexOf(p),others=G.players.filter(q=>q!==p&&!q.out);let[em,tx]=CARDS[k];
+  if(!p.ai)await tip('card','행운 카드','뒷면만 보이는 카드 세 장 가운데 하나를 골라 뒤집습니다. 무엇이 나올지는 뒤집어야 알 수 있습니다. 돈을 받거나 내고, 다른 칸으로 가거나, 작은 놀이가 나오기도 합니다.');
   p.st.card++;say('🍀 행운 카드를 뽑습니다.');
-  $('lc').classList.remove('flip');$('lcE').textContent=em;$('lcT').textContent=tx;$('lcBtn').innerHTML='';$('cardov').classList.remove('hide');
+  const back=()=>{$('lc').classList.remove('flip');$('lcE').textContent='';$('lcT').textContent='';$('lcBtn').innerHTML=''};
+  const open=async()=>{$('lcE').textContent=em;$('lcT').textContent=tx;$('lc').classList.add('flip');SND.flip();speak(tx);await sleep(650)};
+  back();$('lcPick').innerHTML='';$('cardov').classList.toggle('picking',!p.ai);$('cardov').classList.remove('hide');
   try{
-    if(p.ai)await sleep(800);else await choose($('lcBtn'),[['카드 뒤집기',1]]);
-    $('lc').classList.add('flip');SND.flip();speak(tx);await sleep(650);
-    if(p.ai)await sleep(1700);else await choose($('lcBtn'),[['확인',1]]);
-  }finally{$('cardov').classList.add('hide')}
+    if(p.ai)await sleep(800);else{await choose($('lcPick'),[1,2,3].map(x=>[`<span>🍀</span><small>${x}번 카드</small>`,x]));$('cardov').classList.remove('picking');await sleep(250)}
+    await open();
+    if(p.ai)await sleep(1700);
+    else if(M('card2')){if(await choose($('lcBtn'),[['이 카드 쓰기',1],['모르는 카드로 바꾸기',2]])===2){log(`${p.name}: 행운 카드를 바꿨습니다.`);back();await sleep(650);k=draw(k);[em,tx]=CARDS[k];await open();await choose($('lcBtn'),[['확인',1]])}}
+    else await choose($('lcBtn'),[['확인',1]]);
+  }finally{$('cardov').classList.remove('picking');$('cardov').classList.add('hide')}
   log(`${p.name}: 행운 카드 — ${tx}`);
   if(k===0){credit(p,20,'사진 공모전');SND.coin()}
   else if(k===1){const v=pay(p,10,null,'기차표 재발급');await showPay(p,v,'','기차표 재발급')}
