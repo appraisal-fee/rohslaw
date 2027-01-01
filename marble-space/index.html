@@ -143,7 +143,14 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 @keyframes bsp{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.5) rotate(200deg)}}
 .tok{position:absolute;transform:translate(-50%,-50%);transition:left .18s linear,top .18s linear}
 .tok i{display:block;font-style:normal;font-size:11px;font-size:clamp(10px,2.5cqw,22px);width:1.55em;height:1.55em;line-height:1.4;text-align:center;border-radius:50%;background:#fff;border:2px solid var(--pc);box-shadow:0 2px 4px #0006}
-.tok.me{z-index:1}.tok.me i{animation:hop .6s ease-in-out infinite}
+.tok.me{z-index:3}.tok.me i{animation:hop .6s ease-in-out infinite;font-size:clamp(13px,3.4cqw,30px);border-width:max(2px,.45cqw);box-shadow:0 0 0 max(2px,.5cqw) #ffb300,0 2px 6px #0008}
+.tok{display:flex;flex-direction:column;align-items:center}
+.tok .tn{margin-top:-.25em;padding:.05em .45em;border-radius:1em;background:var(--pc);color:var(--pt,#fff);font-size:clamp(8px,1.75cqw,15px);font-weight:800;line-height:1.3;white-space:nowrap;box-shadow:0 1px 2px #0005;z-index:1}
+.tok.me .tn{font-size:clamp(10px,2.3cqw,20px)}
+.turnfx{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:15;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:.1em;padding:.5em 1.1em;border-radius:.6em;background:var(--pc);color:var(--pt,#fff);font-size:clamp(20px,5.4cqw,48px);font-weight:900;white-space:nowrap;box-shadow:0 .2em .8em #0006;animation:turnfx 1.25s ease both}
+.turnfx i{font-style:normal;font-size:1.7em;line-height:1.1;display:flex}
+.turnfx img{width:1.3em;height:1.3em;border-radius:50%}
+@keyframes turnfx{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.08)}28%,78%{opacity:1;transform:none}100%{opacity:0;transform:scale(.85)}}
 .tok em{position:absolute;left:50%;bottom:105%;transform:translateX(-50%) scale(0);font-style:normal;font-size:18px;font-size:clamp(16px,4.6cqw,38px);opacity:0}
 .tok em.on{animation:bub 1.6s ease both}
 @keyframes bub{0%{transform:translateX(-50%) scale(0);opacity:0}15%,75%{transform:translateX(-50%) scale(1);opacity:1}100%{transform:translate(-50%,-40%) scale(1);opacity:0}}
@@ -315,9 +322,9 @@ html.vr #mBtn button:not(:only-child)::before,html.vr #lcBtn button:not(:only-ch
 #board.zz #act.tb #mMsg{min-height:1.2em}
 .mny{position:absolute;translate:-50% -50%;background:var(--card);color:var(--ink);border:2px solid var(--pc);border-radius:10px;padding:.2em .7em;font-size:11px;font-size:clamp(10px,2.3cqw,19px);white-space:nowrap;text-align:center;line-height:1.15;z-index:3;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px #0003}
 .mny b{display:block}.mny small{display:block;font-size:.74em;color:var(--sub)}
-.mny.now{box-shadow:0 0 0 3px #ffb300}
+.mny.now{box-shadow:0 0 0 max(2px,.45cqw) #ffb300;background:var(--pc);color:var(--pt,#fff)}.mny.now small{color:inherit}
 .mny.fx{animation:mfx .7s ease}
-@keyframes mfx{30%{transform:scale(1.25);background:#fff3c4}}
+@keyframes mfx{30%{transform:scale(1.25)}}
 html.play,html.play body{overscroll-behavior:none}
 html.play body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body.fill{position:fixed;inset:0;overflow:hidden}
@@ -330,6 +337,12 @@ body.fill .pcol1{width:min(100vw,100vh);width:min(100vw,100dvh);min-width:0;marg
 #act.tb #mMsg{font-size:clamp(12px,2.9cqw,24px);min-height:1.5em;line-height:1.3}
 #act.tb #mTop,#act.tb #mTalk{font-size:clamp(10px,2cqw,17px);line-height:1.25;min-height:0;gap:2px 10px}
 #act.tb #mTalk:empty{display:none}
+#mWho{align-self:stretch;display:flex;align-items:center;gap:.4em;padding:.3em .7em;border-radius:.6em;background:var(--pc);color:var(--pt,#fff);font-size:clamp(13px,2.9cqw,25px);font-weight:800;line-height:1.25;flex:none}
+#mWho.hide{display:none}
+#mWho img{width:1.3em;height:1.3em;border-radius:50%;vertical-align:-.25em}
+#mWho .w1{flex:1;min-width:0;text-align:left;white-space:nowrap}
+#mWho .w2{font-size:.72em;font-weight:600;opacity:.92;white-space:nowrap}
+#act.tb.own{border:max(2px,.45cqw) solid var(--pc)}
 #act.tb #mBtn{min-height:0;gap:clamp(4px,1cqw,8px)}
 #act.tb #mBtn:empty{display:none}
 #act.tb #mBtn button{min-width:0;min-height:max(34px,6.2cqw);font-size:clamp(12px,2.6cqw,21px);padding:2px clamp(8px,1.9cqw,18px);line-height:1.2}
@@ -385,7 +398,7 @@ body:not(.seats) #board #act.tb.tall{top:22.8%;max-height:54.4%;transform:transl
 </style>
 <section id="play" class="hide">
   <div class="pgrid"><div class="pcol1"><div id="board"></div></div></div>
-  <div id="act" class="tb"><div id="mTop"><span id="mInfo"></span><span id="mNews"></span></div><div id="mMsg" aria-live="polite"></div><div id="mTalk"></div><div id="mBtn"></div></div>
+  <div id="act" class="tb"><div id="mWho" class="hide"></div><div id="mTop"><span id="mInfo"></span><span id="mNews"></span></div><div id="mMsg" aria-live="polite"></div><div id="mTalk"></div><div id="mBtn"></div></div>
   <button id="bMenu" aria-label="메뉴 열기">☰</button><button id="bSkip" class="hide" aria-label="컴퓨터 빨리">⏩</button>
   <div id="menu" class="ov hide"><div class="box"><div class="top"><b id="pTitle"></b><button id="bSnd"></button><button id="bTts"></button><button id="bHome">처음으로</button><button id="bMClose" class="pri">닫기</button></div>
   <div class="box" id="players"></div>
@@ -626,6 +639,7 @@ function drawHome(){
    '<b>공부 더하기</b> — 퀴즈를 풀면 정답 풀이가 한 줄 나오고(풀이가 준비된 문제), 틀린 문제는 탐사 수첩에 모았다가 다음에 「다시 풀기」로 나옵니다. 세 문제를 잇따라 맞히면 상금이 2배입니다.',
    '<b>부루마불 방식</b> — 내 차례에 「거래」로 남의 땅에 값을 부르고, 「팔기」로 내 땅이나 기지를 직접 팔고, 「내 땅 문서」로 가진 땅을 모아 봅니다. 시작할 때 주사위로 순서를 정하고, 갚지 못해 탈락하면 땅이 받을 사람에게 넘어갑니다. 「편 나누기」를 켜면 4명이 둘씩 한 편이 됩니다.',
    '<b>주사위 설정</b> — 「주사위」를 「하나를 같이 쓰기」로 바꾸면 주사위 한 벌을 모두가 함께 쓰고, 「말로 하기」를 켜면 “던져”라고 말해 굴리고, 퀴즈 답과 여러 선택도 “1번”, “2번”이나 보기 이름을 말해 고를 수 있습니다(마이크 허용 필요).',
+   '<b>누구 차례인지</b> — 말마다 이름표가 붙습니다. 판 가운데 위쪽 띠에 지금 하는 사람의 색·말·이름과 다음 사람이 나오고, 차례가 바뀌면 이름이 크게 나타납니다. 그 사람의 이름 칸은 색이 채워집니다.',
    '<b>화면</b> — 안내 글·단추·퀴즈·결제·시상식이 모두 판 안에서 나옵니다. 내 차례에는 주사위나 판 가운데를 누르면 굴러갑니다. 판 안의 ☰ 단추를 누르면 소리·읽어 주기·잔액 표·지금 규칙·지나온 일·처음으로가 있습니다. 「전체 화면」을 켜면 주소창까지 숨깁니다.',
    `<b>규칙 수준</b> — 기본은 모든 규칙입니다. 쉬운 판은 사기·짓기·통행료에 퀴즈·도장·꼴찌 응원·막판 뒤집기만, 보통은 여기에 미션·이웃 할인·깎기·재건축·인수·투자·우주 소식을 더하고, 모든 규칙은 대출·금리·추첨·경매까지 넣습니다. (지금: ${{easy:'쉬운 판',std:'보통',all:'모든 규칙'}[opt.level||'std']})`,
    `<b>📰 상식 퀴즈</b> — 탐사지에 서면 가끔 퀴즈가 나옵니다(얼마나 자주 나올지는 시작 화면의 「퀴즈 빈도」에서 정합니다)(모두 ${QUIZ.length+QUIZ2.length}문제, 둘 중 고르기). 맞히면 상금 10만.`,
@@ -803,13 +817,13 @@ const SEAT={2:['b','t'],3:['b','r','t'],4:['b','r','t','l']},SEATXY={b:[0,1],t:[
 const INB=['act','bMenu','bSkip','menu','result','payov','cardov','info'];
 function buildBoard(){
   G.fill=G.seat=true;if(G.stag)G.one=true;INB.forEach(k=>document.body.appendChild($(k)));
-  $('ruleWrap').open=$('logWrap').open=false;$('menu').classList.add('hide');document.body.classList.toggle('seats',!!G.table);document.body.classList.toggle('p2',G.players.length===2);
+  turnKey='';askBy=null;$('ruleWrap').open=$('logWrap').open=false;$('menu').classList.add('hide');document.body.classList.toggle('seats',!!G.table);document.body.classList.toggle('p2',G.players.length===2);
   $('pTitle').textContent=G.cfg.title;drawOpt();
   let h=`<div id="oct" style="clip-path:${GEO.outer}"></div>`+(GEO.stg?`<svg id="routeU" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${GEO.map(g=>g.x.toFixed(2)+','+g.y.toFixed(2)).join(' ')}"/></svg>`:'');const LS=!GEO.stg&&!GEO.zz?(G.line||'band'):'',wf=LS==='card'?.9:GEO.circ?.95:LS?1.004:.96;if(LS)h+=`<svg id="cnr" viewBox="0 0 100 100" aria-hidden="true">${GEO.filter(g=>g.corner).map(g=>`<polygon points="${g.pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(' ')}"/>`).join('')}</svg>`;
   for(let i=0;i<N;i++){const g=GEO[i],fit=LS&&g.corner;h+=`<div class="c${g.corner?' cn':''}" id="c${i}" style="left:${(fit?g.bx:g.x).toFixed(2)}%;top:${(fit?g.by:g.y).toFixed(2)}%;${fit?`width:${g.bw.toFixed(2)}%;height:${g.bh.toFixed(2)}%;clip-path:${g.clip};--ix:${g.ix.toFixed(1)}%;--iy:${g.iy.toFixed(1)}%;`:g.corner?'':'width:'+(g.w*wf).toFixed(2)+'%;'+(GEO.circ?'clip-path:'+GEO.cellClip+';':'')}--a:${g.ang}deg;--t:${g.ta}deg" data-i="${i}"><div class="in${g.v?' v':''}${LS&&g.lay?' '+g.lay:''}"></div>${GEO.zz?`<s>${i===N-1?'↺':i%10===9?'▼':Math.floor(i/10)%2?'◀':'▶'}</s>`:''}<b class="ow"></b></div>`}
   const die=id=>`<div class="die" id="${id}">`+[1,2,3,4,5,6].map(n=>'<b>'+[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')+'</b>').join('')+'</div>';
   const ms=GEO.ia*.86;h+=`<div id="mid" style="clip-path:${GEO.inner}"><svg id="kmap" viewBox="0 0 ${MAPW} ${MAPH}" style="left:${GEO.cx-ms}%;top:${GEO.cy-ms}%;width:${2*ms}%;height:${2*ms}%" aria-hidden="true"></svg>${(G.one?[G.players[0]]:G.players).map((p,pi)=>{const st=G.one?'b':SEAT[G.players.length][pi],df=G.one?(G.table||G.fill?(GEO.stg?.8:.55):0):G.seat?.6:.72,tb=G.table||G.fill,x=GEO.zz?(G.one?(tb?11:50):100*(pi+1)/(G.players.length+1)):GEO.cx+(G.table?SEATXY[st][0]*GEO.ia*df:0),y=GEO.zz?(tb?52.5:51.5):!G.table?GEO.cy+GEO.ia*(GEO.stg?.56:.5):GEO.cy+SEATXY[st][1]*GEO.ia*df*(G.one?-1:1);return`<div class="dice${G.table&&(st==='r'||st==='l')?' col':''}" id="dice${pi}" data-p="${pi}" style="left:${x}%;top:${y}%;--pc:${p.color}"><u>${av(p)}</u><div class="dz" id="dz${pi}">${die('d1_'+pi)}${die('d2_'+pi)}</div></div>`}).join('')}</div>`;
-  if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4,sd=false,px=sd?GEO.cx+SEATXY[st][0]*(GEO.ia*.53):GEO.cx+SEATXY[st][0]*r,py=sd?GEO.cy-GEO.ia*.44:GEO.cy+SEATXY[st][1]*r,rt=sd||(st==='t'&&!G.table)?0:{b:0,r:-90,t:180,l:90}[st];return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${px}%;top:${py}%;--pc:${p.color};rotate:${rt}deg"></div>`}).join('')+'</div>');
+  if(G.seat)h=h.replace(/<\/div>$/,G.players.map((p,pi)=>{const st=SEAT[G.players.length][pi],r=GEO.ia-3.4,sd=false,px=sd?GEO.cx+SEATXY[st][0]*(GEO.ia*.53):GEO.cx+SEATXY[st][0]*r,py=sd?GEO.cy-GEO.ia*.44:GEO.cy+SEATXY[st][1]*r,rt=sd||(st==='t'&&!G.table)?0:{b:0,r:-90,t:180,l:90}[st];return GEO.zz?`<div class="mny" id="mny${pi}" style="left:${100*(pi+.5)/G.players.length}%;top:${G.table||G.fill?GEO.by+2.7:GEO.by+GEO.bh-3.2}%;--pc:${p.color}"></div>`:`<div class="mny" id="mny${pi}" style="left:${px}%;top:${py}%;--pc:${p.color};--pt:${ink(p.color)};rotate:${rt}deg"></div>`}).join('')+'</div>');
   ['band','card','classic'].forEach(k=>$('board').classList.toggle('ls-'+k,!GEO.stg&&!GEO.zz&&(G.line||'band')===k));$('board').classList.toggle('ls',!GEO.stg&&!GEO.zz);$('board').classList.toggle('sq',G.shape===4);$('board').classList.toggle('circ',!!GEO.circ);$('board').classList.toggle('zz',!!GEO.zz);$('board').classList.toggle('stg',!!GEO.stg);['hex','stone','road'].forEach(k=>$('board').classList.toggle('cs-'+k,!!GEO.stg&&(G.cell||'road')===k));$('board').classList.toggle('tbs',!!(GEO.stg&&(G.table||G.fill)));$('board').classList.toggle('tbz',!!(GEO.zz&&(G.table||G.fill)));
   $('board').innerHTML=h+routeSvg()+'<div id="tokens"></div>';buildTokens();INB.forEach(k=>$('board').appendChild($(k)));{const q=GEO.ia*(G.table?.66:.6),y=GEO.cy+GEO.ia*(G.table?.66:.5);$('bMenu').style.left=GEO.cx+q+'%';$('bSkip').style.left=GEO.cx-q+'%';$('bMenu').style.top=$('bSkip').style.top=y+'%'}spins=[];if(G.one){DP=0;setDice(G.dice[0]||1,G.dice[1]||1,false)}else G.players.forEach((p,pi)=>{DP=pi;const d=p.d||[1,1];setDice(d[0],d[1],false)});DP=G.turn;dpLock=false;$('result').classList.add('hide');$('mMsg').textContent='';$('mBtn').innerHTML='';
 }
@@ -822,8 +836,15 @@ function routeSvg(){
   return`<svg id="route" viewBox="0 0 100 100" aria-hidden="true"><g class="rs">${h}</g><g class="rb">${big}</g></svg>`}
 function setDice(a,b,roll){const DI=G&&G.one?0:DP,z=$('dz'+DI);if(!z)return;if(roll){spins[DI]=(spins[DI]||0)+1;z.classList.remove('toss');void z.offsetWidth;z.classList.add('toss');const dp=DP;setTimeout(()=>{vib(40);diceFx(dp,a,b)},760)}const sp=spins[DI]||0;[['d1_'+DI,a],['d2_'+DI,b]].forEach(([id,n],k)=>{const el=$(id);el.style.visibility=n?'visible':'hidden';if(n)el.style.transform=`rotateX(${ROT[n][0]+sp*360*(k?2:3)}deg) rotateY(${ROT[n][1]+sp*360*(k?3:2)}deg)`})}
 let shown=[];
-function buildTokens(){$('tokens').innerHTML=G.players.map((p,i)=>`<div class="tok" id="t${i}" style="--pc:${p.color}"><i>${av(p)}</i><em></em></div>`).join('');shown=G.players.map(p=>p.money)}
-function tpos(pi){const p=G.players[pi],same=G.players.map((q,k)=>k).filter(k=>!G.players[k].out&&G.players[k].pos===p.pos),k=same.indexOf(pi),g=GEO[p.pos];if(GEO.zz)return[g.x+3-k*2.3,g.y-2.9];const dx=GEO.cx-g.x,dy=GEO.cy-g.y,dl=Math.hypot(dx,dy);if(g.corner){const o=(k-(same.length-1)/2)*2.6;return[g.x+o,g.y+1]}const sh=GEO.stg?2.9-k*2.4:4.6-k*2.7;return[g.x+dx/dl*sh,g.y+dy/dl*sh]}
+const ink=c=>{const m=/^#(..)(..)(..)$/.exec(c);return m&&(.299*parseInt(m[1],16)+.587*parseInt(m[2],16)+.114*parseInt(m[3],16))>150?'#1c1c1c':'#fff'};
+let askBy=null,turnKey='';
+function drawWho(){const w=$('mWho'),a=$('act'),on=G&&!G.over&&G.players[G.turn];w.classList.toggle('hide',!on);a.classList.toggle('own',!!on);if(!on)return;
+  const p=G.players[G.turn],q=askBy!=null&&G.players[askBy]?G.players[askBy]:p,n=G.players.length;let nx=null;for(let k=1;k<n;k++){const c=G.players[(G.turn+k)%n];if(!c.out){nx=c;break}}
+  a.style.setProperty('--pc',q.color);a.style.setProperty('--pt',ink(q.color));
+  const h=`<span class="w1">${av(q)} ${esc(q.name)} 님${q!==p?' 대답하기':q.ai?'이 하는 중':' 차례'}</span><span class="w2">${q!==p?`(${esc(p.name)} 님 차례 중)`:nx?`다음 ${esc(nx.name)}`:''}</span>`;if(w.dataset.h!==h){w.dataset.h=h;w.innerHTML=h}}
+function turnFx(){const k=G.round+'.'+G.turn,p=G.players[G.turn];if(k===turnKey)return;turnKey=k;if(!SPEED||(p.ai&&G.aif))return;document.querySelectorAll('.turnfx').forEach(x=>x.remove());const d=document.createElement('div');d.className='turnfx';d.style.setProperty('--pc',p.color);d.style.setProperty('--pt',ink(p.color));d.innerHTML=`<i>${av(p)}</i><span>${esc(p.name)} 님 차례</span>`;$('board').appendChild(d);setTimeout(()=>d.remove(),1250)}
+function buildTokens(){$('tokens').innerHTML=G.players.map((p,i)=>`<div class="tok" id="t${i}" style="--pc:${p.color};--pt:${ink(p.color)}"><i>${av(p)}</i><span class="tn">${esc(p.name)}</span><em></em></div>`).join('');shown=G.players.map(p=>p.money)}
+function tpos(pi){const p=G.players[pi],same=G.players.map((q,k)=>k).filter(k=>!G.players[k].out&&G.players[k].pos===p.pos),k=same.indexOf(pi),g=GEO[p.pos];if(GEO.zz)return[g.x+3-k*2.3,g.y-2.9];const dx=GEO.cx-g.x,dy=GEO.cy-g.y,dl=Math.hypot(dx,dy);const n=same.length,sh=g.corner?0:GEO.stg?2.9:4.2,ox=n<3?0:(k%2?1:-1)*4.6,oy=n<2?0:n<3?(k?1:-1)*3.3:(k<2?-1:1)*3.3;return[Math.min(94,Math.max(6,g.x+dx/dl*sh+ox)),Math.min(95,Math.max(4,g.y+dy/dl*sh+oy))]}
 function placeTokens(){G.players.forEach((p,pi)=>{const el=$('t'+pi);if(!el)return;el.classList.toggle('hide',p.out);el.classList.toggle('me',pi===G.turn&&!G.over);const[x,y]=tpos(pi);el.style.left=x+'%';el.style.top=y+'%';
   const d=p.money-shown[pi];if(d&&SPEED){const f=document.createElement('b');f.className='fl '+(d>0?'g':'r');f.textContent=(d>0?'+':'−')+won(Math.abs(d));el.appendChild(f);setTimeout(()=>f.remove(),1350)}shown[pi]=p.money})}
 function react(p,e){if(!SPEED||!p)return;const el=$('t'+G.players.indexOf(p));if(!el)return;const m=el.querySelector('em');m.textContent=e;m.classList.remove('on');void m.offsetWidth;m.classList.add('on')}
@@ -878,7 +899,7 @@ function render(){
       (F2('prov')?PROV.map((v,g)=>!REG().includes(g)?'':`<div class="aw"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GROUP[g]}"></i> ${GNAME[g]} · ${v[0]}</span><span>${v[1]}</span></div>`).join(''):'');
     if($('ruleBox').dataset.h!==h){$('ruleBox').dataset.h=h;$('ruleBox').innerHTML=h}$('ruleWrap').classList.toggle('hide',!h)}}
   {const p=G.players[G.turn],on=G.hint&&(GEO.stg||GEO.zz)&&p&&!p.ai&&!G.over;for(let i=0;i<N;i++){const el=$('c'+i);if(!el)continue;const k=on?(i-p.pos+N)%N:0,hit=on&&k>=1&&k<=12;el.classList.toggle('nx',!!hit);if(hit)el.style.setProperty('--k',k)}}
-  placeTokens();drawMap();
+  placeTokens();drawMap();drawWho();
   $('mInfo').textContent=infoText();
   $('mNews').textContent=(fin()&&!G.over?'🔥 막판 뒤집기 — 통행료·월급 2배 ':'')+evText();
   $('players').innerHTML=`<div class="pl plh"><span></span><span>이름</span><span class="n">카드 잔액</span><span class="n">대출</span><span class="n">순자산</span></div>`+
@@ -917,7 +938,7 @@ function choose(box,opts){const id=run;return new Promise((res,rej)=>{
   box.onclick=e=>{const b=e.target.closest('button');if(!b)return;box.innerHTML='';box.onclick=null;id===run?res(opts[+b.dataset.k][1]):rej(STOP)};
   const f=box.querySelector('button');if(f)f.focus({preventScroll:true});
 })}
-function ask(msg,opts){say(msg);return choose($('mBtn'),opts)}
+function ask(msg,opts){askBy=null;G.players.forEach((q,k)=>{if(k!==G.turn&&!q.out&&[' 님,',' 님 가로채기'].some(t=>(' '+msg).includes(' '+q.name+t)))askBy=k});drawWho();say(msg);return choose($('mBtn'),opts).finally(()=>{askBy=null;if(G)drawWho()})}
 function save(){lastSave=clone(G);store.set('uju.game',lastSave)}
 function begin(){
   document.body.classList.toggle('fill',!!G.fill);
@@ -989,6 +1010,7 @@ async function loop(){
     if(F2('phase')&&G.stg!==stage()){G.stg=stage();SND.news();say(STG[G.stg]);log('단계: '+STG[G.stg]);render();await sleep(2000)}
     if(G.rateNew){G.rateNew=0;SND.news();say(`📰 경제 뉴스: 한국은행이 금리를 ${rate()}%로 바꿨습니다.`);log(`경제 뉴스: 금리 ${rate()}%`);render();await sleep(1900)}
     if(G.evNew){G.evNew=false;if(G.ev){SND.news();say('📰 우주 소식: '+evText().replace(/^\S+ /,''));log('우주 소식: '+evText());await sleep(1900)}}
+    turnFx();
     if(p.rest>0&&p.esc>0){p.esc--;p.rest=0;log(`${p.name}: 블랙홀 탈출권을 써서 바로 나왔습니다.`);say('🛟 블랙홀 탈출권 사용! 바로 출발합니다.');await sleep(1100);await foodTour(p)}
     if(p.rest>0){
       if(p.ai){say(`${p.name} 님이 블랙홀 탈출 주사위를 굴립니다.`);await sleep(800)}else await ask(`${p.e} ${p.name} 님, 같은 눈이 나오면 블랙홀에서 탈출합니다.`,[['🎲 탈출 주사위 굴리기',1]]);
@@ -1005,7 +1027,7 @@ async function loop(){
       again=false;
       if(p.ai){const r=Math.min(debt(p),p.money-100);if(r>0)repay(p,r);say(`${p.name} 차례입니다.`);await sleep(800)}
       else for(;;){
-        G.hint=1;render();let a;try{a=await ask(`${p.e} ${p.name} 님 차례입니다.`,[['🎲 주사위 굴리기',1]].concat(debt(p)&&p.money>0?[[`🏦 대출 갚기 (${won(debt(p))})`,2]]:[]).concat(myLand(G.turn).length?[['📜 내 땅 문서',5]]:[]).concat(F2('sell')&&myLand(G.turn).length?[['🏷️ 팔기',4]]:[]).concat(F2('trade')&&!p.td&&G.players.some((q,k)=>k!==G.turn&&!q.out&&myLand(k).length)?[['🤝 거래',3]]:[]))}finally{G.hint=0}
+        G.hint=1;render();let a;try{a=await ask(`${p.name} 님, 주사위를 굴려 주세요.`,[['🎲 주사위 굴리기',1]].concat(debt(p)&&p.money>0?[[`🏦 대출 갚기 (${won(debt(p))})`,2]]:[]).concat(myLand(G.turn).length?[['📜 내 땅 문서',5]]:[]).concat(F2('sell')&&myLand(G.turn).length?[['🏷️ 팔기',4]]:[]).concat(F2('trade')&&!p.td&&G.players.some((q,k)=>k!==G.turn&&!q.out&&myLand(k).length)?[['🤝 거래',3]]:[]))}finally{G.hint=0}
         render();if(a===1)break;if(a===5){await deeds(p);continue}if(a===4){await sellMenu(p);continue}if(a===3){await tradeMenu(p);continue}
         const d=debt(p),full=Math.min(d,p.money),half=Math.min(Math.ceil(d/2),p.money);
         const r=await ask(`🏦 대출 ${won(d)} (금리 ${rate()}%) — 얼마를 갚을까요?`,[[`모두 ${won(full)}`,full]].concat(half<full?[[`절반 ${won(half)}`,half]]:[]).concat([['돌아가기',0]]));
