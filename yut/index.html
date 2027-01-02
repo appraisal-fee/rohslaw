@@ -34,7 +34,8 @@ p.tag{text-align:center;font-weight:400}
 .prow button img{width:100%;height:42px;object-fit:cover;display:block}
 .grid{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.gsw{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}
+.gsw{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
+#menu .gsw,.ov .gsw{grid-template-columns:repeat(3,1fr)}
 .gsw i{font-style:normal;font-size:19px;line-height:1.1}
 .gsw a,.gsw b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;line-height:1.2;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
 .gsw b{background:var(--acc);border-color:var(--acc);color:var(--accink)}
@@ -338,7 +339,7 @@ $('bRules').onclick=()=>{let b=$('rb');if(b){b.remove();return}b=document.create
 
 /* ───── 메뉴·다른 게임 ───── */
 const SHK='yhcarry',pub=/\.github\.io$/.test(location.hostname);
-const nav=()=>[['k','marble','\u{1f5fa}\ufe0f','\ud314\ub3c4'],['w','marble-world','\u{1f30d}','\uc138\uacc4'],['s','marble-space','\u{1f680}','\uc6b0\uc8fc'],['y','yut','\u{1fab5}','\uc737\ub180\uc774'],['t','time-train','\u{1f682}','\uae30\ucc28']].map(([t,d,g,w,n=`<i>${g}</i><span>${w}</span>`])=>t===TH?`<b aria-current="page">${n}</b>`:`<a href="${pub?'../':'https://appraisal-fee.github.io/rohslaw/'}${d}/"${pub?` data-t="${t}"`:' target="_blank" rel="noopener"'}>${n}</a>`).join('')+(pub?`<label><input type="checkbox" class="gswc"${opt.carry!==false?' checked':''}> 옮길 때 이름·사진도 함께 가져가기</label>`:'');
+const nav=()=>[['k','marble','\u{1f5fa}\ufe0f','\ud314\ub3c4'],['w','marble-world','\u{1f30d}','\uc138\uacc4'],['s','marble-space','\u{1f680}','\uc6b0\uc8fc'],['y','yut','\u{1fab5}','\uc737\ub180\uc774'],['t','time-train','\u{1f682}','\uae30\ucc28'],['g','ball-push','\u{1f52e}','\uad6c\uc2ac']].map(([t,d,g,w,n=`<i>${g}</i><span>${w}</span>`])=>t===TH?`<b aria-current="page">${n}</b>`:`<a href="${pub?'../':'https://appraisal-fee.github.io/rohslaw/'}${d}/"${pub?` data-t="${t}"`:' target="_blank" rel="noopener"'}>${n}</a>`).join('')+(pub?`<label><input type="checkbox" class="gswc"${opt.carry!==false?' checked':''}> 옮길 때 이름·사진도 함께 가져가기</label>`:'');
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.gsw a[data-t]');if(!a)return;saveSetup();if(opt.carry!==false)store.set(SHK,{to:a.dataset.t,at:Date.now(),setup:setup.map(p=>({name:p.name,kind:p.kind,q:p.q||'',img:p.img||''})),opt:{snd:opt.snd,tts:opt.tts}});else store.del(SHK)},true);
 document.addEventListener('change',e=>{if(e.target.matches('.gswc')){opt.carry=e.target.checked;saveOpt();document.querySelectorAll('.gswc').forEach(x=>x.checked=opt.carry)}});
 function takeShare(){const v=store.get(SHK);if(!v||v.to!==TH)return false;store.del(SHK);if(!Array.isArray(v.setup)||Date.now()-v.at>600000)return false;
